@@ -171,7 +171,7 @@ export function VerificationCodeForm() {
         <p className="text-sm leading-6 text-muted-foreground">
           {strings.auth.code.sentTo}{" "}
           {/* The address is masked and reads left-to-right in both languages. */}
-          <bdi dir="ltr" className="font-mono font-semibold text-foreground" data-testid="verification-masked-email">
+          <bdi dir="ltr" className="font-semibold tabular-nums text-foreground" data-testid="verification-masked-email">
             {challenge.masked_email}
           </bdi>
         </p>
@@ -193,7 +193,7 @@ export function VerificationCodeForm() {
           maxLength={6}
           value={code}
           data-testid="verification-code-input"
-          className="text-center font-mono text-2xl tracking-[0.5em]"
+          className="text-center text-2xl tabular-nums tracking-[0.5em]"
           aria-invalid={Boolean(error)}
           aria-describedby={error ? "verification-code-error" : "verification-code-hint"}
           onChange={(event) => setCode(event.target.value.replace(digitsOnly, "").slice(0, 6))}

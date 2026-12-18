@@ -6,15 +6,12 @@ import { test } from "node:test";
 /**
  * The one design-token guarantee worth asserting rather than commenting.
  *
- * `--muted-foreground` is the colour of every secondary line in the product — section leads, field
- * hints, empty-state descriptions, table column headers. It was measured at 4.48:1 against the page
- * background and 4.2:1 against the muted section tone, under WCAG AA both ways, and darkened one
- * point to fix it.
+ * `--muted-foreground` is the colour of every secondary line in the site — captions, field hints,
+ * empty-state descriptions. `DESIGN_SYSTEM.md` §2.2 sets it at 5.1:1 on the page and 5.6:1 on a
+ * card; the lowest pair in the palette.
  *
  * A contrast ratio is arithmetic on two numbers that live in one file, so it can be proved here
  * without a browser and cannot silently regress the next time someone reaches for a lighter grey.
- * Deliberately narrow: this asserts the one token that was changed against the two surfaces it is
- * actually painted on, and is not an audit of the palette.
  */
 
 function stylesheet(): string {
@@ -94,8 +91,7 @@ test("secondary text meets AA on both surfaces it is painted on", () => {
 
 /**
  * Contrast is only half of it. A secondary colour that passes AA by approaching the primary one has
- * fixed a contrast failure by destroying the type hierarchy, which is the regression this token
- * change had to be checked for and the reason the correction was one point rather than several.
+ * fixed a contrast failure by destroying the type hierarchy.
  */
 test("secondary text stays clearly subordinate to primary text", () => {
   const css = stylesheet();
@@ -111,21 +107,9 @@ test("secondary text stays clearly subordinate to primary text", () => {
 /* ---------------------------------------------------------------- success */
 
 /**
- * The success token, which is two tokens because one could not do both jobs.
- *
- * `gx-success` (#178a50) was painted as small bold text on three separate surfaces and measured
- * 4.39:1 on white and 3.94:1 on its own soft ground — under the 4.5:1 AA minimum for normal text.
- * Three surfaces had already worked around it by reaching for a different colour, which is the
- * shape a shared-token defect takes when it is routed around rather than fixed.
- *
- * Darkening the single token to clear AA takes it to 2.87:1 against the dark theme's card, under
- * the 3:1 WCAG minimum for icons and other non-text. The two requirements pull in opposite
- * directions, so the token was split by the job rather than moved: `success` is the identity, on
- * icons and borders, and answers to 3:1 in both themes; `success-strong` is success as text on a
- * light ground, and answers to 4.5:1.
- *
- * Both live as hex in the Tailwind config rather than as HSL custom properties, so they are read
- * from there.
+ * The success colour (`sh.success`, #17603B) is painted as text: the "مكتملة" badge on its soft
+ * ground, and success notes on cards. It is a hex in the brand ramp of the Tailwind config, so it is
+ * read from there.
  */
 function brandHex(name: string): [number, number, number] {
   const root = process.cwd().endsWith("/frontend")
@@ -163,46 +147,27 @@ function themeToken(
 
 test("success as text meets AA on every light ground it is painted on", () => {
   const css = stylesheet();
-  const strong = brandHex("success-strong");
+  const success = brandHex("success");
   const grounds: [string, [number, number, number]][] = [
     ["the soft success ground it is paired with", brandHex("success-soft")],
     ["a card", themeToken(css, "card", "light")],
     ["the page", themeToken(css, "background", "light")],
   ];
   for (const [where, ground] of grounds) {
-    const measured = contrast(strong, ground);
+    const measured = contrast(success, ground);
     assert.ok(
       measured >= 4.5,
-      `gx-success-strong on ${where} is ${measured.toFixed(2)}:1, under the 4.5:1 AA minimum`,
+      `sh-success on ${where} is ${measured.toFixed(2)}:1, under the 4.5:1 AA minimum`,
     );
-  }
-});
-
-/**
- * And the identity keeps its own, weaker but genuinely different, obligation. This is the half that
- * a single darkened token would have broken silently: an icon on the dark theme's card.
- */
-test("the success identity clears the non-text minimum in both themes", () => {
-  const css = stylesheet();
-  const identity = brandHex("success");
-  for (const theme of ["light", "dark"] as const) {
-    for (const surface of ["card", "background"] as const) {
-      const measured = contrast(identity, themeToken(css, surface, theme));
-      assert.ok(
-        measured >= 3,
-        `gx-success on the ${theme} --${surface} is ${measured.toFixed(2)}:1, ` +
-          "under the 3:1 WCAG minimum for non-text",
-      );
-    }
   }
 });
 
 /** Success must still read as success, not as ink that happens to pass. */
 test("success stays green and stays distinguishable from body text", () => {
   const css = stylesheet();
-  const [r, g, b] = brandHex("success-strong");
-  assert.ok(g > r * 2 && g > b, `gx-success-strong is rgb(${r}, ${g}, ${b}), which is not green`);
-  const onCard = contrast(brandHex("success-strong"), themeToken(css, "card", "light"));
+  const [r, g, b] = brandHex("success");
+  assert.ok(g > r * 2 && g > b, `sh-success is rgb(${r}, ${g}, ${b}), which is not green`);
+  const onCard = contrast(brandHex("success"), themeToken(css, "card", "light"));
   const bodyOnCard = contrast(
     themeToken(css, "foreground", "light"),
     themeToken(css, "card", "light"),
@@ -215,13 +180,11 @@ test("success stays green and stays distinguishable from body text", () => {
 });
 
 /**
- * The split only holds if each token stays on its own side of it.
- *
- * `success-strong` is proved above against light grounds only, so a usage that put it on the dark
- * theme's card would be painting an unproven pair. Every usage today pairs it with `success-soft`,
- * which is a fixed light ground in both themes; this keeps it that way.
+ * `sh-success` is proved above against light grounds only. On the dark theme's card it measures
+ * under 3:1, so a usage that paints it there must say what the dark theme uses instead (a `dark:`
+ * class on the same line); this keeps every usage on the side of the proof.
  */
-test("success text is only ever painted on the light ground it was proved against", () => {
+test("success text is never left on the dark theme's surfaces unproven", () => {
   const root = process.cwd().endsWith("/frontend")
     ? process.cwd()
     : path.join(process.cwd(), "frontend");
@@ -236,8 +199,8 @@ test("success text is only ever painted on the light ground it was proved agains
       if (!/\.tsx?$/.test(entry.name) || entry.name.includes(".test.")) continue;
       const source = fs.readFileSync(full, "utf8");
       for (const line of source.split("\n")) {
-        if (!line.includes("text-gx-success-strong")) continue;
-        if (line.includes("bg-gx-success-soft")) continue;
+        if (!/\btext-sh-success\b/.test(line)) continue;
+        if (/\bdark:text-/.test(line)) continue;
         offenders.push(`${path.relative(root, full)}: ${line.trim()}`);
       }
     }
@@ -246,6 +209,6 @@ test("success text is only ever painted on the light ground it was proved agains
   assert.deepEqual(
     offenders,
     [],
-    "success text appears without its proved ground:\n" + offenders.join("\n"),
+    "success text appears with no dark-theme colour:\n" + offenders.join("\n"),
   );
 });

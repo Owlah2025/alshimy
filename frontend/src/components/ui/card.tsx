@@ -19,7 +19,7 @@ const Card = React.forwardRef<
     className={cn(
       "rounded-lg border border-border bg-card text-card-foreground shadow-sm",
       interactive &&
-        "transition-[box-shadow,transform] duration-base ease-out-brand hover:-translate-y-0.5 hover:shadow-md",
+        "transition-[box-shadow,transform] duration-base ease-out-soft hover:-translate-y-0.5 hover:shadow-md",
       className,
     )}
     {...props}

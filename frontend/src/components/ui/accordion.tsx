@@ -46,7 +46,7 @@ const AccordionTrigger = React.forwardRef<
     >
       {children}
       <ChevronDown
-        className="size-5 shrink-0 text-primary transition-transform duration-base ease-out-brand"
+        className="size-5 shrink-0 text-primary transition-transform duration-base ease-out-soft"
         aria-hidden
       />
     </AccordionPrimitive.Trigger>
