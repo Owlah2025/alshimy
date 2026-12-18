@@ -125,6 +125,11 @@
     text-wrap: balance;
   }
 
+  /* Lucide outline icons at stroke 1.75 everywhere (§6). CSS outranks the SVG attribute. */
+  svg.lucide {
+    stroke-width: 1.75;
+  }
+
   ::selection {
     @apply bg-sh-gold-50 text-sh-ink-900;
   }

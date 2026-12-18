@@ -4,6 +4,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
+import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
 const Sheet = DialogPrimitive.Root;
@@ -30,13 +31,15 @@ const sheetVariants = cva(
   "fixed z-50 flex flex-col gap-2 bg-background p-6 shadow-lg transition ease-out-soft data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-base data-[state=open]:duration-slow",
   {
     variants: {
+      // Logical sides. The page is always RTL, so the start side is the right and the end side the
+      // left; the slide animations, which tailwindcss-animate names only physically, follow that.
       side: {
-        right:
-          "inset-y-0 end-0 h-full w-[86vw] max-w-[340px] border-s border-border data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right rtl:data-[state=closed]:slide-out-to-left rtl:data-[state=open]:slide-in-from-left",
-        left: "inset-y-0 start-0 h-full w-[86vw] max-w-[340px] border-e border-border data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left rtl:data-[state=closed]:slide-out-to-right rtl:data-[state=open]:slide-in-from-right",
+        start:
+          "inset-y-0 start-0 h-full w-[86vw] max-w-[340px] border-e border-border data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
+        end: "inset-y-0 end-0 h-full w-[86vw] max-w-[340px] border-s border-border data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left",
       },
     },
-    defaultVariants: { side: "right" },
+    defaultVariants: { side: "start" },
   },
 );
 
@@ -49,7 +52,7 @@ interface SheetContentProps
 const SheetContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   SheetContentProps
->(({ side = "right", className, children, closeLabel = "Close", ...props }, ref) => (
+>(({ side = "start", className, children, closeLabel = strings.meta.closeMenu, ...props }, ref) => (
   <SheetPortal>
     <SheetOverlay />
     <DialogPrimitive.Content
@@ -59,7 +62,7 @@ const SheetContent = React.forwardRef<
     >
       {children}
       <DialogPrimitive.Close className="absolute end-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <X className="size-5" aria-hidden />
+        <X className="size-5" strokeWidth={1.75} aria-hidden />
         <span className="sr-only">{closeLabel}</span>
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>

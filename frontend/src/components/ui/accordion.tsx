@@ -39,7 +39,7 @@ const AccordionTrigger = React.forwardRef<
     <AccordionPrimitive.Trigger
       ref={ref}
       className={cn(
-        "flex flex-1 items-center justify-between gap-4 px-5 py-5 text-start font-display text-[17px] font-bold text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&[data-state=open]>svg]:rotate-180",
+        "flex flex-1 items-start justify-between gap-2.5 p-[14px] text-start font-body text-base font-semibold text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&[data-state=open]>svg]:rotate-180",
         className,
       )}
       {...props}
@@ -47,6 +47,7 @@ const AccordionTrigger = React.forwardRef<
       {children}
       <ChevronDown
         className="size-5 shrink-0 text-primary transition-transform duration-base ease-out-soft"
+        strokeWidth={1.75}
         aria-hidden
       />
     </AccordionPrimitive.Trigger>
