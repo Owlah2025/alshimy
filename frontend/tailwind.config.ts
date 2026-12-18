@@ -36,6 +36,7 @@ const config: Config = {
         card: { DEFAULT: hsl("card"), foreground: hsl("card-foreground") },
         // Component tokens (globals.css).
         "button-outline": { DEFAULT: hsl("button-outline"), foreground: hsl("button-outline-foreground") },
+        switch: { on: hsl("switch-on"), off: hsl("switch-off") },
         badge: {
           ongoing: hsl("badge-ongoing"),
           "ongoing-foreground": hsl("badge-ongoing-foreground"),

@@ -50,6 +50,10 @@
     --badge-category-foreground: 212 50% 24%;  /* navy-700 #1F3B5C */
     --badge-award: 36 40% 54%;                 /* gold-500 #B8935A, the outline */
     --badge-award-foreground: 36 41% 34%;      /* gold-700 #7A5E33 */
+
+    /* The switch track (DESIGN_SYSTEM.md §8): green when on, grey when off. */
+    --switch-on: 150 61% 30%;                  /* #1E7A4C */
+    --switch-off: 216 16% 82%;                 /* #C9CFD8 */
   }
 
   .dark {
@@ -68,6 +72,10 @@
     --badge-category-foreground: 214 26% 95%;  /* --foreground #EEF1F5 */
     --badge-award: 36 40% 54%;                 /* gold-500 #B8935A */
     --badge-award-foreground: 38 45% 73%;      /* gold-300 #D9C29A */
+
+    /* Not drawn in dark: the switch keeps its light colours. */
+    --switch-on: 150 61% 30%;                  /* #1E7A4C */
+    --switch-off: 216 16% 82%;                 /* #C9CFD8 */
   }
 
   .dark {
