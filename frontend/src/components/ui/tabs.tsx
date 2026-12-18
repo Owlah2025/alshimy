@@ -5,30 +5,24 @@ import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { cn } from "@/lib/utils";
 
 /**
- * The product's one tab set.
+ * The site's tab set (Series artboard: السلاسل العلمية · محاضرات متفرقة).
  *
  * Radix owns the roving focus, the `aria-selected`/`aria-controls` wiring and the arrow-key
  * behaviour, which are the parts a hand-built tab strip gets wrong.
  *
- * # DIRECTION IS NOT INFERRED — IT MUST BE PASSED
+ * Radix resolves direction from its own context and never reads `document.dir`, so a tab set given
+ * no direction moves its arrow keys left-to-right while it is painted right-to-left. The site is
+ * Arabic only, so `Tabs` defaults to `dir="rtl"`.
  *
- * `Tabs` resolves direction through `@radix-ui/react-direction`, whose `useDirection` is
- * `localDir || context || "ltr"`. It never reads `document.dir` or a computed style. So a caller
- * that renders Arabic and passes nothing gets **LTR roving focus**: the arrow keys move by DOM
- * order while the tabs are painted right to left, and every arrow press goes the wrong way.
- *
- * Every caller therefore passes `dir` explicitly. It is deliberately not solved with a
- * `DirectionProvider` above the tree, because that would change Radix behaviour for every other
- * surface in the product at the same time — a far larger change than the one bug it fixes.
- *
- * Popover is not the same case and needs no such prop: its alignment is computed by floating-ui,
- * whose `isRTL` reads `getComputedStyle(element).direction`, which the learning shell already
- * sets on the frame and on `main`.
- *
- * The selected tab is marked by weight and an underline on the block edge as well as by tone, so
- * the state survives a monochrome rendering — the same rule the curriculum's current row follows.
+ * Tabs share the strip equally, 44px high, IBM Plex Sans Arabic 15/600. The selected tab is marked
+ * by a 3px gold underline as well as by its darker text, so the state survives a monochrome
+ * rendering. The segmented style of the same primitive is `segmented.tsx`.
  */
-const Tabs = TabsPrimitive.Root;
+const Tabs = React.forwardRef<
+  React.ElementRef<typeof TabsPrimitive.Root>,
+  React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root>
+>(({ dir = "rtl", ...props }, ref) => <TabsPrimitive.Root ref={ref} dir={dir} {...props} />);
+Tabs.displayName = TabsPrimitive.Root.displayName;
 
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
@@ -36,12 +30,7 @@ const TabsList = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <TabsPrimitive.List
     ref={ref}
-    className={cn(
-      // Scrollable rather than wrapping: three tabs fit at 390px, but a longer set must not push
-      // the player's width around, and a horizontal scroll inside the strip is contained.
-      "flex items-stretch gap-1 overflow-x-auto border-b border-border",
-      className,
-    )}
+    className={cn("grid auto-cols-fr grid-flow-col border-b border-border", className)}
     {...props}
   />
 ));
@@ -54,9 +43,9 @@ const TabsTrigger = React.forwardRef<
   <TabsPrimitive.Trigger
     ref={ref}
     className={cn(
-      "relative -mb-px inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 border-transparent px-4 font-display text-[15px] font-semibold text-muted-foreground transition-colors",
+      "-mb-px inline-flex h-11 items-center justify-center whitespace-nowrap border-b-[3px] border-transparent px-3 font-body text-[15px] font-semibold text-muted-foreground transition-colors duration-fast",
       "hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-      "data-[state=active]:border-primary data-[state=active]:font-bold data-[state=active]:text-foreground",
+      "data-[state=active]:border-sh-gold-500 data-[state=active]:text-sh-navy-900 dark:data-[state=active]:text-foreground",
       "disabled:pointer-events-none disabled:opacity-60",
       className,
     )}
@@ -71,10 +60,7 @@ const TabsContent = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <TabsPrimitive.Content
     ref={ref}
-    className={cn(
-      "pt-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-      className,
-    )}
+    className={cn("focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", className)}
     {...props}
   />
 ));
