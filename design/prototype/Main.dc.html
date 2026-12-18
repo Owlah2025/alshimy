@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الرئيسية — موقع الشيخ الشيمي</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3B5C;text-decoration:none}a:hover{color:#13263D}
+.pattern{background-color:#13263D;background-image:url(/_blob/bcbf400af6258edead2509b97a4d002d);background-size:56px 56px}
+.scroll{scrollbar-width:none}
+</style>
+</helmet>
+<div dir="rtl" style="width: 390px; height: 844px; display: flex; flex-direction: column; background: #F6F4EF; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #1A2230; overflow: hidden">
+
+<header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; background: #F6F4EF; border-bottom: 1px solid #E6E0D4">
+<a href="Menu.dc.html" aria-label="القائمة" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #13263D"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></a>
+<div style="display: flex; align-items: center; gap: 8px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B8935A" stroke-width="1.5" aria-hidden="true"><rect x="6" y="6" width="12" height="12"/><rect x="6" y="6" width="12" height="12" transform="rotate(45 12 12)"/></svg>
+<span style="font-family: 'Amiri', serif; font-weight: 700; font-size: 21px; color: #13263D">الشيخ الشيمي</span>
+</div>
+<a href="Search.dc.html" aria-label="البحث" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #13263D"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></a>
+</header>
+
+<main class="scroll" style="flex: 1; overflow-y: auto">
+
+<section class="pattern" style="padding: 20px 16px 24px; color: #F6F4EF">
+<sc-if value="{{ liveNow }}" hint-placeholder-val="{{ true }}">
+<div style="display: inline-flex; align-items: center; gap: 8px; background: #B42318; color: #FFFFFF; font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 999px">
+<span style="width: 8px; height: 8px; border-radius: 50%; background: #FFFFFF"></span>الشيخ الشيمي مباشر الآن</div>
+<a href="Lesson.dc.html" aria-label="شاهد البث المباشر" style="display: block; margin-top: 14px; aspect-ratio: 16 / 9; border-radius: 12px; background: #0B1626; border: 1px solid #2A3E5C; position: relative; color: #F6F4EF">
+<span style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px">
+<span style="width: 60px; height: 60px; border-radius: 50%; background: #B8935A; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="#13263D" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+<span style="font-size: 13px; color: #D9C29A">بث مباشر على يوتيوب</span>
+</span>
+<span style="position: absolute; bottom: 10px; right: 10px; font-size: 12px; background: rgba(11,22,38,0.8); padding: 2px 8px; border-radius: 6px">312 يشاهد الآن</span>
+</a>
+<h1 style="margin: 14px 0 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 24px; line-height: 1.4; color: #FFFFFF">درس الثلاثاء: شرح كتاب التوحيد — باب فضل التوحيد</h1>
+<p style="margin: 4px 0 0; font-size: 14px; color: #C9D3E0">بدأ منذ 14 دقيقة · مسجد الدفراوي</p>
+</sc-if>
+<sc-if value="{{ promo }}" hint-placeholder-val="{{ false }}">
+<div style="display: inline-flex; align-items: center; gap: 6px; border: 1px solid #B8935A; color: #D9C29A; font-size: 13px; font-weight: 500; padding: 3px 12px; border-radius: 999px">اكتملت السلسلة · الاختبار متاح</div>
+<h1 style="margin: 14px 0 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 32px; line-height: 1.35; color: #FFFFFF">شرح الأربعين النووية</h1>
+<p style="margin: 6px 0 0; font-size: 15px; line-height: 1.7; color: #C9D3E0">42 درسًا في شرح الأحاديث الأربعين. ادخل الاختبار، ولو نجحت اطلب الإجازة من الشيخ.</p>
+<div style="display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap">
+<a href="SeriesDetail.dc.html" style="height: 46px; padding: 0 20px; display: inline-flex; align-items: center; gap: 8px; background: #B8935A; color: #13263D; font-weight: 600; font-size: 15px; border-radius: 8px">ابدأ السلسلة</a>
+<a href="Exam.dc.html" style="height: 46px; padding: 0 18px; display: inline-flex; align-items: center; border: 1px solid rgba(246,244,239,0.4); color: #F6F4EF; font-weight: 500; font-size: 15px; border-radius: 8px">ادخل الاختبار</a>
+</div>
+</sc-if>
+</section>
+
+<section style="padding: 24px 16px 8px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<h2 style="margin: 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 22px; color: #13263D">السلاسل الجارية</h2>
+<a href="Series.dc.html" style="font-size: 14px; font-weight: 500">عرض الكل</a>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px; margin-top: 12px">
+<a href="SeriesDetail.dc.html" style="display: flex; gap: 12px; padding: 12px; background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; color: #1A2230">
+<span class="pattern" style="width: 76px; height: 76px; flex-shrink: 0; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-family: 'Amiri', serif; font-weight: 700; font-size: 15px; color: #D9C29A; text-align: center; line-height: 1.3">كتاب<br>التوحيد</span>
+<span style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<span style="display: flex; gap: 6px; align-items: center"><span style="font-size: 12px; font-weight: 600; color: #7A5E33; background: #F7F0E4; padding: 2px 8px; border-radius: 6px">متجدد</span><span style="font-size: 12px; color: #5F6876">عقيدة</span></span>
+<span style="font-weight: 600; font-size: 16px; color: #13263D">شرح كتاب التوحيد</span>
+<span style="font-size: 13px; color: #5F6876">24 درسًا · آخر درس منذ يومين</span>
+</span>
+</a>
+<a href="SeriesDetail.dc.html" style="display: flex; gap: 12px; padding: 12px; background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; color: #1A2230">
+<span class="pattern" style="width: 76px; height: 76px; flex-shrink: 0; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-family: 'Amiri', serif; font-weight: 700; font-size: 15px; color: #D9C29A; text-align: center; line-height: 1.3">رياض<br>الصالحين</span>
+<span style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+<span style="display: flex; gap: 6px; align-items: center"><span style="font-size: 12px; font-weight: 600; color: #7A5E33; background: #F7F0E4; padding: 2px 8px; border-radius: 6px">متجدد</span><span style="font-size: 12px; color: #5F6876">حديث ورقائق</span></span>
+<span style="font-weight: 600; font-size: 16px; color: #13263D">شرح رياض الصالحين</span>
+<span style="font-size: 13px; color: #5F6876">61 درسًا · آخر درس منذ 5 أيام</span>
+</span>
+</a>
+</div>
+</section>
+
+<section style="padding: 20px 16px 8px">
+<h2 style="margin: 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 22px; color: #13263D">آخر الدروس</h2>
+<div style="margin-top: 10px; background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px">
+<sc-for list="{{ latest }}" as="l" hint-placeholder-count="3">
+<a href="Lesson.dc.html" style="display: flex; align-items: center; gap: 12px; padding: 12px; border-bottom: 1px solid #F0EBE1; color: #1A2230">
+<span style="width: 40px; height: 40px; flex-shrink: 0; border-radius: 50%; background: #EEF2F7; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="#1F3B5C" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-weight: 600; font-size: 15px">{{ l.title }}</span>
+<span style="font-size: 13px; color: #5F6876">{{ l.series }}</span>
+</span>
+<span style="font-size: 13px; color: #5F6876">{{ l.dur }}</span>
+</a>
+</sc-for>
+</div>
+</section>
+
+<section style="padding: 20px 16px 8px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<h2 style="margin: 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 22px; color: #13263D">دروس هذا الأسبوع</h2>
+<a href="Schedule.dc.html" style="font-size: 14px; font-weight: 500">الجدول كامل</a>
+</div>
+<div style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px; background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px">
+<span style="width: 52px; text-align: center; flex-shrink: 0"><span style="display: block; font-size: 12px; color: #5F6876">الأحد</span><span style="display: block; font-weight: 600; font-size: 14px; color: #13263D">المغرب</span></span>
+<span style="width: 1px; align-self: stretch; background: #E6E0D4"></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 600; font-size: 15px">شرح كتاب التوحيد</span><span style="font-size: 13px; color: #5F6876">مسجد الدفراوي</span></span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px; background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px">
+<span style="width: 52px; text-align: center; flex-shrink: 0"><span style="display: block; font-size: 12px; color: #5F6876">الثلاثاء</span><span style="display: block; font-weight: 600; font-size: 14px; color: #13263D">العشاء</span></span>
+<span style="width: 1px; align-self: stretch; background: #E6E0D4"></span>
+<span style="display: flex; flex-direction: column"><span style="font-weight: 600; font-size: 15px">شرح رياض الصالحين</span><span style="font-size: 13px; color: #5F6876">مسجد الدفراوي</span></span>
+</div>
+</div>
+</section>
+
+<section style="padding: 20px 16px 8px">
+<h2 style="margin: 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 22px; color: #13263D">تصفّح حسب العلم</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px">
+<sc-for list="{{ sciences }}" as="s" hint-placeholder-count="6">
+<a href="Series.dc.html" style="height: 48px; display: flex; align-items: center; justify-content: center; background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 8px; font-weight: 500; font-size: 15px; color: #13263D">{{ s }}</a>
+</sc-for>
+</div>
+</section>
+
+<section style="padding: 20px 16px 24px">
+<div style="background: #F7F0E4; border: 1px solid #E8D9BD; border-radius: 12px; padding: 16px">
+<h2 style="margin: 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 22px; color: #13263D">اسأل الشيخ</h2>
+<p style="margin: 4px 0 12px; font-size: 14px; line-height: 1.7; color: #4E5868">ابعت سؤالك، والرد يوصلك على الإيميل أو على تليجرام.</p>
+<a href="Ask.dc.html" style="height: 44px; display: inline-flex; align-items: center; padding: 0 18px; background: #1F3B5C; color: #FFFFFF; font-weight: 600; font-size: 15px; border-radius: 8px">اكتب سؤالك</a>
+<div style="margin-top: 14px; display: flex; flex-direction: column; gap: 8px">
+<a href="QA.dc.html" style="font-size: 14px; color: #1F3B5C">ما حكم قراءة القرآن من الجوال بدون وضوء؟</a>
+<a href="QA.dc.html" style="font-size: 14px; color: #1F3B5C">هل يجوز الجمع بين نية القضاء والسنة؟</a>
+</div>
+</div>
+</section>
+
+<footer class="pattern" style="padding: 20px 16px; color: #C9D3E0; font-size: 13px">
+<div style="font-family: 'Amiri', serif; font-weight: 700; font-size: 20px; color: #FFFFFF">الشيخ أحمد بن علي الشيمي</div>
+<div style="display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap">
+<a href="About.dc.html" style="color: #D9C29A">يوتيوب</a><a href="About.dc.html" style="color: #D9C29A">فيسبوك</a><a href="About.dc.html" style="color: #D9C29A">قناة تليجرام</a><a href="About.dc.html" style="color: #D9C29A">بوت الأسئلة</a>
+</div>
+</footer>
+</main>
+
+<dc-import name="MiniPlayer" hint-size="100%,64px"></dc-import>
+<dc-import name="NavBar" active="home" hint-size="100%,64px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"liveNow":{"editor":"boolean","default":true,"section":"Hero"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const liveNow = this.props.liveNow ?? true;
+    return {
+      liveNow: liveNow,
+      promo: !liveNow,
+      latest: [
+        { title: 'الحديث الثالث: بني الإسلام على خمس', series: 'شرح الأربعين النووية', dur: '42 د' },
+        { title: 'باب فضل التوحيد', series: 'شرح كتاب التوحيد', dur: '58 د' },
+        { title: 'موعظة: قسوة القلب وعلاجها', series: 'مواعظ', dur: '25 د' }
+      ],
+      sciences: ['عقيدة', 'فقه', 'تفسير', 'حديث', 'سيرة', 'رقائق']
+    };
+  }
+}
+</script>
+</body>
+</html>

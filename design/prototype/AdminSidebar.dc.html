@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>قائمة لوحة التحكم</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<nav dir="rtl" aria-label="لوحة التحكم" style="box-sizing: border-box; min-height: 100vh; background: #13263D; color: #F6F4EF; font-family: 'IBM Plex Sans Arabic', sans-serif; padding: 20px 12px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 8px 18px">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#B8935A" stroke-width="1.5" aria-hidden="true"><rect x="6" y="6" width="12" height="12"/><rect x="6" y="6" width="12" height="12" transform="rotate(45 12 12)"/></svg>
+<span style="display: flex; flex-direction: column"><span style="font-family: 'Amiri', serif; font-weight: 700; font-size: 20px; color: #FFFFFF">الشيخ الشيمي</span><span style="font-size: 12px; color: #D9C29A">لوحة التحكم</span></span>
+</div>
+<sc-for list="{{ items }}" as="it" hint-placeholder-count="10">
+<a href="{{ it.href }}" aria-current="{{ it.current }}" style="height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: {{ it.weight }}; background: {{ it.bg }}; color: {{ it.fg }}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ it.icon }}"/></svg>
+<span style="flex: 1">{{ it.label }}</span>
+<span style="font-size: 12px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: {{ it.badgeBg }}; color: #13263D">{{ it.badge }}</span>
+</a>
+</sc-for>
+<div style="flex: 1"></div>
+<a href="HomeDesktop.dc.html" style="height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 12px; margin-top: 16px; border: 1px solid #2A3E5C; border-radius: 8px; text-decoration: none; font-size: 14px; color: #C9D3E0">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>عرض الموقع</a>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["dashboard","content","import","questions","ijazah","exams","grading","templates","live","settings"],"default":"content"},"$preview":{"width":260,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const a = this.props.active ?? 'content';
+    const defs = [
+      ['dashboard', 'الرئيسية', 'AdminDashboard.dc.html', 'M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', ''],
+      ['content', 'السلاسل والدروس', 'AdminContent.dc.html', 'M12 7v14M3 18V4h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5v14h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z', ''],
+      ['import', 'استيراد من يوتيوب', 'AdminImport.dc.html', 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3', ''],
+      ['questions', 'الأسئلة', 'Admin.dc.html', 'M7.9 20A9 9 0 1 0 4 16.1L2 22ZM9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01', '5'],
+      ['ijazah', 'طلبات الإجازة', 'Admin.dc.html', 'M15.5 12.9 17 21.4a.5.5 0 0 1-.8.5l-3.6-2.7a1 1 0 0 0-1.2 0l-3.6 2.7a.5.5 0 0 1-.8-.5l1.5-8.5M12 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z', '3'],
+      ['exams', 'الاختبارات', 'AdminExam.dc.html', 'M9 2h6v4H9zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14l2 2 4-4', ''],
+      ['grading', 'تصحيح المقالي', 'AdminGrading.dc.html', 'M12 20h9M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z', '4'],
+      ['templates', 'قوالب الشهادة والإجازة', 'AdminTemplates.dc.html', 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8', ''],
+      ['live', 'البث والإعلانات', 'Admin.dc.html', 'M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z', ''],
+      ['settings', 'الإعدادات', 'AdminSettings.dc.html', 'M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4', '']
+    ];
+    return {
+      items: defs.map(([id, label, href, icon, badge]) => {
+        const on = id === a;
+        return { label: label, href: href, icon: icon, badge: badge, badgeBg: badge ? '#B8935A' : 'transparent',
+          current: on ? 'page' : 'false', weight: on ? '600' : '400', bg: on ? '#1F3B5C' : 'transparent', fg: on ? '#FFFFFF' : '#C9D3E0' };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

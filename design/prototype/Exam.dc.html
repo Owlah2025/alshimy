@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>اختبار شرح الأربعين النووية</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3B5C;text-decoration:none}a:hover{color:#13263D}
+.pattern{background-color:#13263D;background-image:url(/_blob/bcbf400af6258edead2509b97a4d002d);background-size:56px 56px}
+.scroll{scrollbar-width:none}
+</style>
+</helmet>
+<div dir="rtl" style="width: 390px; height: 844px; display: flex; flex-direction: column; background: #F6F4EF; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #1A2230; overflow: hidden">
+
+<header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; border-bottom: 1px solid #E6E0D4">
+<span style="display: flex; align-items: center; gap: 4px">
+<a href="SeriesDetail.dc.html" aria-label="رجوع للسلسلة" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #13263D"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+<span style="font-size: 15px; font-weight: 600; color: #13263D">اختبار الأربعين النووية</span>
+</span>
+<sc-if value="{{ isTaking }}" hint-placeholder-val="{{ false }}">
+<span role="timer" aria-label="الوقت المتبقي" style="display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; margin-left: 8px; border-radius: 999px; background: #F7F0E4; color: #7A5E33; font-size: 14px; font-weight: 600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>18:41</span>
+</sc-if>
+</header>
+
+<main class="scroll" style="flex: 1; overflow-y: auto">
+
+<sc-if value="{{ isIntro }}" hint-placeholder-val="{{ true }}">
+<section class="pattern" style="padding: 24px 20px; color: #F6F4EF">
+<span style="font-size: 13px; color: #D9C29A">اختبار اختياري</span>
+<h1 style="margin: 6px 0 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 30px; line-height: 1.35; color: #FFFFFF">شرح الأربعين النووية</h1>
+</section>
+<div style="padding: 16px">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{ facts }}" as="f" hint-placeholder-count="4">
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 12px"><span style="display: block; font-size: 12px; color: #5F6876">{{ f.k }}</span><span style="display: block; font-size: 18px; font-weight: 700; color: #13263D">{{ f.v }}</span></div>
+</sc-for>
+</div>
+<div style="margin-top: 12px; background: #F7F0E4; border: 1px solid #E8D9BD; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.8; color: #4E5868">
+فيه 5 أسئلة اختيار وسؤالين مقاليين. الاختيار بيتصحح على طول، والمقالي بيصححه الشيخ أو المشرف، فالنتيجة النهائية بتظهر بعد التصحيح. الوقت بيبدأ أول ما تدوس ابدأ، ومش بيقف لو قفلت الصفحة. لو نجحت تقدر تطلب الإجازة، والشيخ بيراجع كل طلب بالاسم.
+</div>
+<button type="button" onClick="{{ start }}" style="margin-top: 16px; width: 100%; height: 50px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">ابدأ الاختبار</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isTaking }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 16px">
+<div style="display: flex; justify-content: space-between; font-size: 13px; color: #5F6876"><span>السؤال {{ qn }} من {{ total }}</span><span>{{ answeredCount }} متجاوب</span></div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 8px">
+<sc-for list="{{ dots }}" as="d" hint-placeholder-count="7"><span style="height: 6px; border-radius: 999px; background: {{ d.c }}"></span></sc-for>
+</div>
+<p style="margin: 18px 0 0; font-size: 13px; font-weight: 600; color: #7A5E33">{{ kindLabel }}</p>
+<h2 style="margin: 4px 0 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 24px; line-height: 1.5; color: #13263D">{{ cur.q }}</h2>
+<sc-if value="{{ isChoice }}" hint-placeholder-val="{{ true }}">
+<div role="radiogroup" aria-label="الاختيارات" style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px">
+<sc-for list="{{ opts }}" as="o" hint-placeholder-count="4">
+<button type="button" role="radio" aria-checked="{{ o.checked }}" onClick="{{ o.pick }}" style="display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; border: {{ o.border }}; border-radius: 10px; background: {{ o.bg }}; font-family: inherit; font-size: 16px; color: #1A2230; text-align: right; cursor: pointer">
+<span style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; border: 2px solid {{ o.ring }}; display: flex; align-items: center; justify-content: center"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{ o.dot }}"></span></span>{{ o.t }}</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ isEssay }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px; margin-top: 16px">
+<label for="ea" style="font-size: 13px; font-weight: 600; color: #4E5868">إجابتك</label>
+<textarea id="ea" rows="8" maxLength="1500" value="{{ essayText }}" onChange="{{ onEssay }}" placeholder="اكتب إجابتك هنا" aria-describedby="ea-hint" style="padding: 12px 14px; border: 1px solid #D5CDBD; border-radius: 10px; background: #FFFFFF; font-family: inherit; font-size: 16px; line-height: 1.8; resize: none"></textarea>
+<div id="ea-hint" style="display: flex; justify-content: space-between; font-size: 12px; color: #5F6876"><span>بتتحفظ أول بأول. التصحيح يدوي.</span><span dir="ltr">{{ essayCount }} / 1500</span></div>
+</div>
+</sc-if>
+<div style="display: flex; gap: 10px; margin-top: 20px">
+<button type="button" onClick="{{ prev }}" style="height: 48px; padding: 0 18px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 500; color: #1F3B5C; cursor: pointer">السابق</button>
+<sc-if value="{{ notLast }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ next }}" style="flex: 1; height: 48px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">التالي</button>
+</sc-if>
+<sc-if value="{{ isLast }}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{ submit }}" style="flex: 1; height: 48px; border: 0; border-radius: 8px; background: #B8935A; color: #13263D; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">سلّم الاختبار</button>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isSubmitted }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 32px 20px 8px; text-align: center">
+<span style="width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; background: #EEF2F7; color: #1F3B5C; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
+<h1 style="margin: 16px 0 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 28px; color: #13263D">اتسلّم، وبانتظار التصحيح</h1>
+<p style="margin: 8px 0 0; font-size: 15px; line-height: 1.8; color: #4E5868">الأسئلة المقالية بيصححها الشيخ أو المشرف. النتيجة هتظهر في حسابك، وهتوصلك على تليجرام لو رابطه.</p>
+</div>
+<div style="margin: 16px; background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px">
+<div style="display: flex; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid #F0EBE1; font-size: 14px"><span>الأسئلة الاختيارية</span><span style="font-weight: 600">{{ autoPts }} من 5</span></div>
+<div style="display: flex; justify-content: space-between; padding: 12px 14px; font-size: 14px"><span>الأسئلة المقالية</span><span style="font-weight: 600; color: #7A5E33">بانتظار التصحيح · من 10</span></div>
+</div>
+<p style="margin: 0 16px; font-size: 13px; line-height: 1.7; color: #5F6876; text-align: center">مش هتقدر تبدأ محاولة جديدة قبل ما المحاولة دي تتصحح.</p>
+<div style="padding: 16px; text-align: center"><a href="Account.dc.html" style="height: 48px; display: inline-flex; align-items: center; padding: 0 22px; background: #1F3B5C; color: #FFFFFF; border-radius: 8px; font-weight: 600; font-size: 15px">روح لحسابي</a></div>
+</sc-if>
+
+<sc-if value="{{ isResult }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 20px 16px; text-align: center">
+<div style="width: 132px; height: 132px; margin: 0 auto; border-radius: 50%; border: 10px solid {{ ringColor }}; display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box">
+<span style="font-size: 34px; font-weight: 700; color: #13263D">{{ score }}%</span>
+<span style="font-size: 13px; color: #5F6876">{{ points }} من 15</span>
+</div>
+<p style="margin: 12px 0 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 26px; color: {{ verdictColor }}">{{ verdict }}</p>
+<p style="margin: 4px 0 0; font-size: 14px; color: #5F6876">{{ attemptsNote }}</p>
+<p style="margin: 6px 0 0; font-size: 13px; color: #4E5868">الاختياري {{ autoPts }} من 5 · المقالي {{ essayPts }} من 10</p>
+</div>
+<div style="padding: 0 16px 20px; display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{ passed }}" hint-placeholder-val="{{ true }}">
+<div style="background: #FFFFFF; border: 1px solid #B8935A; border-radius: 12px; padding: 14px">
+<p style="margin: 0; font-weight: 600; font-size: 16px; color: #13263D">اطلب الإجازة</p>
+<p style="margin: 6px 0 10px; font-size: 14px; line-height: 1.7; color: #4E5868">الاسم ده هو اللي هيتكتب في الإجازة، ومش هتقدر تغيّره بعد الطلب:</p>
+<p style="margin: 0 0 12px; padding: 10px 12px; background: #F6F4EF; border-radius: 8px; font-family: 'Amiri', serif; font-weight: 700; font-size: 20px; color: #13263D; text-align: center">أحمد محمد علي</p>
+<button type="button" onClick="{{ request }}" style="width: 100%; height: 48px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">الاسم صحيح، اطلب الإجازة</button>
+</div>
+</sc-if>
+<sc-if value="{{ failed }}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{ retry }}" style="width: 100%; height: 48px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">حاول مرة تانية</button>
+<p style="margin: 0; font-size: 13px; line-height: 1.7; color: #5F6876; text-align: center">الإجابات الصحيحة بتظهر لما تنجح أو تخلّص محاولاتك.</p>
+</sc-if>
+<sc-if value="{{ passed }}" hint-placeholder-val="{{ true }}">
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px">
+<p style="margin: 0; padding: 12px 14px; font-size: 14px; font-weight: 600; color: #13263D; border-bottom: 1px solid #F0EBE1">مراجعة الإجابات</p>
+<sc-for list="{{ review }}" as="r" hint-placeholder-count="7">
+<div style="display: flex; gap: 10px; padding: 10px 14px; border-bottom: 1px solid #F0EBE1; font-size: 14px">
+<span style="flex: none; min-width: 14px; color: {{ r.c }}; font-weight: 700">{{ r.mark }}</span>
+<span style="display: flex; flex-direction: column"><span>{{ r.q }}</span><span style="color: {{ r.noteColor }}">{{ r.a }}</span></span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isRequested }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 32px 20px; text-align: center">
+<span style="width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; background: #F7F0E4; color: #7A5E33; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15.5 12.9 1.5 8.5a.5.5 0 0 1-.8.5l-3.6-2.7a1 1 0 0 0-1.2 0l-3.6 2.7a.5.5 0 0 1-.8-.5l1.5-8.5"/><circle cx="12" cy="8" r="6"/></svg></span>
+<h1 style="margin: 16px 0 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 28px; color: #13263D">طلبك قيد المراجعة</h1>
+<p style="margin: 8px 0 0; font-size: 15px; line-height: 1.8; color: #4E5868">الشيخ بيراجع كل طلب بالاسم. القرار هيظهر في حسابك، وهيوصلك على تليجرام لو رابطه.</p>
+<a href="Account.dc.html" style="margin-top: 20px; height: 48px; display: inline-flex; align-items: center; padding: 0 22px; background: #1F3B5C; color: #FFFFFF; border-radius: 8px; font-weight: 600; font-size: 15px">روح لحسابي</a>
+</div>
+</sc-if>
+</main>
+
+<dc-import name="NavBar" active="none" hint-size="100%,64px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"essaysGraded":{"editor":"boolean","default":false,"section":"الحالة"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { step: 'intro', qi: 0, ans: {}, essay: {}, attempt: 1 }; }
+  renderVals() {
+    const Q = [
+      { q: 'ما أول حديث في الأربعين النووية؟', o: ['بني الإسلام على خمس', 'إنما الأعمال بالنيات', 'حديث جبريل', 'الدين النصيحة'], c: 1 },
+      { q: 'كم عدد الأركان المذكورة في حديث «بني الإسلام على خمس»؟', o: ['ثلاثة', 'أربعة', 'خمسة', 'ستة'], c: 2 },
+      { q: 'مَن راوي حديث «إنما الأعمال بالنيات»؟', o: ['أبو هريرة', 'عمر بن الخطاب', 'ابن عباس', 'أنس بن مالك'], c: 1 },
+      { q: 'مَن روت حديث «من أحدث في أمرنا هذا ما ليس منه فهو رد»؟', o: ['عائشة', 'حفصة', 'أم سلمة', 'أسماء بنت أبي بكر'], c: 0 },
+      { q: 'حديث جبريل فيه ذكر الإسلام والإيمان والإحسان.', o: ['صح', 'خطأ'], c: 0 },
+      { q: 'عدّد أركان الإسلام المذكورة في حديث «بني الإسلام على خمس».', essay: true, pts: 5, sample: 5 },
+      { q: 'اشرح باختصار معنى حديث «إنما الأعمال بالنيات» وأثره في عمل المسلم.', essay: true, pts: 5, sample: 4 }
+    ];
+    const graded = this.props.essaysGraded ?? false;
+    const s = this.state, qi = s.qi, cur = Q[qi];
+    const auto = Q.filter(x => !x.essay);
+    const autoPts = Q.filter((x, i) => !x.essay && s.ans[i] === x.c).length;
+    const essayScore = (x, i) => ((s.essay[i] || '').trim().length > 0 ? x.sample : 0);
+    const essayPts = Q.reduce((n, x, i) => n + (x.essay ? essayScore(x, i) : 0), 0);
+    const points = autoPts + essayPts;
+    const score = Math.round((points / 15) * 100);
+    const passed = score >= 60;
+    const answered = Q.filter((x, i) => x.essay ? (s.essay[i] || '').trim().length > 0 : s.ans[i] !== undefined).length;
+    const essayText = s.essay[qi] || '';
+    return {
+      isIntro: s.step === 'intro', isTaking: s.step === 'taking', isSubmitted: s.step === 'submitted', isResult: s.step === 'result', isRequested: s.step === 'requested',
+      facts: [{ k: 'الأسئلة', v: '7' }, { k: 'المدة', v: '20 دقيقة' }, { k: 'النجاح من', v: '60%' }, { k: 'المحاولات', v: '3' }],
+      start: () => this.setState({ step: 'taking', qi: 0, ans: {}, essay: {} }),
+      qn: qi + 1, total: Q.length, cur: cur,
+      kindLabel: cur.essay ? 'سؤال مقالي · ' + cur.pts + ' درجات' : 'اختيار · درجة واحدة',
+      isChoice: !cur.essay, isEssay: !!cur.essay,
+      answeredCount: answered,
+      dots: Q.map((x, i) => {
+        const done = x.essay ? (s.essay[i] || '').trim().length > 0 : s.ans[i] !== undefined;
+        return { c: i === qi ? '#B8935A' : done ? '#1F3B5C' : '#E6E0D4' };
+      }),
+      opts: (cur.o || []).map((t, i) => {
+        const on = s.ans[qi] === i;
+        return { t: t, checked: on ? 'true' : 'false', border: on ? '2px solid #1F3B5C' : '1px solid #D5CDBD', bg: on ? '#EEF2F7' : '#FFFFFF', ring: on ? '#1F3B5C' : '#9AA3AF', dot: on ? '#1F3B5C' : 'transparent', pick: () => this.setState({ ans: Object.assign({}, this.state.ans, { [qi]: i }) }) };
+      }),
+      essayText: essayText, essayCount: essayText.length,
+      onEssay: (e) => this.setState({ essay: Object.assign({}, this.state.essay, { [this.state.qi]: e.target.value.slice(0, 1500) }) }),
+      prev: () => this.setState({ qi: Math.max(0, this.state.qi - 1) }),
+      next: () => this.setState({ qi: Math.min(Q.length - 1, this.state.qi + 1) }),
+      notLast: qi < Q.length - 1, isLast: qi === Q.length - 1,
+      submit: () => this.setState({ step: graded ? 'result' : 'submitted' }),
+      score: score, points: points, autoPts: autoPts, essayPts: essayPts, passed: passed, failed: !passed,
+      ringColor: passed ? '#1E7A4C' : '#B42318',
+      verdict: passed ? 'ناجح، بارك الله فيك' : 'لم تنجح هذه المرة',
+      verdictColor: passed ? '#17603B' : '#B42318',
+      attemptsNote: 'المحاولة ' + s.attempt + ' من 3' + (passed ? ' · أفضل نتيجة' : ' · باقي لك ' + (3 - s.attempt)),
+      retry: () => this.setState({ step: 'taking', qi: 0, ans: {}, essay: {}, attempt: Math.min(3, this.state.attempt + 1) }),
+      request: () => this.setState({ step: 'requested' }),
+      review: Q.map((x, i) => x.essay
+        ? { q: x.q, mark: essayScore(x, i) + '/' + x.pts, c: '#7A5E33', a: 'تعليق المصحح: [تعليق الشيخ أو المشرف]', noteColor: '#4E5868' }
+        : { q: x.q, mark: s.ans[i] === x.c ? '✓' : '✗', c: s.ans[i] === x.c ? '#17603B' : '#B42318', a: 'الصحيح: ' + x.o[x.c], noteColor: '#17603B' })
+    };
+  }
+}
+</script>
+</body>
+</html>

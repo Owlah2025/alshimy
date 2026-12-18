@@ -1,28 +1,27 @@
-# Owlah Studio
+# alshimy.com
 
-Starter for a multi-tenant SaaS that lets academies launch their own branded video-course
-platforms. It is forked from the Gradex codebase (a single-tenant, bilingual Arabic/English
-video-course platform) and starts a fresh history; it shares no remote with Gradex.
+The website of Sheikh Ahmed bin Ali Al-Shimi (مسجد الدفراوي): lesson series and standalone
+lectures in video and audio, a live-stream hero, "اسأل الشيخ" with answers by email or Telegram,
+optional exams with certificates and ijazahs. Arabic only.
+
+## Where things are
+
+| Path | What it is |
+|---|---|
+| `docs/product/` | **Source of truth**: vision, PRD, business rules, architecture, design system, operations and costs |
+| `design/` | **Visual contract**: the approved prototype (sources, pictures, pattern) — start with `design/README.md` |
+| `.specify/memory/constitution.md` | How this project is specified, built and reviewed |
+| `specs/` | SpecKit features, one per milestone slice |
+| `backend/` | Go API and worker (inherited from Gradex) |
+| `frontend/` | Next.js 15 web app (inherited from Gradex) |
+| `docs/` (other files), `docs/history/` | Gradex's docs, specs and constitution — history only |
 
 ## Starting point
 
-- Source: Gradex `v3/p2a-entitlement-live-binding` at `16a5c3d1d385c918833d4e8057c7b7296048c1ef`
-  (2026-12-11).
-- Stack: Go API (`backend/`, PostgreSQL, Redis, S3-compatible storage), Next.js 15 frontend
-  (`frontend/`), Playwright end-to-end suites.
-- Spec-driven: SpecKit lives in `.specify/` (constitution in `.specify/memory/constitution.md`) and
-  feature specs in `specs/`. Project skills are in `.agents/skills/`.
-
-## Not carried over
-
-Gradex production and operations material (`deploy/`, launch records and evidence, review
-artefacts, audits), environment files, database dumps and backups. The code is still single-tenant:
-branding, domain and settings are Gradex's and there is no tenant model or payment gateway yet.
-
-## Payments direction
-
-Each academy connects its own payment gateway account; students pay the academy directly. Owlah
-Studio provides the integration only and never holds academy funds.
+- Source: Gradex, through `Owlah2025/owlah-studio` at `76616d7` (Gradex
+  `v3/p2a-entitlement-live-binding` at `16a5c3d1`, 2026-12-11). Fresh history; no shared remote.
+- The first commit is that code unchanged. Feature `001` strips what this product does not use and
+  renames it; until then the code, module path and branding are still Gradex's.
 
 ## Local checks
 

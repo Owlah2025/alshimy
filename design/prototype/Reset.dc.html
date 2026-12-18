@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>استرجاع كلمة السر</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3B5C;text-decoration:none}a:hover{color:#13263D}
+.pattern{background-color:#13263D;background-image:url(/_blob/bcbf400af6258edead2509b97a4d002d);background-size:56px 56px}
+.scroll{scrollbar-width:none}
+input:focus,button:focus-visible{outline:2px solid #1F3B5C;outline-offset:1px}
+</style>
+</helmet>
+<div dir="rtl" style="width: 390px; height: 844px; display: flex; flex-direction: column; background: #F6F4EF; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #1A2230; overflow: hidden">
+
+<section class="pattern" style="flex-shrink: 0; padding: 8px 8px 22px; color: #F6F4EF">
+<a href="Auth.dc.html" aria-label="رجوع لتسجيل الدخول" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #F6F4EF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+<div style="padding: 0 12px">
+<h1 style="margin: 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 28px; color: #FFFFFF">{{ heading }}</h1>
+<p style="margin: 4px 0 0; font-size: 14px; line-height: 1.7; color: #C9D3E0">{{ sub }}</p>
+</div>
+</section>
+
+<main class="scroll" style="flex: 1; overflow-y: auto; padding: 16px">
+<ol aria-label="الخطوات" style="list-style: none; margin: 0 0 18px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{ steps }}" as="st" hint-placeholder-count="3">
+<li aria-current="{{ st.current }}" style="display: flex; flex-direction: column; gap: 6px"><span style="height: 4px; border-radius: 999px; background: {{ st.bar }}"></span><span style="font-size: 12px; color: {{ st.fg }}; font-weight: {{ st.weight }}">{{ st.label }}</span></li>
+</sc-for>
+</ol>
+
+<sc-if value="{{ isEmail }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="em" style="font-size: 14px; font-weight: 600">البريد الإلكتروني</label>
+<input id="em" type="email" dir="ltr" value="{{ email }}" onChange="{{ onEmail }}" placeholder="name@example.com" style="height: 48px; padding: 0 14px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 16px; text-align: right">
+</div>
+<div style="height: 56px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 14px; color: #4E5868">
+<span style="width: 22px; height: 22px; border-radius: 4px; border: 2px solid #1E7A4C; color: #1E7A4C; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>تم التحقق · Cloudflare Turnstile
+</div>
+<button type="button" onClick="{{ sendCode }}" style="height: 50px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">ابعت الكود</button>
+<p style="margin: 0; font-size: 13px; line-height: 1.7; color: #5F6876">لو الإيميل عليه حساب هيوصله كود. ولو مش عليه حساب مش هنقول، عشان محدش يعرف مين مسجّل.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{ isCode }}" hint-placeholder-val="{{ false }}">
+<div style="text-align: center; padding-top: 4px">
+<p style="margin: 0; font-size: 17px; font-weight: 600; color: #13263D">اكتب الكود اللي وصلك</p>
+<p dir="ltr" style="margin: 4px 0 0; font-size: 14px; color: #4E5868">{{ shownEmail }}</p>
+</div>
+<label for="c1" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">كود الاسترجاع</label>
+<div dir="ltr" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 18px">
+<sc-for list="{{ digits }}" as="d" hint-placeholder-count="6">
+<span style="height: 56px; border: 1px solid #1F3B5C; border-radius: 8px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: #13263D">{{ d }}</span>
+</sc-for>
+</div>
+<button type="button" onClick="{{ verify }}" style="margin-top: 20px; width: 100%; height: 50px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">تأكيد</button>
+<p style="margin: 12px 0 0; font-size: 13px; color: #5F6876; text-align: center">الكود صالح 10 دقائق · تقدر تطلب كود جديد بعد 0:42</p>
+</sc-if>
+
+<sc-if value="{{ isNew }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="p1" style="font-size: 14px; font-weight: 600">كلمة السر الجديدة</label>
+<input id="p1" type="password" value="{{ pw }}" onChange="{{ onPw }}" aria-describedby="p1-hint" style="height: 48px; padding: 0 14px; border: 1px solid {{ pwBorder }}; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 16px">
+<span id="p1-hint" style="font-size: 13px; color: {{ pwHintFg }}">{{ pwHint }}</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="p2" style="font-size: 14px; font-weight: 600">اكتبها تاني</label>
+<input id="p2" type="password" value="{{ pw2 }}" onChange="{{ onPw2 }}" style="height: 48px; padding: 0 14px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 16px">
+</div>
+<button type="button" onClick="{{ save }}" style="height: 50px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">احفظ كلمة السر</button>
+<sc-if value="{{ err }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; font-size: 13px; color: #B42318">{{ err }}</p></sc-if>
+<p style="margin: 0; font-size: 13px; line-height: 1.7; color: #5F6876">بعد الحفظ هتخرج من أي جهاز تاني كنت داخل منه.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
+<div style="text-align: center; padding-top: 12px">
+<span style="width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; background: #E7F4EC; color: #17603B; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+<p style="margin: 14px 0 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 26px; color: #13263D">كلمة السر اتغيّرت</p>
+<p style="margin: 4px 0 0; font-size: 14px; line-height: 1.7; color: #4E5868">ادخل بكلمة السر الجديدة.</p>
+<a href="Auth.dc.html" style="margin-top: 20px; height: 50px; display: flex; align-items: center; justify-content: center; background: #1F3B5C; color: #FFFFFF; border-radius: 8px; font-weight: 600; font-size: 16px">تسجيل الدخول</a>
+</div>
+</sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { step: 'email', email: '', pw: '', pw2: '', err: '' }; }
+  renderVals() {
+    const s = this.state;
+    const order = ['email', 'code', 'new'];
+    const idx = s.step === 'done' ? 3 : order.indexOf(s.step);
+    const okLen = s.pw.length >= 8;
+    return {
+      heading: s.step === 'done' ? 'تمام كده' : 'نسيت كلمة السر؟',
+      sub: s.step === 'done' ? 'تقدر تدخل حسابك دلوقتي.' : 'هنبعتلك كود على إيميلك، وبيه تعمل كلمة سر جديدة.',
+      steps: [['email', 'الإيميل'], ['code', 'الكود'], ['new', 'كلمة السر']].map(([id, label], k) => ({
+        label: label, current: k === idx ? 'step' : 'false', bar: k <= idx ? '#1F3B5C' : '#E6E0D4', fg: k === idx ? '#13263D' : '#5F6876', weight: k === idx ? '600' : '400' })),
+      isEmail: s.step === 'email', isCode: s.step === 'code', isNew: s.step === 'new', isDone: s.step === 'done',
+      email: s.email, onEmail: (e) => this.setState({ email: e.target.value }),
+      shownEmail: s.email || 'name@example.com',
+      sendCode: () => this.setState({ step: 'code' }),
+      digits: ['4', '8', '1', '9', '0', '6'],
+      verify: () => this.setState({ step: 'new' }),
+      pw: s.pw, pw2: s.pw2,
+      onPw: (e) => this.setState({ pw: e.target.value, err: '' }), onPw2: (e) => this.setState({ pw2: e.target.value, err: '' }),
+      pwBorder: s.pw && !okLen ? '#B42318' : '#D5CDBD',
+      pwHint: s.pw && !okLen ? 'لسه قصيرة: 8 حروف على الأقل' : '8 حروف على الأقل',
+      pwHintFg: s.pw && !okLen ? '#B42318' : '#5F6876',
+      err: s.err,
+      save: () => {
+        if (!okLen) return this.setState({ err: 'كلمة السر لازم تكون 8 حروف على الأقل.' });
+        if (s.pw !== s.pw2) return this.setState({ err: 'الكلمتين مش زي بعض.' });
+        this.setState({ step: 'done', err: '' });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

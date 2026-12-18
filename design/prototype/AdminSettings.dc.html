@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>إعدادات الموقع</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3B5C;text-decoration:none}a:hover{color:#13263D}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid #1F3B5C;outline-offset:1px}
+.f{display:flex;flex-direction:column;gap:6px}
+.l{font-size:13px;font-weight:600;color:#4E5868}
+.i{height:42px;padding:0 12px;border:1px solid #D5CDBD;border-radius:8px;background:#FFFFFF;font-family:inherit;font-size:14px;color:#1A2230}
+.card{background:#FFFFFF;border:1px solid #E6E0D4;border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:14px}
+</style>
+</helmet>
+<div dir="rtl" style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F4EF; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #1A2230">
+<div style="flex: 1 1 248px; background: #13263D"><dc-import name="AdminSidebar" active="settings" hint-size="100%,900px"></dc-import></div>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 48px; box-sizing: border-box">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px">
+<div>
+<h1 style="margin: 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 32px; color: #13263D">الإعدادات</h1>
+<p style="margin: 2px 0 0; font-size: 14px; color: #5F6876">أي أدمن يقدر يغيّر أي حاجة هنا، وكل تغيير بيتسجل باسمه.</p>
+</div>
+<button type="button" onClick="{{ save }}" style="height: 42px; padding: 0 18px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">حفظ التغييرات</button>
+</div>
+
+<div role="tablist" aria-label="أقسام الإعدادات" style="display: flex; gap: 4px; margin-top: 18px; border-bottom: 1px solid #E6E0D4; flex-wrap: wrap">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="4">
+<button type="button" role="tab" aria-selected="{{ t.selected }}" onClick="{{ t.pick }}" style="height: 42px; padding: 0 16px; border: 0; border-bottom: 2px solid {{ t.line }}; background: transparent; font-family: inherit; font-size: 15px; font-weight: 600; color: {{ t.fg }}; cursor: pointer; margin-bottom: -1px">{{ t.label }}</button>
+</sc-for>
+</div>
+
+<sc-if value="{{ note }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="margin-top: 14px; padding: 12px 16px; border-radius: 10px; background: {{ noteBg }}; color: {{ noteFg }}; font-size: 14px; font-weight: 500">{{ note }}</div>
+</sc-if>
+
+<div style="max-width: 760px; margin-top: 18px; display: flex; flex-direction: column; gap: 16px">
+
+<sc-if value="{{ isGeneral }}" hint-placeholder-val="{{ false }}">
+<section class="card" aria-label="عام">
+<div class="f"><label class="l" for="sn">اسم الموقع</label><input class="i" id="sn" type="text" readOnly value="موقع الشيخ أحمد بن علي الشيمي"></div>
+<div class="f"><label class="l" for="sd">الدومين</label><input class="i" id="sd" type="text" dir="ltr" readOnly value="alshimy.com" style="text-align: right; background: #F6F4EF"><span style="font-size: 12px; color: #5F6876">بيتغيّر من السيرفر بس.</span></div>
+<div class="f"><label class="l" for="sm">المسجد</label><input class="i" id="sm" type="text" readOnly value="مسجد الدفراوي"></div>
+<div class="f"><label class="l" for="sb">نبذة عن الشيخ (صفحة «عن الشيخ»)</label><textarea id="sb" rows="4" readOnly value="[نبذة عن الشيخ كما يعتمدها]" style="padding: 10px 12px; border: 1px solid #D5CDBD; border-radius: 8px; font-family: inherit; font-size: 14px; resize: vertical"></textarea></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #E6E0D4; border-radius: 8px">
+<div><div style="font-size: 14px; font-weight: 600">صورة الشيخ والشعار</div><div style="font-size: 12px; color: #5F6876">بيظهروا في الهيرو وصفحة «عن الشيخ» ومشاركة الروابط</div></div>
+<button type="button" style="border: 0; background: transparent; font-family: inherit; font-size: 13px; font-weight: 600; color: #1F3B5C; cursor: pointer">رفع</button>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ isAdmins }}" hint-placeholder-val="{{ true }}">
+<section class="card" aria-label="المديرين">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600; color: #13263D">المديرين</h2>
+<span style="font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #F7F0E4; color: #7A5E33">{{ adminCount }} من 4</span>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 1.7; color: #4E5868">كل المديرين ليهم نفس الصلاحيات. الإيميل اللي تضيفه بياخد صلاحية الأدمن أول ما يعمل حساب بيه أو يدخل بيه. مفيش إيميلات دعوة.</p>
+<div style="display: flex; flex-direction: column; border: 1px solid #E6E0D4; border-radius: 10px; overflow: hidden">
+<sc-for list="{{ admins }}" as="a" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #F0EBE1; background: #FFFFFF">
+<span style="flex: none; width: 36px; height: 36px; border-radius: 50%; background: #EEF2F7; color: #1F3B5C; display: flex; align-items: center; justify-content: center; font-weight: 700">{{ a.initial }}</span>
+<span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 600">{{ a.name }}</span><span dir="ltr" style="display: block; font-size: 13px; color: #5F6876; text-align: right">{{ a.email }}</span></span>
+<span style="flex: none; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: {{ a.stBg }}; color: {{ a.stFg }}">{{ a.status }}</span>
+<sc-if value="{{ a.removable }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ a.remove }}" aria-label="{{ a.removeLabel }}" style="flex: none; height: 34px; padding: 0 12px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; color: #B42318; font-family: inherit; font-size: 13px; cursor: pointer">شيل</button></sc-if>
+</div>
+</sc-for>
+<sc-for list="{{ empties }}" as="e" hint-placeholder-count="2">
+<div style="padding: 12px 14px; border-bottom: 1px solid #F0EBE1; font-size: 13px; color: #5F6876; background: #FBFAF7">مكان فاضي</div>
+</sc-for>
+</div>
+<sc-if value="{{ canAdd }}" hint-placeholder-val="{{ true }}">
+<div class="f">
+<label class="l" for="na">إضافة أدمن بالإيميل</label>
+<div style="display: flex; gap: 8px">
+<input class="i" id="na" type="email" dir="ltr" value="{{ newEmail }}" onChange="{{ onNew }}" placeholder="name@example.com" style="flex: 1; min-width: 0; text-align: right">
+<button type="button" onClick="{{ add }}" style="height: 42px; padding: 0 16px; border: 1px solid #1F3B5C; border-radius: 8px; background: #FFFFFF; color: #1F3B5C; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">إضافة</button>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ full }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 13px; color: #7A5E33">وصلت للحد: 4 مديرين. شيل واحد عشان تضيف غيره.</p></sc-if>
+<p style="margin: 0; font-size: 12px; color: #5F6876">مينفعش تشيل نفسك، ولازم يفضل أدمن واحد على الأقل.</p>
+</section>
+</sc-if>
+
+<sc-if value="{{ isChannels }}" hint-placeholder-val="{{ false }}">
+<section class="card" aria-label="القنوات">
+<sc-for list="{{ channels }}" as="c" hint-placeholder-count="4">
+<div class="f">
+<label class="l" for="{{ c.id }}">{{ c.label }}</label>
+<input class="i" id="{{ c.id }}" type="url" dir="ltr" readOnly value="{{ c.value }}" style="text-align: right">
+<span style="font-size: 12px; color: {{ c.fg }}">{{ c.status }}</span>
+</div>
+</sc-for>
+<div style="padding: 12px; border-radius: 8px; background: #EEF2F7; font-size: 13px; line-height: 1.7; color: #1F3B5C">البث على يوتيوب بيظهر في الهيرو لوحده. فيسبوك وتليجرام مفيهمش طريقة نعرف بيها إن فيه بث، فبتشغّلهم يدوي من «البث والإعلانات».</div>
+</section>
+</sc-if>
+
+<sc-if value="{{ isQuestions }}" hint-placeholder-val="{{ false }}">
+<section class="card" aria-label="الأسئلة">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+<span id="iq-l" style="font-size: 15px; font-weight: 600">استقبال الأسئلة</span>
+<button type="button" role="switch" aria-checked="{{ intakeAria }}" aria-labelledby="iq-l" onClick="{{ toggleIntake }}" style="flex: none; width: 50px; height: 30px; border: 0; border-radius: 999px; background: {{ intakeBg }}; position: relative; padding: 0; cursor: pointer"><span style="position: absolute; top: 3px; right: {{ intakeKnob }}; width: 24px; height: 24px; border-radius: 50%; background: #FFFFFF"></span></button>
+</div>
+<div class="f">
+<span id="lim-l" class="l">عدد الأسئلة لكل إيميل في اليوم</span>
+<div role="group" aria-labelledby="lim-l" style="display: flex; align-items: center; gap: 8px">
+<button type="button" onClick="{{ limMinus }}" aria-label="أقل" style="width: 40px; height: 40px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-size: 18px; color: #1F3B5C; cursor: pointer">−</button>
+<span style="min-width: 60px; text-align: center; font-size: 16px; font-weight: 600">{{ limit }}</span>
+<button type="button" onClick="{{ limPlus }}" aria-label="أكتر" style="width: 40px; height: 40px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-size: 18px; color: #1F3B5C; cursor: pointer">+</button>
+</div>
+<span style="font-size: 12px; color: #5F6876">اليوم بيتحسب بتوقيت القاهرة. اللي يعدّي الحد بيظهرله إنه يستنى لبكرة.</span>
+</div>
+<div class="f"><label class="l" for="cm">الرسالة اللي بتظهر لما الاستقبال يتقفل</label><input class="i" id="cm" type="text" readOnly value="استقبال الأسئلة متوقف مؤقتًا. تقدر تتصفح الأسئلة اللي اتجاوبت."></div>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend class="l" style="margin-bottom: 6px">طرق توصيل الرد</legend>
+<label style="display: flex; align-items: center; gap: 10px; font-size: 14px"><input type="checkbox" checked disabled style="width: 18px; height: 18px">الإيميل (دايمًا متاح)</label>
+<label style="display: flex; align-items: center; gap: 10px; font-size: 14px"><input type="checkbox" checked style="width: 18px; height: 18px">بوت تليجرام الشيمي</label>
+</fieldset>
+</section>
+</sc-if>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tab: 'admins', note: '', noteErr: false, newEmail: '', intake: true, limit: 2,
+      admins: [{ name: 'أحمد (أنت)', email: 'ahmed@example.com', active: true, me: true }] };
+  }
+  renderVals() {
+    const s = this.state;
+    const n = s.admins.length;
+    const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.newEmail.trim());
+    return {
+      tabs: [['general', 'عام'], ['admins', 'المديرين'], ['channels', 'القنوات'], ['questions', 'الأسئلة']].map(([id, label]) => ({
+        label: label, selected: s.tab === id ? 'true' : 'false', line: s.tab === id ? '#1F3B5C' : 'transparent', fg: s.tab === id ? '#13263D' : '#5F6876', pick: () => this.setState({ tab: id, note: '', noteErr: false }) })),
+      isGeneral: s.tab === 'general', isAdmins: s.tab === 'admins', isChannels: s.tab === 'channels', isQuestions: s.tab === 'questions',
+      note: s.note, noteBg: s.noteErr ? '#FDF0EE' : '#E7F4EC', noteFg: s.noteErr ? '#B42318' : '#17603B',
+      save: () => this.setState({ note: 'اتحفظت التغييرات.', noteErr: false }),
+      adminCount: n,
+      admins: s.admins.map((a, k) => ({
+        initial: a.email.charAt(0).toUpperCase(), name: a.name, email: a.email,
+        status: a.active ? 'مفعّل' : 'مستني يعمل حساب', stBg: a.active ? '#E7F4EC' : '#EEF2F7', stFg: a.active ? '#17603B' : '#1F3B5C',
+        removable: !a.me, removeLabel: 'شيل ' + a.email,
+        remove: () => this.setState({ admins: s.admins.filter((x, j) => j !== k), note: 'اتشال ' + a.email + ' من المديرين.', noteErr: false })
+      })),
+      empties: Array.from({ length: 4 - n }, (x, k) => ({ k: k })),
+      canAdd: n < 4, full: n >= 4,
+      newEmail: s.newEmail, onNew: (e) => this.setState({ newEmail: e.target.value }),
+      add: () => {
+        if (!valid) return this.setState({ note: 'اكتب إيميل صحيح الأول.', noteErr: true });
+        if (s.admins.some(a => a.email === s.newEmail.trim())) return this.setState({ note: 'الإيميل ده موجود في القائمة بالفعل.', noteErr: true });
+        this.setState({ admins: s.admins.concat([{ name: 'أدمن جديد', email: s.newEmail.trim(), active: false }]), newEmail: '', noteErr: false, note: 'اتضاف ' + s.newEmail.trim() + '. هياخد الصلاحية أول ما يعمل حساب بالإيميل ده.' });
+      },
+      channels: [
+        { id: 'yt', label: 'قناة يوتيوب', value: 'https://www.youtube.com/@[قناة_الشيخ]', status: 'متوصلة · البث والدروس الجديدة بيتسحبوا لوحدهم', fg: '#17603B' },
+        { id: 'fb', label: 'صفحة فيسبوك', value: 'https://www.facebook.com/[صفحة_الشيخ]', status: 'رابط بس', fg: '#5F6876' },
+        { id: 'tg', label: 'قناة تليجرام', value: 'https://t.me/[قناة_الشيخ]', status: 'رابط بس', fg: '#5F6876' },
+        { id: 'bot', label: 'بوت تليجرام الشيمي', value: 'https://t.me/[اسم_البوت]', status: 'متوصل · بيبعت الردود للي ضغط Start', fg: '#17603B' }
+      ],
+      intakeAria: s.intake ? 'true' : 'false', intakeBg: s.intake ? '#1E7A4C' : '#C9CFD8', intakeKnob: s.intake ? '23px' : '3px',
+      toggleIntake: () => this.setState({ intake: !s.intake }),
+      limit: s.limit,
+      limMinus: () => this.setState({ limit: Math.max(1, s.limit - 1) }),
+      limPlus: () => this.setState({ limit: Math.min(10, s.limit + 1) })
+    };
+  }
+}
+</script>
+</body>
+</html>

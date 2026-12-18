@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>المشغّل المصغّر</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div dir="rtl" style="height: 64px; flex-shrink: 0; position: relative; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: #13263D; color: #F6F4EF; font-family: 'IBM Plex Sans Arabic', sans-serif">
+<span style="position: absolute; top: 0; right: 0; height: 3px; width: 30%; background: #B8935A"></span>
+<span style="position: absolute; top: 0; left: 0; height: 3px; width: 70%; background: #2A3E5C"></span>
+<a href="Lesson.dc.html" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-decoration: none; color: #F6F4EF">
+<span style="width: 40px; height: 40px; flex-shrink: 0; border-radius: 8px; background: #1F3B5C; border: 1px solid #B8935A; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#D9C29A" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg></span>
+<span style="display: flex; flex-direction: column; min-width: 0">
+<span style="font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">الحديث الثالث: بني الإسلام على خمس</span>
+<span style="font-size: 12px; color: #C9D3E0">شرح الأربعين النووية · 12:40 من 42:15</span>
+</span>
+</a>
+<button type="button" onClick="{{ toggle }}" aria-label="{{ label }}" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 50%; background: #B8935A; color: #13263D; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<sc-if value="{{ playing }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></sc-if>
+<sc-if value="{{ paused }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></sc-if>
+</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":64}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { playing: true }; }
+  renderVals() {
+    const playing = this.state.playing;
+    return {
+      playing: playing,
+      paused: !playing,
+      label: playing ? 'إيقاف مؤقت' : 'تشغيل',
+      toggle: () => this.setState({ playing: !this.state.playing })
+    };
+  }
+}
+</script>
+</body>
+</html>

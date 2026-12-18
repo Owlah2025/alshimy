@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>لوحة التحكم</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3B5C;text-decoration:none}a:hover{color:#13263D}
+.scroll{scrollbar-width:none}
+input:focus,textarea:focus{outline:2px solid #1F3B5C;outline-offset:1px}
+</style>
+</helmet>
+<div dir="rtl" style="width: 390px; height: 844px; display: flex; flex-direction: column; background: #F6F4EF; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #1A2230; overflow: hidden">
+
+<header style="flex-shrink: 0; background: #13263D; color: #F6F4EF">
+<div style="height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px">
+<a href="Menu.dc.html" aria-label="رجوع للموقع" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #F6F4EF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+<h1 style="margin: 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 22px; color: #FFFFFF">لوحة التحكم</h1>
+<span style="width: 44px; text-align: center; font-size: 12px; color: #D9C29A">أدمن</span>
+</div>
+<div role="tablist" aria-label="أقسام لوحة التحكم" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 8px">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3">
+<button type="button" role="tab" aria-selected="{{ t.sel }}" onClick="{{ t.pick }}" style="height: 46px; border: 0; background: transparent; border-bottom: 3px solid {{ t.line }}; color: {{ t.fg }}; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">{{ t.label }} <span style="font-size: 12px; padding: 1px 7px; border-radius: 999px; background: {{ t.badgeBg }}; color: {{ t.badgeFg }}">{{ t.count }}</span></button>
+</sc-for>
+</div>
+</header>
+
+<main class="scroll" style="flex: 1; overflow-y: auto; padding: 14px 16px 24px">
+
+<sc-if value="{{ isQ }}" hint-placeholder-val="{{ true }}">
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 14px">
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #5F6876"><span>فقه · من ساعتين</span><span style="color: #17603B">تليجرام · مربوط</span></div>
+<p style="margin: 8px 0 0; font-size: 16px; font-weight: 600; line-height: 1.75; color: #13263D">هل يجوز الجمع بين الظهر والعصر لو مسافر مسافة قصيرة؟</p>
+
+<sc-if value="{{ notSent }}" hint-placeholder-val="{{ true }}">
+<label for="ans" style="display: block; margin-top: 14px; font-size: 13px; font-weight: 600; color: #4E5868">الرد المكتوب <span style="font-weight: 400">(اختياري)</span></label>
+<textarea id="ans" rows="3" placeholder="اكتب الرد هنا، أو سجّل رد صوتي" style="margin-top: 6px; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #D5CDBD; border-radius: 8px; font-family: inherit; font-size: 15px; line-height: 1.7; resize: none"></textarea>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px">
+<button type="button" onClick="{{ rec }}" aria-pressed="{{ recPressed }}" style="height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid {{ recBorder }}; border-radius: 10px; background: {{ recBg }}; color: {{ recFg }}; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>{{ recLabel }}</button>
+<button type="button" onClick="{{ link }}" aria-pressed="{{ linkPressed }}" style="height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid {{ linkBorder }}; border-radius: 10px; background: #FFFFFF; color: #1F3B5C; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>{{ linkLabel }}</button>
+</div>
+<sc-if value="{{ hasClip }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 8px; display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: #F6F4EF; border-radius: 8px; font-size: 13px"><span style="width: 32px; height: 32px; border-radius: 50%; background: #1F3B5C; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span><span style="flex: 1">تسجيل صوتي · 1:48</span><button type="button" onClick="{{ reRec }}" style="border: 0; background: transparent; font-family: inherit; font-size: 13px; color: #B42318; cursor: pointer">إعادة</button></div>
+</sc-if>
+<sc-if value="{{ linked }}" hint-placeholder-val="{{ false }}">
+<div style="margin-top: 8px; padding: 8px 10px; background: #EEF2F7; border-radius: 8px; font-size: 13px; color: #1F3B5C">باب صلاة المسافر · شرح متن أبي شجاع · من 12:40</div>
+</sc-if>
+
+<p style="margin: 14px 0 6px; font-size: 13px; font-weight: 600; color: #4E5868">الرد ده</p>
+<div role="radiogroup" aria-label="ظهور الرد" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: #ECE7DC; border-radius: 10px; padding: 4px">
+<sc-for list="{{ vis }}" as="v" hint-placeholder-count="2">
+<button type="button" role="radio" aria-checked="{{ v.checked }}" onClick="{{ v.pick }}" style="height: 38px; border: 0; border-radius: 8px; background: {{ v.bg }}; color: {{ v.fg }}; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">{{ v.label }}</button>
+</sc-for>
+</div>
+<button type="button" onClick="{{ send }}" style="margin-top: 14px; width: 100%; height: 50px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">إرسال الرد</button>
+</sc-if>
+
+<sc-if value="{{ sent }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="margin-top: 14px; padding: 12px; background: #E7F4EC; border: 1px solid #9CCFB2; border-radius: 10px; font-size: 14px; line-height: 1.7; color: #17603B">اتبعت الرد على تليجرام. {{ sentNote }}</div>
+</sc-if>
+</div>
+
+<h2 style="margin: 18px 0 8px; font-size: 14px; font-weight: 600; color: #5F6876">أسئلة جديدة تانية</h2>
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px">
+<sc-for list="{{ queue }}" as="q" hint-placeholder-count="3">
+<div style="padding: 12px 14px; border-bottom: 1px solid #F0EBE1"><span style="display: block; font-size: 15px; font-weight: 500">{{ q.t }}</span><span style="font-size: 12px; color: #5F6876">{{ q.m }}</span></div>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; margin-top: 14px; padding: 12px 14px; background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px">
+<span style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">استقبال الأسئلة</span><span style="font-size: 12px; color: #5F6876">اقفله لو الأسئلة اتراكمت</span></span>
+<button type="button" onClick="{{ toggleIntake }}" role="switch" aria-checked="{{ intakeChecked }}" aria-label="استقبال الأسئلة" style="width: 50px; height: 30px; border: 0; border-radius: 999px; background: {{ intakeBg }}; position: relative; cursor: pointer"><span style="position: absolute; top: 3px; {{ intakeSide }}: 3px; width: 24px; height: 24px; border-radius: 50%; background: #FFFFFF"></span></button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isI }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0 0 10px; font-size: 13px; line-height: 1.7; color: #4E5868">كل طلب بيتراجع لوحده بالاسم. الاسم اللي هنا هو اللي هيتكتب في الإجازة.</p>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{ reqs }}" as="r" hint-placeholder-count="3">
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 14px">
+<p style="margin: 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 21px; color: #13263D">{{ r.name }}</p>
+<p style="margin: 2px 0 0; font-size: 13px; color: #5F6876">{{ r.series }} · {{ r.score }} · {{ r.attempts }} · {{ r.date }}</p>
+<sc-if value="{{ r.pending }}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px">
+<button type="button" onClick="{{ r.approve }}" style="height: 46px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">موافقة</button>
+<button type="button" onClick="{{ r.reject }}" style="height: 46px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; color: #B42318; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">رفض</button>
+</div>
+</sc-if>
+<sc-if value="{{ r.decided }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 12px 0 0; padding: 8px 10px; border-radius: 8px; background: {{ r.dBg }}; color: {{ r.dFg }}; font-size: 14px; font-weight: 600">{{ r.dText }}</p>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isL }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 10px; align-items: center; padding: 12px 14px; background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px">
+<span style="width: 10px; height: 10px; border-radius: 50%; background: #9AA3AF; flex-shrink: 0"></span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600">يوتيوب: مفيش بث دلوقتي</span><span style="font-size: 12px; color: #5F6876">بيتفحص أوتوماتيك كل دقيقة ونص · آخر فحص من 40 ثانية</span></span>
+</div>
+<div style="margin-top: 12px; background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 14px">
+<p style="margin: 0; font-size: 15px; font-weight: 600; color: #13263D">تشغيل البث يدويًا</p>
+<p style="margin: 2px 0 10px; font-size: 13px; color: #5F6876">لفيسبوك وتليجرام، أو لو يوتيوب ما اتلقطش.</p>
+<div style="display: flex; gap: 8px">
+<sc-for list="{{ platforms }}" as="p" hint-placeholder-count="3">
+<button type="button" onClick="{{ p.pick }}" aria-pressed="{{ p.pressed }}" style="flex: 1; height: 40px; border-radius: 8px; border: 1px solid {{ p.border }}; background: {{ p.bg }}; color: {{ p.fg }}; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">{{ p.label }}</button>
+</sc-for>
+</div>
+<label for="lu" style="display: block; margin-top: 12px; font-size: 13px; font-weight: 600; color: #4E5868">رابط البث</label>
+<input id="lu" type="url" dir="ltr" placeholder="https://" style="margin-top: 6px; width: 100%; box-sizing: border-box; height: 46px; padding: 0 12px; border: 1px solid #D5CDBD; border-radius: 8px; font-family: inherit; font-size: 15px">
+<sc-if value="{{ liveOff }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ toggleLive }}" style="margin-top: 14px; width: 100%; height: 50px; border: 0; border-radius: 8px; background: #B42318; color: #FFFFFF; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">ابدأ البث على الموقع</button>
+</sc-if>
+<sc-if value="{{ liveOn }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="margin-top: 14px; padding: 10px 12px; background: #FDF0EE; border-radius: 8px; font-size: 14px; color: #8C1D14">الرئيسية بتعرض دلوقتي: الشيخ الشيمي مباشر الآن على {{ platformName }} · بيقف لوحده بعد 6 ساعات</div>
+<button type="button" onClick="{{ toggleLive }}" style="margin-top: 10px; width: 100%; height: 50px; border: 1px solid #B42318; border-radius: 8px; background: #FFFFFF; color: #B42318; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">أوقف البث</button>
+</sc-if>
+</div>
+</sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'q', rec: 'none', linked: false, vis: 'public', sent: false, intake: true, dec: {}, plat: 'facebook', live: false }; }
+  renderVals() {
+    const s = this.state;
+    const tabDefs = [['q', 'الأسئلة', '5'], ['i', 'الإجازات', '3'], ['l', 'البث', '']];
+    const tabs = tabDefs.map(([id, label, count]) => {
+      const on = s.tab === id;
+      return { label: label, count: count, sel: on ? 'true' : 'false', line: on ? '#B8935A' : 'transparent', fg: on ? '#FFFFFF' : '#C9D3E0', badgeBg: count ? '#B8935A' : 'transparent', badgeFg: '#13263D', pick: () => this.setState({ tab: id }) };
+    });
+    const visDefs = [['private', 'خاص للسائل'], ['public', 'قابل للنشر']];
+    const people = [['محمود عبد الرحمن السيد', '90%', 'محاولة واحدة', 'من ساعة'], ['يوسف خالد إبراهيم', '80%', 'محاولتين', 'أمس'], ['عمر أحمد فتحي', '65%', '3 محاولات', 'من يومين']];
+    const reqs = people.map(([name, score, attempts, date], i) => {
+      const d = s.dec[i];
+      const set = (v) => this.setState({ dec: Object.assign({}, this.state.dec, { [i]: v }) });
+      return { name: name, series: 'الأربعين النووية', score: score, attempts: attempts, date: date, pending: !d, decided: !!d,
+        dText: d === 'ok' ? 'اتوافق عليها · الطالب يقدر يطبعها دلوقتي' : 'اترفضت · الطالب هيشوف الرفض في حسابه',
+        dBg: d === 'ok' ? '#E7F4EC' : '#FDF0EE', dFg: d === 'ok' ? '#17603B' : '#8C1D14',
+        approve: () => set('ok'), reject: () => set('no') };
+    });
+    const platNames = { youtube: 'يوتيوب', facebook: 'فيسبوك', telegram: 'تليجرام' };
+    const platforms = Object.keys(platNames).map((id) => {
+      const on = s.plat === id;
+      return { label: platNames[id], pressed: on ? 'true' : 'false', border: on ? '#1F3B5C' : '#D5CDBD', bg: on ? '#1F3B5C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#1A2230', pick: () => this.setState({ plat: id }) };
+    });
+    const recording = s.rec === 'recording';
+    return {
+      tabs: tabs, isQ: s.tab === 'q', isI: s.tab === 'i', isL: s.tab === 'l',
+      notSent: !s.sent, sent: s.sent,
+      rec: () => this.setState({ rec: this.state.rec === 'recording' ? 'done' : 'recording' }),
+      reRec: () => this.setState({ rec: 'recording' }),
+      recPressed: recording ? 'true' : 'false',
+      recLabel: recording ? 'إيقاف · 0:12' : s.rec === 'done' ? 'اتسجل' : 'سجّل صوت',
+      recBg: recording ? '#FDF0EE' : '#FFFFFF', recFg: recording ? '#B42318' : '#1F3B5C', recBorder: recording ? '#B42318' : '#D5CDBD',
+      hasClip: s.rec === 'done',
+      link: () => this.setState({ linked: !this.state.linked }),
+      linked: s.linked, linkPressed: s.linked ? 'true' : 'false',
+      linkLabel: s.linked ? 'درس مربوط' : 'اربط بدرس', linkBorder: s.linked ? '#1F3B5C' : '#D5CDBD',
+      vis: visDefs.map(([id, label]) => ({ label: label, checked: s.vis === id ? 'true' : 'false', bg: s.vis === id ? '#FFFFFF' : 'transparent', fg: s.vis === id ? '#13263D' : '#4E5868', pick: () => this.setState({ vis: id }) })),
+      send: () => this.setState({ sent: true }),
+      sentNote: s.vis === 'public' ? 'السؤال دخل قائمة النشر، وأي أدمن يقدر يراجع صياغته وينشره.' : 'الرد خاص ومش هيتنشر.',
+      queue: [{ t: 'ما حكم صيام يوم السبت منفردًا؟', m: 'فقه · من 3 ساعات · إيميل' }, { t: 'هل يصح الاستدلال بحديث ضعيف في فضائل الأعمال؟', m: 'حديث · من 5 ساعات · تليجرام' }, { t: 'كيف أبدأ طلب العلم وأنا موظف؟', m: 'أخرى · أمس · إيميل' }],
+      toggleIntake: () => this.setState({ intake: !this.state.intake }),
+      intakeChecked: s.intake ? 'true' : 'false', intakeBg: s.intake ? '#1E7A4C' : '#C9CFD8', intakeSide: s.intake ? 'left' : 'right',
+      reqs: reqs, platforms: platforms, platformName: platNames[s.plat],
+      liveOn: s.live, liveOff: !s.live,
+      toggleLive: () => this.setState({ live: !this.state.live })
+    };
+  }
+}
+</script>
+</body>
+</html>

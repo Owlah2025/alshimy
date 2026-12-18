@@ -1,0 +1,385 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-18T18:45:00Z"
+ },
+ "title": "موقع الشيخ الشيمي — الشاشات والبروتوتايب",
+ "launch": {
+  "view": "canvas",
+  "page": "screens"
+ },
+ "pages": [
+  {
+   "id": "screens",
+   "name": "الشاشات"
+  },
+  {
+   "id": "system",
+   "name": "الديزاين سيستم"
+  },
+  {
+   "id": "desktop",
+   "name": "ديسكتوب"
+  },
+  {
+   "id": "admin",
+   "name": "لوحة التحكم · ديسكتوب"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "الرئيسية",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "Menu.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "القائمة",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "Series.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "السلاسل والمحاضرات",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "SeriesDetail.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "صفحة السلسلة",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "Lesson.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "صفحة الدرس",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "Search.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "البحث",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "Ask.dc.html": {
+   "x": 0,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "اسأل الشيخ",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "Track.dc.html": {
+   "x": 470,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "متابعة السؤال",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "QA.dc.html": {
+   "x": 940,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "سؤال وجواب",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "Exam.dc.html": {
+   "x": 1410,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "الاختبار والإجازة",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "Account.dc.html": {
+   "x": 1880,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "حسابي",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "Schedule.dc.html": {
+   "x": 2350,
+   "y": 1300,
+   "w": 390,
+   "h": 844,
+   "title": "جدول الدروس",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "About.dc.html": {
+   "x": 0,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "عن الشيخ",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "Admin.dc.html": {
+   "x": 470,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "لوحة التحكم",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "Tokens.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 3600,
+   "title": "الديزاين سيستم",
+   "page": "system"
+  },
+  "NavBar.dc.html": {
+   "x": 1360,
+   "y": 0,
+   "w": 390,
+   "h": 64,
+   "title": "مكوّن: الشريط السفلي",
+   "page": "system",
+   "is_interactive": true
+  },
+  "MiniPlayer.dc.html": {
+   "x": 1360,
+   "y": 144,
+   "w": 390,
+   "h": 64,
+   "title": "مكوّن: المشغّل المصغّر",
+   "page": "system",
+   "is_interactive": true
+  },
+  "Auth.dc.html": {
+   "x": 940,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "إنشاء حساب ودخول",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "Verify.dc.html": {
+   "x": 1410,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "التحقق من الإجازة",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "HomeDesktop.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 2160,
+   "title": "الرئيسية · ديسكتوب",
+   "page": "desktop",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "LessonDesktop.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 940,
+   "title": "صفحة الدرس · ديسكتوب",
+   "page": "desktop",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AdminImport.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 1100,
+   "title": "استيراد سلسلة من يوتيوب",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AdminContent.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 1100,
+   "title": "محرر السلسلة والدروس",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AdminExam.dc.html": {
+   "x": 0,
+   "y": 1220,
+   "w": 1440,
+   "h": 1200,
+   "title": "بناء الاختبار",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AdminTemplates.dc.html": {
+   "x": 3040,
+   "y": 1220,
+   "w": 1440,
+   "h": 1100,
+   "title": "قوالب الشهادة والإجازة",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AdminSidebar.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 260,
+   "h": 900,
+   "title": "مكوّن: قائمة لوحة التحكم",
+   "page": "admin",
+   "is_interactive": true
+  },
+  "Reset.dc.html": {
+   "x": 1880,
+   "y": 2600,
+   "w": 390,
+   "h": 844,
+   "title": "استرجاع كلمة السر",
+   "page": "screens",
+   "is_interactive": true
+  },
+  "AdminDashboard.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 1100,
+   "title": "الرئيسية",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AdminGrading.dc.html": {
+   "x": 1520,
+   "y": 1220,
+   "w": 1440,
+   "h": 1240,
+   "title": "تصحيح الأسئلة المقالية",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AdminSettings.dc.html": {
+   "x": 0,
+   "y": 2580,
+   "w": 1440,
+   "h": 1100,
+   "title": "الإعدادات",
+   "page": "admin",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Menu.dc.html",
+  "Series.dc.html",
+  "SeriesDetail.dc.html",
+  "Lesson.dc.html",
+  "Search.dc.html",
+  "Ask.dc.html",
+  "Track.dc.html",
+  "QA.dc.html",
+  "Exam.dc.html",
+  "Account.dc.html",
+  "Schedule.dc.html",
+  "About.dc.html",
+  "Admin.dc.html",
+  "Tokens.dc.html",
+  "NavBar.dc.html",
+  "MiniPlayer.dc.html",
+  "Auth.dc.html",
+  "Verify.dc.html",
+  "Reset.dc.html",
+  "HomeDesktop.dc.html",
+  "LessonDesktop.dc.html",
+  "AdminDashboard.dc.html",
+  "AdminContent.dc.html",
+  "AdminImport.dc.html",
+  "AdminExam.dc.html",
+  "AdminGrading.dc.html",
+  "AdminTemplates.dc.html",
+  "AdminSettings.dc.html",
+  "AdminSidebar.dc.html"
+ ],
+ "notes": {
+  "t_browse": {
+   "x": 0,
+   "y": -300,
+   "text": "التصفح والاستماع",
+   "kind": "title1",
+   "maxW": 2740,
+   "page": "screens"
+  },
+  "t_ask": {
+   "x": 0,
+   "y": 1000,
+   "text": "اسأل الشيخ · الاختبارات · الحساب",
+   "kind": "title1",
+   "maxW": 2740,
+   "page": "screens"
+  },
+  "t_admin": {
+   "x": 0,
+   "y": 2300,
+   "text": "عن الشيخ · لوحة التحكم · الحساب · التحقق · استرجاع كلمة السر",
+   "kind": "title1",
+   "maxW": 2270,
+   "page": "screens"
+  },
+  "t_desktop": {
+   "x": 0,
+   "y": -300,
+   "text": "الموقع على الديسكتوب",
+   "kind": "title1",
+   "maxW": 2960,
+   "page": "desktop"
+  },
+  "t_admin_desk": {
+   "x": 0,
+   "y": -300,
+   "text": "لوحة التحكم: المتابعة والمحتوى والاختبارات والتصحيح والإعدادات",
+   "kind": "title1",
+   "maxW": 4820,
+   "page": "admin"
+  }
+ },
+ "designSystems": []
+}

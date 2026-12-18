@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>إنشاء حساب وتسجيل الدخول</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3B5C;text-decoration:none}a:hover{color:#13263D}
+.pattern{background-color:#13263D;background-image:url(/_blob/bcbf400af6258edead2509b97a4d002d);background-size:56px 56px}
+.scroll{scrollbar-width:none}
+input:focus{outline:2px solid #1F3B5C;outline-offset:1px}
+</style>
+</helmet>
+<div dir="rtl" style="width: 390px; height: 844px; display: flex; flex-direction: column; background: #F6F4EF; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #1A2230; overflow: hidden">
+
+<section class="pattern" style="flex-shrink: 0; padding: 8px 8px 22px; color: #F6F4EF">
+<a href="Main.dc.html" aria-label="رجوع للرئيسية" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #F6F4EF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+<div style="padding: 0 12px">
+<h1 style="margin: 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 28px; color: #FFFFFF">{{ heading }}</h1>
+<p style="margin: 4px 0 0; font-size: 14px; line-height: 1.7; color: #C9D3E0">الحساب للاختبارات والإجازات ومتابعة الاستماع بس. الاستماع والأسئلة مش محتاجين حساب.</p>
+</div>
+</section>
+
+<main class="scroll" style="flex: 1; overflow-y: auto; padding: 16px">
+
+<sc-if value="{{ isForm }}" hint-placeholder-val="{{ true }}">
+<div role="tablist" aria-label="نوع الدخول" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: #ECE7DC; border-radius: 10px; padding: 4px">
+<button type="button" role="tab" aria-selected="{{ selSignup }}" onClick="{{ toSignup }}" style="height: 40px; border: 0; border-radius: 8px; background: {{ signupBg }}; color: {{ signupFg }}; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">حساب جديد</button>
+<button type="button" role="tab" aria-selected="{{ selLogin }}" onClick="{{ toLogin }}" style="height: 40px; border: 0; border-radius: 8px; background: {{ loginBg }}; color: {{ loginFg }}; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">تسجيل الدخول</button>
+</div>
+
+<form style="display: flex; flex-direction: column; gap: 14px; margin-top: 16px">
+<sc-if value="{{ isSignup }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="fn" style="font-size: 14px; font-weight: 600">الاسم الثلاثي <span style="color: #B42318">*</span></label>
+<input id="fn" type="text" value="{{ name }}" onChange="{{ onName }}" aria-describedby="fn-hint" style="height: 48px; padding: 0 14px; border: 1px solid {{ nameBorder }}; border-radius: 8px; background: #FFFFFF; font-family: 'Amiri', serif; font-size: 19px">
+<span id="fn-hint" style="font-size: 13px; line-height: 1.6; color: {{ nameHintColor }}">{{ nameHint }}</span>
+</div>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="em" style="font-size: 14px; font-weight: 600">البريد الإلكتروني <span style="color: #B42318">*</span></label>
+<input id="em" type="email" dir="ltr" placeholder="name@example.com" style="height: 48px; padding: 0 14px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 16px; text-align: right">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="pw" style="font-size: 14px; font-weight: 600">كلمة السر <span style="color: #B42318">*</span></label>
+<input id="pw" type="password" style="height: 48px; padding: 0 14px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 16px">
+<sc-if value="{{ isLogin }}" hint-placeholder-val="{{ false }}"><a href="Reset.dc.html" style="font-size: 13px; font-weight: 500">نسيت كلمة السر؟</a></sc-if>
+</div>
+<div style="height: 56px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 14px; color: #4E5868">
+<span style="width: 22px; height: 22px; border-radius: 4px; border: 2px solid #1E7A4C; color: #1E7A4C; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>تم التحقق · Cloudflare Turnstile
+</div>
+<button type="button" onClick="{{ submit }}" style="height: 50px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">{{ submitLabel }}</button>
+<sc-if value="{{ showErr }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; font-size: 13px; color: #B42318">اكتب اسمك الثلاثي بالعربي الأول.</p></sc-if>
+</form>
+</sc-if>
+
+<sc-if value="{{ isCode }}" hint-placeholder-val="{{ false }}">
+<div style="text-align: center; padding-top: 8px">
+<span style="width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; background: #EEF2F7; color: #1F3B5C; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span>
+<p style="margin: 12px 0 0; font-size: 17px; font-weight: 600; color: #13263D">بعتنالك كود من 6 أرقام</p>
+<p style="margin: 4px 0 0; font-size: 14px; color: #4E5868">على الإيميل اللي كتبته. الكود صالح 10 دقائق.</p>
+</div>
+<label for="c1" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">كود التأكيد</label>
+<div dir="ltr" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 20px">
+<sc-for list="{{ digits }}" as="d" hint-placeholder-count="6">
+<span style="height: 56px; border: {{ d.border }}; border-radius: 8px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 700; color: #13263D">{{ d.v }}</span>
+</sc-for>
+</div>
+<button type="button" onClick="{{ verify }}" style="margin-top: 20px; width: 100%; height: 50px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">تأكيد</button>
+<p style="margin: 12px 0 0; font-size: 13px; color: #5F6876; text-align: center">موصلكش؟ تقدر تطلب كود جديد بعد 0:42</p>
+</sc-if>
+
+<sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
+<div style="text-align: center; padding-top: 16px">
+<span style="width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; background: #E7F4EC; color: #17603B; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+<p style="margin: 14px 0 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 26px; color: #13263D">أهلًا {{ firstName }}</p>
+<p style="margin: 4px 0 0; font-size: 14px; line-height: 1.7; color: #4E5868">حسابك جاهز. تقدر تدخل الاختبارات وتتابع السلاسل اللي بتسمعها.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 20px">
+<a href="Exam.dc.html" style="height: 50px; display: flex; align-items: center; justify-content: center; background: #1F3B5C; color: #FFFFFF; border-radius: 8px; font-weight: 600; font-size: 16px">كمّل للاختبار</a>
+<a href="Account.dc.html" style="height: 50px; display: flex; align-items: center; justify-content: center; border: 1px solid #1F3B5C; border-radius: 8px; font-weight: 600; font-size: 16px">روح لحسابي</a>
+</div>
+</sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { mode: 'signup', step: 'form', name: 'أحمد محمد', err: false }; }
+  renderVals() {
+    const s = this.state, signup = s.mode === 'signup';
+    const name = s.name.trim();
+    const words = name ? name.split(/\s+/).length : 0;
+    const arabicOnly = /^[\u0600-\u06FF\s]+$/.test(name);
+    const valid = arabicOnly && words >= 3;
+    let hint = 'الاسم ده هو اللي هيتكتب في الشهادة أو الإجازة، ومش هتقدر تغيّره بعد أول طلب إجازة.';
+    let hintColor = '#5F6876';
+    if (name && !arabicOnly) { hint = 'اكتب الاسم بحروف عربية بس.'; hintColor = '#B42318'; }
+    else if (name && words < 3) { hint = 'محتاجين الاسم الثلاثي: اسمك واسم الأب واسم الجد. (' + words + ' من 3)'; hintColor = '#7A5E33'; }
+    else if (valid) { hint = 'تمام. ده اللي هيتكتب في الشهادة أو الإجازة، ومش هيتغير بعد أول طلب إجازة.'; hintColor = '#17603B'; }
+    return {
+      heading: s.step === 'done' ? 'تم إنشاء الحساب' : signup ? 'حساب جديد' : 'تسجيل الدخول',
+      isForm: s.step === 'form', isCode: s.step === 'code', isDone: s.step === 'done',
+      isSignup: signup, isLogin: !signup,
+      selSignup: signup ? 'true' : 'false', selLogin: signup ? 'false' : 'true',
+      signupBg: signup ? '#FFFFFF' : 'transparent', signupFg: signup ? '#13263D' : '#4E5868',
+      loginBg: signup ? 'transparent' : '#FFFFFF', loginFg: signup ? '#4E5868' : '#13263D',
+      toSignup: () => this.setState({ mode: 'signup', err: false }),
+      toLogin: () => this.setState({ mode: 'login', err: false }),
+      name: s.name,
+      onName: (e) => this.setState({ name: e.target.value, err: false }),
+      nameHint: hint, nameHintColor: hintColor,
+      nameBorder: valid ? '#1E7A4C' : (name && !arabicOnly) ? '#B42318' : '#D5CDBD',
+      showErr: s.err,
+      submitLabel: signup ? 'إنشاء الحساب' : 'دخول',
+      submit: () => { if (signup && !valid) { this.setState({ err: true }); return; } this.setState({ step: signup ? 'code' : 'done' }); },
+      digits: ['4', '8', '2', '', '', ''].map((v, i) => ({ v: v, border: i === 3 ? '2px solid #1F3B5C' : '1px solid #D5CDBD' })),
+      verify: () => this.setState({ step: 'done' }),
+      firstName: name.split(/\s+/)[0] || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

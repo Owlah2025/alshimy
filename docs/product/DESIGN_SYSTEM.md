@@ -1,0 +1,215 @@
+# DESIGN_SYSTEM — alshimy.com
+
+> Status: v0.1 · 2026-12-18 · Owner: Ahmed
+> Visual reference and clickable prototype: https://claude.ai/artifact/4Erz4rRyRUTkvQH3zH84y6 (page "الديزاين سيستم" + 14 screens)
+> Base: the Gradex design system (`owlah-studio/docs/design-system/`, `frontend/tailwind.config.ts`, `frontend/src/app/globals.css`).
+> Rule of thumb: **keep Gradex's structure; change only palette, display font, radius and button shape.**
+
+---
+
+## 1. What we keep from Gradex vs. what changes
+
+| Area | Gradex | alshimy.com |
+|---|---|---|
+| Token model | shadcn semantic tokens as HSL channels in `globals.css` (`:root` + `.dark`), raw brand ramp in Tailwind (`gx.*`) | **Same model.** Brand ramp renamed `sh.*` |
+| Theme switching | `next-themes`, `darkMode: "class"` | Same — **light + dark from day one** |
+| Spacing | 4px grid, container 1200px | Same |
+| Shadows | Navy-tinted | Same idea, tinted with `rgba(19,38,61,…)` |
+| Motion | 120 / 200 / 320ms, `cubic-bezier(0.16,1,0.3,1)`, reduced-motion respected | Same |
+| Icons | `lucide-react`, outline | Same, stroke **1.75** |
+| Video player | hls.js | Same (for R2 lessons, unprotected — `BR-C6`) |
+| `--primary` | blue-600 `#1E4ED8` | **navy-700 `#1F3B5C`** |
+| Brand accent | orange `#FF7E4D` (one per view) | **gold `#B8935A`** (one per view) |
+| `--background` | slate `#F8FAFC` | **ivory `#F6F4EF`** |
+| Display font | Alexandria | **Amiri** |
+| Body font | IBM Plex Sans Arabic | Same |
+| Radius scale | 6 / 10 / 16 / 24 / pill | **6 / 8 / 12 / 20 / pill** |
+| Button shape | pill | **8px** |
+| Language | AR + EN | **Arabic only**, RTL |
+| Numerals | Western 0–9 | Same |
+
+## 2. Color tokens
+
+### 2.1 Brand ramp (`tailwind.config.ts` → `colors.sh`)
+
+| Token | Hex | Use |
+|---|---|---|
+| `sh.navy-900` | `#13263D` | Hero/footer bands, headings, mini-player |
+| `sh.navy-700` | `#1F3B5C` | Primary actions, active nav, links |
+| `sh.navy-50` | `#EEF2F7` | Icon tiles, category chips, selected options |
+| `sh.gold-500` | `#B8935A` | The one accent CTA per view, borders, progress fill — **never body text on light** |
+| `sh.gold-300` | `#D9C29A` | Gold text on navy |
+| `sh.gold-50` | `#F7F0E4` | Notice/CTA tint |
+| `sh.gold-700` | `#7A5E33` | Gold as text on light surfaces |
+| `sh.ivory` | `#F6F4EF` | Page |
+| `sh.sand-200` | `#E6E0D4` | Hairline borders |
+| `sh.sand-300` | `#D5CDBD` | Input borders |
+| `sh.ink-900` | `#1A2230` | Body text |
+| `sh.ink-600` | `#4E5868` | Secondary text |
+| `sh.ink-500` | `#5F6876` | Muted text, captions |
+| `sh.success` / `sh.success-soft` | `#17603B` / `#E7F4EC` | Completed, approved |
+| `sh.live` | `#B42318` | Live badge, destructive |
+
+### 2.2 Semantic tokens (`globals.css`)
+
+```css
+@layer base {
+  :root {
+    --background: 43 28% 95%;          /* ivory #F6F4EF */
+    --foreground: 218 30% 15%;         /* ink #1A2230 */
+    --card: 0 0% 100%;
+    --card-foreground: 218 30% 15%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 218 30% 15%;
+    --primary: 212 50% 24%;            /* navy-700 #1F3B5C — white text 11.4:1 */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 41 30% 89%;           /* #ECE7DC segmented-control track */
+    --secondary-foreground: 213 53% 16%;
+    --muted: 41 30% 89%;
+    --muted-foreground: 217 11% 42%;   /* #5F6876 — 5.1:1 on page, 5.6:1 on card */
+    --accent: 213 36% 95%;             /* shadcn hover tint, navy-50 */
+    --accent-foreground: 213 53% 16%;
+    --destructive: 4 76% 40%;          /* #B42318 */
+    --destructive-foreground: 0 0% 100%;
+    --border: 40 26% 87%;              /* #E6E0D4 */
+    --input: 40 22% 79%;               /* #D5CDBD */
+    --ring: 212 50% 24%;
+    --radius: 0.5rem;                  /* 8px */
+  }
+
+  .dark {
+    --background: 218 46% 10%;         /* #0E1726 */
+    --foreground: 214 26% 95%;         /* #EEF1F5 */
+    --card: 218 45% 16%;               /* #16233A */
+    --card-foreground: 214 26% 95%;
+    --popover: 218 45% 16%;
+    --popover-foreground: 214 26% 95%;
+    --primary: 38 47% 60%;             /* gold #C9A66B — in dark, primary turns gold */
+    --primary-foreground: 213 53% 16%; /* navy text on gold, 6.7:1 */
+    --secondary: 218 41% 20%;          /* #1E2D47 */
+    --secondary-foreground: 214 26% 95%;
+    --muted: 218 41% 20%;
+    --muted-foreground: 216 18% 73%;   /* #AEB8C7 — 7.9:1 on card */
+    --accent: 218 41% 20%;
+    --accent-foreground: 214 26% 95%;
+    --destructive: 6 81% 69%;          /* #F07A6E */
+    --destructive-foreground: 213 53% 16%;
+    --border: 218 34% 23%;             /* #27364F */
+    --input: 218 34% 23%;
+    --ring: 38 47% 60%;
+  }
+}
+```
+
+Every text/background pair used in the prototype was checked against WCAG AA (4.5:1). The lowest is `#5F6876` on ivory at 5.1:1.
+
+## 3. Typography
+
+Loaded with `next/font/google` in `layout.tsx` (Gradex pattern):
+
+| Role | Font | Size / line-height | Weight |
+|---|---|---|---|
+| Display (hero) | Amiri | 40 / 1.45 (32 on phones) | 700 |
+| H1 | Amiri | 32 / 1.35 | 700 |
+| H2 (section) | Amiri | 22 / 1.4 | 700 |
+| Title (row/card) | IBM Plex Sans Arabic | 16 / 1.6 | 600 |
+| Body | IBM Plex Sans Arabic | 16 / 1.8 | 400 |
+| Small | IBM Plex Sans Arabic | 14 / 1.7 | 400–500 |
+| Caption | IBM Plex Sans Arabic | 12–13 | 400 |
+
+- Arabic needs generous line-height: never below 1.6 for body text.
+- Amiri is for headings and names (ijazah, series titles) only, never for UI controls.
+- Drop Alexandria. Drop IBM Plex Mono unless it is needed later.
+
+## 4. Shape, spacing, elevation
+
+- **Radius:** `sm 6` (badges) · `md 8` (buttons, inputs, chips inside forms) · `lg 12` (cards, list groups) · `xl 20` (hero panels, sheets) · `pill` (filter chips, live badge, toggles).
+- **Spacing:** 4px grid. Phone screen padding 16; card padding 12–16; section gap 20–24.
+- **Touch targets:** ≥ 44px. The bottom nav is 64px; the mini-player is 64px.
+- **Shadows:** almost none. Cards use 1px `--border`. Keep Gradex `shadow-md` only for popovers/sheets.
+
+## 5. Islamic pattern
+
+- An 8-point star (two overlapping squares), tiled 56×56. Gold `#C9A66B` stroke, 1px, **14% opacity**, on `sh.navy-900`.
+- **Only** on the home hero, the footer, the series cover/header and the About header [DECIDED: hero and footer; series covers are hero-like].
+- Never behind body text on light surfaces.
+- Ship it as `/public/pattern-star.svg`; use it as `background-image` + `background-size: 56px`.
+
+## 6. Icons (lucide-react, stroke 1.75)
+
+`House` · `BookOpen` · `MessageCircleQuestion` · `Search` · `Menu` · `Headphones` · `Radio` · `Play` / `Pause` · `RotateCcw` / `RotateCw` (±15s) · `Download` · `Share2` · `Mic` · `Send` · `Link` · `Award` · `ClipboardCheck` · `Calendar` · `MapPin` · `FileText` · `Moon` · `Lock` · `CircleCheck` · `ExternalLink`.
+
+**Mosque:** recent Lucide versions have a `mosque` icon, but Gradex pins `lucide-react ^0.417.0`. Upgrade Lucide, or use the small custom SVG from the prototype.
+
+**RTL:** "back" chevrons point right; "next" and list-row chevrons point left. Progress bars fill from right to left.
+
+## 7. Components
+
+Reuse Gradex `components/ui/*` and re-skin them through tokens. New components are marked **New**.
+
+| Component | Variants / notes |
+|---|---|
+| `Button` | `default` (navy), `accent` (gold bg + navy text — **one per view**), `outline`, `ghost`, `destructive`, `onDark` (on navy bands). Shape `rounded-md` (8px), not pill. Sizes as Gradex |
+| `Badge` | `ongoing` (متجدد/جارية: gold-50 + gold-700), `completed` (success-soft + success), `live` (red pill + white dot), `award` (gold outline), `category` (navy-50 + navy-700), `pending` (قيد المراجعة: gold-50) |
+| `Card`, `Input`, `Textarea`, `Select`, `Tabs`, `Sheet`, `Accordion`, `ConfirmDialog` | As Gradex, re-tokened. `Tabs` gets a **segmented** style (secondary track + white thumb) for فيديو/صوت فقط and خاص/قابل للنشر |
+| **New** `BottomNav` | 4 items: الرئيسية · السلاسل · اسأل الشيخ · بحث; active = navy + 600 weight |
+| **New** `MiniPlayer` | Sticky above `BottomNav` on every page except the lesson page; navy bar, gold progress line, gold play button; persists across routes (root layout) |
+| **New** `AudioPlayer` | Big play, ±15s, speed (1 → 1.25 → 1.5 → 1.75 → 2 → 0.75), seek bar, Media Session API, resume |
+| **New** `LessonRow` | Status dot (done ✓ / current gold ring / number), title, date · duration · media |
+| **New** `SeriesCard` | Pattern cover with Amiri title + status badge; meta row; award label |
+| **New** `LiveHero` | States per `BR-L1`: YouTube embed / Facebook embed / Telegram card / promo |
+| **New** `StatusStepper` | 3-step (تم الاستلام → قيد الإجابة → تمت الإجابة) |
+| **New** `VoiceAnswer` | Play button + waveform + duration; also used in the public Q&A |
+| **New** `AnswerComposer` (admin) | Text + record voice + link lesson (+ timestamp) + visibility segmented + send |
+| **New** `IjazahRequestCard` (admin) | Name in Amiri, series · score · attempts · date, approve / reject |
+| `EmptyState`, `ErrorState`, `LoadingState`, `ThemeToggle`, `SkipLink` | Keep from Gradex `components/common` |
+
+## 8. Screen inventory (prototype)
+
+| Screen | Prototype artboard | PRD |
+|---|---|---|
+| Home (live / promo — "liveNow" tweak) | الرئيسية | §4.1 |
+| Menu | القائمة | — |
+| Series + standalone (tabs, علم filter) | السلاسل والمحاضرات | §4.2, §4.5 |
+| Series page + exam card | صفحة السلسلة | §4.3 |
+| Lesson (video / audio only, speed, done) | صفحة الدرس | §4.4 |
+| Search | البحث | §4.13 |
+| Ask the sheikh (daily-limit tweak, channel) | اسأل الشيخ | §4.6 |
+| Track question (answered tweak) | متابعة السؤال | §4.7 |
+| Public Q&A | سؤال وجواب | §4.8 |
+| Exam → result → ijazah request; essay questions and the "pending grading" state (`essaysGraded` tweak shows the graded result) | الاختبار والإجازة | §4.9 |
+| Account (awards, progress) | حسابي | §4.10 |
+| Schedule | جدول الدروس | §4.11 |
+| About | عن الشيخ | §4.12 |
+| Admin: questions · ijazah · live (mobile) | لوحة التحكم | §5.3–5.6 |
+| Sign up (triple name, code step) · log in | إنشاء حساب ودخول | §4.15 |
+| Verify award (valid / revoked tweak) | التحقق من الإجازة | §4.14 |
+| Password reset: email → code → new password | استرجاع كلمة السر | §4.15 |
+| Home, desktop (fluid, sticky bottom player) | الرئيسية · ديسكتوب | §4.1 |
+| Lesson, desktop (lesson list beside player) | صفحة الدرس · ديسكتوب | §4.4 |
+| Admin sidebar (component, `active` prop) | مكوّن: قائمة لوحة التحكم | §5 |
+| Admin: dashboard (needs-you cards, last 7 days, activity, service health; `liveNow` tweak) | الرئيسية | §5.1 |
+| Admin: import a YouTube playlist | استيراد سلسلة من يوتيوب | §5.2 |
+| Admin: series and lesson editor (per-lesson source YouTube / R2 / none, processing and failure states) | محرر السلسلة والدروس | §5.2 |
+| Admin: exam builder (MCQ, true/false, essay with points and private model-answer notes; duration, attempts, pass mark, reveal policy, shuffle) | بناء الاختبار | §5.5 |
+| Admin: essay grading queue (0–max score per answer, comment, live total, release) | تصحيح الأسئلة المقالية | §5.5 |
+| Admin: certificate and ijazah templates (fields, private signature, PDF test) | قوالب الشهادة والإجازة | §5.6 |
+| Admin: settings (general, admins max 4, channels, questions) | الإعدادات | §5.7 |
+
+Pages: the mobile screens are on «الشاشات», tokens and components on «الديزاين سيستم», desktop pages on «ديسكتوب», admin desktop on «لوحة التحكم · ديسكتوب».
+
+Shared conventions settled while drawing:
+- Switch: 50×30, on `#1E7A4C`, off `#C9CFD8`, white 24px knob; in RTL the knob sits on the left when on.
+- Score picker for essay grading: a row of 40×40 buttons 0…max (`role=radio`); selected = navy fill.
+- Award serials: `ALS-IJ-YYYY-NNNNNN` (ijazah), `ALS-CE-YYYY-NNNNNN` (certificate); the QR opens `/verify/{serial}`.
+- Admin desktop layout: navy sidebar `flex: 1 1 248px`, content `flex: 999 1 560px`, so the sidebar stacks above the content on narrow screens.
+
+Every MVP screen in the PRD now has an artboard. Admin desktop screens not drawn on mobile (grading, exam builder, templates, settings) are desktop-only in MVP; the mobile admin covers questions, ijazah and live.
+
+## 9. Rules
+
+1. One gold CTA per view; everything else navy or secondary.
+2. Gold as text on light surfaces is `#7A5E33` only; `#B8935A` is for fills and borders.
+3. The pattern lives only on navy bands (see §5).
+4. All screens are mobile-first; desktop uses the 1200px container and the same tokens.
+5. Placeholder copy for religious content (answers, biography) stays as `[…]` until the sheikh provides text — never invented.

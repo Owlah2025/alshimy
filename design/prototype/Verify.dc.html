@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>التحقق من إجازة أو شهادة</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3B5C;text-decoration:none}a:hover{color:#13263D}
+.pattern{background-color:#13263D;background-image:url(/_blob/bcbf400af6258edead2509b97a4d002d);background-size:56px 56px}
+.scroll{scrollbar-width:none}
+input:focus{outline:2px solid #1F3B5C;outline-offset:1px}
+</style>
+</helmet>
+<div dir="rtl" style="width: 390px; height: 844px; display: flex; flex-direction: column; background: #F6F4EF; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #1A2230; overflow: hidden">
+
+<section class="pattern" style="flex-shrink: 0; padding: 8px 8px 22px; color: #F6F4EF">
+<a href="Main.dc.html" aria-label="الرئيسية" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #F6F4EF"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+<div style="padding: 0 12px">
+<h1 style="margin: 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 28px; color: #FFFFFF">التحقق من إجازة أو شهادة</h1>
+<p style="margin: 4px 0 0; font-size: 14px; line-height: 1.7; color: #C9D3E0">امسح الـQR اللي على الورقة، أو اكتب رقمها هنا.</p>
+</div>
+</section>
+
+<main class="scroll" style="flex: 1; overflow-y: auto; padding: 16px">
+<label for="sn" style="font-size: 14px; font-weight: 600">رقم الإجازة أو الشهادة</label>
+<div style="display: flex; gap: 8px; margin-top: 6px">
+<input id="sn" type="text" dir="ltr" value="ALS-IJ-2026-000123" style="flex: 1; min-width: 0; height: 48px; padding: 0 12px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 16px; letter-spacing: 0.5px">
+<button type="button" style="height: 48px; padding: 0 18px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">تحقق</button>
+</div>
+
+<div style="margin-top: 18px; background: #FFFFFF; border: 1px solid {{ cardBorder }}; border-radius: 12px; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: {{ bandBg }}; color: {{ bandFg }}; font-size: 15px; font-weight: 600">
+<sc-if value="{{ valid }}" hint-placeholder-val="{{ true }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></sc-if>
+<sc-if value="{{ revoked }}" hint-placeholder-val="{{ false }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></svg></sc-if>
+{{ statusText }}
+</div>
+<div style="padding: 16px 14px; text-align: center">
+<span style="font-size: 13px; font-weight: 600; color: #7A5E33">إجازة</span>
+<p style="margin: 4px 0 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 28px; color: #13263D">أحمد محمد علي</p>
+<p style="margin: 2px 0 0; font-size: 15px; color: #4E5868">في شرح الأربعين النووية</p>
+</div>
+<dl style="margin: 0; padding: 0 14px 14px; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px">
+<dt style="color: #5F6876">الشيخ</dt><dd style="margin: 0; font-weight: 500">أحمد بن علي الشيمي</dd>
+<dt style="color: #5F6876">تاريخ الإصدار</dt><dd style="margin: 0; font-weight: 500">20 ديسمبر 2026</dd>
+<dt style="color: #5F6876">الرقم</dt><dd dir="ltr" style="margin: 0; font-weight: 500; text-align: right">ALS-IJ-2026-000123</dd>
+<sc-if value="{{ revoked }}" hint-placeholder-val="{{ false }}"><dt style="color: #5F6876">الإلغاء</dt><dd style="margin: 0; font-weight: 500; color: #8C1D14">أُلغيت 3 يناير 2027 بقرار من إدارة الموقع</dd></sc-if>
+</dl>
+</div>
+
+<p style="margin: 14px 4px 0; font-size: 13px; line-height: 1.8; color: #5F6876">لو الاسم أو السلسلة أو التاريخ هنا مختلفين عن الورقة اللي قدامك، فالورقة مش سليمة. الصفحة دي مش بتعرض أي بيانات تانية عن صاحب الإجازة.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"revoked":{"editor":"boolean","default":false,"section":"الحالة"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const revoked = this.props.revoked ?? false;
+    return {
+      valid: !revoked, revoked: revoked,
+      statusText: revoked ? 'الإجازة دي ملغاة' : 'إجازة صحيحة وصادرة من الموقع',
+      bandBg: revoked ? '#FDF0EE' : '#E7F4EC', bandFg: revoked ? '#8C1D14' : '#17603B',
+      cardBorder: revoked ? '#F1C2BC' : '#9CCFB2'
+    };
+  }
+}
+</script>
+</body>
+</html>

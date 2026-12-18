@@ -151,7 +151,9 @@ Examples of foundational tasks (adjust based on your project):
 
 **Purpose**: Improvements that affect multiple user stories
 
-- [ ] TXXX [P] Documentation updates in docs/
+- [ ] TXXX [P] Update docs/product/ for every behaviour this feature changed (constitution I)
+- [ ] TXXX Visual check: Playwright screenshots of each touched screen at 390×844 and 1440×900,
+      light and dark, next to design/screens/*.png, attached to the review (constitution II)
 - [ ] TXXX Code cleanup and refactoring
 - [ ] TXXX Performance optimization across all stories
 - [ ] TXXX [P] Additional unit tests (if requested) in tests/unit/

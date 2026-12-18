@@ -40,7 +40,23 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+Answer each gate with ✅, ❌ (explain in Complexity Tracking) or N/A (say why).
+
+- **I. Product docs**: every requirement traces to `docs/product/`; conflicts and the
+  `[PROPOSAL]`/`[ASSUMPTION]` items this feature builds are listed.
+- **II. Prototype**: UI work names its artboards in `design/prototype/`; tokens only, no raw hex;
+  the plan says how 390 / 1440 light / dark screenshots are produced with prototype-like fixtures.
+- **III. Gradex reuse**: the Gradex code reused, adapted or deleted is named; every new dependency
+  or service has a written reason.
+- **IV. Arabic RTL and accessibility**: RTL with logical properties, WCAG 2.2 AA, mobile first,
+  light and dark, PRD §7 performance targets.
+- **V. Server-enforced rules and security**: limits and permissions enforced on the server and
+  audited; Turnstile and rate limits on public forms; no secrets; no weakened checks.
+- **VI. Religious content integrity**: no generated or invented religious text; placeholders only;
+  prototype sample data stays in test fixtures.
+- **VII. Traceability and tests**: `BR-` rules cited; each acceptance criterion has a named
+  verification; required end-to-end journeys for this slice are listed.
+- **VIII. Simple, reusable**: no multi-tenancy; sheikh-specific values in settings or config.
 
 ## Project Structure
 

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>استيراد سلسلة من يوتيوب</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3B5C;text-decoration:none}a:hover{color:#13263D}
+input:focus,select:focus{outline:2px solid #1F3B5C;outline-offset:1px}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px}
+.t th,.t td{padding:12px 14px;border-bottom:1px solid #F0EBE1;text-align:right}
+.t thead th{background:#F6F4EF;color:#4E5868;font-weight:600;font-size:13px}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div dir="rtl" style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F4EF; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #1A2230">
+<div style="flex: 1 1 248px; background: #13263D"><dc-import name="AdminSidebar" active="import" hint-size="100%,900px"></dc-import></div>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 48px; box-sizing: border-box">
+<div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px">
+<div>
+<h1 style="margin: 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 32px; color: #13263D">استيراد سلسلة من يوتيوب</h1>
+<p style="margin: 2px 0 0; font-size: 14px; color: #5F6876">حط رابط الـplaylist، والموقع يعمل السلسلة ودروسها بنفس الترتيب.</p>
+</div>
+<a href="AdminContent.dc.html" style="height: 42px; display: flex; align-items: center; padding: 0 16px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-size: 14px; font-weight: 500">أو ابني سلسلة بنفسك وارفع على R2</a>
+</div>
+
+<sc-if value="{{ done }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="margin-top: 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 18px; background: #E7F4EC; border: 1px solid #9CCFB2; border-radius: 12px; color: #17603B">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+<span style="flex: 1; font-size: 15px; font-weight: 500">اتعملت السلسلة: 24 درس منشور، و2 فيديو اتجاهلوا. {{ syncNote }}</span>
+<a href="AdminContent.dc.html" style="height: 40px; display: flex; align-items: center; padding: 0 16px; background: #1F3B5C; color: #FFFFFF; border-radius: 8px; font-size: 14px; font-weight: 600">افتح محرر السلسلة</a>
+</div>
+</sc-if>
+
+<section style="margin-top: 20px; background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 18px">
+<label for="pl" style="font-size: 14px; font-weight: 600">رابط الـplaylist</label>
+<div style="display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap">
+<input id="pl" type="url" dir="ltr" value="https://www.youtube.com/playlist?list=PLxxxxxxxxxxxxxxxx" style="flex: 1 1 360px; min-width: 0; height: 46px; padding: 0 14px; border: 1px solid #D5CDBD; border-radius: 8px; font-family: inherit; font-size: 15px">
+<button type="button" style="height: 46px; padding: 0 20px; border: 1px solid #1F3B5C; border-radius: 8px; background: #FFFFFF; color: #1F3B5C; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">اعرض الفيديوهات</button>
+</div>
+<p style="margin: 10px 0 0; font-size: 13px; line-height: 1.7; color: #5F6876">بنقرأ بيانات القائمة العامة بس: العنوان والتاريخ والمدة والترتيب. الفيديوهات بتفضل على يوتيوب وبتشتغل بمشغّل يوتيوب.</p>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; margin-top: 20px; align-items: flex-start">
+<section style="flex: 999 1 560px; min-width: 0">
+<div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 10px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600; color: #13263D">قناة الشيخ · شرح كتاب التوحيد</h2>
+<span style="font-size: 13px; color: #5F6876">26 فيديو · هيتستورد 24</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; overflow-x: auto">
+<table class="t" style="min-width: 620px">
+<thead><tr>
+<th scope="col" style="width: 8%">#</th>
+<th scope="col" style="width: 46%">العنوان</th>
+<th scope="col" style="width: 16%">التاريخ</th>
+<th scope="col" style="width: 12%">المدة</th>
+<th scope="col" style="width: 18%">الحالة</th>
+</tr></thead>
+<tbody>
+<tr><td style="color: #5F6876">1</td><th scope="row" style="font-weight: 500">مقدمة الشرح</th><td style="color: #5F6876">2 سبتمبر</td><td style="color: #5F6876">47 د</td><td><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #E7F4EC; color: #17603B">هيتستورد</span></td></tr>
+<tr><td style="color: #5F6876">2</td><th scope="row" style="font-weight: 500">باب فضل التوحيد وما يكفر من الذنوب</th><td style="color: #5F6876">9 سبتمبر</td><td style="color: #5F6876">58 د</td><td><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #E7F4EC; color: #17603B">هيتستورد</span></td></tr>
+<tr><td style="color: #5F6876">3</td><th scope="row" style="font-weight: 500">باب من حقق التوحيد دخل الجنة بغير حساب</th><td style="color: #5F6876">16 سبتمبر</td><td style="color: #5F6876">52 د</td><td><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #E7F4EC; color: #17603B">هيتستورد</span></td></tr>
+<tr><td style="color: #5F6876">—</td><th scope="row" style="font-weight: 500; color: #5F6876">بث مباشر: سؤال وجواب</th><td style="color: #5F6876">20 سبتمبر</td><td style="color: #5F6876">1:12 س</td><td><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #F7F0E4; color: #7A5E33">هيتجاهل: خاص</span></td></tr>
+<tr><td style="color: #5F6876">4</td><th scope="row" style="font-weight: 500">باب الخوف من الشرك</th><td style="color: #5F6876">23 سبتمبر</td><td style="color: #5F6876">49 د</td><td><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #E7F4EC; color: #17603B">هيتستورد</span></td></tr>
+<tr><td style="color: #5F6876">5</td><th scope="row" style="font-weight: 500">باب الدعاء إلى شهادة أن لا إله إلا الله</th><td style="color: #5F6876">30 سبتمبر</td><td style="color: #5F6876">55 د</td><td><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #E7F4EC; color: #17603B">هيتستورد</span></td></tr>
+<tr><td style="color: #5F6876">—</td><th scope="row" style="font-weight: 500; color: #5F6876">مقتطف قصير من الدرس الخامس</th><td style="color: #5F6876">1 أكتوبر</td><td style="color: #5F6876">3 د</td><td><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #F7F0E4; color: #7A5E33">هيتجاهل: التضمين مقفول</span></td></tr>
+<tr><td style="color: #5F6876">6</td><th scope="row" style="font-weight: 500">باب تفسير التوحيد وشهادة أن لا إله إلا الله</th><td style="color: #5F6876">7 أكتوبر</td><td style="color: #5F6876">61 د</td><td><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #E7F4EC; color: #17603B">هيتستورد</span></td></tr>
+<tr><td style="color: #5F6876">7</td><th scope="row" style="font-weight: 500">باب من الشرك لبس الحلقة والخيط ونحوهما</th><td style="color: #5F6876">14 أكتوبر</td><td style="color: #5F6876">50 د</td><td><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #E7F4EC; color: #17603B">هيتستورد</span></td></tr>
+<tr><td style="color: #5F6876">8</td><th scope="row" style="font-weight: 500">باب ما جاء في الرقى والتمائم</th><td style="color: #5F6876">21 أكتوبر</td><td style="color: #5F6876">51 د</td><td><span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #E7F4EC; color: #17603B">هيتستورد</span></td></tr>
+</tbody>
+</table>
+</div>
+<p style="margin: 10px 0 0; font-size: 13px; color: #5F6876">و16 فيديو تاني. الأرقام بتتحط بترتيب الـplaylist، وتقدر تعدلها بعد الاستيراد.</p>
+</section>
+
+<aside style="flex: 1 1 300px; min-width: 0; background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600; color: #13263D">إعدادات السلسلة</h2>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="st" style="font-size: 13px; font-weight: 600; color: #4E5868">اسم السلسلة</label>
+<input id="st" type="text" value="شرح كتاب التوحيد" style="height: 44px; padding: 0 12px; border: 1px solid #D5CDBD; border-radius: 8px; font-family: inherit; font-size: 15px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="sc" style="font-size: 13px; font-weight: 600; color: #4E5868">العلم</label>
+<select id="sc" style="height: 44px; padding: 0 10px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 15px"><option>عقيدة</option><option>فقه</option><option>تفسير</option><option>حديث</option><option>رقائق</option></select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 600; color: #4E5868">حالة السلسلة</span>
+<div role="radiogroup" aria-label="حالة السلسلة" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); background: #ECE7DC; border-radius: 10px; padding: 4px">
+<sc-for list="{{ statusOpts }}" as="o" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{ o.checked }}" onClick="{{ o.pick }}" style="height: 36px; border: 0; border-radius: 8px; background: {{ o.bg }}; color: {{ o.fg }}; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">{{ o.label }}</button></sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 600; color: #4E5868">بعد اختبار السلسلة</span>
+<div role="radiogroup" aria-label="الجائزة" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #ECE7DC; border-radius: 10px; padding: 4px">
+<sc-for list="{{ awardOpts }}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{ o.checked }}" onClick="{{ o.pick }}" style="height: 36px; border: 0; border-radius: 8px; background: {{ o.bg }}; color: {{ o.fg }}; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">{{ o.label }}</button></sc-for>
+</div>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; background: #F6F4EF; border-radius: 10px">
+<span style="display: flex; flex-direction: column"><span style="font-size: 14px; font-weight: 600">مزامنة أوتوماتيك</span><span style="font-size: 12px; line-height: 1.6; color: #5F6876">كل 30 دقيقة: أي فيديو جديد في الـplaylist ينزل درس جديد</span></span>
+<button type="button" role="switch" aria-checked="{{ syncChecked }}" aria-label="مزامنة أوتوماتيك" onClick="{{ toggleSync }}" style="width: 50px; height: 30px; flex-shrink: 0; border: 0; border-radius: 999px; background: {{ syncBg }}; position: relative; cursor: pointer"><span style="position: absolute; top: 3px; {{ syncSide }}: 3px; width: 24px; height: 24px; border-radius: 50%; background: #FFFFFF"></span></button>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.7; color: #5F6876">ملفات الصوت ارفعها بعد الاستيراد بالجملة من محرر السلسلة. "مكتملة" بتتحط يدوي بس، والمزامنة مش بتغيّرها.</p>
+<button type="button" onClick="{{ doImport }}" style="height: 48px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer">استورد 24 درس</button>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { status: 'ongoing', award: 'none', sync: true, done: false }; }
+  renderVals() {
+    const s = this.state;
+    const seg = (key, defs) => defs.map(([id, label]) => {
+      const on = s[key] === id;
+      return { label: label, checked: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#13263D' : '#4E5868', pick: () => this.setState({ [key]: id }) };
+    });
+    return {
+      statusOpts: seg('status', [['ongoing', 'جارية'], ['completed', 'مكتملة']]),
+      awardOpts: seg('award', [['none', 'بدون'], ['certificate', 'شهادة'], ['ijazah', 'إجازة']]),
+      syncChecked: s.sync ? 'true' : 'false', syncBg: s.sync ? '#1E7A4C' : '#C9CFD8', syncSide: s.sync ? 'left' : 'right',
+      toggleSync: () => this.setState({ sync: !this.state.sync }),
+      done: s.done, doImport: () => this.setState({ done: true }),
+      syncNote: s.sync ? 'المزامنة شغالة.' : 'المزامنة مقفولة.'
+    };
+  }
+}
+</script>
+</body>
+</html>

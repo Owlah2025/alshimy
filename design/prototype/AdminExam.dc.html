@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>محرر اختبار السلسلة</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3B5C;text-decoration:none}a:hover{color:#13263D}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid #1F3B5C;outline-offset:1px}
+</style>
+</helmet>
+<div dir="rtl" style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F4EF; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #1A2230">
+<div style="flex: 1 1 248px; background: #13263D"><dc-import name="AdminSidebar" active="exams" hint-size="100%,900px"></dc-import></div>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 48px; box-sizing: border-box">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px">
+<div>
+<p style="margin: 0; font-size: 13px; color: #5F6876"><a href="AdminContent.dc.html">السلاسل</a> ‹ الأربعين النووية ‹ الاختبار</p>
+<h1 style="margin: 2px 0 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 32px; color: #13263D">اختبار الأربعين النووية</h1>
+<div style="display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap">
+<span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: {{ statusBg }}; color: {{ statusFg }}">{{ statusLabel }}</span>
+<span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; border: 1px solid #B8935A; color: #7A5E33">السلسلة عليها إجازة · بموافقة الأدمن بالاسم</span>
+</div>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<a href="Exam.dc.html" style="height: 42px; display: flex; align-items: center; padding: 0 16px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-size: 14px; font-weight: 500">معاينة كطالب</a>
+<button type="button" onClick="{{ togglePublish }}" style="height: 42px; padding: 0 18px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">{{ publishLabel }}</button>
+</div>
+</div>
+
+<sc-if value="{{ published }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="margin-top: 16px; padding: 12px 16px; border-radius: 10px; background: #E7F4EC; color: #17603B; font-size: 14px; font-weight: 500">الاختبار اتنشر. أي حد عنده حساب يقدر يدخله من صفحة السلسلة.</div>
+</sc-if>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; margin-top: 22px; align-items: flex-start">
+<section aria-label="الأسئلة" style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 8px">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 10px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #13263D">الأسئلة ({{ count }})</h2>
+<button type="button" style="height: 36px; padding: 0 12px; border: 1px dashed #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 13px; font-weight: 600; color: #1F3B5C; cursor: pointer">+ سؤال جديد</button>
+</div>
+<sc-for list="{{ qs }}" as="q" hint-placeholder-count="7">
+<button type="button" onClick="{{ q.pick }}" aria-pressed="{{ q.pressed }}" style="width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 10px; border: 0; border-radius: 8px; background: {{ q.bg }}; font-family: inherit; text-align: right; cursor: pointer">
+<span style="flex: none; width: 28px; height: 28px; border-radius: 999px; display: flex; align-items: center; justify-content: center; background: {{ q.numBg }}; color: {{ q.numFg }}; font-size: 13px; font-weight: 600">{{ q.n }}</span>
+<span style="flex: 1; min-width: 0; font-size: 14px; color: #1A2230; font-weight: {{ q.weight }}">{{ q.text }}</span>
+<span style="flex: none; font-size: 12px; color: {{ q.kindFg }}">{{ q.kind }}</span>
+</button>
+</sc-for>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600; color: #13263D">السؤال {{ cur.n }}</h2>
+<div role="radiogroup" aria-label="نوع السؤال" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #ECE7DC; border-radius: 10px; padding: 4px; min-width: 320px">
+<sc-for list="{{ kinds }}" as="k" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{ k.checked }}" style="height: 32px; border: 0; border-radius: 8px; background: {{ k.bg }}; color: {{ k.fg }}; font-family: inherit; font-size: 13px; font-weight: 600">{{ k.label }}</button></sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="qt" style="font-size: 13px; font-weight: 600; color: #4E5868">نص السؤال</label>
+<textarea id="qt" rows="2" readOnly value="{{ cur.text }}" style="padding: 10px 12px; border: 1px solid #D5CDBD; border-radius: 8px; font-family: inherit; font-size: 15px; resize: vertical"></textarea>
+</div>
+<sc-if value="{{ isChoice }}" hint-placeholder-val="{{ true }}">
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="font-size: 13px; font-weight: 600; color: #4E5868; margin-bottom: 6px">الاختيارات · علّم الإجابة الصحيحة</legend>
+<sc-for list="{{ opts }}" as="o" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid {{ o.border }}; border-radius: 8px; background: {{ o.bg }}">
+<button type="button" role="radio" aria-checked="{{ o.checked }}" aria-label="{{ o.aria }}" onClick="{{ o.pick }}" style="flex: none; width: 22px; height: 22px; border-radius: 999px; border: 2px solid {{ o.ring }}; background: #FFFFFF; display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer"><span style="width: 10px; height: 10px; border-radius: 999px; background: {{ o.dot }}"></span></button>
+<span style="flex: 1; min-width: 0; font-size: 15px">{{ o.text }}</span>
+<span style="flex: none; font-size: 12px; font-weight: 600; color: #17603B">{{ o.tag }}</span>
+</div>
+</sc-for>
+</fieldset>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="qe" style="font-size: 13px; font-weight: 600; color: #4E5868">توضيح يظهر بعد الإجابة (اختياري)</label>
+<input id="qe" type="text" readOnly value="" placeholder="مثلاً: رقم الحديث أو الدرس اللي اتشرح فيه" style="height: 42px; padding: 0 12px; border: 1px solid #D5CDBD; border-radius: 8px; font-family: inherit; font-size: 14px">
+</div>
+</sc-if>
+<sc-if value="{{ isEssay }}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="ep" style="font-size: 13px; font-weight: 600; color: #4E5868">الدرجة</label><select id="ep" style="height: 42px; padding: 0 8px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 14px"><option>5 درجات</option><option>3 درجات</option><option>10 درجات</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="el" style="font-size: 13px; font-weight: 600; color: #4E5868">أقصى طول للإجابة</label><select id="el" style="height: 42px; padding: 0 8px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 14px"><option>1500 حرف</option><option>800 حرف</option><option>3000 حرف</option></select></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="em" style="font-size: 13px; font-weight: 600; color: #4E5868">نقاط الإجابة النموذجية · بتظهر للمصحح بس</label>
+<textarea id="em" rows="3" readOnly value="[نقاط الإجابة النموذجية كما يكتبها الشيخ]" style="padding: 10px 12px; border: 1px solid #D5CDBD; border-radius: 8px; font-family: inherit; font-size: 14px; resize: vertical"></textarea>
+</div>
+<p style="margin: 0; padding: 10px 12px; border-radius: 8px; background: #EEF2F7; font-size: 13px; line-height: 1.7; color: #1F3B5C">الإجابة بتروح لصفحة <a href="AdminGrading.dc.html" style="font-weight: 600">تصحيح المقالي</a>، والطالب بيستنى النتيجة النهائية لحد ما تتصحح.</p>
+</sc-if>
+<div style="display: flex; gap: 8px; justify-content: flex-start; flex-wrap: wrap">
+<button type="button" style="height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">حفظ السؤال</button>
+<button type="button" style="height: 40px; padding: 0 16px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; color: #B42318; font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer">حذف</button>
+</div>
+</div>
+</section>
+
+<aside aria-label="إعدادات الاختبار" style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600; color: #13263D">الإعدادات</h2>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span id="dur-l" style="font-size: 13px; font-weight: 600; color: #4E5868">مدة الاختبار</span>
+<div role="group" aria-labelledby="dur-l" style="display: flex; align-items: center; gap: 8px">
+<button type="button" onClick="{{ durMinus }}" aria-label="قلل دقيقة" style="width: 40px; height: 40px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 18px; color: #1F3B5C; cursor: pointer">−</button>
+<span style="min-width: 90px; text-align: center; font-size: 16px; font-weight: 600">{{ durLabel }}</span>
+<button type="button" onClick="{{ durPlus }}" aria-label="زوّد دقيقة" style="width: 40px; height: 40px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 18px; color: #1F3B5C; cursor: pointer">+</button>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="at" style="font-size: 13px; font-weight: 600; color: #4E5868">عدد المحاولات</label><select id="at" style="height: 42px; padding: 0 8px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 14px"><option>3 محاولات</option><option>محاولة واحدة</option><option>مفتوح</option></select></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="ps" style="font-size: 13px; font-weight: 600; color: #4E5868">درجة النجاح</label><select id="ps" style="height: 42px; padding: 0 8px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 14px"><option>60%</option><option>70%</option><option>80%</option><option>90%</option></select></div>
+</div>
+
+<div style="display: flex; justify-content: space-between; padding: 10px 12px; border-radius: 8px; background: #F6F4EF; font-size: 14px"><span>المجموع {{ totalPts }} درجة</span><span style="font-weight: 600">النجاح من {{ passPts }}</span></div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span id="rv-l" style="font-size: 13px; font-weight: 600; color: #4E5868">إظهار الإجابات الصحيحة</span>
+<div role="radiogroup" aria-labelledby="rv-l" style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{ reveals }}" as="r" hint-placeholder-count="3">
+<button type="button" role="radio" aria-checked="{{ r.checked }}" onClick="{{ r.pick }}" style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid {{ r.border }}; border-radius: 8px; background: {{ r.bg }}; font-family: inherit; font-size: 14px; color: #1A2230; text-align: right; cursor: pointer">
+<span style="flex: none; width: 18px; height: 18px; border-radius: 999px; border: 2px solid {{ r.ring }}; display: flex; align-items: center; justify-content: center"><span style="width: 8px; height: 8px; border-radius: 999px; background: {{ r.dot }}"></span></span>{{ r.label }}
+</button>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+<span id="sh-l" style="font-size: 14px; font-weight: 500">ترتيب عشوائي للأسئلة والاختيارات</span>
+<button type="button" role="switch" aria-checked="{{ shuffleAria }}" aria-labelledby="sh-l" onClick="{{ toggleShuffle }}" style="flex: none; width: 50px; height: 30px; border: 0; border-radius: 999px; background: {{ shuffleBg }}; position: relative; padding: 0; cursor: pointer"><span style="position: absolute; top: 3px; right: {{ knobRight }}; width: 24px; height: 24px; border-radius: 999px; background: #FFFFFF"></span></button>
+</div>
+
+<div style="padding: 12px; border-radius: 10px; background: #F7F0E4; font-size: 13px; line-height: 1.7; color: #4E5868">
+<strong style="color: #7A5E33">الأسئلة المقالية:</strong> النتيجة النهائية بتظهر في حساب الطالب بعد التصحيح، وعلى تليجرام لو رابطه.<br><strong style="color: #7A5E33">بعد النجاح:</strong> الطالب بيطلب الإجازة، والطلب بيوصل لتبويب «الإجازات» في <a href="Admin.dc.html" style="font-weight: 600">لوحة الأسئلة</a>. نوع الجائزة بيتحدد من إعدادات السلسلة.
+</div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: 0, dur: 20, reveal: 'pass', shuffle: true, published: false,
+      correct: { 0: 1, 1: 2, 2: 1, 3: 0, 4: 0 } };
+  }
+  renderVals() {
+    const Q = [
+      { q: 'ما أول حديث في الأربعين النووية؟', o: ['بني الإسلام على خمس', 'إنما الأعمال بالنيات', 'حديث جبريل', 'الدين النصيحة'], t: 'mcq', pts: 1 },
+      { q: 'كم عدد الأركان المذكورة في حديث «بني الإسلام على خمس»؟', o: ['ثلاثة', 'أربعة', 'خمسة', 'ستة'], t: 'mcq', pts: 1 },
+      { q: 'مَن راوي حديث «إنما الأعمال بالنيات»؟', o: ['أبو هريرة', 'عمر بن الخطاب', 'ابن عباس', 'أنس بن مالك'], t: 'mcq', pts: 1 },
+      { q: 'مَن روت حديث «من أحدث في أمرنا هذا ما ليس منه فهو رد»؟', o: ['عائشة', 'حفصة', 'أم سلمة', 'أسماء بنت أبي بكر'], t: 'mcq', pts: 1 },
+      { q: 'حديث جبريل فيه ذكر الإسلام والإيمان والإحسان.', o: ['صح', 'خطأ'], t: 'tf', pts: 1 },
+      { q: 'عدّد أركان الإسلام المذكورة في حديث «بني الإسلام على خمس».', t: 'essay', pts: 5 },
+      { q: 'اشرح باختصار معنى حديث «إنما الأعمال بالنيات» وأثره في عمل المسلم.', t: 'essay', pts: 5 }
+    ];
+    const kindName = { mcq: 'اختيار', tf: 'صح/خطأ', essay: 'مقالي' };
+    const s = this.state, cur = Q[s.sel], c = s.correct[s.sel];
+    const totalPts = Q.reduce((n, x) => n + x.pts, 0);
+    const revealDefs = [['pass', 'بعد النجاح بس'], ['each', 'بعد كل محاولة'], ['never', 'لا تظهر']];
+    return {
+      count: Q.length,
+      qs: Q.map((x, i) => {
+        const on = i === s.sel;
+        return { n: i + 1, text: x.q, kind: kindName[x.t] + ' · ' + (x.pts === 1 ? 'درجة' : x.pts + ' درجات'), kindFg: x.t === 'essay' ? '#7A5E33' : '#5F6876',
+          pressed: on ? 'true' : 'false', bg: on ? '#F7F0E4' : '#FFFFFF',
+          numBg: on ? '#1F3B5C' : '#EEF2F7', numFg: on ? '#FFFFFF' : '#1F3B5C', weight: on ? '600' : '400', pick: () => this.setState({ sel: i }) };
+      }),
+      cur: { n: s.sel + 1, text: cur.q },
+      kinds: [['mcq', 'اختيار من متعدد'], ['tf', 'صح أو خطأ'], ['essay', 'مقالي']].map(([id, label]) => {
+        const on = cur.t === id;
+        return { label: label, checked: on ? 'true' : 'false', bg: on ? '#FFFFFF' : 'transparent', fg: on ? '#13263D' : '#4E5868' };
+      }),
+      isChoice: cur.t !== 'essay', isEssay: cur.t === 'essay',
+      opts: (cur.o || []).map((t, i) => {
+        const on = i === c;
+        return { text: t, checked: on ? 'true' : 'false', aria: 'الإجابة الصحيحة: ' + t, border: on ? '#17603B' : '#E6E0D4', bg: on ? '#E7F4EC' : '#FFFFFF',
+          ring: on ? '#17603B' : '#D5CDBD', dot: on ? '#17603B' : 'transparent', tag: on ? 'صحيحة' : '',
+          pick: () => this.setState({ correct: Object.assign({}, s.correct, { [s.sel]: i }) }) };
+      }),
+      totalPts: totalPts, passPts: Math.ceil(totalPts * 0.6),
+      durLabel: s.dur + (s.dur >= 3 && s.dur <= 10 ? ' دقائق' : ' دقيقة'),
+      durMinus: () => this.setState({ dur: Math.max(1, s.dur - 1) }),
+      durPlus: () => this.setState({ dur: Math.min(180, s.dur + 1) }),
+      reveals: revealDefs.map(([id, label]) => {
+        const on = s.reveal === id;
+        return { label: label, checked: on ? 'true' : 'false', border: on ? '#1F3B5C' : '#E6E0D4', bg: on ? '#EEF2F7' : '#FFFFFF', ring: on ? '#1F3B5C' : '#D5CDBD', dot: on ? '#1F3B5C' : 'transparent', pick: () => this.setState({ reveal: id }) };
+      }),
+      shuffleAria: s.shuffle ? 'true' : 'false', shuffleBg: s.shuffle ? '#1E7A4C' : '#C9CFD8', knobRight: s.shuffle ? '23px' : '3px',
+      toggleShuffle: () => this.setState({ shuffle: !s.shuffle }),
+      published: s.published,
+      statusLabel: s.published ? 'منشور' : 'مسودة', statusBg: s.published ? '#E7F4EC' : '#ECE7DC', statusFg: s.published ? '#17603B' : '#4E5868',
+      publishLabel: s.published ? 'إخفاء الاختبار' : 'نشر الاختبار',
+      togglePublish: () => this.setState({ published: !s.published })
+    };
+  }
+}
+</script>
+</body>
+</html>

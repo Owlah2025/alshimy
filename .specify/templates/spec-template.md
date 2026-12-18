@@ -103,6 +103,25 @@
 - **[Entity 1]**: [What it represents, key attributes without implementation]
 - **[Entity 2]**: [What it represents, relationships to other entities]
 
+## Design References *(mandatory for features with UI)*
+
+<!--
+  Name every prototype artboard this feature builds or changes (design/prototype/<Name>.dc.html,
+  picture in design/screens/<Name>.png), the states it must show, and any screen or state the
+  prototype does not draw (each one is a design decision Ahmed must see).
+-->
+
+- **[Artboard]**: [route] — [states to match]
+
+## Business Rules *(mandatory)*
+
+<!--
+  List the BR- rules from docs/product/BUSINESS_RULES.md this feature implements or depends on,
+  and the [PROPOSAL]/[ASSUMPTION] items it builds as working defaults.
+-->
+
+- **BR-[ID]**: [how this feature applies it]
+
 ## Success Criteria *(mandatory)*
 
 <!--

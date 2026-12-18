@@ -1,0 +1,301 @@
+# PRD — alshimy.com (Sheikh Ahmed bin Ali Al-Shimi)
+
+> Status: Draft v0.1 · 2026-12-18 · Owner: Ahmed
+> Read with: `PROJECT_VISION.md`, `BUSINESS_RULES.md` (rule IDs like `BR-Q3`), `ARCHITECTURE.md`.
+> Tags: **[PROPOSAL]** = suggested default · **[ASSUMPTION OQ-n]** = see §9 · **P2** = Phase 2 (after MVP).
+
+---
+
+## 1. Phases
+
+| Phase | Scope |
+|---|---|
+| **MVP (Phase 1)** | Public archive (series, lessons, standalone items, audio player), live hero, Ask the sheikh + Telegram/email delivery + public Q&A, accounts, exams, certificates and ijazah PDFs, schedule, search, admin panel |
+| **Phase 2** | Podcast RSS, Telegram broadcasts (live started / new lesson), transcripts, books library, short clips, favorites, "report a problem", upcoming-live countdown, Hijri dates, analytics dashboard, multi-sheikh generalization |
+
+## 2. Roles
+
+`guest` · `asker` (a guest who submitted a question; identified by email + tracking token) · `student` (account) · **`admin`**.
+
+There are only **two account types: admin and student** [DECIDED]. An admin is the sheikh, a supervisor acting for him, or Ahmed. All admins have the **same full permissions**. There are at most **4 admins**: Ahmed alone until handover, then 3 more emails (`BR-A6`). The permissions matrix is in `BUSINESS_RULES.md §R`.
+
+## 3. Sitemap (public)
+
+Section paths are Latin; item slugs are Arabic [PROPOSAL].
+
+```
+/                               الرئيسية
+/series                         السلاسل العلمية (filter: علم, status)
+/series/{slug}                  صفحة السلسلة
+/series/{slug}/{number}         صفحة الدرس
+/lectures                       المحاضرات المتفرقة — tabs by type (محاضرة · موعظة · خطبة) [ASSUMPTION OQ-8]
+/lectures/{id}-{slug}           صفحة المحاضرة
+/category/{slug}                صفحة العلم (عقيدة، فقه، تفسير…)
+/ask                            اسأل الشيخ
+/ask/track/{token}              متابعة السؤال
+/qa                             سؤال وجواب (published answers)
+/qa/{id}-{slug}                 صفحة الفتوى
+/exams/{seriesSlug}             الاختبار
+/me                             حسابي (progress, attempts, awards)
+/schedule                       جدول الدروس — مسجد الدفراوي
+/about                          عن الشيخ
+/search                         البحث
+/verify/{code}                  التحقق من شهادة / إجازة [PROPOSAL]
+/auth/signup · /auth/login · /auth/reset
+/admin/*                        لوحة التحكم
+```
+
+## 4. Public pages — requirements (MVP)
+
+### 4.1 Home — الرئيسية
+- **Hero** with states defined in `BR-L1`:
+  - **Live:** the embedded player with the badge **"الشيخ الشيمي مباشر الآن"**. YouTube or Facebook is embedded; Telegram or another platform shows a card with a button.
+  - **Otherwise:** the active promo (image, title, subtitle, CTA), e.g. a new series explaining a book.
+  - The hero re-checks live status every 60 s, so an open page switches to live without a reload.
+- **Ongoing series** (السلاسل الجارية): cards with the "متجدد" badge and last-updated date.
+- **Latest lessons** (آخر الدروس): the 10 most recent items across series and standalone.
+- **This week's lessons** (دروس هذا الأسبوع), from the schedule.
+- **Browse by علم**: category tiles.
+- **Ask the sheikh** CTA plus the 3 latest published Q&As.
+- **Footer**: YouTube, Facebook, Telegram channel, Telegram bot, schedule, about. Never the sheikh's personal WhatsApp.
+
+### 4.2 Series list — `/series`
+- Grid of series cards. Filter by علم and status (جارية / مكتملة). Sort by latest update (default) or title.
+
+### 4.3 Series page — `/series/{slug}`
+- **Header:** title, علم, description, cover, status badge, lesson count, total duration, last updated, matn PDF download (if any), share.
+- **Lessons list:** number, title, date, duration, media icons (فيديو / صوت). For logged-in students, a progress state (not started / in progress / done).
+  - Paginated at 50 per page [PROPOSAL].
+  - Ascending by number, with a toggle for newest first.
+- **Exam card** (`BR-E2`): shown when the exam is open. It displays the award type (شهادة / إجازة / بدون), duration, pass mark and attempts left, with the button **"ادخل الاختبار"**.
+  - If an exam exists but the series is still ongoing, show "الاختبار متاح بعد اكتمال السلسلة" [PROPOSAL].
+
+### 4.4 Lesson page — `/series/{slug}/{number}`
+- **Media area:**
+  - Video source `youtube` → YouTube embed (privacy-enhanced domain).
+  - Video source `r2` → the Gradex HLS player.
+  - If audio exists, a **"صوت فقط"** toggle switches to the audio player.
+  - Audio-only lessons show the audio player directly.
+- **Audio player:**
+  - play/pause, ±15 s, speed 0.75–2×
+  - resume position (local for guests, server-side for students)
+  - background play and lock-screen controls (Media Session API)
+  - **download MP3**
+- **Meta:** series link, lesson number, date, duration, description, attachments (PDF).
+- **Navigation:** previous / next lesson; "mark as done" for students.
+- **Share:** Web Share API, copy link, WhatsApp and Telegram share links.
+- **SEO:** OpenGraph image and title; structured data (VideoObject / AudioObject).
+
+### 4.5 Standalone items — `/lectures`
+- Tabs by type (`BR-C1`), filter by علم, newest first. The item page is the same as the lesson page, without series navigation.
+
+### 4.6 Ask the sheikh — `/ask`
+- **Intro text** written by the sheikh (etiquette, one question per submission) — placeholder until provided.
+- **Fields:**
+  - email (required; `BR-Q1`)
+  - name (optional, never published)
+  - question (required, 15–1,500 chars)
+  - علم (optional)
+  - **delivery channel:** email (default) or **Telegram**
+  - Cloudflare Turnstile
+- **Search before asking:** while typing, show up to 5 similar published answers (`BR-Q10`). Suggestion only, never blocking.
+- **Daily limit** (`BR-Q3`): 2 questions per email per Cairo day.
+  - When a submission leaves one question for the day, show: "باقي لك سؤال واحد النهارده".
+  - On a 3rd attempt, show: **"وصلت للحد اليومي (سؤالين). تقدر تبعت سؤالك بكرة إن شاء الله."**
+- **Intake closed** (`BR-Q6`): the form is replaced by the admin's closed message.
+- **On success:**
+  - the tracking link and short code (copy buttons)
+  - if Telegram was chosen, a **"اربط تليجرام"** button (bot deep link) with the hint "اضغط Start في البوت عشان يوصلك الرد"
+
+### 4.7 Track question — `/ask/track/{token}`
+- Status: تم الاستلام / قيد الإجابة / تمت الإجابة / أُغلق.
+- The answer: text, voice player, linked lesson (opens at the timestamp).
+- A "اربط تليجرام" button if Telegram was chosen but not linked yet.
+- Never shows the email.
+
+### 4.8 Public Q&A — `/qa`
+- Only items published per `BR-N4`. Filter by علم; search.
+- Item page: the edited question, the sheikh's answer (text / voice / linked lesson), date, related Q&As.
+
+### 4.9 Exams — `/exams/{seriesSlug}`
+- **Landing:** rules, duration, attempts left, pass mark, award type. Login required.
+- **Taking:**
+  - questions paginated, visible countdown, answers autosaved
+  - essay questions: a text box with a character counter (`BR-E5`)
+  - "submit" with a confirmation
+  - auto-submit at the deadline (`BR-E6`)
+- **Result:** score and pass/fail. Correct answers and explanations follow `BR-E9`.
+  - **With essay questions:** the screen says **"اتسلّم، وبانتظار التصحيح"**, shows the auto-graded points, and notes that a new attempt waits for grading (`BR-E8`, `BR-E12`). The final result appears in `/me` (and on Telegram if linked) once an admin releases it.
+- **Next step:**
+  - **certificate** (issued automatically on pass, `BR-W3`) → "اطبع الشهادة"
+  - **ijazah** → "اطلب الإجازة" (confirm the name) → status in `/me`
+
+### 4.10 Student account — `/me`
+- **Profile:** full three-part name (locked per `BR-A3`), email, Telegram link.
+- Progress per series; exam attempts and best score.
+- **Awards:** certificates and ijazahs with status (قيد المراجعة / مقبولة / مرفوضة + note). For issued awards: **"اطبع الإجازة" / "اطبع الشهادة"** downloads a PDF.
+
+### 4.11 Schedule — `/schedule`
+- Weekly recurring sessions: day, time, book/series (linked), place (مسجد الدفراوي + map link), notes.
+- A per-session notice field (e.g., "الدرس ملغي هذا الأسبوع").
+
+### 4.12 About — `/about`
+- Biography (ترجمة الشيخ), mosque info, official channels. Sheikh photo [ASSUMPTION OQ-12].
+
+### 4.13 Search — `/search`
+- Across series, lessons, standalone items and published Q&A. Arabic-normalized (diacritics, alef forms, ta marbuta, alef maqsura). Results grouped by type.
+
+### 4.14 Verify award — `/verify/{code}` [PROPOSAL]
+- Public confirmation of an award: name, type, series, issue date, status (صالحة / ملغاة). Linked from the QR code on each PDF.
+
+### 4.15 Auth
+- **Signup:** full three-part name (`BR-A2`), email, password, Turnstile → 6-digit email code → account active.
+- **Login.**
+- **Password reset** by email code [DECIDED 2026-12-18].
+- Optional: link Telegram from the profile.
+
+## 5. Admin panel — لوحة التحكم (MVP)
+
+All screens RTL and mobile-friendly. The answering and approval screens (questions, ijazah queue) are **mobile-first**.
+
+### 5.1 Dashboard
+- **"محتاج منك" cards:** new questions, pending ijazah requests, essay answers waiting for grading, lessons with failed media jobs. Each links to its queue.
+- Live status pill (live now / which promo the hero shows).
+- Last 7 days: lesson plays, new accounts, questions answered, exams submitted.
+- Recent activity feed.
+- **Service health:** YouTube sync and daily quota used, emails sent today vs. the plan cap, Telegram bot, R2 storage and estimated cost, media jobs, last backup.
+
+### 5.2 Content
+- **Categories (علوم):** CRUD and ordering.
+- **Series:** CRUD with two creation paths.
+  - **Import from YouTube:** paste the playlist URL → preview (thumbnail, title, date, duration, embeddable?) → set علم, numbering (playlist order, editable), award type → import.
+    - **Auto-sync on** by default (`BR-Y2`).
+    - The import report lists skipped videos (private / not embeddable).
+  - **Build manually:** create the series, then add lessons one by one.
+- **Lesson editor:**
+  - number, title, date, description
+  - **video source per lesson** (`BR-C4`): YouTube URL / **upload to R2** / none
+  - audio upload (MP3), attachments (PDF), publish state
+- **Bulk audio upload:** drop many MP3 files; they are matched to lessons by the number in the filename, then confirmed.
+- **Standalone items:** CRUD with type and علم.
+- **Uploads:** direct-to-R2 with progress; processing status (queued / processing / ready / failed + retry).
+
+### 5.3 Live and hero
+- **Live panel:** shows the auto-detected YouTube live if any.
+- **Manual override:** platform (YouTube / Facebook / Telegram / other) + URL + optional title → **"ابدأ البث"** / **"أوقف البث"** (`BR-L3`).
+- **Promos:** CRUD (image, title, subtitle, CTA, active window).
+
+### 5.4 Questions inbox (mobile-first)
+- **Tabs:** جديد / قيد الإجابة / تمت الإجابة / مغلق. Search; filter by علم.
+- **Question view:** text, optional name, علم, date, chosen channel, Telegram linked?
+- **Answer composer** (`BR-N2`), any combination of:
+  - text
+  - **record voice** in the browser (record / re-record / preview)
+  - **link a lesson** (inline lesson search + optional timestamp mm:ss)
+- **Visibility:** **خاص** or **قابل للنشر** (`BR-N3`) → **"إرسال"**.
+- **Close without answer** with a reason (مكرر / خارج الاختصاص / غير واضح) [PROPOSAL].
+- **Intake toggle** (open / closed + closed message).
+- **Curation queue** (admins, `BR-N4`): publishable answered questions → edit the question wording, set علم → **"نشر"** / unpublish / feature.
+
+### 5.5 Exams
+- **Builder (per series):**
+  - questions — MCQ with a single correct answer, true/false, or **essay** (`BR-E5`)
+  - MCQ / true-false: options, correct answer, explanation
+  - essay: points, max length, private model-answer notes
+  - totals: total points and the points needed to pass
+- **Settings:** duration (min), max attempts, pass mark %, shuffle, reveal policy (`BR-E4`, `BR-E9`). Publish / unpublish.
+- **Attempts:** list per exam, CSV export.
+- **Grading queue (تصحيح المقالي)** (`BR-E11`): attempts waiting for grading, oldest first. For each attempt: the student's name, exam, attempt number, auto-graded points; each essay answer with the model-answer notes, a 0…max score picker and an optional comment; a live total with the pass/fail it will release; **"اعتماد النتيجة"**.
+
+### 5.6 Awards
+- **Templates:** upload a certificate template and an ijazah template (background + sheikh e-signature + field layout) and preview with a sample name (`BR-W8`).
+- **Series award type:** none / شهادة / إجازة.
+- **Ijazah queue:**
+  - shows the student's full name, series, best score, attempt count and date
+  - **"موافقة"** / **"رفض"** with an optional note; one at a time, no bulk (`BR-W5`)
+- **Registry:** issued awards; revoke with a reason (`BR-W10`).
+
+### 5.7 Other
+- Schedule CRUD.
+- About page content.
+- **Users:** students list, edit a locked name, deactivate. **Admins list:** add an email, remove (max 4; you can't remove yourself; the last admin can't be removed; `BR-A6`). An added email gets admin rights when it signs up or logs in; no invitation email (`BR-T1`).
+- **Site settings** (tabs: عام · المديرين · القنوات · الأسئلة): site name, domain (read-only), mosque, about text, sheikh photo and logo; admins; YouTube channel, Facebook page, Telegram channel, Telegram bot; question intake toggle, daily limit per email, closed message, answer channels.
+- Audit log: who did what, including which admin answered each question or decided each ijazah.
+
+## 6. Phase 2 backlog (not in MVP)
+
+- Podcast RSS feed per series (Apple Podcasts / Spotify).
+- Telegram bot broadcasts to subscribers: live started, new lesson.
+- Transcripts (تفريغات), books library (مؤلفات), short clips (مقاطع قصيرة).
+- Favorites; "report a problem" form.
+- Hero "upcoming live" countdown.
+- Hijri dates.
+- Q&A duplicate merge.
+- Analytics dashboard.
+- Per-series award templates.
+- Multi-sheikh (`ARCHITECTURE.md §12`).
+
+## 7. Non-functional requirements
+
+- **Language/layout:** Arabic only, RTL, mobile-first.
+- **SEO:** Next.js SSR/ISR for public pages with revalidation on publish; `sitemap.xml`; canonical URLs; OpenGraph; structured data.
+- **Performance:** media served from `media.alshimy.com` (R2 behind the Cloudflare cache); images optimized; Lighthouse mobile ≥ 85 on lesson pages [PROPOSAL].
+- **Accessibility:** keyboard navigation, WCAG AA contrast, adjustable text size, labeled player controls.
+- **Reliability:** nightly DB backups to private R2 with a tested restore.
+- **Security:** Turnstile on public forms, rate limits, Telegram webhook secret, audit log, upload limits.
+- **Privacy:** asker email/name never public; retention per `BR-D1`.
+- **Time:** stored in UTC; all day boundaries and displays in **Africa/Cairo**.
+
+## 8. Delivery milestones [PROPOSAL]
+
+Numbered and ordered as in Gradex. **`DESIGN_SYSTEM.md` must exist before M3.**
+
+| # | Milestone | Done when |
+|---|---|---|
+| M1 | **Fork & strip Gradex** — new repo; remove payments, marketplace, EN locale, playback protection; rename; CI; deploy to the new VPS; domain + Cloudflare + R2 buckets | Empty shell live on HTTPS; CI green |
+| M2 | **Content model + admin CRUD** — categories, series, lessons, standalone items; R2 uploads for audio and PDF | An admin can create a series with audio lessons |
+| M3 | **Public site** — home (promo hero), series, lesson, lectures, about, schedule, search, audio player with resume | Public can browse and listen on mobile |
+| M4 | **YouTube** — playlist import, auto-sync, live detection worker, live hero, manual override (Facebook / Telegram) | A real playlist imports; a test live shows in the hero within 2 min |
+| M5 | **R2 video** — HLS pipeline + Gradex player (unprotected) + auto audio extraction | An uploaded video plays and has "صوت فقط" |
+| M6 | **Ask the sheikh** — form, limits, Turnstile, tracking page, admin inbox (text / voice / link), Resend email, Telegram bot link + delivery, curation + public Q&A | End-to-end question → voice answer on Telegram |
+| M7 | **Accounts + exams** — signup with code, password reset, full name rules, progress sync, exam builder (MCQ, true/false, essay), attempts engine, essay grading queue, results | A student passes an exam that has essay questions after an admin grades it |
+| M8 | **Awards** — templates, certificate auto-issue, ijazah request/approval, PDF rendering, verify page | An admin approves; the student prints the ijazah PDF |
+| M9 | **Launch** — design polish, SEO, performance, backups + restore test, content migration, launch checklist | Go-live |
+
+### Milestones as SpecKit features [DECIDED 2026-12-18]
+
+Each milestone is one numbered feature in `specs/`, built and reviewed as one slice.
+
+| Spec | Milestone | Notes |
+|---|---|---|
+| `001` | M1 without deployment, plus the design foundation | Strip and rename Gradex; Arabic only; tokens, fonts, light/dark, pattern, base components, public and admin layouts, a living style-guide page, the screenshot harness. Done when the shell runs locally and CI is green |
+| `002` | M2 | Content model and admin CRUD |
+| `003` | M3 | Public site |
+| `004` | M4 | YouTube import, sync, live |
+| `005` | M5 | R2 video |
+| `006` | M6 | Ask the sheikh |
+| `007` | M7 | Accounts and exams, including essay grading |
+| `008` | M8 | Awards |
+| `009` | Deployment | VPS, domain, Cloudflare, R2 buckets, backups. Can move earlier as soon as the VPS is bought |
+| `010` | M9 | Launch |
+
+## 9. Open questions
+
+| ID | Question | Current assumption |
+|---|---|---|
+| OQ-1 | **Resolved:** domain is **`alshimy.com`**, available (confirmed by Ahmed 2026-12-18). `alshemy.com` is taken | Register on Cloudflare before M1 |
+| OQ-2 | **Resolved 2026-12-18:** Gradex has email-OTP auth, an asynq/Redis job queue and hls.js; no quiz module and no PDF generation (see `ARCHITECTURE.md`) | — |
+| OQ-3 | Expected R2 video volume (backlog hours + hours/month)? | Unknown → affects server size and whether originals are kept |
+| OQ-4 | **Resolved 2026-12-18:** a certificate is issued automatically on pass when the series award is شهادة; an ijazah always needs an admin's approval by name (`BR-W5`) | — |
+| OQ-5 | **Resolved 2026-12-18:** password reset by email code | — |
+| OQ-6 | With multiple attempts, when are correct answers revealed? | After passing or after the last attempt; per-exam override |
+| OQ-7 | Format of the award templates you'll upload? | Background image (A4, 300 dpi) + HTML field layout |
+| OQ-8 | Are "محاضرات متفرقة" and "مواعظ" distinct types? Add "خطب"? | Three types: محاضرة, موعظة, خطبة (editable list) |
+| OQ-9 | **Resolved:** there is no assistant role — only admin and student | — |
+| OQ-10 | How is a student told about an ijazah decision (emails are restricted)? | In `/me` + Telegram if linked; no email |
+| OQ-11 | Who owns the accounts (domain, Cloudflare, Google Cloud, Telegram bot, Resend)? | A project account controlled by Ahmed; sheikh gets access |
+| OQ-12 | Sheikh's photo on the site? | No photo until he decides |
+| OQ-13 | How long to keep askers' emails? | Delete 180 days after the question is answered or closed |
+| OQ-14 | **Resolved:** any admin (the sheikh, his supervisor, or Ahmed) answers questions and approves an ijazah | — |
+| OQ-15 | **Resolved 2026-12-18:** graded exam results are not emailed; they go to `/me` and Telegram if linked. Essay default 5 points; no new attempt while one awaits grading | — |
+| OQ-16 | **Resolved:** no 2FA for admins (Ahmed, 2026-12-18) | Mitigations in `ARCHITECTURE.md` security section |

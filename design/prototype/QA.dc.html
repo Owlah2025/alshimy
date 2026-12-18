@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>سؤال وجواب</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3B5C;text-decoration:none}a:hover{color:#13263D}
+.scroll{scrollbar-width:none}
+input:focus{outline:2px solid #1F3B5C;outline-offset:1px}
+</style>
+</helmet>
+<div dir="rtl" style="width: 390px; height: 844px; display: flex; flex-direction: column; background: #F6F4EF; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #1A2230; overflow: hidden">
+
+<header style="flex-shrink: 0; border-bottom: 1px solid #E6E0D4">
+<div style="height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px">
+<a href="Menu.dc.html" aria-label="القائمة" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #13263D"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></a>
+<h1 style="margin: 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 22px; color: #13263D">سؤال وجواب</h1>
+<a href="Ask.dc.html" style="height: 36px; display: flex; align-items: center; padding: 0 12px; background: #1F3B5C; color: #FFFFFF; border-radius: 8px; font-size: 14px; font-weight: 600">اسأل</a>
+</div>
+<div style="padding: 0 16px 12px">
+<label for="qs" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">ابحث في الأسئلة</label>
+<input id="qs" type="search" placeholder="ابحث في الأسئلة المنشورة" style="width: 100%; box-sizing: border-box; height: 44px; padding: 0 14px; border: 1px solid #D5CDBD; border-radius: 10px; background: #FFFFFF; font-family: inherit; font-size: 15px">
+</div>
+</header>
+
+<main class="scroll" style="flex: 1; overflow-y: auto; padding: 12px 16px 24px">
+<div class="scroll" style="display: flex; gap: 8px; overflow-x: auto">
+<sc-for list="{{ chips }}" as="c" hint-placeholder-count="5">
+<button type="button" onClick="{{ c.pick }}" aria-pressed="{{ c.pressed }}" style="height: 34px; padding: 0 14px; flex-shrink: 0; border-radius: 999px; border: 1px solid {{ c.border }}; background: {{ c.bg }}; color: {{ c.fg }}; font-family: inherit; font-size: 14px; cursor: pointer">{{ c.label }}</button>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px">
+<sc-for list="{{ items }}" as="it" hint-placeholder-count="5">
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px">
+<button type="button" onClick="{{ it.toggle }}" aria-expanded="{{ it.expanded }}" style="width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 14px; border: 0; background: transparent; font-family: inherit; text-align: right; cursor: pointer; color: #1A2230">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 15px; font-weight: 600; line-height: 1.6">{{ it.q }}</span>
+<span style="display: flex; gap: 8px; align-items: center; font-size: 12px; color: #5F6876"><span style="padding: 2px 8px; border-radius: 6px; background: #EEF2F7; color: #1F3B5C; font-weight: 600">{{ it.cat }}</span>{{ it.kind }} · {{ it.date }}</span>
+</span>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5F6876" stroke-width="1.75" stroke-linecap="round" aria-hidden="true" style="transform: rotate({{ it.rot }}); flex-shrink: 0; margin-top: 2px"><path d="m6 9 6 6 6-6"/></svg>
+</button>
+<sc-if value="{{ it.open }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 0 14px 14px; border-top: 1px solid #F0EBE1">
+<sc-if value="{{ it.voice }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px; background: #F6F4EF; border-radius: 10px">
+<span style="width: 40px; height: 40px; border-radius: 50%; background: #1F3B5C; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+<span style="flex: 1; height: 4px; border-radius: 999px; background: #D5CDBD"></span>
+<span style="font-size: 13px; color: #5F6876">{{ it.len }}</span>
+</div>
+</sc-if>
+<p style="margin: 12px 0 0; font-size: 15px; line-height: 1.85; color: #5F6876">[نص رد الشيخ كما نُشر]</p>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</main>
+
+<dc-import name="MiniPlayer" hint-size="100%,64px"></dc-import>
+<dc-import name="NavBar" active="ask" hint-size="100%,64px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { open: 0, chip: 'الكل' }; }
+  renderVals() {
+    const chip = this.state.chip;
+    const chips = ['الكل', 'عقيدة', 'فقه', 'حديث', 'أخرى'].map((label) => {
+      const on = label === chip;
+      return { label: label, pressed: on ? 'true' : 'false', bg: on ? '#1F3B5C' : '#FFFFFF', fg: on ? '#FFFFFF' : '#1A2230', border: on ? '#1F3B5C' : '#E6E0D4', pick: () => this.setState({ chip: label, open: -1 }) };
+    });
+    const all = [
+      { q: 'هل يجوز الجمع بين الصلاتين في السفر القصير؟', cat: 'فقه', kind: 'رد صوتي', voice: true, len: '1:48', date: '17 ديسمبر' },
+      { q: 'ما حكم قراءة القرآن من الجوال بدون وضوء؟', cat: 'فقه', kind: 'رد مكتوب', voice: false, len: '', date: '15 ديسمبر' },
+      { q: 'ما الفرق بين توحيد الربوبية وتوحيد الألوهية؟', cat: 'عقيدة', kind: 'رد صوتي ورابط درس', voice: true, len: '3:05', date: '11 ديسمبر' },
+      { q: 'كيف أحفظ الأربعين النووية وأراجعها؟', cat: 'حديث', kind: 'رد صوتي', voice: true, len: '2:20', date: '8 ديسمبر' },
+      { q: 'هل يجوز الجمع بين نية القضاء والسنة؟', cat: 'فقه', kind: 'رد مكتوب', voice: false, len: '', date: '3 ديسمبر' }
+    ];
+    const list = chip === 'الكل' ? all : all.filter((x) => x.cat === chip);
+    const items = list.map((x, i) => {
+      const open = i === this.state.open;
+      return Object.assign({}, x, { open: open, expanded: open ? 'true' : 'false', rot: open ? '180deg' : '0deg', toggle: () => this.setState({ open: this.state.open === i ? -1 : i }) });
+    });
+    return { chips: chips, items: items };
+  }
+}
+</script>
+</body>
+</html>

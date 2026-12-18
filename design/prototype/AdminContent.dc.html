@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>محرر السلسلة والدروس</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3B5C;text-decoration:none}a:hover{color:#13263D}
+input:focus,select:focus,textarea:focus{outline:2px solid #1F3B5C;outline-offset:1px}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:14px}
+.t th,.t td{padding:12px 14px;border-bottom:1px solid #F0EBE1;text-align:right;vertical-align:middle}
+.t thead th{background:#F6F4EF;color:#4E5868;font-weight:600;font-size:13px}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div dir="rtl" style="display: flex; flex-wrap: wrap; min-height: 100vh; background: #F6F4EF; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #1A2230">
+<div style="flex: 1 1 248px; background: #13263D"><dc-import name="AdminSidebar" active="content" hint-size="100%,900px"></dc-import></div>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 48px; box-sizing: border-box">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px">
+<div>
+<p style="margin: 0; font-size: 13px; color: #5F6876"><a href="AdminContent.dc.html">السلاسل</a> ‹ فقه</p>
+<h1 style="margin: 2px 0 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 32px; color: #13263D">شرح متن أبي شجاع</h1>
+<div style="display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap">
+<span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #F7F0E4; color: #7A5E33">جارية</span>
+<span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; border: 1px solid #B8935A; color: #7A5E33">عليها شهادة</span>
+<span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #EEF2F7; color: #1F3B5C">مبنية يدوي · مفيش مزامنة</span>
+</div>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button type="button" style="height: 42px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 14px; font-weight: 500; color: #1F3B5C; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>رفع ملفات صوت بالجملة</button>
+<a href="AdminExam.dc.html" style="height: 42px; display: flex; align-items: center; padding: 0 16px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-size: 14px; font-weight: 500">اختبار السلسلة</a>
+<button type="button" style="height: 42px; padding: 0 16px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer">إضافة درس</button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; margin-top: 22px; align-items: flex-start">
+<section style="flex: 999 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; overflow-x: auto">
+<table class="t" style="min-width: 600px">
+<thead><tr>
+<th scope="col" style="width: 7%">#</th>
+<th scope="col" style="width: 39%">الدرس</th>
+<th scope="col" style="width: 20%">الفيديو</th>
+<th scope="col" style="width: 17%">الصوت</th>
+<th scope="col" style="width: 17%">النشر</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="6">
+<tr style="background: {{ r.bg }}">
+<td style="color: #5F6876">{{ r.n }}</td>
+<th scope="row" style="font-weight: {{ r.weight }}"><button type="button" onClick="{{ r.pick }}" aria-pressed="{{ r.pressed }}" style="border: 0; background: transparent; padding: 0; font-family: inherit; font-size: 14px; font-weight: inherit; color: #1A2230; text-align: right; cursor: pointer">{{ r.title }}</button></th>
+<td><span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 6px; background: {{ r.vBg }}; color: {{ r.vFg }}">{{ r.video }}</span></td>
+<td style="font-size: 13px; color: #4E5868">{{ r.audio }}</td>
+<td style="font-size: 13px; color: {{ r.pubFg }}">{{ r.pub }}</td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</section>
+
+<aside style="flex: 1 1 340px; min-width: 0; background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 600; color: #13263D">تعديل الدرس {{ cur.n }}</h2>
+<div style="display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="ln" style="font-size: 13px; font-weight: 600; color: #4E5868">الرقم</label><input id="ln" type="text" value="{{ cur.n }}" readOnly style="height: 42px; padding: 0 10px; border: 1px solid #D5CDBD; border-radius: 8px; font-family: inherit; font-size: 15px"></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="lt" style="font-size: 13px; font-weight: 600; color: #4E5868">العنوان</label><input id="lt" type="text" value="{{ cur.title }}" readOnly style="height: 42px; padding: 0 10px; border: 1px solid #D5CDBD; border-radius: 8px; font-family: inherit; font-size: 15px"></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 600; color: #4E5868">مصدر الفيديو</span>
+<div role="radiogroup" aria-label="مصدر الفيديو" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #ECE7DC; border-radius: 10px; padding: 4px">
+<sc-for list="{{ srcOpts }}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{ o.checked }}" onClick="{{ o.pick }}" style="height: 36px; border: 0; border-radius: 8px; background: {{ o.bg }}; color: {{ o.fg }}; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">{{ o.label }}</button></sc-for>
+</div>
+</div>
+
+<sc-if value="{{ isYt }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="yu" style="font-size: 13px; font-weight: 600; color: #4E5868">رابط الفيديو</label>
+<input id="yu" type="url" dir="ltr" value="https://youtu.be/xxxxxxxxxxx" readOnly style="height: 42px; padding: 0 10px; border: 1px solid #D5CDBD; border-radius: 8px; font-family: inherit; font-size: 14px">
+<span style="font-size: 13px; color: #17603B">التضمين متاح · بيشتغل بمشغّل يوتيوب</span>
+</div>
+</sc-if>
+<sc-if value="{{ isR2 }}" hint-placeholder-val="{{ true }}">
+<div style="border: 1px dashed #D5CDBD; border-radius: 10px; padding: 14px; background: #FBFAF7">
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span style="font-weight: 600">{{ cur.file }}</span><span style="color: #5F6876">{{ cur.size }}</span></div>
+<sc-if value="{{ isProcessing }}" hint-placeholder-val="{{ true }}">
+<div style="height: 6px; border-radius: 999px; background: #E6E0D4; margin-top: 10px; position: relative"><span style="position: absolute; top: 0; right: 0; bottom: 0; width: 64%; border-radius: 999px; background: #1F3B5C"></span></div>
+<p style="margin: 8px 0 0; font-size: 13px; color: #4E5868">جاري تجهيزه للتشغيل بجودتين · 64% · بعدها هيتعمل منه ملف صوت تلقائي</p>
+</sc-if>
+<sc-if value="{{ isReady }}" hint-placeholder-val="{{ false }}"><p style="margin: 8px 0 0; font-size: 13px; color: #17603B">جاهز · بيشتغل بمشغّل الموقع · اتعمل منه ملف صوت تلقائي</p></sc-if>
+<sc-if value="{{ isFailed }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 8px 0 0; font-size: 13px; color: #B42318">التحويل فشل: الملف مش فيديو سليم.</p>
+<button type="button" style="margin-top: 8px; height: 36px; padding: 0 14px; border: 1px solid #B42318; border-radius: 8px; background: #FFFFFF; color: #B42318; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer">أعد المحاولة أو ارفع ملف تاني</button>
+</sc-if>
+<sc-if value="{{ isEmptyR2 }}" hint-placeholder-val="{{ false }}"><p style="margin: 8px 0 0; font-size: 13px; color: #4E5868">اسحب ملف الفيديو هنا (لحد 4 جيجا). الرفع بيروح على R2 مباشرة.</p></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ isNone }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 12px; background: #F6F4EF; border-radius: 10px; font-size: 13px; color: #4E5868">الدرس هيظهر صوت فقط.</p></sc-if>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 600; color: #4E5868">ملف الصوت (MP3)</span>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border: 1px solid #E6E0D4; border-radius: 8px; font-size: 13px"><span>{{ cur.audio }}</span><button type="button" style="border: 0; background: transparent; font-family: inherit; font-size: 13px; font-weight: 600; color: #1F3B5C; cursor: pointer">استبدال</button></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 600; color: #4E5868">مرفقات PDF</span>
+<button type="button" style="height: 40px; border: 1px dashed #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 13px; color: #1F3B5C; cursor: pointer">+ إضافة PDF</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="ld" style="font-size: 13px; font-weight: 600; color: #4E5868">تاريخ الدرس</label><input id="ld" type="text" value="14 ديسمبر 2026" readOnly style="height: 42px; padding: 0 10px; border: 1px solid #D5CDBD; border-radius: 8px; font-family: inherit; font-size: 14px"></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="lp" style="font-size: 13px; font-weight: 600; color: #4E5868">النشر</label><select id="lp" style="height: 42px; padding: 0 8px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 14px"><option>منشور</option><option>مسودة</option><option>مخفي</option></select></div>
+</div>
+<button type="button" style="height: 46px; border: 0; border-radius: 8px; background: #1F3B5C; color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer">حفظ الدرس</button>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sel: 3, src: null }; }
+  renderVals() {
+    const L = [
+      { n: '1', title: 'مقدمة الكتاب', source: 'r2', r2: 'ready', file: 'abi-shuja-01.mp4', size: '1.0 جيجا', audio: 'مستخرج تلقائي من الفيديو', pub: 'منشور' },
+      { n: '2', title: 'كتاب الطهارة: أقسام المياه', source: 'r2', r2: 'ready', file: 'abi-shuja-02.mp4', size: '1.2 جيجا', audio: 'abi-shuja-02.mp3 (مرفوع)', pub: 'منشور' },
+      { n: '3', title: 'باب الآنية', source: 'yt', r2: '', file: '', size: '', audio: 'abi-shuja-03.mp3 (مرفوع)', pub: 'منشور' },
+      { n: '4', title: 'باب السواك', source: 'r2', r2: 'processing', file: 'abi-shuja-04.mp4', size: '1.1 جيجا', audio: 'هيتعمل بعد المعالجة', pub: 'مسودة' },
+      { n: '5', title: 'باب الوضوء', source: 'r2', r2: 'failed', file: 'IMG_2231.mov', size: '2.3 جيجا', audio: 'مفيش لسه', pub: 'مسودة' },
+      { n: '6', title: 'باب المسح على الخفين', source: 'none', r2: '', file: '', size: '', audio: 'abi-shuja-06.mp3 (مرفوع)', pub: 'منشور' }
+    ];
+    const vLabel = (l) => l.source === 'yt' ? ['يوتيوب', '#FDF0EE', '#8C1D14'] : l.source === 'none' ? ['صوت فقط', '#ECE7DC', '#4E5868'] : l.r2 === 'ready' ? ['R2 · جاهز', '#E7F4EC', '#17603B'] : l.r2 === 'processing' ? ['R2 · 64%', '#EEF2F7', '#1F3B5C'] : ['R2 · فشل', '#FDF0EE', '#B42318'];
+    const s = this.state, cur = L[s.sel];
+    const src = s.src || cur.source;
+    const rows = L.map((l, i) => {
+      const on = i === s.sel, v = vLabel(l);
+      return Object.assign({}, l, { video: v[0], vBg: v[1], vFg: v[2], bg: on ? '#F7F0E4' : '#FFFFFF', weight: on ? '600' : '500', pressed: on ? 'true' : 'false',
+        pubFg: l.pub === 'منشور' ? '#17603B' : '#5F6876', pick: () => this.setState({ sel: i, src: null }) });
+    });
+    const srcDefs = [['yt', 'يوتيوب'], ['r2', 'رفع على R2'], ['none', 'بدون فيديو']];
+    const r2state = src === 'r2' ? (cur.source === 'r2' ? cur.r2 : 'empty') : '';
+    return {
+      rows: rows,
+      cur: Object.assign({}, cur, { file: cur.file || 'لسه مفيش ملف', size: cur.size || '' }),
+      srcOpts: srcDefs.map(([id, label]) => ({ label: label, checked: src === id ? 'true' : 'false', bg: src === id ? '#FFFFFF' : 'transparent', fg: src === id ? '#13263D' : '#4E5868', pick: () => this.setState({ src: id }) })),
+      isYt: src === 'yt', isR2: src === 'r2', isNone: src === 'none',
+      isProcessing: r2state === 'processing', isReady: r2state === 'ready', isFailed: r2state === 'failed', isEmptyR2: r2state === 'empty'
+    };
+  }
+}
+</script>
+</body>
+</html>

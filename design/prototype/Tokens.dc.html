@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>الديزاين سيستم — موقع الشيخ الشيمي</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.pattern{background-color:#13263D;background-image:url(/_blob/bcbf400af6258edead2509b97a4d002d);background-size:56px 56px}
+</style>
+</helmet>
+<div dir="rtl" style="width: 1280px; box-sizing: border-box; padding: 56px 64px 72px; background: #F6F4EF; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #1A2230; display: flex; flex-direction: column; gap: 48px">
+
+<header class="pattern" style="border-radius: 20px; padding: 40px 48px; color: #F6F4EF">
+<p style="margin: 0; font-size: 15px; color: #D9C29A">الديزاين سيستم · نسخة 0.1</p>
+<h1 style="margin: 8px 0 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 52px; line-height: 1.3; color: #FFFFFF">موقع الشيخ أحمد بن علي الشيمي</h1>
+<p style="margin: 8px 0 0; font-size: 18px; line-height: 1.7; color: #C9D3E0; max-width: 820px">هيكل جريدكس كما هو: tokens بأسلوب shadcn بقيم HSL للفاتح والداكن، شبكة مسافات 4px، أيكونات Lucide، مشغّل hls.js، و components الـui. المتغيّر: الألوان (كحلي وذهبي)، خط العناوين (Amiri)، والزوايا.</p>
+</header>
+
+<section>
+<h2 style="margin: 0 0 16px; font-family: 'Amiri', serif; font-weight: 700; font-size: 32px; color: #13263D">الألوان · الوضع الفاتح</h2>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px">
+<sc-for list="{{ light }}" as="c" hint-placeholder-count="15">
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; overflow: hidden">
+<div style="height: 84px; background: {{ c.hex }}; border-bottom: 1px solid #E6E0D4"></div>
+<div style="padding: 10px 12px"><div style="font-size: 15px; font-weight: 600">{{ c.name }}</div><div dir="ltr" style="font-size: 13px; color: #5F6876; text-align: right">{{ c.token }} · {{ c.hex }}</div></div>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<div>
+<h2 style="margin: 0 0 16px; font-family: 'Amiri', serif; font-weight: 700; font-size: 32px; color: #13263D">الوضع الداكن</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{ dark }}" as="c" hint-placeholder-count="6">
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; overflow: hidden">
+<div style="height: 64px; background: {{ c.hex }}"></div>
+<div style="padding: 8px 10px"><div style="font-size: 14px; font-weight: 600">{{ c.name }}</div><div dir="ltr" style="font-size: 12px; color: #5F6876; text-align: right">{{ c.hex }}</div></div>
+</div>
+</sc-for>
+</div>
+<p style="margin: 12px 0 0; font-size: 14px; line-height: 1.7; color: #4E5868">في الداكن الكحلي بيبقى الخلفية، والزرار الأساسي بيبقى ذهبي بنص كحلي عشان التباين.</p>
+</div>
+<div style="background: #0E1726; border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 14px">
+<span style="font-size: 13px; color: #AEB8C7">معاينة: صفحة الدرس في الوضع الداكن</span>
+<div style="background: #16233A; border: 1px solid #27364F; border-radius: 12px; padding: 18px">
+<div style="font-family: 'Amiri', serif; font-weight: 700; font-size: 26px; color: #EEF1F5">الحديث الثالث: بني الإسلام على خمس</div>
+<div style="font-size: 14px; color: #AEB8C7; margin-top: 4px">شرح الأربعين النووية · 42 دقيقة</div>
+<div style="height: 8px; border-radius: 999px; background: #27364F; margin-top: 16px; position: relative"><div style="position: absolute; top: 0; right: 0; bottom: 0; width: 30%; border-radius: 999px; background: #C9A66B"></div></div>
+<div style="display: flex; gap: 10px; margin-top: 16px">
+<span style="height: 44px; padding: 0 20px; display: inline-flex; align-items: center; background: #C9A66B; color: #13263D; border-radius: 8px; font-weight: 600">تشغيل</span>
+<span style="height: 44px; padding: 0 18px; display: inline-flex; align-items: center; border: 1px solid #3A4B68; color: #EEF1F5; border-radius: 8px; font-weight: 500">تحميل MP3</span>
+</div>
+</div>
+<div style="display: flex; gap: 8px"><span style="font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #2B2414; color: #E2C792">متجدد</span><span style="font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #12301F; color: #8FD3AE">مكتملة</span><span style="font-size: 14px; color: #9DB8DC; text-decoration: underline">رابط</span></div>
+</div>
+</section>
+
+<section>
+<h2 style="margin: 0 0 16px; font-family: 'Amiri', serif; font-weight: 700; font-size: 32px; color: #13263D">من جريدكس لموقع الشيخ</h2>
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; overflow: hidden">
+<div style="display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr); background: #13263D; color: #FFFFFF; font-size: 14px; font-weight: 600"><span style="padding: 12px 16px">الـtoken</span><span style="padding: 12px 16px">جريدكس</span><span style="padding: 12px 16px">موقع الشيخ</span></div>
+<sc-for list="{{ map }}" as="m" hint-placeholder-count="10">
+<div style="display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid #F0EBE1; font-size: 14px"><span dir="ltr" style="padding: 10px 16px; text-align: right; font-weight: 600">{{ m.k }}</span><span style="padding: 10px 16px; color: #5F6876">{{ m.g }}</span><span style="padding: 10px 16px">{{ m.a }}</span></div>
+</sc-for>
+</div>
+</section>
+
+<section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<div>
+<h2 style="margin: 0 0 16px; font-family: 'Amiri', serif; font-weight: 700; font-size: 32px; color: #13263D">الخطوط</h2>
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px">
+<div><div style="font-size: 12px; color: #5F6876; margin-bottom: 6px">Display · Amiri 700 · 40/1.3</div><div style="font-family: 'Amiri', serif; font-weight: 700; font-size: 40px; line-height: 1.45; color: #13263D">شرح الأربعين النووية</div></div>
+<div><div style="font-size: 12px; color: #5F6876; margin-bottom: 4px">H1 · Amiri 700 · 32/1.35</div><div style="font-family: 'Amiri', serif; font-weight: 700; font-size: 32px; line-height: 1.35; color: #13263D">السلاسل الجارية</div></div>
+<div><div style="font-size: 12px; color: #5F6876">H2 · Amiri 700 · 22/1.4</div><div style="font-family: 'Amiri', serif; font-weight: 700; font-size: 22px; color: #13263D">آخر الدروس</div></div>
+<div><div style="font-size: 12px; color: #5F6876">Title · IBM Plex Sans Arabic 600 · 16</div><div style="font-weight: 600; font-size: 16px">الحديث الثالث: بني الإسلام على خمس</div></div>
+<div><div style="font-size: 12px; color: #5F6876">Body · IBM Plex Sans Arabic 400 · 16/1.8</div><div style="font-size: 16px; line-height: 1.8; color: #4E5868">شرح حديث ابن عمر رضي الله عنهما في أركان الإسلام الخمسة.</div></div>
+<div><div style="font-size: 12px; color: #5F6876">Caption · 13 · ‎#5F6876</div><div style="font-size: 13px; color: #5F6876">12 مارس 2026 · 42 دقيقة</div></div>
+</div>
+<p style="margin: 10px 0 0; font-size: 14px; color: #4E5868">أرقام لاتينية 0–9 في كل الواجهة، زي قاعدة جريدكس.</p>
+</div>
+<div>
+<h2 style="margin: 0 0 16px; font-family: 'Amiri', serif; font-weight: 700; font-size: 32px; color: #13263D">الزوايا والمسافات</h2>
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 20px 24px">
+<div style="display: flex; gap: 16px; align-items: flex-end">
+<sc-for list="{{ radii }}" as="r" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="width: 72px; height: 72px; background: #EEF2F7; border: 1.5px solid #1F3B5C; border-radius: {{ r.v }}"></span><span style="font-size: 12px; color: #5F6876">{{ r.n }}</span></div>
+</sc-for>
+</div>
+<div style="display: flex; gap: 12px; align-items: flex-end; margin-top: 24px">
+<sc-for list="{{ spaces }}" as="s" hint-placeholder-count="7">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><span style="width: {{ s.px }}; height: {{ s.px }}; background: #B8935A; border-radius: 2px"></span><span style="font-size: 12px; color: #5F6876">{{ s.n }}</span></div>
+</sc-for>
+</div>
+<p style="margin: 16px 0 0; font-size: 14px; line-height: 1.7; color: #4E5868">أزرار وحقول 8 · كروت 12 · الـHero والشيتس 20 · الشارات pill. ظلال كحلية خفيفة زي جريدكس، والحركة 120/200/320ms.</p>
+</div>
+</div>
+</section>
+
+<section>
+<h2 style="margin: 0 0 16px; font-family: 'Amiri', serif; font-weight: 700; font-size: 32px; color: #13263D">الأيكونات · Lucide outline · سُمك 1.75</h2>
+<div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{ icons }}" as="i" hint-placeholder-count="16">
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 16px 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; color: #1F3B5C">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ i.d }}"/></svg>
+<span dir="ltr" style="font-size: 12px; color: #5F6876">{{ i.n }}</span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section>
+<h2 style="margin: 0 0 16px; font-family: 'Amiri', serif; font-weight: 700; font-size: 32px; color: #13263D">المكوّنات</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 20px 24px">
+<p style="margin: 0 0 12px; font-size: 14px; font-weight: 600; color: #5F6876">الأزرار</p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<span style="height: 46px; padding: 0 20px; display: inline-flex; align-items: center; background: #1F3B5C; color: #FFFFFF; border-radius: 8px; font-weight: 600">أساسي</span>
+<span style="height: 46px; padding: 0 20px; display: inline-flex; align-items: center; background: #B8935A; color: #13263D; border-radius: 8px; font-weight: 600">ذهبي (واحد في الصفحة)</span>
+<span style="height: 46px; padding: 0 20px; display: inline-flex; align-items: center; border: 1px solid #1F3B5C; color: #1F3B5C; border-radius: 8px; font-weight: 600">ثانوي</span>
+<span style="height: 46px; padding: 0 20px; display: inline-flex; align-items: center; color: #1F3B5C; border-radius: 8px; font-weight: 500">شفاف</span>
+<span style="height: 46px; padding: 0 20px; display: inline-flex; align-items: center; border: 1px solid #D5CDBD; color: #B42318; border-radius: 8px; font-weight: 600">رفض</span>
+</div>
+<p style="margin: 20px 0 12px; font-size: 14px; font-weight: 600; color: #5F6876">الشارات</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #F7F0E4; color: #7A5E33">متجدد</span>
+<span style="font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #E7F4EC; color: #17603B">مكتملة</span>
+<span style="font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #B42318; color: #FFFFFF">مباشر الآن</span>
+<span style="font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 6px; border: 1px solid #B8935A; color: #7A5E33">عليها إجازة</span>
+<span style="font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 6px; background: #EEF2F7; color: #1F3B5C">فقه</span>
+</div>
+<p style="margin: 20px 0 8px; font-size: 14px; font-weight: 600; color: #5F6876">حقل</p>
+<div style="height: 48px; border: 1px solid #D5CDBD; border-radius: 8px; display: flex; align-items: center; padding: 0 14px; color: #5F6876">اكتب سؤالك هنا</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; display: flex; align-items: center; gap: 12px; padding: 14px">
+<span style="width: 40px; height: 40px; border-radius: 50%; background: #EEF2F7; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="#1F3B5C" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column"><span style="font-weight: 600">صف درس</span><span style="font-size: 13px; color: #5F6876">السلسلة · المدة · فيديو وصوت</span></span><span style="font-size: 13px; color: #5F6876">42 د</span>
+</div>
+<div class="pattern" style="border-radius: 12px; padding: 20px; color: #F6F4EF">
+<span style="font-size: 13px; color: #D9C29A">الزخرفة: في الـHero والفوتر وغلاف السلسلة بس</span>
+<div style="font-family: 'Amiri', serif; font-weight: 700; font-size: 28px; color: #FFFFFF; margin-top: 6px">نجمة ثمانية · ذهبي 14% على كحلي</div>
+</div>
+<div style="background: #13263D; border-radius: 12px; height: 64px; display: flex; align-items: center; gap: 10px; padding: 0 14px; color: #F6F4EF">
+<span style="width: 40px; height: 40px; border-radius: 50%; background: #B8935A; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="#13263D" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></span>
+<span style="font-weight: 600">المشغّل المصغّر · ثابت فوق الشريط السفلي</span>
+</div>
+</div>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 20px 24px">
+<h2 style="margin: 0 0 10px; font-family: 'Amiri', serif; font-weight: 700; font-size: 26px; color: #13263D">قواعد</h2>
+<ul style="margin: 0; padding-right: 20px; font-size: 15px; line-height: 2; color: #4E5868">
+<li>زرار ذهبي واحد بس في الشاشة، والباقي كحلي أو ثانوي (زي قاعدة البرتقالي الواحد في جريدكس).</li>
+<li>كل النصوص AA على الأقل: الذهبي كنص على فاتح بيبقى #7A5E33، و#B8935A للخلفيات والحدود بس.</li>
+<li>عربي بس، RTL: الأسهم ومؤشر التقدم بيمشوا من اليمين للشمال.</li>
+<li>أهداف اللمس 44px على الأقل، والشريط السفلي 4 أقسام: الرئيسية · السلاسل · اسأل الشيخ · بحث.</li>
+</ul>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":3600}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const c = (name, token, hex) => ({ name: name, token: token, hex: hex });
+    return {
+      light: [
+        c('كحلي غامق', 'navy-900', '#13263D'), c('كحلي · أساسي', '--primary', '#1F3B5C'), c('كحلي فاتح', 'navy-50', '#EEF2F7'),
+        c('ذهبي', '--accent', '#B8935A'), c('ذهبي فاتح', 'gold-300', '#D9C29A'),
+        c('ذهبي خلفية', 'gold-50', '#F7F0E4'), c('ذهبي نص', 'gold-700', '#7A5E33'), c('الصفحة', '--background', '#F6F4EF'),
+        c('الكارت', '--card', '#FFFFFF'), c('الحدود', '--border', '#E6E0D4'),
+        c('النص', '--foreground', '#1A2230'), c('نص ثانوي', 'ink-600', '#4E5868'), c('نص خافت', '--muted-foreground', '#5F6876'),
+        c('نجاح', 'success', '#17603B'), c('مباشر وخطأ', '--destructive', '#B42318')
+      ],
+      dark: [c('الصفحة', '', '#0E1726'), c('الكارت', '', '#16233A'), c('الحدود', '', '#27364F'), c('النص', '', '#EEF1F5'), c('نص ثانوي', '', '#AEB8C7'), c('أساسي ذهبي', '', '#C9A66B')],
+      map: [
+        { k: '--primary', g: 'blue-600 #1E4ED8', a: 'navy-700 #1F3B5C' },
+        { k: 'accent (brand)', g: 'orange #FF7E4D', a: 'gold #B8935A' },
+        { k: '--background', g: 'slate #F8FAFC', a: 'ivory #F6F4EF' },
+        { k: '--foreground', g: 'navy #0D1B2A', a: 'ink #1A2230' },
+        { k: '--border', g: 'ink-200 #E2E8F0', a: 'warm #E6E0D4' },
+        { k: 'font-display', g: 'Alexandria', a: 'Amiri' },
+        { k: 'font-body', g: 'IBM Plex Sans Arabic', a: 'IBM Plex Sans Arabic (نفسه)' },
+        { k: 'radius', g: '6 / 10 / 16 / 24 / pill', a: '6 / 8 / 12 / 20 / pill' },
+        { k: 'Button shape', g: 'pill', a: '8px' },
+        { k: 'Icons · player · themes', g: 'Lucide · hls.js · next-themes', a: 'نفس الشيء' }
+      ],
+      radii: [{ n: '6', v: '6px' }, { n: '8', v: '8px' }, { n: '12', v: '12px' }, { n: '20', v: '20px' }, { n: 'pill', v: '999px' }],
+      spaces: [4, 8, 12, 16, 24, 32, 48].map((n) => ({ n: String(n), px: n + 'px' })),
+      icons: [
+        { n: 'house', d: 'M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z' },
+        { n: 'book-open', d: 'M12 7v14M3 18V4h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5v14h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z' },
+        { n: 'message-circle-question', d: 'M7.9 20A9 9 0 1 0 4 16.1L2 22ZM9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01' },
+        { n: 'search', d: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM20 20l-3.5-3.5' },
+        { n: 'headphones', d: 'M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3' },
+        { n: 'radio', d: 'M4.9 19.1C1 15.2 1 8.8 4.9 4.9M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5M19.1 4.9C23 8.8 23 15.1 19.1 19M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z' },
+        { n: 'download', d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3' },
+        { n: 'share-2', d: 'M18 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM6 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM18 16a3 3 0 1 0 0 6 3 3 0 0 0 0-6ZM8.6 13.5l6.8 4M15.4 6.5l-6.8 4' },
+        { n: 'mic', d: 'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM19 10v2a7 7 0 0 1-14 0v-2M12 19v3' },
+        { n: 'send', d: 'M14.5 21.7a.5.5 0 0 0 .9 0l6.5-19a.5.5 0 0 0-.6-.6l-19 6.5a.5.5 0 0 0 0 .9l7.9 3.2a2 2 0 0 1 1.1 1.1zM21.9 2.1l-10.9 11' },
+        { n: 'award', d: 'M15.5 12.9 17 21.4a.5.5 0 0 1-.8.5l-3.6-2.7a1 1 0 0 0-1.2 0l-3.6 2.7a.5.5 0 0 1-.8-.5l1.5-8.5M12 2a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z' },
+        { n: 'clipboard-check', d: 'M9 2h6v4H9zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14l2 2 4-4' },
+        { n: 'calendar', d: 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM16 2v4M8 2v4M3 10h18' },
+        { n: 'mosque', d: 'M2 21h20M4 21V9M3 9h2M4 9V6M8 21v-6a4 4 0 0 1 8 0v6M12 11V8M20 21V9M19 9h2M20 9V6' },
+        { n: 'file-text', d: 'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7ZM14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8' },
+        { n: 'moon', d: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

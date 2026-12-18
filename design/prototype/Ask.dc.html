@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>اسأل الشيخ</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1F3B5C;text-decoration:none}a:hover{color:#13263D}
+.scroll{scrollbar-width:none}
+input:focus,textarea:focus,select:focus{outline:2px solid #1F3B5C;outline-offset:1px}
+</style>
+</helmet>
+<div dir="rtl" style="width: 390px; height: 844px; display: flex; flex-direction: column; background: #F6F4EF; font-family: 'IBM Plex Sans Arabic', sans-serif; color: #1A2230; overflow: hidden">
+
+<header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; border-bottom: 1px solid #E6E0D4">
+<a href="Menu.dc.html" aria-label="القائمة" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #13263D"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></a>
+<h1 style="margin: 0; font-family: 'Amiri', serif; font-weight: 700; font-size: 22px; color: #13263D">اسأل الشيخ</h1>
+<a href="QA.dc.html" style="height: 44px; display: flex; align-items: center; padding: 0 8px; font-size: 14px; font-weight: 500">الأجوبة</a>
+</header>
+
+<main class="scroll" style="flex: 1; overflow-y: auto; padding: 16px">
+
+<sc-if value="{{ limitReached }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="background: #FFFFFF; border: 1px solid #E8D9BD; border-radius: 12px; padding: 20px; text-align: center">
+<span style="width: 52px; height: 52px; margin: 0 auto; border-radius: 50%; background: #F7F0E4; color: #7A5E33; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
+<p style="margin: 12px 0 4px; font-weight: 600; font-size: 17px; color: #13263D">وصلت للحد اليومي (سؤالين)</p>
+<p style="margin: 0; font-size: 14px; line-height: 1.7; color: #4E5868">تقدر تبعت سؤالك بكرة إن شاء الله. لحد ما، ممكن تلاقي إجابتك في الأسئلة المنشورة.</p>
+<a href="QA.dc.html" style="margin-top: 14px; height: 44px; display: inline-flex; align-items: center; padding: 0 18px; border: 1px solid #1F3B5C; border-radius: 8px; font-weight: 600; font-size: 15px">تصفّح سؤال وجواب</a>
+</div>
+</sc-if>
+
+<sc-if value="{{ open }}" hint-placeholder-val="{{ true }}">
+<div style="background: #F7F0E4; border: 1px solid #E8D9BD; border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.75; color: #4E5868">
+سؤال واحد في كل رسالة، وبوضوح واختصار. الحد سؤالين في اليوم لكل إيميل. اسمك وإيميلك مش بيظهروا لحد.
+</div>
+
+<form style="display: flex; flex-direction: column; gap: 16px; margin-top: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="em" style="font-size: 14px; font-weight: 600">البريد الإلكتروني <span style="color: #B42318">*</span></label>
+<input id="em" type="email" placeholder="name@example.com" dir="ltr" style="height: 48px; padding: 0 14px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 16px; text-align: right">
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="nm" style="font-size: 14px; font-weight: 600">الاسم <span style="font-weight: 400; color: #5F6876">(اختياري)</span></label>
+<input id="nm" type="text" style="height: 48px; padding: 0 12px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 16px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="sc" style="font-size: 14px; font-weight: 600">العلم <span style="font-weight: 400; color: #5F6876">(اختياري)</span></label>
+<select id="sc" style="height: 48px; padding: 0 10px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 15px; color: #1A2230"><option>اختر</option><option>عقيدة</option><option>فقه</option><option>تفسير</option><option>حديث</option><option>أخرى</option></select>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="qt" style="font-size: 14px; font-weight: 600">سؤالك <span style="color: #B42318">*</span></label>
+<textarea id="qt" rows="5" value="{{ q }}" onChange="{{ onQ }}" placeholder="اكتب سؤالك هنا" style="padding: 12px 14px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; font-family: inherit; font-size: 16px; line-height: 1.7; resize: none"></textarea>
+<span dir="ltr" style="font-size: 12px; color: #5F6876; text-align: left">{{ count }} / 1500</span>
+</div>
+
+<sc-if value="{{ showSimilar }}" hint-placeholder-val="{{ true }}">
+<div style="background: #FFFFFF; border: 1px solid #E6E0D4; border-radius: 12px; padding: 12px 14px">
+<p style="margin: 0 0 8px; font-size: 13px; font-weight: 600; color: #4E5868">أسئلة شبه سؤالك اتجاوب عليها</p>
+<a href="QA.dc.html" style="display: block; padding: 6px 0; font-size: 14px">هل يجوز الجمع بين الصلاتين في السفر القصير؟</a>
+<a href="QA.dc.html" style="display: block; padding: 6px 0; font-size: 14px">متى يقصر المسافر الصلاة؟</a>
+</div>
+</sc-if>
+
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="font-size: 14px; font-weight: 600; margin-bottom: 8px">استلم الرد على</legend>
+<sc-for list="{{ channels }}" as="c" hint-placeholder-count="2">
+<button type="button" role="radio" aria-checked="{{ c.checked }}" onClick="{{ c.pick }}" style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: {{ c.border }}; border-radius: 10px; background: #FFFFFF; font-family: inherit; text-align: right; cursor: pointer">
+<span style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; border: 2px solid {{ c.ring }}; display: flex; align-items: center; justify-content: center"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{ c.dot }}"></span></span>
+<span style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600; color: #1A2230">{{ c.label }}</span><span style="font-size: 13px; color: #5F6876">{{ c.hint }}</span></span>
+</button>
+</sc-for>
+</fieldset>
+
+<div style="height: 64px; border: 1px solid #D5CDBD; border-radius: 8px; background: #FFFFFF; display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: 14px; color: #4E5868">
+<span style="width: 24px; height: 24px; border-radius: 4px; border: 2px solid #1E7A4C; color: #1E7A4C; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
+تم التحقق · Cloudflare Turnstile
+</div>
+
+<a href="Track.dc.html" style="height: 50px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #1F3B5C; color: #FFFFFF; font-weight: 600; font-size: 16px; border-radius: 8px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 21.7a.5.5 0 0 0 .9 0l6.5-19a.5.5 0 0 0-.6-.6l-19 6.5a.5.5 0 0 0 0 .9l7.9 3.2a2 2 0 0 1 1.1 1.1z"/><path d="m21.9 2.1-10.9 11"/></svg>إرسال السؤال</a>
+</form>
+</sc-if>
+</main>
+
+<dc-import name="NavBar" active="ask" hint-size="100%,64px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"limitReached":{"editor":"boolean","default":false,"section":"الحالة"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { q: 'هل يجوز الجمع بين الظهر والعصر لو مسافر مسافة قصيرة؟', ch: 'telegram' }; }
+  renderVals() {
+    const limit = this.props.limitReached ?? false;
+    const ch = this.state.ch;
+    const mk = (id, label, hint) => {
+      const on = id === ch;
+      return { label: label, hint: hint, checked: on ? 'true' : 'false', border: on ? '2px solid #1F3B5C' : '1px solid #D5CDBD', ring: on ? '#1F3B5C' : '#9AA3AF', dot: on ? '#1F3B5C' : 'transparent', pick: () => this.setState({ ch: id }) };
+    };
+    return {
+      limitReached: limit, open: !limit,
+      q: this.state.q,
+      onQ: (e) => this.setState({ q: e.target.value }),
+      count: this.state.q.length,
+      showSimilar: this.state.q.length >= 10,
+      channels: [
+        mk('email', 'البريد الإلكتروني', 'الرد يوصلك على الإيميل اللي كتبته'),
+        mk('telegram', 'تليجرام', 'هتضغط Start في بوت الشيخ الشيمي بعد الإرسال')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
