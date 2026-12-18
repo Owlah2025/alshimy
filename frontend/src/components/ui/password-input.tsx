@@ -58,7 +58,7 @@ export const PasswordInput = React.forwardRef<
         title={label}
         className="absolute inset-y-0 end-0 grid w-12 place-items-center rounded-e-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
-        <Icon className="size-5" aria-hidden />
+        <Icon className="size-5" strokeWidth={1.75} aria-hidden />
       </button>
     </div>
   );

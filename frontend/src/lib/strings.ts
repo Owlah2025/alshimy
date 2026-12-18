@@ -24,6 +24,9 @@ export const strings = {
     ask: "اسأل الشيخ",
     search: "بحث",
   },
+  form: {
+    optional: "(اختياري)",
+  },
   auth: {
     shell: {
       privacy: "تبقى كلمة المرور ورابط التأكيد داخل هذه الرحلة في المتصفح فقط.",
