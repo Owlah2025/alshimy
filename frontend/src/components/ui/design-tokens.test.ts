@@ -212,3 +212,42 @@ test("success text is never left on the dark theme's surfaces unproven", () => {
     "success text appears with no dark-theme colour:\n" + offenders.join("\n"),
   );
 });
+
+/* ---------------------------------------------------------------- component tokens */
+
+/**
+ * A token from any block of a theme. Component tokens live in their own `:root` and `.dark`
+ * blocks after the §2.2 set, so every block of the theme is searched, last declaration winning.
+ */
+function anyThemeToken(css: string, name: string, theme: "light" | "dark"): [number, number, number] {
+  const selector = theme === "light" ? ":root" : ".dark";
+  const blocks = [...css.matchAll(/(:root|\.dark)\s*\{([^}]*)\}/g)]
+    .filter((match) => match[1] === selector)
+    .map((match) => match[2]);
+  let found: RegExpMatchArray | null = null;
+  for (const block of blocks) {
+    const match = block.match(new RegExp(`--${name}:\\s*([\\d.]+)\\s+([\\d.]+)%\\s+([\\d.]+)%`));
+    if (match) found = match;
+  }
+  assert.ok(found, `--${name} was not found in the ${theme} theme`);
+  return hslToRgb([Number(found![1]), Number(found![2]) / 100, Number(found![3]) / 100]);
+}
+
+test("every badge's text meets AA on its ground, in both themes", () => {
+  const css = stylesheet();
+  for (const theme of ["light", "dark"] as const) {
+    for (const badge of ["ongoing", "completed", "category"]) {
+      const measured = contrast(
+        anyThemeToken(css, `badge-${badge}-foreground`, theme),
+        anyThemeToken(css, `badge-${badge}`, theme),
+      );
+      assert.ok(measured >= 4.5, `the ${theme} ${badge} badge is ${measured.toFixed(2)}:1, under 4.5:1`);
+    }
+    // The award badge is an outline: its text sits on the card.
+    const award = contrast(
+      anyThemeToken(css, "badge-award-foreground", theme),
+      anyThemeToken(css, "card", theme),
+    );
+    assert.ok(award >= 4.5, `the ${theme} award badge is ${award.toFixed(2)}:1 on a card, under 4.5:1`);
+  }
+});

@@ -36,6 +36,16 @@ const config: Config = {
         card: { DEFAULT: hsl("card"), foreground: hsl("card-foreground") },
         // Component tokens (globals.css).
         "button-outline": { DEFAULT: hsl("button-outline"), foreground: hsl("button-outline-foreground") },
+        badge: {
+          ongoing: hsl("badge-ongoing"),
+          "ongoing-foreground": hsl("badge-ongoing-foreground"),
+          completed: hsl("badge-completed"),
+          "completed-foreground": hsl("badge-completed-foreground"),
+          category: hsl("badge-category"),
+          "category-foreground": hsl("badge-category-foreground"),
+          award: hsl("badge-award"),
+          "award-foreground": hsl("badge-award-foreground"),
+        },
         // Brand ramp — DESIGN_SYSTEM.md §2.1.
         sh: {
           "navy-900": "#13263D",

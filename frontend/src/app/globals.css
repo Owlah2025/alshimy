@@ -40,12 +40,34 @@
     /* Secondary button outline and text (Tokens artboard «الأزرار»): navy-700. */
     --button-outline: 212 50% 24%;             /* #1F3B5C */
     --button-outline-foreground: 212 50% 24%;
+
+    /* Badges (Tokens artboard «الشارات»): ongoing/pending, completed, علم, award. */
+    --badge-ongoing: 38 54% 93%;               /* gold-50 #F7F0E4 */
+    --badge-ongoing-foreground: 36 41% 34%;    /* gold-700 #7A5E33 */
+    --badge-completed: 143 37% 93%;            /* success-soft #E7F4EC */
+    --badge-completed-foreground: 150 61% 23%; /* success #17603B */
+    --badge-category: 213 36% 95%;             /* navy-50 #EEF2F7 */
+    --badge-category-foreground: 212 50% 24%;  /* navy-700 #1F3B5C */
+    --badge-award: 36 40% 54%;                 /* gold-500 #B8935A, the outline */
+    --badge-award-foreground: 36 41% 34%;      /* gold-700 #7A5E33 */
   }
 
   .dark {
     /* The dark preview's secondary button (Tokens artboard «الوضع الداكن»). */
     --button-outline: 218 28% 32%;             /* #3A4B68 */
     --button-outline-foreground: 214 26% 95%;  /* #EEF1F5 */
+
+    /* The dark preview's متجدد and مكتملة badges (Tokens artboard «الوضع الداكن»). */
+    --badge-ongoing: 42 37% 12%;               /* #2B2414 */
+    --badge-ongoing-foreground: 40 58% 73%;    /* #E2C792 */
+    --badge-completed: 146 45% 13%;            /* #12301F */
+    --badge-completed-foreground: 147 44% 69%; /* #8FD3AE */
+    /* Not drawn in dark: the علم badge takes the dark secondary surface, the award badge gold-300
+       text on its gold outline (§2.1: gold-300 is gold text on navy). */
+    --badge-category: 218 41% 20%;             /* --secondary #1E2D47 */
+    --badge-category-foreground: 214 26% 95%;  /* --foreground #EEF1F5 */
+    --badge-award: 36 40% 54%;                 /* gold-500 #B8935A */
+    --badge-award-foreground: 38 45% 73%;      /* gold-300 #D9C29A */
   }
 
   .dark {
