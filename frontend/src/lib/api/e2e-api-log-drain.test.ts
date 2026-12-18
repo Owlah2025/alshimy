@@ -33,7 +33,7 @@ async function waitForFileSize(path: string, expectedBytes: number): Promise<voi
 }
 
 test("api log drain: the run-owned path follows the documented pattern", () => {
-  assert.ok(apiLogPath("abc123").endsWith("/gradex-s5-e2e-api-abc123.log"));
+  assert.ok(apiLogPath("abc123").endsWith("/alshimy-e2e-api-abc123.log"));
 });
 
 // The defect this guards: a child spawned with piped stdio and no consumer blocks on its own

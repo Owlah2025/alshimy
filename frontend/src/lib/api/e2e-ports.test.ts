@@ -70,21 +70,21 @@ test("e2e-ports: an unusable published port fails loudly rather than silently re
 });
 
 test("e2e-ports: an explicit staging origin is reused without allocating a frontend port", () => {
-  withEnv([FRONTEND_PORT_ENV, "GRADEX_E2E_EXTERNAL_ORIGIN"], () => {
-    process.env.GRADEX_E2E_EXTERNAL_ORIGIN = "https://staging.gradex.example";
-    assert.equal(frontendOrigin(), "https://staging.gradex.example");
+  withEnv([FRONTEND_PORT_ENV, "ALSHIMY_E2E_EXTERNAL_ORIGIN"], () => {
+    process.env.ALSHIMY_E2E_EXTERNAL_ORIGIN = "https://staging.alshimy.example";
+    assert.equal(frontendOrigin(), "https://staging.alshimy.example");
     assert.equal(process.env[FRONTEND_PORT_ENV], undefined);
   });
 });
 
 test("e2e-ports: external origins fail closed on insecure or credential-bearing values", () => {
   for (const origin of [
-    "http://staging.gradex.example",
-    "https://user:password@staging.gradex.example",
-    "https://staging.gradex.example/path",
+    "http://staging.alshimy.example",
+    "https://user:password@staging.alshimy.example",
+    "https://staging.alshimy.example/path",
   ]) {
-    withEnv(["GRADEX_E2E_EXTERNAL_ORIGIN"], () => {
-      process.env.GRADEX_E2E_EXTERNAL_ORIGIN = origin;
+    withEnv(["ALSHIMY_E2E_EXTERNAL_ORIGIN"], () => {
+      process.env.ALSHIMY_E2E_EXTERNAL_ORIGIN = origin;
       assert.throws(() => frontendOrigin(), /credential-free HTTPS origin/);
     });
   }

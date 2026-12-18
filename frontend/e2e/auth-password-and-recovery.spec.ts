@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 /**
@@ -7,7 +7,7 @@ import AxeBuilder from "@axe-core/playwright";
  * Three reported defects, all of them things a unit test can only half prove:
  *
  *   1. the product asked for fifteen characters where eight is the policy,
- *   2. the reveal control sat on top of the value in Arabic, and
+ *   2. the reveal control sat on top of the value on an RTL page, and
  *   3. an accepted reset request left the address and a live Send button on screen, so a finished
  *      step looked unfinished and was pressed again.
  *
@@ -18,77 +18,51 @@ import AxeBuilder from "@axe-core/playwright";
 
 const RESET_ENDPOINT = "**/api/v1/password-reset-requests";
 
-async function withLocale(page: Page, locale: "ar" | "en") {
-  await page.addInitScript((selected) => {
-    window.localStorage.setItem("gradex.locale", selected as string);
-  }, locale);
-}
-
 /* --------------------------------------------------------- the reveal control */
 
 test.describe("the password reveal control", () => {
-  for (const locale of ["en", "ar"] as const) {
-    test(`does not sit on top of the value in ${locale}`, async ({ page }) => {
-      await withLocale(page, locale);
-      await page.goto("/register");
+  test("does not sit on top of the value", async ({ page }) => {
+    await page.goto("/auth/signup");
 
-      const field = page.locator("#password");
-      await expect(field).toBeVisible();
-      // Long enough to reach the edge of the field in either direction.
-      await field.fill("passphrase-that-runs-the-width-of-the-field");
+    const field = page.locator("#password");
+    await expect(field).toBeVisible();
+    // Long enough to reach the edge of the field in either direction.
+    await field.fill("passphrase-that-runs-the-width-of-the-field");
 
-      const control = page.getByRole("button", { name: /show password|إظهار كلمة المرور/i });
-      await expect(control).toBeVisible();
+    const control = page.getByRole("button", { name: "إظهار كلمة المرور" });
+    await expect(control).toBeVisible();
 
-      const box = (await field.boundingBox())!;
-      const button = (await control.boundingBox())!;
+    const box = (await field.boundingBox())!;
+    const button = (await control.boundingBox())!;
 
-      // The control is inside the field's box, at one of its inline edges.
-      expect(button.x).toBeGreaterThanOrEqual(box.x - 1);
-      expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width + 1);
+    // The control is inside the field's box, at one of its inline edges.
+    expect(button.x).toBeGreaterThanOrEqual(box.x - 1);
+    expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width + 1);
 
-      // And the field reserves that space, so the value cannot run underneath it. The reserved
-      // side is read from the computed padding rather than assumed, which is the whole defect:
-      // English reserves the right, Arabic reserves the left.
-      const padding = await field.evaluate((element) => {
-        const style = window.getComputedStyle(element);
-        return {
-          left: parseFloat(style.paddingLeft),
-          right: parseFloat(style.paddingRight),
-        };
-      });
-      const controlOnTheLeft = button.x < box.x + box.width / 2;
-      const reserved = controlOnTheLeft ? padding.left : padding.right;
-      expect(
-        reserved,
-        `the ${locale} field reserves no room on the side the reveal control is on`,
-      ).toBeGreaterThanOrEqual(button.width - 1);
+    // The page reads right to left, so the trailing edge — where the control belongs — is the left.
+    const controlOnTheLeft = button.x < box.x + box.width / 2;
+    expect(controlOnTheLeft, "the reveal control is not on the trailing edge").toBe(true);
 
-      if (locale === "ar") {
-        // Arabic reads right to left, so the trailing edge — where the control belongs — is the
-        // left. This is the reported defect, stated as an assertion.
-        expect(controlOnTheLeft, "the Arabic reveal control is not on the trailing edge").toBe(
-          true,
-        );
-      } else {
-        expect(controlOnTheLeft, "the English reveal control is not on the trailing edge").toBe(
-          false,
-        );
-      }
-    });
-  }
+    // And the field reserves that space, so the value cannot run underneath it. The reserved side
+    // is read from the computed padding rather than assumed, which is the whole defect.
+    const paddingLeft = await field.evaluate((element) =>
+      parseFloat(window.getComputedStyle(element).paddingLeft),
+    );
+    expect(paddingLeft, "the field reserves no room on the side the reveal control is on").toBeGreaterThanOrEqual(
+      button.width - 1,
+    );
+  });
 
   test("is masked by default, reachable by keyboard, and says which state it is in", async ({
     page,
   }) => {
-    await withLocale(page, "en");
-    await page.goto("/register");
+    await page.goto("/auth/signup");
 
     const field = page.locator("#password");
     await field.fill("a-real-passphrase");
     await expect(field).toHaveAttribute("type", "password");
 
-    const control = page.getByRole("button", { name: "Show password" });
+    const control = page.getByRole("button", { name: "إظهار كلمة المرور" });
     await expect(control).toHaveAttribute("aria-pressed", "false");
 
     const before = (await field.boundingBox())!;
@@ -97,7 +71,7 @@ test.describe("the password reveal control", () => {
     await page.keyboard.press("Enter");
 
     await expect(field).toHaveAttribute("type", "text");
-    const revealed = page.getByRole("button", { name: "Hide password" });
+    const revealed = page.getByRole("button", { name: "إخفاء كلمة المرور" });
     await expect(revealed).toHaveAttribute("aria-pressed", "true");
 
     // Nothing moves when it is toggled.
@@ -114,23 +88,22 @@ test.describe("the password reveal control", () => {
 
 test.describe("the password policy the reader meets", () => {
   test("eight characters are accepted where seven are refused", async ({ page }) => {
-    await withLocale(page, "en");
-    await page.goto("/register");
+    await page.goto("/auth/signup");
 
     await expect(page.locator("#password-hint")).toContainText("8");
     await expect(page.locator("#password-hint")).not.toContainText("15");
 
-    await page.locator("#display-name").fill("Fahd Al-Mutairi");
+    await page.locator("#display-name").fill("أحمد علي");
     await page.locator("#email").fill("reader@example.test");
 
     await page.locator("#password").fill("frt9xqz");
-    await page.getByRole("button", { name: "Create account" }).click();
+    await page.getByRole("button", { name: "إنشاء الحساب" }).click();
     await expect(page.locator("#password-error")).toContainText("8");
 
     await page.locator("#password").fill("frt9xqzm");
     // Eight characters clear the client rule: whatever the form complains about next, it is not
     // the password.
-    await page.getByRole("button", { name: "Create account" }).click();
+    await page.getByRole("button", { name: "إنشاء الحساب" }).click();
     await expect(page.locator("#password-error")).toHaveCount(0);
   });
 });
@@ -138,54 +111,48 @@ test.describe("the password policy the reader meets", () => {
 /* ------------------------------------------------------- the accepted reset request */
 
 test.describe("asking for a reset link", () => {
-  for (const locale of ["en", "ar"] as const) {
-    test(`an accepted request replaces the form in ${locale}`, async ({ page }) => {
-      let requests = 0;
-      await page.route(RESET_ENDPOINT, async (route) => {
-        requests += 1;
-        await route.fulfill({ json: { code: "PASSWORD_RESET_REQUEST_ACCEPTED" } });
-      });
-      await withLocale(page, locale);
-      await page.goto("/recover");
-
-      await expect(page.getByTestId("recovery-request")).toBeVisible();
-      await page.locator("#recovery-email").fill("someone@example.test");
-      await page.getByTestId("recovery-send").click();
-
-      const accepted = page.getByTestId("recovery-accepted");
-      await expect(accepted).toBeVisible();
-      expect(requests).toBe(1);
-
-      // The email field and the original send control are gone, not merely annotated.
-      await expect(page.locator("#recovery-email")).toHaveCount(0);
-      await expect(page.getByTestId("recovery-send")).toHaveCount(0);
-
-      // What is left is one thing to read and two things to do.
-      await expect(accepted.getByRole("status")).toBeVisible();
-      await expect(page.getByTestId("recovery-resend")).toBeVisible();
-      await expect(accepted.getByRole("link")).toHaveCount(1);
-
-      // Nothing on it asserts that an account exists.
-      const text = await page.locator("#main, body").first().innerText();
-      expect(text).not.toContain("someone@example.test");
-      if (locale === "en") {
-        expect(text.toLowerCase()).not.toContain("your account");
-      }
+  test("an accepted request replaces the form", async ({ page }) => {
+    let requests = 0;
+    await page.route(RESET_ENDPOINT, async (route) => {
+      requests += 1;
+      await route.fulfill({ json: { code: "PASSWORD_RESET_REQUEST_ACCEPTED" } });
     });
-  }
+    await page.goto("/auth/reset");
+
+    await expect(page.getByTestId("recovery-request")).toBeVisible();
+    await page.locator("#recovery-email").fill("someone@example.test");
+    await page.getByTestId("recovery-send").click();
+
+    const accepted = page.getByTestId("recovery-accepted");
+    await expect(accepted).toBeVisible();
+    expect(requests).toBe(1);
+
+    // The email field and the original send control are gone, not merely annotated.
+    await expect(page.locator("#recovery-email")).toHaveCount(0);
+    await expect(page.getByTestId("recovery-send")).toHaveCount(0);
+
+    // What is left is one thing to read and two things to do.
+    await expect(accepted.getByRole("status")).toBeVisible();
+    await expect(page.getByTestId("recovery-resend")).toBeVisible();
+    await expect(accepted.getByRole("link")).toHaveCount(1);
+
+    // Nothing on it asserts that an account exists.
+    const text = await page.locator("#main, body").first().innerText();
+    expect(text).not.toContain("someone@example.test");
+    expect(text).not.toContain("حسابك");
+  });
 
   test("the same words are shown whether or not the address has an account", async ({
     browser,
   }) => {
     const readings: string[] = [];
     for (const email of ["known@example.test", "unknown@example.test"]) {
-      const context = await browser.newContext({ locale: "en-US" });
+      const context = await browser.newContext();
       const page = await context.newPage();
       await page.route(RESET_ENDPOINT, (route) =>
         route.fulfill({ json: { code: "PASSWORD_RESET_REQUEST_ACCEPTED" } }),
       );
-      await withLocale(page, "en");
-      await page.goto("/recover");
+      await page.goto("/auth/reset");
       await page.locator("#recovery-email").fill(email);
       await page.getByTestId("recovery-send").click();
       await expect(page.getByTestId("recovery-accepted")).toBeVisible();
@@ -205,8 +172,7 @@ test.describe("asking for a reset link", () => {
         json: { type: "about:blank", title: "Unavailable", status: 503 },
       }),
     );
-    await withLocale(page, "en");
-    await page.goto("/recover");
+    await page.goto("/auth/reset");
 
     await page.locator("#recovery-email").fill("someone@example.test");
     await page.getByTestId("recovery-send").click();
@@ -234,40 +200,36 @@ test.describe("asking for a reset link", () => {
         json: { type: "about:blank", title: "Too many", status: 429, code: "RATE_LIMITED" },
       });
     });
-    await withLocale(page, "en");
-    await page.goto("/recover");
+    await page.goto("/auth/reset");
 
     await page.locator("#recovery-email").fill("someone@example.test");
     await page.getByTestId("recovery-send").click();
     await expect(page.getByTestId("recovery-accepted")).toBeVisible();
 
     await page.getByTestId("recovery-resend").click();
-    await expect(page.getByRole("alert").first()).toContainText("Too many attempts");
+    await expect(page.getByRole("alert").first()).toContainText("محاولات كثيرة");
     // The first request the server took is still live, so the accepted screen stands.
     await expect(page.getByTestId("recovery-accepted")).toBeVisible();
     await expect(page.locator("#recovery-email")).toHaveCount(0);
     expect(requests).toBe(2);
   });
 
-  test("the accepted screen has no axe violations in either language", async ({ page }) => {
-    for (const locale of ["en", "ar"] as const) {
-      await page.route(RESET_ENDPOINT, (route) =>
-        route.fulfill({ json: { code: "PASSWORD_RESET_REQUEST_ACCEPTED" } }),
-      );
-      await withLocale(page, locale);
-      await page.goto("/recover");
-      await page.locator("#recovery-email").fill("someone@example.test");
-      await page.getByTestId("recovery-send").click();
-      await expect(page.getByTestId("recovery-accepted")).toBeVisible();
+  test("the accepted screen has no axe violations", async ({ page }) => {
+    await page.route(RESET_ENDPOINT, (route) =>
+      route.fulfill({ json: { code: "PASSWORD_RESET_REQUEST_ACCEPTED" } }),
+    );
+    await page.goto("/auth/reset");
+    await page.locator("#recovery-email").fill("someone@example.test");
+    await page.getByTestId("recovery-send").click();
+    await expect(page.getByTestId("recovery-accepted")).toBeVisible();
 
-      const results = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
-        .analyze();
-      expect(
-        results.violations.map((violation) => `${locale}: ${violation.id}`),
-        JSON.stringify(results.violations, null, 2),
-      ).toEqual([]);
-    }
+    const results = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(
+      results.violations.map((violation) => violation.id),
+      JSON.stringify(results.violations, null, 2),
+    ).toEqual([]);
   });
 
   for (const width of [1440, 390]) {
@@ -276,8 +238,7 @@ test.describe("asking for a reset link", () => {
       await page.route(RESET_ENDPOINT, (route) =>
         route.fulfill({ json: { code: "PASSWORD_RESET_REQUEST_ACCEPTED" } }),
       );
-      await withLocale(page, "ar");
-      await page.goto("/recover");
+      await page.goto("/auth/reset");
       await page.locator("#recovery-email").fill("someone@example.test");
       await page.getByTestId("recovery-send").click();
       await expect(page.getByTestId("recovery-accepted")).toBeVisible();
