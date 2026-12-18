@@ -12,7 +12,7 @@ const opaqueBase = "https://return-to.invalid";
  * A restricted principal is sent here after signing in and may go nowhere else
  * until its credential is ACTIVE.
  */
-export const passwordChangePath = "/password-change";
+export const passwordChangePath = "/auth/password-change";
 
 // Sending a signed-in browser back to an admission screen loops the journey,
 // and /api is the server surface rather than a page.
@@ -23,9 +23,9 @@ export const passwordChangePath = "/password-change";
 // a form they cannot complete.
 const blockedRoots = [
   "/api",
-  "/login",
-  "/register",
-  "/verify-email",
+  "/auth/login",
+  "/auth/signup",
+  "/auth/verify-email",
   passwordChangePath,
 ];
 

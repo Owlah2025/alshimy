@@ -21,7 +21,7 @@ const sessionValues = new Map<string, string>();
 
 function installWindow(hash: string) {
   (globalThis as unknown as { window: unknown }).window = {
-    location: { hash, pathname: "/recover/reset", search: "" },
+    location: { hash, pathname: "/auth/reset/confirm", search: "" },
     history: { state: null, replaceState() {} },
     sessionStorage: {
       getItem(key: string) {

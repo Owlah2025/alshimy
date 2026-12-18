@@ -134,7 +134,7 @@ export function RecoveryRequestForm() {
     <p className="text-center text-sm">
       <Link
         className="underline"
-        href={withReturnTo("/login", searchParams.get("returnTo"))}
+        href={withReturnTo("/auth/login", searchParams.get("returnTo"))}
       >
         {t.auth.recover.backToSignIn}
       </Link>

@@ -25,8 +25,8 @@ export function homeHref(_locale: "ar" | "en"): string {
 export const routes = {
   home: homeHref,
   catalogue: (locale: "ar" | "en") => `/${locale}/catalog`,
-  login: "/login",
-  register: "/register",
+  login: "/auth/login",
+  register: "/auth/signup",
   dashboard: (locale: "ar" | "en") => `/${locale}/learn/dashboard`,
 } as const;
 

@@ -11,7 +11,7 @@ import { useLocale } from "@/lib/i18n/locale-provider";
  * It opens automatically after registration and already knows which challenge
  * it is asking about, so it prompts for the code rather than for the email
  * address the Student typed one screen ago. Requesting a fresh challenge by
- * address lives at `/verify-email/request`, which is where this screen sends a
+ * address lives at `/auth/verify-email/request`, which is where this screen sends a
  * visitor who arrives without one.
  */
 export default function VerifyEmailPage() {

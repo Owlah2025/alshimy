@@ -160,7 +160,7 @@ export function RecoveryResetForm() {
       <div className="space-y-5">
         <Alert tone="error" title={t.auth.resetPassword.missingToken} />
         <Button asChild className="w-full" size="lg">
-          <Link href={withReturnTo("/recover", searchParams.get("returnTo"))}>
+          <Link href={withReturnTo("/auth/reset", searchParams.get("returnTo"))}>
             {t.auth.resetPassword.requestNew}
           </Link>
         </Button>
@@ -175,7 +175,7 @@ export function RecoveryResetForm() {
           {t.auth.resetPassword.successBody}
         </Alert>
         <Button asChild className="w-full" size="lg">
-          <Link href={withReturnTo("/login", searchParams.get("returnTo"))}>
+          <Link href={withReturnTo("/auth/login", searchParams.get("returnTo"))}>
             {t.auth.resetPassword.goToSignIn}
           </Link>
         </Button>

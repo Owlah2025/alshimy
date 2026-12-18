@@ -65,7 +65,7 @@ export function VerificationConsumer() {
           {t.auth.result.successBody}
         </Alert>
         <Button asChild className="w-full" size="lg">
-          <Link href={withReturnTo("/login", searchParams.get("returnTo"))}>
+          <Link href={withReturnTo("/auth/login", searchParams.get("returnTo"))}>
             {t.auth.result.login}
           </Link>
         </Button>
@@ -78,7 +78,7 @@ export function VerificationConsumer() {
         {t.auth.result.invalidBody}
       </Alert>
       <Button asChild className="w-full" size="lg">
-        <Link href="/verify-email">{t.auth.result.requestNew}</Link>
+        <Link href="/auth/verify-email">{t.auth.result.requestNew}</Link>
       </Button>
     </div>
   );

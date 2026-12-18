@@ -43,7 +43,7 @@ export function workspaceRoleOf(pathname: string): SessionRole | null {
   return Object.prototype.hasOwnProperty.call(workspaceRoles, surface) ? workspaceRoles[surface] : null;
 }
 
-export const signInPath = "/login";
+export const signInPath = "/auth/login";
 
 /**
  * A Course or Lesson page in the Student workspace (`/learn/courses/...`).
@@ -64,9 +64,9 @@ function isLearningContentPath(pathname: string): boolean {
 /**
  * The workspace path a sign-out was started from, while that sign-out is still navigating away.
  *
- * Signing out clears the session first and navigates to `/login?reason=signed-out` second. In
+ * Signing out clears the session first and navigates to `/auth/login?reason=signed-out` second. In
  * between, the guard sees an ANONYMOUS visitor on a workspace and would replace that navigation
- * with `/login?returnTo=<the workspace>`: the signed-out notice is lost, and the next person to
+ * with `/auth/login?returnTo=<the workspace>`: the signed-out notice is lost, and the next person to
  * sign in on a shared machine is sent to the previous person's workspace. The sign-out records
  * where it started, and the guard leaves that one path alone until the visitor has left it.
  */

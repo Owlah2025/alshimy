@@ -136,7 +136,7 @@ test("the requested destination survives the whole admission journey", () => {
   // register → verify → back where the visitor was going, revalidated at each
   // hop rather than trusted because an earlier screen saw it.
   const registration = readSource("components/auth/registration-form.tsx");
-  assert.match(registration, /withReturnTo\("\/verify-email", searchParams\.get\("returnTo"\)\)/);
+  assert.match(registration, /withReturnTo\("\/auth\/verify-email", searchParams\.get\("returnTo"\)\)/);
   assert.match(registration, /rememberChallenge\(accepted\.verification\)/);
   assert.match(registration, /challengeParameter/);
 
@@ -147,7 +147,7 @@ test("the requested destination survives the whole admission journey", () => {
   // And the destination itself is still validated by the shared rule.
   assert.equal(safeReturnTo("/ar/catalog/x?purchase=1"), "/ar/catalog/x?purchase=1");
   assert.equal(safeReturnTo("https://evil.example"), null);
-  assert.equal(safeReturnTo("/verify-email"), null);
+  assert.equal(safeReturnTo("/auth/verify-email"), null);
 });
 
 test("the code never reaches a URL, a store, or a log", () => {

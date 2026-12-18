@@ -8,7 +8,7 @@ test("names the role that owns each workspace, in both route shapes", () => {
   assert.equal(workspaceRoleOf("/ar/instructor/courses/x"), "INSTRUCTOR");
   assert.equal(workspaceRoleOf("/instructor/courses"), "INSTRUCTOR");
   assert.equal(workspaceRoleOf("/en/learn/dashboard"), "STUDENT");
-  for (const path of ["/", "/ar", "/ar/catalog", "/en/instructors/someone", "/ar/access", "/staff", "/staff/accept", "/login", "/ar/learning", "relative/admin"]) {
+  for (const path of ["/", "/ar", "/ar/catalog", "/en/instructors/someone", "/ar/access", "/staff", "/staff/accept", "/auth/login", "/ar/learning", "relative/admin"]) {
     assert.equal(workspaceRoleOf(path), null, `${path} is not a role workspace`);
   }
 });
@@ -16,11 +16,11 @@ test("names the role that owns each workspace, in both route shapes", () => {
 test("a visitor with no session is asked to sign in and returned to the page afterwards", () => {
   assert.equal(
     workspaceRedirect({ path: "/ar/learn/dashboard", resolution: "ANONYMOUS", role: null, locale: "ar" }),
-    "/login?returnTo=%2Far%2Flearn%2Fdashboard",
+    "/auth/login?returnTo=%2Far%2Flearn%2Fdashboard",
   );
   assert.equal(
     workspaceRedirect({ path: "/en/instructor/courses/c1?step=pricing", resolution: "ANONYMOUS", role: null, locale: "en" }),
-    "/login?returnTo=%2Fen%2Finstructor%2Fcourses%2Fc1%3Fstep%3Dpricing",
+    "/auth/login?returnTo=%2Fen%2Finstructor%2Fcourses%2Fc1%3Fstep%3Dpricing",
   );
 });
 
@@ -61,7 +61,7 @@ test("a sign-out keeps its own navigation: the workspace it left is not turned i
   // It exempts only the path the sign-out started from.
   assert.equal(
     workspaceRedirect({ path: "/en/learn/history", resolution: "ANONYMOUS", role: null, locale: "en", signingOutFrom: "/en/learn/dashboard" }),
-    "/login?returnTo=%2Fen%2Flearn%2Fhistory",
+    "/auth/login?returnTo=%2Fen%2Flearn%2Fhistory",
   );
   // And never a signed-in principal of another role.
   assert.equal(
@@ -73,7 +73,7 @@ test("a sign-out keeps its own navigation: the workspace it left is not turned i
 test("the sign-out exemption ends as soon as the visitor is somewhere else", () => {
   noteSignOutFrom("/ar/instructor/courses");
   assert.equal(signOutInProgressAt("/ar/instructor/courses"), "/ar/instructor/courses");
-  assert.equal(signOutInProgressAt("/login"), null);
+  assert.equal(signOutInProgressAt("/auth/login"), null);
   // Coming back to the same workspace later, signed out, is an ordinary visit again.
   assert.equal(signOutInProgressAt("/ar/instructor/courses"), null);
 });
@@ -101,11 +101,11 @@ test("a visitor with no session on a Course or Lesson page keeps the page's own 
   // The rest of the Student workspace still asks a visitor to sign in.
   assert.equal(
     workspaceRedirect({ path: "/en/learn/dashboard", resolution: "ANONYMOUS", role: null, locale: "en" }),
-    "/login?returnTo=%2Fen%2Flearn%2Fdashboard",
+    "/auth/login?returnTo=%2Fen%2Flearn%2Fdashboard",
   );
   assert.equal(
     workspaceRedirect({ path: "/ar/learn/history", resolution: "ANONYMOUS", role: null, locale: "ar" }),
-    "/login?returnTo=%2Far%2Flearn%2Fhistory",
+    "/auth/login?returnTo=%2Far%2Flearn%2Fhistory",
   );
   // And another role on a Course page is still sent to its own workspace.
   assert.equal(

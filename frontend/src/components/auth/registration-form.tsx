@@ -106,7 +106,7 @@ export function RegistrationForm() {
       // the URL because it must survive a reload and the back button; the rest
       // of the non-secret context travels beside it in session storage.
       rememberChallenge(accepted.verification);
-      const step = withReturnTo("/verify-email", searchParams.get("returnTo"));
+      const step = withReturnTo("/auth/verify-email", searchParams.get("returnTo"));
       const separator = step.includes("?") ? "&" : "?";
       router.push(
         `${step}${separator}${challengeParameter}=${encodeURIComponent(

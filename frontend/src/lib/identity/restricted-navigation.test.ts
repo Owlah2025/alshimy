@@ -24,10 +24,10 @@ test("leaves public and identity screens alone", () => {
   // would trap a restricted visitor rather than help them.
   for (const path of [
     "/",
-    "/login",
-    "/register",
-    "/recover",
-    "/password-change",
+    "/auth/login",
+    "/auth/signup",
+    "/auth/reset",
+    "/auth/password-change",
     "/en/catalog",
     "/ar/catalog/kuwait-101",
     "/en/privacy",

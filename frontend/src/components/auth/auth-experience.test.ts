@@ -440,7 +440,7 @@ test("the account surface offers only what the product implements", () => {
   // it, and a labelled box with nothing behind it is worse than no box.
   assert.ok(source.includes("display_name"), "the account surface names nobody");
   assert.ok(
-    source.includes("/password-change"),
+    source.includes("/auth/password-change"),
     "changing a password still has no route through the product",
   );
   for (const invented of ["email", "phone", "notifications", "delete", "export"]) {

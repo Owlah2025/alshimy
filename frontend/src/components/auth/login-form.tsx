@@ -174,7 +174,7 @@ export function LoginForm() {
       <p className="text-center text-sm">
         <Link
           className="underline"
-          href={withReturnTo("/recover", searchParams.get("returnTo"))}
+          href={withReturnTo("/auth/reset", searchParams.get("returnTo"))}
         >
           {t.auth.login.forgotPassword}
         </Link>
@@ -184,7 +184,7 @@ export function LoginForm() {
         {t.auth.login.noAccount}{" "}
         <Link
           className="font-bold text-primary underline"
-          href={withReturnTo("/register", searchParams.get("returnTo"))}
+          href={withReturnTo("/auth/signup", searchParams.get("returnTo"))}
         >
           {t.auth.login.createAccount}
         </Link>

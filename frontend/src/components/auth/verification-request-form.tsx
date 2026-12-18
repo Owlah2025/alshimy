@@ -45,7 +45,7 @@ export function VerificationRequestForm() {
       // account exists. Continuing to the code screen is therefore the same
       // navigation in both cases; an ineligible address simply never matches.
       rememberChallenge(accepted.verification);
-      const step = withReturnTo("/verify-email", searchParams.get("returnTo"));
+      const step = withReturnTo("/auth/verify-email", searchParams.get("returnTo"));
       const separator = step.includes("?") ? "&" : "?";
       router.push(
         `${step}${separator}${challengeParameter}=${encodeURIComponent(

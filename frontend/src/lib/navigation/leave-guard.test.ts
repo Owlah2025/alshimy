@@ -21,14 +21,14 @@ test("leaving asks only while a guard holds work, and a no keeps the page", () =
     assert.equal(leaveMessage("/en/instructor/courses"), null, "moving inside the workspace is free");
     assert.equal(leaveMessage("/ar/instructor/courses"), "Uploads would stop", "a language switch leaves it");
     const asked: string[] = [];
-    assert.equal(confirmLeave("/login", (message) => (asked.push(message), false)), false);
-    assert.equal(confirmLeave("/login", () => true), true);
+    assert.equal(confirmLeave("/auth/login", (message) => (asked.push(message), false)), false);
+    assert.equal(confirmLeave("/auth/login", () => true), true);
     assert.deepEqual(asked, ["Uploads would stop"]);
   } finally {
     unregister();
   }
   assert.equal(activeLeaveGuards(), 0);
-  assert.equal(leaveMessage("/login"), null);
+  assert.equal(leaveMessage("/auth/login"), null);
 });
 
 test("links, the language switch, sign out, the queue and each upload control ask before leaving", () => {

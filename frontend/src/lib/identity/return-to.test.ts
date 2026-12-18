@@ -49,15 +49,15 @@ test("rejects non-strings and empty values", () => {
 });
 
 test("refuses to loop back into admission or the API surface", () => {
-  assert.equal(safeReturnTo("/login"), null);
-  assert.equal(safeReturnTo("/register"), null);
-  assert.equal(safeReturnTo("/verify-email"), null);
-  assert.equal(safeReturnTo("/verify-email/result"), null);
+  assert.equal(safeReturnTo("/auth/login"), null);
+  assert.equal(safeReturnTo("/auth/signup"), null);
+  assert.equal(safeReturnTo("/auth/verify-email"), null);
+  assert.equal(safeReturnTo("/auth/verify-email/result"), null);
   assert.equal(safeReturnTo("/api/v1/session"), null);
 });
 
 test("does not treat a lookalike prefix as blocked", () => {
-  // "/logins" is a different route from "/login" and must survive.
+  // "/logins" is a different route from "/auth/login" and must survive.
   assert.equal(safeReturnTo("/logins"), "/logins");
   assert.equal(safeReturnTo("/registered-courses"), "/registered-courses");
 });
@@ -85,12 +85,12 @@ test("maps every role to its existing localized home", () => {
 
 test("carries a validated destination across an admission hop", () => {
   assert.equal(
-    withReturnTo("/verify-email", "/courses/kuwait-101"),
-    "/verify-email?returnTo=%2Fcourses%2Fkuwait-101",
+    withReturnTo("/auth/verify-email", "/courses/kuwait-101"),
+    "/auth/verify-email?returnTo=%2Fcourses%2Fkuwait-101",
   );
   assert.equal(
-    withReturnTo("/login", "/courses?page=2"),
-    "/login?returnTo=%2Fcourses%3Fpage%3D2",
+    withReturnTo("/auth/login", "/courses?page=2"),
+    "/auth/login?returnTo=%2Fcourses%3Fpage%3D2",
   );
 });
 
@@ -109,7 +109,7 @@ test("drops a hostile destination at every admission hop", () => {
     "/courses\u0000",
     "/courses\nSet-Cookie: a=b",
   ];
-  for (const step of ["/login", "/register", "/verify-email", "/recover"]) {
+  for (const step of ["/auth/login", "/auth/signup", "/auth/verify-email", "/auth/reset"]) {
     for (const value of hostile) {
       assert.equal(
         withReturnTo(step, value),
@@ -124,18 +124,18 @@ test("does not let an admission step become its own destination", () => {
   // Forwarding a destination that points back into admission would loop the
   // journey, so those roots are refused and the hop stays plain.
   for (const looping of [
-    "/login",
-    "/register",
-    "/verify-email",
+    "/auth/login",
+    "/auth/signup",
+    "/auth/verify-email",
     "/api/v1/session",
   ]) {
-    assert.equal(withReturnTo("/verify-email", looping), "/verify-email");
+    assert.equal(withReturnTo("/auth/verify-email", looping), "/auth/verify-email");
   }
 });
 
 test("treats absent and non-string destinations as no destination", () => {
   for (const empty of [null, undefined, "", 42, {}, []]) {
-    assert.equal(withReturnTo("/login", empty), "/login");
+    assert.equal(withReturnTo("/auth/login", empty), "/auth/login");
   }
 });
 
@@ -170,7 +170,7 @@ test("an unrestricted principal is routed normally", () => {
 
 test("a Subject destination survives recovery and mandatory password change", () => {
   const subject = "/en/subjects/e2e-subject-university/SUB%20100?request=1";
-  const recoveryStep = withReturnTo("/recover", subject);
+  const recoveryStep = withReturnTo("/auth/reset", subject);
   const afterRecovery = new URL(recoveryStep, "https://gradex.test").searchParams.get("returnTo");
   const passwordStep = postAuthenticationDestination("STUDENT", afterRecovery, "en", true);
   const afterPassword = new URL(passwordStep, "https://gradex.test").searchParams.get("returnTo");
@@ -179,10 +179,10 @@ test("a Subject destination survives recovery and mandatory password change", ()
 });
 
 test("recovery drops a hostile destination and falls back to the Student dashboard", () => {
-  const recoveryStep = withReturnTo("/recover", "https://evil.example/steal");
+  const recoveryStep = withReturnTo("/auth/reset", "https://evil.example/steal");
   const destination = new URL(recoveryStep, "https://gradex.test").searchParams.get("returnTo");
 
-  assert.equal(recoveryStep, "/recover");
+  assert.equal(recoveryStep, "/auth/reset");
   assert.equal(
     postAuthenticationDestination("STUDENT", destination, "en", false),
     "/en/learn/dashboard",
@@ -194,7 +194,7 @@ test("the password-change screen is never an accepted destination", () => {
   // have no reason to complete.
   assert.equal(safeReturnTo(passwordChangePath), null);
   assert.equal(safeReturnTo(`${passwordChangePath}/anything`), null);
-  assert.equal(withReturnTo("/login", passwordChangePath), "/login");
+  assert.equal(withReturnTo("/auth/login", passwordChangePath), "/auth/login");
 });
 
 test("a completed change lands each role on its own authorized surface", () => {

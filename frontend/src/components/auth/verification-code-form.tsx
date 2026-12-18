@@ -136,7 +136,7 @@ export function VerificationCodeForm() {
       // reload would ask about a challenge that is already superseded.
       const next = new URLSearchParams(searchParams.toString());
       next.set(challengeParameter, replacement.challenge_id);
-      router.replace(`/verify-email?${next.toString()}`);
+      router.replace(`/auth/verify-email?${next.toString()}`);
       setNotice(t.auth.code.resent);
       codeRef.current?.focus();
     } catch (caught) {
@@ -156,7 +156,7 @@ export function VerificationCodeForm() {
       <div className="space-y-5">
         <Alert tone="error" title={t.auth.code.noChallenge} />
         <Button asChild className="w-full" size="lg">
-          <Link href={withReturnTo("/verify-email/request", returnTo)}>
+          <Link href={withReturnTo("/auth/verify-email/request", returnTo)}>
             {t.auth.code.useEmailInstead}
           </Link>
         </Button>
