@@ -3,10 +3,7 @@ import assert from "node:assert/strict";
 import {
   captureTokenFromFragment,
   isFragmentTokenSpent,
-  releaseCourseAccessInvitationContext,
   releaseFragmentToken,
-  restoreCourseAccessInvitationContext,
-  retainCourseAccessInvitationContext,
 } from "./validation";
 
 /**
@@ -82,34 +79,17 @@ test("releasing one purpose does not settle or clear the other", () => {
 });
 
 test("a newly navigated link replaces a settled bearer for the same purpose", () => {
-  installWindow("#token=expired-course-invitation");
+  installWindow("#token=expired-verification-link");
   assert.equal(
-    captureTokenFromFragment("COURSE_ACCESS_INVITATION"),
-    "expired-course-invitation",
+    captureTokenFromFragment("EMAIL_VERIFICATION"),
+    "expired-verification-link",
   );
-  releaseFragmentToken("COURSE_ACCESS_INVITATION");
+  releaseFragmentToken("EMAIL_VERIFICATION");
 
-  installWindow("#token=fresh-course-invitation");
+  installWindow("#token=fresh-verification-link");
   assert.equal(
-    captureTokenFromFragment("COURSE_ACCESS_INVITATION"),
-    "fresh-course-invitation",
+    captureTokenFromFragment("EMAIL_VERIFICATION"),
+    "fresh-verification-link",
   );
-  assert.equal(isFragmentTokenSpent("COURSE_ACCESS_INVITATION"), false);
-});
-
-test("course invitation context survives an admission navigation without entering a URL", () => {
-  installWindow("");
-  retainCourseAccessInvitationContext("invitation-a", "invitation-bearer");
-
-  // A fresh document has no fragment, just as it does after register/verify/login.
-  installWindow("");
-  assert.equal(
-    restoreCourseAccessInvitationContext("invitation-a"),
-    "invitation-bearer",
-  );
-  assert.equal(restoreCourseAccessInvitationContext("invitation-b"), null);
-
-  retainCourseAccessInvitationContext("invitation-a", "invitation-bearer");
-  releaseCourseAccessInvitationContext();
-  assert.equal(restoreCourseAccessInvitationContext("invitation-a"), null);
+  assert.equal(isFragmentTokenSpent("EMAIL_VERIFICATION"), false);
 });

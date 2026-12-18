@@ -13,7 +13,7 @@ import { passwordMaximum, passwordMinimum, validPassword } from "@/lib/identity/
 import { postPasswordChangeDestination, roleRoot } from "@/lib/identity/return-to";
 import { currentCSRFToken, setSession } from "@/lib/identity/session";
 import { useSessionView } from "@/lib/identity/use-session";
-import { useLocale } from "@/lib/i18n/locale-provider";
+import { strings } from "@/lib/strings";
 
 /**
  * Errors are held as keys rather than resolved sentences, so switching language
@@ -46,7 +46,6 @@ type ChangeErrorKey =
  * token would be signed out on its very next state-changing request.
  */
 export function PasswordChangeForm() {
-  const { locale, t } = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const session = useSessionView();
@@ -117,7 +116,6 @@ export function PasswordChangeForm() {
         fields.current,
         fields.next,
         csrf,
-        locale,
       );
       clearEntry();
       // The replacement session, including its new CSRF token, before any
@@ -127,7 +125,6 @@ export function PasswordChangeForm() {
         postPasswordChangeDestination(
           rotated.role,
           searchParams.get("returnTo"),
-          locale,
         ),
       );
     } catch (caught) {
@@ -148,7 +145,7 @@ export function PasswordChangeForm() {
   const required = session?.password_change_required === true;
   // Somewhere to go when the change is optional. A restricted principal is
   // deliberately given none: leaving is the thing the server refuses.
-  const escape = session ? roleRoot(session.role, locale) : null;
+  const escape = session ? roleRoot(session.role) : null;
 
   return (
     <form className="space-y-5" onSubmit={submit} noValidate>
@@ -156,20 +153,20 @@ export function PasswordChangeForm() {
           here deliberately used to be told their account could not continue
           without one, which was simply not true of them. */}
       {required ? (
-        <Alert tone="info" title={t.auth.passwordChange.requiredTitle}>
-          {t.auth.passwordChange.requiredBody}
+        <Alert tone="info" title={strings.auth.passwordChange.requiredTitle}>
+          {strings.auth.passwordChange.requiredBody}
         </Alert>
       ) : null}
       {/* The shared Alert takes only its own props, so the test handle lives on
           a wrapper rather than widening that component's contract. */}
       {error && errorField === null ? (
         <div data-testid="password-change-error">
-          <Alert tone="error" title={t.auth.passwordChange[error]} />
+          <Alert tone="error" title={strings.auth.passwordChange[error]} />
         </div>
       ) : null}
 
       <Field
-        label={t.auth.passwordChange.current}
+        label={strings.auth.passwordChange.current}
         htmlFor="password-change-current"
       >
         <PasswordInput
@@ -186,10 +183,10 @@ export function PasswordChangeForm() {
       </Field>
 
       <Field
-        label={t.auth.passwordChange.next}
+        label={strings.auth.passwordChange.next}
         htmlFor="password-change-new"
-        hint={t.auth.common.passwordRule}
-        error={errorField === "next" && error ? t.auth.passwordChange[error] : undefined}
+        hint={strings.auth.common.passwordRule}
+        error={errorField === "next" && error ? strings.auth.passwordChange[error] : undefined}
       >
         <PasswordInput
           id="password-change-new"
@@ -212,11 +209,11 @@ export function PasswordChangeForm() {
       </Field>
 
       <Field
-        label={t.auth.passwordChange.confirm}
+        label={strings.auth.passwordChange.confirm}
         htmlFor="password-change-confirm"
         error={
           errorField === "confirmation" && error
-            ? t.auth.passwordChange[error]
+            ? strings.auth.passwordChange[error]
             : undefined
         }
       >
@@ -247,21 +244,21 @@ export function PasswordChangeForm() {
         data-testid="password-change-submit"
       >
         {submitting
-          ? t.auth.passwordChange.submitting
-          : t.auth.passwordChange.submit}
+          ? strings.auth.passwordChange.submitting
+          : strings.auth.passwordChange.submit}
       </Button>
 
       {!required && escape ? (
         <p className="text-center text-sm">
           <Link className="underline" href={escape}>
-            {t.auth.passwordChange.cancel}
+            {strings.auth.passwordChange.cancel}
           </Link>
         </p>
       ) : null}
 
       {session ? (
         <p className="text-center text-sm text-muted-foreground">
-          {t.auth.passwordChange.signedInAs} {session.display_name}
+          {strings.auth.passwordChange.signedInAs} {session.display_name}
         </p>
       ) : null}
     </form>

@@ -3,21 +3,19 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Button, type ButtonProps } from "@/components/ui/button";
-import { useLocale } from "@/lib/i18n/locale-provider";
+import { strings } from "@/lib/strings";
 import { deleteSession } from "@/lib/api/identity";
 import { clearSession, currentCSRFToken } from "@/lib/identity/session";
-import { noteSignOutFrom } from "@/lib/identity/surface-access";
-import { routes } from "./nav-items";
+import { noteSignOutFrom, signInPath } from "@/lib/identity/surface-access";
 import { cn } from "@/lib/utils";
-import { confirmLeave } from "@/lib/navigation/leave-guard";
 
 /**
  * Ending the session, in one place.
  *
- * The header and the Student learning frame both need it and must behave identically — a sign-out
- * that clears local state on one surface and not the other is the kind of difference nobody notices
- * until a shared machine is involved. Extracted rather than duplicated for that reason; the unified
- * sidebar (D-119 item 13) renders its own row through `useSignOut` for the same reason.
+ * The menu, the account page and the admin area all need it and must behave identically — a
+ * sign-out that clears local state on one surface and not the other is the kind of difference
+ * nobody notices until a shared machine is involved. Extracted rather than duplicated for that
+ * reason; a surface that draws its own control signs out through `useSignOut`.
  */
 export function SignOutButton({
   size = "sm",
@@ -28,7 +26,6 @@ export function SignOutButton({
   variant?: ButtonProps["variant"];
   className?: string;
 }) {
-  const { t } = useLocale();
   const { signOut, signingOut } = useSignOut();
 
   return (
@@ -39,19 +36,16 @@ export function SignOutButton({
       disabled={signingOut}
       className={cn(className)}
     >
-      {signingOut ? t.auth.session.signingOut : t.auth.session.signOut}
+      {signingOut ? strings.auth.session.signingOut : strings.auth.session.signOut}
     </Button>
   );
 }
 
 export function useSignOut(): { signOut: () => Promise<void>; signingOut: boolean } {
-  const { locale } = useLocale();
   const router = useRouter();
   const [signingOut, setSigningOut] = React.useState(false);
 
   async function signOut() {
-    // Signing out leaves every signed-in page; work that would stop is asked about first.
-    if (!confirmLeave(routes.login)) return;
     const csrf = currentCSRFToken();
     setSigningOut(true);
     try {
@@ -61,7 +55,7 @@ export function useSignOut(): { signOut: () => Promise<void>; signingOut: boolea
       // pressing Sign out cannot distinguish from being ignored. The local
       // teardown below is exactly what they asked for and runs either way; only
       // the server call, which cannot be made without the token, is skipped.
-      if (csrf) await deleteSession(csrf, locale);
+      if (csrf) await deleteSession(csrf);
     } catch {
       // Logout is best-effort from the browser's side. The server is authoritative, and a failed
       // call must still drop local state rather than leave a signed-out-looking header holding a
@@ -72,7 +66,7 @@ export function useSignOut(): { signOut: () => Promise<void>; signingOut: boolea
       noteSignOutFrom(window.location.pathname);
       clearSession();
       setSigningOut(false);
-      router.push(`${routes.login}?reason=signed-out`);
+      router.push(`${signInPath}?reason=signed-out`);
     }
   }
 

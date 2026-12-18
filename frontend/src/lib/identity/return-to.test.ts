@@ -57,30 +57,20 @@ test("refuses to loop back into admission or the API surface", () => {
 });
 
 test("does not treat a lookalike prefix as blocked", () => {
-  // "/logins" is a different route from "/auth/login" and must survive.
-  assert.equal(safeReturnTo("/logins"), "/logins");
+  // "/auth/logins" is a different route from "/auth/login" and must survive.
+  assert.equal(safeReturnTo("/auth/logins"), "/auth/logins");
   assert.equal(safeReturnTo("/registered-courses"), "/registered-courses");
 });
 
 test("prefers a safe destination and falls back to the role root", () => {
-  assert.equal(postLoginDestination("STUDENT", "/courses", "en"), "/courses");
-  assert.equal(
-    postLoginDestination("STUDENT", "https://evil.example", "en"),
-    roleRoot("STUDENT", "en"),
-  );
-  assert.equal(
-    postLoginDestination("ADMIN", null, "ar"),
-    roleRoot("ADMIN", "ar"),
-  );
+  assert.equal(postLoginDestination("STUDENT", "/series"), "/series");
+  assert.equal(postLoginDestination("STUDENT", "https://evil.example"), roleRoot("STUDENT"));
+  assert.equal(postLoginDestination("ADMIN", null), roleRoot("ADMIN"));
 });
 
-test("maps every role to its existing localized home", () => {
-  assert.equal(roleRoot("STUDENT", "en"), "/en/learn/dashboard");
-  assert.equal(roleRoot("STUDENT", "ar"), "/ar/learn/dashboard");
-  assert.equal(roleRoot("INSTRUCTOR", "en"), "/en/instructor");
-  assert.equal(roleRoot("INSTRUCTOR", "ar"), "/ar/instructor");
-  assert.equal(roleRoot("ADMIN", "en"), "/en/admin");
-  assert.equal(roleRoot("ADMIN", "ar"), "/ar/admin");
+test("maps every role to its home surface", () => {
+  assert.equal(roleRoot("STUDENT"), "/me");
+  assert.equal(roleRoot("ADMIN"), "/admin");
 });
 
 test("carries a validated destination across an admission hop", () => {
@@ -140,53 +130,36 @@ test("treats absent and non-string destinations as no destination", () => {
 });
 
 test("a restricted principal goes to the password change, whatever it asked for", () => {
-  // The founder's finding: signing in successfully and then being refused every
-  // screen. A restricted principal must reach the one screen it can act on.
+  // Signing in successfully and then being refused every screen: a restricted
+  // principal must reach the one screen it can act on.
+  assert.equal(postAuthenticationDestination("ADMIN", null, true), passwordChangePath);
   assert.equal(
-    postAuthenticationDestination("ADMIN", null, "en", true),
-    passwordChangePath,
-  );
-  assert.equal(
-    postAuthenticationDestination(
-      "INSTRUCTOR",
-      "/en/instructor/courses",
-      "en",
-      true,
-    ),
-    `${passwordChangePath}?returnTo=%2Fen%2Finstructor%2Fcourses`,
+    postAuthenticationDestination("ADMIN", "/admin/settings", true),
+    `${passwordChangePath}?returnTo=%2Fadmin%2Fsettings`,
   );
 });
 
 test("an unrestricted principal is routed normally", () => {
-  assert.equal(
-    postAuthenticationDestination("STUDENT", "/courses", "en", false),
-    "/courses",
-  );
-  assert.equal(
-    postAuthenticationDestination("ADMIN", null, "ar", false),
-    roleRoot("ADMIN", "ar"),
-  );
+  assert.equal(postAuthenticationDestination("STUDENT", "/series", false), "/series");
+  assert.equal(postAuthenticationDestination("ADMIN", null, false), roleRoot("ADMIN"));
 });
 
-test("a Subject destination survives recovery and mandatory password change", () => {
-  const subject = "/en/subjects/e2e-subject-university/SUB%20100?request=1";
-  const recoveryStep = withReturnTo("/auth/reset", subject);
-  const afterRecovery = new URL(recoveryStep, "https://gradex.test").searchParams.get("returnTo");
-  const passwordStep = postAuthenticationDestination("STUDENT", afterRecovery, "en", true);
-  const afterPassword = new URL(passwordStep, "https://gradex.test").searchParams.get("returnTo");
+test("a destination survives recovery and mandatory password change", () => {
+  const destination = "/series/%D8%A7%D9%84%D8%B9%D9%82%D9%8A%D8%AF%D8%A9?lesson=1";
+  const recoveryStep = withReturnTo("/auth/reset", destination);
+  const afterRecovery = new URL(recoveryStep, "https://alshimy.test").searchParams.get("returnTo");
+  const passwordStep = postAuthenticationDestination("STUDENT", afterRecovery, true);
+  const afterPassword = new URL(passwordStep, "https://alshimy.test").searchParams.get("returnTo");
 
-  assert.equal(postPasswordChangeDestination("STUDENT", afterPassword, "en"), subject);
+  assert.equal(postPasswordChangeDestination("STUDENT", afterPassword), destination);
 });
 
-test("recovery drops a hostile destination and falls back to the Student dashboard", () => {
+test("recovery drops a hostile destination and falls back to the student's home", () => {
   const recoveryStep = withReturnTo("/auth/reset", "https://evil.example/steal");
-  const destination = new URL(recoveryStep, "https://gradex.test").searchParams.get("returnTo");
+  const destination = new URL(recoveryStep, "https://alshimy.test").searchParams.get("returnTo");
 
   assert.equal(recoveryStep, "/auth/reset");
-  assert.equal(
-    postAuthenticationDestination("STUDENT", destination, "en", false),
-    "/en/learn/dashboard",
-  );
+  assert.equal(postAuthenticationDestination("STUDENT", destination, false), "/me");
 });
 
 test("the password-change screen is never an accepted destination", () => {
@@ -198,95 +171,55 @@ test("the password-change screen is never an accepted destination", () => {
 });
 
 test("a completed change lands each role on its own authorized surface", () => {
-  assert.equal(
-    postPasswordChangeDestination("INSTRUCTOR", null, "en"),
-    "/en/instructor",
-  );
-  assert.equal(
-    postPasswordChangeDestination("INSTRUCTOR", null, "ar"),
-    "/ar/instructor",
-  );
-  assert.equal(
-    postPasswordChangeDestination("ADMIN", null, "en"),
-    "/en/admin",
-  );
-  assert.equal(
-    postPasswordChangeDestination("STUDENT", null, "en"),
-    roleRoot("STUDENT", "en"),
-  );
+  assert.equal(postPasswordChangeDestination("ADMIN", null), "/admin");
+  assert.equal(postPasswordChangeDestination("STUDENT", null), roleRoot("STUDENT"));
 });
 
 test("a completed change still honours the destination the visitor was interrupted on", () => {
-  assert.equal(
-    postPasswordChangeDestination("ADMIN", "/en/admin/catalog", "en"),
-    "/en/admin/catalog",
-  );
+  assert.equal(postPasswordChangeDestination("ADMIN", "/admin/settings"), "/admin/settings");
   // But not a hostile one, revalidated here like at every other hop.
-  assert.equal(
-    postPasswordChangeDestination("ADMIN", "https://evil.example", "en"),
-    "/en/admin",
-  );
+  assert.equal(postPasswordChangeDestination("ADMIN", "https://evil.example"), "/admin");
 });
 
 /**
- * Regression: an unrecognised runtime role is answered with "no workspace", not with a workspace.
+ * Regression: an unrecognised runtime role is answered with "no home surface", not with one.
  *
- * `roleRoot` was an exhaustive switch over `SessionRole` with no `default`. The compiler accepted
- * it because the union is closed, but the role reaching it is read off `GET /session` and cast
- * without validation, so an unrecognised role fell through and the function returned `undefined`
- * from a signature declaring `string`. The shared header put that on its workspace `<Link>`, which
- * React rendered as an anchor carrying no `href` — a dead control, and the "prop `href` … got
- * `undefined`" development-overlay warning on every route in both locales.
- *
- * The first correction mapped an unknown role to the Student dashboard. That is also wrong, and
- * these assertions exist to keep it from coming back: being unclassifiable is not evidence of being
- * a Student, and `/learn` is a Student surface. An unknown principal is offered no role workspace
- * at all.
+ * The role reaching `roleRoot` is read off `GET /session` and cast without validation, so an
+ * unrecognised role must not fall through to `undefined`, and must not be mapped onto the student's
+ * surface either: being unclassifiable is not evidence of being a student.
  */
 const UNKNOWN_ROLE = "SUPPORT" as unknown as SessionRole;
-const ROLE_WORKSPACE_PREFIXES = ["/admin", "/instructor", "/learn"];
+const ROLE_SURFACE_PREFIXES = ["/admin", "/me"];
 
-function namesARoleWorkspace(path: string): boolean {
-  return ROLE_WORKSPACE_PREFIXES.some((prefix) =>
-    path === prefix || path.startsWith(`${prefix}/`) || path.includes(prefix + "/"),
-  );
+function namesARoleSurface(path: string): boolean {
+  return ROLE_SURFACE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
 }
 
-test("every known role still resolves to its own workspace", () => {
-  assert.equal(roleRoot("STUDENT", "en"), "/en/learn/dashboard");
-  assert.equal(roleRoot("STUDENT", "ar"), "/ar/learn/dashboard");
-  assert.equal(roleRoot("INSTRUCTOR", "en"), "/en/instructor");
-  assert.equal(roleRoot("INSTRUCTOR", "ar"), "/ar/instructor");
-  assert.equal(roleRoot("ADMIN", "en"), "/en/admin");
-  assert.equal(roleRoot("ADMIN", "ar"), "/ar/admin");
+test("every known role still resolves to its own surface", () => {
+  assert.equal(roleRoot("STUDENT"), "/me");
+  assert.equal(roleRoot("ADMIN"), "/admin");
 });
 
-test("an unrecognised role resolves to no workspace at all", () => {
-  for (const locale of ["en", "ar"] as const) {
-    assert.equal(roleRoot(UNKNOWN_ROLE, locale), null);
-  }
+test("an unrecognised role resolves to no surface at all", () => {
+  assert.equal(roleRoot(UNKNOWN_ROLE), null);
 });
 
-test("an unrecognised role is never given an Admin, Instructor or Student destination", () => {
-  for (const locale of ["en", "ar"] as const) {
-    const destination = postLoginDestination(UNKNOWN_ROLE, undefined, locale);
-    assert.equal(
-      namesARoleWorkspace(destination),
-      false,
-      `post-login sent an unknown role to a role workspace: ${destination}`,
-    );
-    assert.equal(destination, neutralRoot);
-  }
+test("an unrecognised role is never given an admin or student destination", () => {
+  const destination = postLoginDestination(UNKNOWN_ROLE, undefined);
+  assert.equal(
+    namesARoleSurface(destination),
+    false,
+    `post-login sent an unknown role to a role surface: ${destination}`,
+  );
+  assert.equal(destination, neutralRoot);
 });
 
 test("post-login navigation is a deterministic string for every role", () => {
-  for (const role of ["STUDENT", "INSTRUCTOR", "ADMIN", UNKNOWN_ROLE] as SessionRole[]) {
-    for (const locale of ["en", "ar"] as const) {
-      const first = postLoginDestination(role, undefined, locale);
-      assert.equal(typeof first, "string");
-      assert.notEqual(first.length, 0);
-      assert.equal(postLoginDestination(role, undefined, locale), first);
-    }
+  for (const role of ["STUDENT", "ADMIN", UNKNOWN_ROLE] as SessionRole[]) {
+    const first = postLoginDestination(role, undefined);
+    assert.equal(typeof first, "string");
+    assert.notEqual(first.length, 0);
+    assert.equal(postLoginDestination(role, undefined), first);
   }
 });
 
@@ -296,15 +229,12 @@ test("post-login navigation is a deterministic string for every role", () => {
  * not a reason to discard it.
  */
 test("a safe requested destination still wins, including for an unrecognised role", () => {
-  assert.equal(postLoginDestination(UNKNOWN_ROLE, "/en/catalog", "en"), "/en/catalog");
-  assert.equal(postLoginDestination("ADMIN", "/en/catalog", "en"), "/en/catalog");
+  assert.equal(postLoginDestination(UNKNOWN_ROLE, "/series"), "/series");
+  assert.equal(postLoginDestination("ADMIN", "/series"), "/series");
 });
 
 /** A restricted principal is still sent to the password change first, whatever its role. */
 test("an unrecognised role with a restricted credential still reaches the password change", () => {
-  assert.equal(
-    postAuthenticationDestination(UNKNOWN_ROLE, undefined, "en", true),
-    passwordChangePath,
-  );
-  assert.equal(postAuthenticationDestination(UNKNOWN_ROLE, undefined, "en", false), neutralRoot);
+  assert.equal(postAuthenticationDestination(UNKNOWN_ROLE, undefined, true), passwordChangePath);
+  assert.equal(postAuthenticationDestination(UNKNOWN_ROLE, undefined, false), neutralRoot);
 });

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { VerificationCodeForm } from "@/components/auth/verification-code-form";
-import { useLocale } from "@/lib/i18n/locale-provider";
+import { strings } from "@/lib/strings";
 
 /**
  * The verification step.
@@ -15,9 +15,8 @@ import { useLocale } from "@/lib/i18n/locale-provider";
  * visitor who arrives without one.
  */
 export default function VerifyEmailPage() {
-  const { t } = useLocale();
   return (
-    <AuthShell title={t.auth.code.title} intro={t.auth.code.intro} activeStep={1}>
+    <AuthShell title={strings.auth.code.title} intro={strings.auth.code.intro} activeStep={1}>
       {/* VerificationCodeForm reads query parameters, so it needs a Suspense
           boundary to stay statically renderable. */}
       <React.Suspense fallback={null}>

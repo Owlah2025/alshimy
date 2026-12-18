@@ -22,7 +22,7 @@ import {
 } from "@/lib/identity/verification-challenge";
 import { postAuthenticationDestination, withReturnTo } from "@/lib/identity/return-to";
 import { setSession } from "@/lib/identity/session";
-import { useLocale } from "@/lib/i18n/locale-provider";
+import { strings } from "@/lib/strings";
 
 /** A code is six digits and nothing else, so the field refuses everything else as it is typed. */
 const digitsOnly = /[^0-9]/g;
@@ -36,7 +36,6 @@ const digitsOnly = /[^0-9]/g;
  * continues to wherever they were going before admission interrupted them.
  */
 export function VerificationCodeForm() {
-  const { locale, t } = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const returnTo = searchParams.get("returnTo");
@@ -84,14 +83,14 @@ export function VerificationCodeForm() {
     setError(null);
     setNotice(null);
     if (code.length !== 6) {
-      setError(t.auth.code.malformed);
+      setError(strings.auth.code.malformed);
       codeRef.current?.focus();
       return;
     }
     inFlight.current = true;
     setSubmitting(true);
     try {
-      const session = await verifyEmailCode(activeChallengeId, code, locale);
+      const session = await verifyEmailCode(activeChallengeId, code);
       // The challenge is spent. Dropping it here keeps a stale identifier from
       // sitting in this tab's storage after it stops meaning anything.
       forgetChallenge(activeChallengeId);
@@ -100,14 +99,13 @@ export function VerificationCodeForm() {
         postAuthenticationDestination(
           session.role,
           returnTo,
-          locale,
           session.password_change_required === true,
         ),
       );
     } catch (caught) {
       setCode("");
       codeRef.current?.focus();
-      setError(verificationMessage(caught, t));
+      setError(verificationMessage(caught));
     } finally {
       inFlight.current = false;
       setSubmitting(false);
@@ -120,7 +118,7 @@ export function VerificationCodeForm() {
     setNotice(null);
     setResending(true);
     try {
-      const accepted = await resendEmailVerificationCode(activeChallengeId, locale);
+      const accepted = await resendEmailVerificationCode(activeChallengeId);
       // A resend carries no masked address: the caller supplied none, and
       // echoing the stored one would make an eligible resend distinguishable
       // from one on a stale handle. The screen keeps the mask it already has.
@@ -137,14 +135,14 @@ export function VerificationCodeForm() {
       const next = new URLSearchParams(searchParams.toString());
       next.set(challengeParameter, replacement.challenge_id);
       router.replace(`/auth/verify-email?${next.toString()}`);
-      setNotice(t.auth.code.resent);
+      setNotice(strings.auth.code.resent);
       codeRef.current?.focus();
     } catch (caught) {
       setError(
         caught instanceof ProblemError &&
           caught.problem.code === "VERIFICATION_CODE_RESEND_TOO_SOON"
-          ? t.auth.code.resendTooSoon
-          : verificationMessage(caught, t),
+          ? strings.auth.code.resendTooSoon
+          : verificationMessage(caught),
       );
     } finally {
       setResending(false);
@@ -154,10 +152,10 @@ export function VerificationCodeForm() {
   if (!activeChallengeId) {
     return (
       <div className="space-y-5">
-        <Alert tone="error" title={t.auth.code.noChallenge} />
+        <Alert tone="error" title={strings.auth.code.noChallenge} />
         <Button asChild className="w-full" size="lg">
           <Link href={withReturnTo("/auth/verify-email/request", returnTo)}>
-            {t.auth.code.useEmailInstead}
+            {strings.auth.code.useEmailInstead}
           </Link>
         </Button>
       </div>
@@ -171,7 +169,7 @@ export function VerificationCodeForm() {
 
       {challenge?.masked_email ? (
         <p className="text-sm leading-6 text-muted-foreground">
-          {t.auth.code.sentTo}{" "}
+          {strings.auth.code.sentTo}{" "}
           {/* The address is masked and reads left-to-right in both languages. */}
           <bdi dir="ltr" className="font-mono font-semibold text-foreground" data-testid="verification-masked-email">
             {challenge.masked_email}
@@ -179,7 +177,7 @@ export function VerificationCodeForm() {
         </p>
       ) : null}
 
-      <Field label={t.auth.code.label} htmlFor="verification-code" hint={t.auth.code.hint}>
+      <Field label={strings.auth.code.label} htmlFor="verification-code" hint={strings.auth.code.hint}>
         {/* One logical field rather than six boxes. Six independent inputs need
             a great deal of care to stay usable with a screen reader, a password
             manager, and platform code autofill; one input with an accessible
@@ -217,13 +215,13 @@ export function VerificationCodeForm() {
         disabled={submitting || code.length !== 6}
         data-testid="verification-code-submit"
       >
-        {submitting ? t.auth.code.submitting : t.auth.code.submit}
+        {submitting ? strings.auth.code.submitting : strings.auth.code.submit}
       </Button>
 
       <div className="text-center text-sm">
         {cooldown > 0 ? (
           <p className="text-muted-foreground" data-testid="verification-resend-countdown" aria-live="polite">
-            {t.auth.code.resendIn.replace("{seconds}", String(cooldown))}
+            {strings.auth.code.resendIn.replace("{seconds}", String(cooldown))}
           </p>
         ) : (
           <Button
@@ -233,7 +231,7 @@ export function VerificationCodeForm() {
             disabled={resending}
             data-testid="verification-resend"
           >
-            {resending ? t.auth.code.resending : t.auth.code.resend}
+            {resending ? strings.auth.code.resending : strings.auth.code.resend}
           </Button>
         )}
       </div>
@@ -248,21 +246,18 @@ export function VerificationCodeForm() {
  * from the server on purpose, so they share one message here; there is nothing
  * more specific that could be said without turning the response into an oracle.
  */
-function verificationMessage(
-  caught: unknown,
-  t: ReturnType<typeof useLocale>["t"],
-): string {
-  if (!(caught instanceof ProblemError)) return t.auth.code.unavailable;
+function verificationMessage(caught: unknown): string {
+  if (!(caught instanceof ProblemError)) return strings.auth.code.unavailable;
   switch (caught.problem.code) {
     case "VERIFICATION_CODE_INVALID":
-      return t.auth.code.invalid;
+      return strings.auth.code.invalid;
     case "VERIFICATION_CODE_EXHAUSTED":
-      return t.auth.code.exhausted;
+      return strings.auth.code.exhausted;
     case "VERIFICATION_CODE_RESEND_TOO_SOON":
-      return t.auth.code.resendTooSoon;
+      return strings.auth.code.resendTooSoon;
     case "RATE_LIMITED":
-      return t.auth.verify.limited;
+      return strings.auth.verify.limited;
     default:
-      return t.auth.code.unavailable;
+      return strings.auth.code.unavailable;
   }
 }

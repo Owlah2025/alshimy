@@ -3,8 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
-import { en } from "../../lib/i18n/dictionaries/en";
-import { ar } from "../../lib/i18n/dictionaries/ar";
+import { strings } from "../../lib/strings";
 import {
   passwordMaximum,
   passwordMinimum,
@@ -21,7 +20,7 @@ import {
  * fifteen would be the same defect wearing a different hat.
  *
  * So these assert agreement rather than value: the Go constant against the
- * TypeScript constant, the translated sentences against both, and every screen
+ * TypeScript constant, the Arabic sentences against both, and every screen
  * that asks for a password against the shared helper instead of a literal of
  * its own.
  */
@@ -52,7 +51,6 @@ const PASSWORD_SURFACES = [
   "components/auth/registration-form.tsx",
   "components/auth/password-change-form.tsx",
   "components/auth/recovery-reset-form.tsx",
-  "components/staff/staff-invitation-acceptance.tsx",
 ];
 
 test("the shipped minimum is eight characters in both layers", () => {
@@ -88,28 +86,23 @@ test("the boundary counts characters, not bytes or UTF-16 units", () => {
   );
 });
 
-test("both languages state the minimum the product actually enforces", () => {
-  for (const [language, dictionary] of [
-    ["English", en],
-    ["Arabic", ar],
-  ] as const) {
-    const stated = [
-      dictionary.auth.common.passwordRule,
-      dictionary.auth.register.invalidPassword,
-      dictionary.auth.resetPassword.weak,
-      dictionary.auth.passwordChange.weak,
-      dictionary.auth.passwordChange.rejected,
-    ];
-    for (const sentence of stated) {
-      assert.ok(
-        sentence.includes(String(passwordMinimum)),
-        `a ${language} password sentence does not state the enforced minimum: ${sentence}`,
-      );
-      assert.ok(
-        !sentence.includes("15"),
-        `a ${language} password sentence still states the superseded minimum: ${sentence}`,
-      );
-    }
+test("every password sentence states the minimum the product actually enforces", () => {
+  const stated = [
+    strings.auth.common.passwordRule,
+    strings.auth.register.invalidPassword,
+    strings.auth.resetPassword.weak,
+    strings.auth.passwordChange.weak,
+    strings.auth.passwordChange.rejected,
+  ];
+  for (const sentence of stated) {
+    assert.ok(
+      sentence.includes(String(passwordMinimum)),
+      `a password sentence does not state the enforced minimum: ${sentence}`,
+    );
+    assert.ok(
+      !sentence.includes("15"),
+      `a password sentence still states the superseded minimum: ${sentence}`,
+    );
   }
 });
 
@@ -128,22 +121,21 @@ test("no password screen restates the minimum as a literal of its own", () => {
 });
 
 /**
- * D-100: the reveal control sits on the reader's trailing edge in both
- * languages without landing on top of the value.
+ * D-100: the reveal control sits on the reader's trailing edge without
+ * landing on top of the value.
  *
  * The field is pinned to `dir="ltr"` because a password is an opaque sequence,
- * so its own inline-end is always the right — while the button follows the page
- * and moves to the left in Arabic. The reserved space therefore has to be
- * chosen against the page direction. This asserts that it is, and that the fix
- * was not written as physical left/right offsets, which is the shape that would
- * quietly break the next time a surface changes direction.
+ * so its own inline-end is always the right — while the button follows the
+ * page, which is always RTL, and sits on the left. The reserved space is
+ * therefore the field's inline start. This asserts that it is, and that the fix
+ * was not written as physical left/right offsets.
  */
 test("the shared password field reserves space on the side the reveal control is on", () => {
   const source = readFrontend("components/ui/password-input.tsx");
 
   assert.ok(
-    /dir === "rtl" \? "ps-12" : "pe-12"/.test(source),
-    "the reveal control's padding is not chosen from the page direction",
+    /cn\("ps-12", className\)/.test(source),
+    "the field does not reserve space on its inline start, where the reveal control is",
   );
   assert.ok(
     /inset-y-0 end-0/.test(source),
@@ -219,31 +211,24 @@ test("only a resolved server acceptance can show the accepted screen", () => {
 
   // Anti-enumeration: the accepted copy has to be true for an address with no
   // account behind it, so it may not claim an account or a delivery.
-  for (const [language, dictionary] of [
-    ["English", en],
-    ["Arabic", ar],
-  ] as const) {
-    const copy = `${dictionary.auth.recover.acceptedTitle} ${dictionary.auth.recover.acceptedBody} ${dictionary.auth.recover.acceptedNext}`;
-    assert.ok(
-      !/\byour account\b|\bwe (?:have )?sent\b|حسابك/i.test(copy),
-      `the ${language} accepted copy asserts something only an existing account makes true`,
-    );
-  }
+  const copy = `${strings.auth.recover.acceptedTitle} ${strings.auth.recover.acceptedBody} ${strings.auth.recover.acceptedNext}`;
+  assert.ok(
+    !/حسابك|أرسلنا/.test(copy),
+    "the accepted copy asserts something only an existing account makes true",
+  );
 });
 
 test("a server refusal of a long-enough password is not reported as a length problem", () => {
-  for (const dictionary of [en, ar]) {
-    for (const sentence of [dictionary.auth.register.passwordRejected, dictionary.auth.resetPassword.rejected]) {
-      assert.ok(sentence.includes(String(passwordMinimum)), `does not state the minimum: ${sentence}`);
-      assert.notEqual(sentence, dictionary.auth.register.invalidPassword);
-      assert.notEqual(sentence, dictionary.auth.resetPassword.weak);
-    }
+  for (const sentence of [strings.auth.register.passwordRejected, strings.auth.resetPassword.rejected]) {
+    assert.ok(sentence.includes(String(passwordMinimum)), `does not state the minimum: ${sentence}`);
+    assert.notEqual(sentence, strings.auth.register.invalidPassword);
+    assert.notEqual(sentence, strings.auth.resetPassword.weak);
   }
   const root = process.cwd().endsWith("/frontend") ? process.cwd() : path.join(process.cwd(), "frontend");
   const registration = fs.readFileSync(path.join(root, "src/components/auth/registration-form.tsx"), "utf8");
   assert.match(
     registration,
-    /backendErrors\.password = validPassword\(fields\.password\)\s*\? t\.auth\.register\.passwordRejected\s*: t\.auth\.register\.invalidPassword;/,
+    /backendErrors\.password = validPassword\(fields\.password\)\s*\? strings\.auth\.register\.passwordRejected\s*: strings\.auth\.register\.invalidPassword;/,
   );
   const reset = fs.readFileSync(path.join(root, "src/components/auth/recovery-reset-form.tsx"), "utf8");
   assert.match(reset, /setError\(validPassword\(password\) \? "rejected" : "weak"\);/);

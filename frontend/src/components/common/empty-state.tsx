@@ -59,7 +59,7 @@ export function EmptyState({
       {icon ? (
         <div
           className={cn(
-            "flex items-center justify-center rounded-md bg-gx-blue-50 text-gx-blue-600",
+            "flex items-center justify-center rounded-md bg-sh-navy-50 text-sh-navy-700 dark:bg-secondary dark:text-primary",
             compact ? "size-9 [&_svg]:size-5" : "mb-4 size-12 [&_svg]:size-6",
           )}
         >

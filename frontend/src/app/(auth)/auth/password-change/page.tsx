@@ -4,10 +4,9 @@ import * as React from "react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { PasswordChangeForm } from "@/components/auth/password-change-form";
 import { useSessionView } from "@/lib/identity/use-session";
-import { useLocale } from "@/lib/i18n/locale-provider";
+import { strings } from "@/lib/strings";
 
 export default function PasswordChangePage() {
-  const { t } = useLocale();
   const session = useSessionView();
   // The same screen serves two visitors: one the server will refuse everything
   // else until they finish, and one who came here to change their password
@@ -19,13 +18,13 @@ export default function PasswordChangePage() {
     <AuthShell
       title={
         required
-          ? t.auth.passwordChange.title
-          : t.auth.passwordChange.voluntaryTitle
+          ? strings.auth.passwordChange.title
+          : strings.auth.passwordChange.voluntaryTitle
       }
       intro={
         required
-          ? t.auth.passwordChange.intro
-          : t.auth.passwordChange.voluntaryIntro
+          ? strings.auth.passwordChange.intro
+          : strings.auth.passwordChange.voluntaryIntro
       }
       audience="session"
     >

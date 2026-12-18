@@ -4,11 +4,10 @@ import * as React from "react";
 import { useTheme } from "next-themes";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useLocale } from "@/lib/i18n/locale-provider";
+import { strings } from "@/lib/strings";
 
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
-  const { t } = useLocale();
   const [mounted, setMounted] = React.useState(false);
 
   React.useEffect(() => setMounted(true), []);
@@ -19,7 +18,7 @@ export function ThemeToggle() {
     <Button
       variant="outline"
       size="icon"
-      aria-label={t.meta.themeToggleAria}
+      aria-label={strings.meta.themeToggleAria}
       aria-pressed={mounted ? isDark : undefined}
       onClick={() => setTheme(isDark ? "light" : "dark")}
     >

@@ -11,7 +11,7 @@ import { requestPasswordReset } from "@/lib/api/identity";
 import { ProblemError } from "@/lib/api/problem";
 import { validEmail } from "@/lib/identity/validation";
 import { withReturnTo } from "@/lib/identity/return-to";
-import { useLocale } from "@/lib/i18n/locale-provider";
+import { strings } from "@/lib/strings";
 
 /**
  * Errors are held as keys so a locale switch re-resolves them; see the note in
@@ -63,7 +63,6 @@ function classifyFailure(caught: unknown): RecoverErrorKey {
  * server took is still live.
  */
 export function RecoveryRequestForm() {
-  const { locale, t } = useLocale();
   const searchParams = useSearchParams();
   const [email, setEmail] = React.useState("");
   const [error, setError] = React.useState<RecoverErrorKey | null>(null);
@@ -101,7 +100,7 @@ export function RecoveryRequestForm() {
     const requested = email.trim();
     setSubmitting(true);
     try {
-      await requestPasswordReset(requested, locale);
+      await requestPasswordReset(requested);
       // Only after the server has taken it. A transport failure, a 5xx, or a
       // rate-limit refusal must never reach this line.
       setEmail("");
@@ -119,7 +118,7 @@ export function RecoveryRequestForm() {
     setResent(false);
     setSubmitting(true);
     try {
-      await requestPasswordReset(acceptedEmail, locale);
+      await requestPasswordReset(acceptedEmail);
       setResent(true);
     } catch (caught) {
       // The accepted state is left standing: the earlier request the server
@@ -136,7 +135,7 @@ export function RecoveryRequestForm() {
         className="underline"
         href={withReturnTo("/auth/login", searchParams.get("returnTo"))}
       >
-        {t.auth.recover.backToSignIn}
+        {strings.auth.recover.backToSignIn}
       </Link>
     </p>
   );
@@ -145,20 +144,20 @@ export function RecoveryRequestForm() {
     return (
       <div className="space-y-5" data-testid="recovery-accepted">
         <div ref={acceptedRef} tabIndex={-1} className="focus-visible:outline-none">
-          <Alert tone="success" title={t.auth.recover.acceptedTitle}>
+          <Alert tone="success" title={strings.auth.recover.acceptedTitle}>
             {/*
               Two sentences that are equally true whether or not an account
               exists behind the address. Neither names the address back: the
               reader typed it a moment ago, and printing it here would be one
               more thing on a screen whose job is now to say "go and look".
             */}
-            <p>{t.auth.recover.acceptedBody}</p>
-            <p className="mt-2">{t.auth.recover.acceptedNext}</p>
+            <p>{strings.auth.recover.acceptedBody}</p>
+            <p className="mt-2">{strings.auth.recover.acceptedNext}</p>
           </Alert>
         </div>
-        {error ? <Alert tone="error" title={t.auth.recover[error]} /> : null}
+        {error ? <Alert tone="error" title={strings.auth.recover[error]} /> : null}
         {resent && !error ? (
-          <Alert tone="info" title={t.auth.recover.resent} />
+          <Alert tone="info" title={strings.auth.recover.resent} />
         ) : null}
         <Button
           type="button"
@@ -169,7 +168,7 @@ export function RecoveryRequestForm() {
           onClick={() => void resend()}
           data-testid="recovery-resend"
         >
-          {submitting ? t.auth.recover.resending : t.auth.recover.resend}
+          {submitting ? strings.auth.recover.resending : strings.auth.recover.resend}
         </Button>
         {backToSignIn}
       </div>
@@ -178,8 +177,8 @@ export function RecoveryRequestForm() {
 
   return (
     <form className="space-y-5" onSubmit={submit} noValidate data-testid="recovery-request">
-      {error ? <Alert tone="error" title={t.auth.recover[error]} /> : null}
-      <Field label={t.auth.recover.email} htmlFor="recovery-email">
+      {error ? <Alert tone="error" title={strings.auth.recover[error]} /> : null}
+      <Field label={strings.auth.recover.email} htmlFor="recovery-email">
         <Input
           id="recovery-email"
           ref={emailRef}
@@ -198,7 +197,7 @@ export function RecoveryRequestForm() {
         disabled={submitting}
         data-testid="recovery-send"
       >
-        {submitting ? t.auth.recover.sending : t.auth.recover.send}
+        {submitting ? strings.auth.recover.sending : strings.auth.recover.send}
       </Button>
       {backToSignIn}
     </form>

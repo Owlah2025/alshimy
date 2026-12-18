@@ -2,19 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { isPrivilegedSurface } from "./restricted-navigation";
 
-test("recognises the authenticated surfaces in both route shapes", () => {
-  // Locale-addressable routes and the legacy unprefixed ones both exist in the
-  // application, so both must be recognised.
-  for (const path of [
-    "/staff",
-    "/instructor/courses",
-    "/en/instructor/courses",
-    "/ar/instructor/courses",
-    "/en/admin/catalog",
-    "/ar/admin/course-access",
-    "/en/learn/dashboard",
-    "/en/access",
-  ]) {
+test("recognises the signed-in surfaces", () => {
+  for (const path of ["/admin", "/admin/settings", "/admin/series/1", "/me", "/me/awards"]) {
     assert.equal(isPrivilegedSurface(path), true, `expected ${path} privileged`);
   }
 });
@@ -28,10 +17,9 @@ test("leaves public and identity screens alone", () => {
     "/auth/signup",
     "/auth/reset",
     "/auth/password-change",
-    "/en/catalog",
-    "/ar/catalog/kuwait-101",
-    "/en/privacy",
-    "/ar/terms",
+    "/series",
+    "/ask",
+    "/about",
   ]) {
     assert.equal(isPrivilegedSurface(path), false, `expected ${path} public`);
   }
@@ -39,18 +27,12 @@ test("leaves public and identity screens alone", () => {
 
 test("does not match a lookalike prefix", () => {
   // A route that merely starts with the same letters is a different route.
-  assert.equal(isPrivilegedSurface("/staffing"), false);
-  assert.equal(isPrivilegedSurface("/instructors-guide"), false);
-  assert.equal(isPrivilegedSurface("/en/administration"), false);
-});
-
-test("treats a bare locale segment as public", () => {
-  assert.equal(isPrivilegedSurface("/en"), false);
-  assert.equal(isPrivilegedSurface("/ar"), false);
+  assert.equal(isPrivilegedSurface("/administration"), false);
+  assert.equal(isPrivilegedSurface("/media"), false);
 });
 
 test("ignores anything that is not an origin-relative path", () => {
   assert.equal(isPrivilegedSurface(""), false);
-  assert.equal(isPrivilegedSurface("staff"), false);
-  assert.equal(isPrivilegedSurface("https://gradex.example/staff"), false);
+  assert.equal(isPrivilegedSurface("admin"), false);
+  assert.equal(isPrivilegedSurface("https://alshimy.example/admin"), false);
 });

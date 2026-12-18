@@ -19,7 +19,7 @@ import {
   validPassword,
 } from "@/lib/identity/validation";
 import { withReturnTo } from "@/lib/identity/return-to";
-import { useLocale } from "@/lib/i18n/locale-provider";
+import { strings } from "@/lib/strings";
 
 type ResetState = "capturing" | "ready" | "missing" | "done";
 
@@ -55,7 +55,6 @@ type ResetErrorKey =
  * invalidates every family on reset and there is nothing to resume.
  */
 export function RecoveryResetForm() {
-  const { locale, t } = useLocale();
   const searchParams = useSearchParams();
   const [state, setState] = React.useState<ResetState>("capturing");
   const [password, setPassword] = React.useState("");
@@ -103,7 +102,7 @@ export function RecoveryResetForm() {
     }
     setSubmitting(true);
     try {
-      await completePasswordReset(presented, password, locale);
+      await completePasswordReset(presented, password);
       // Terminal success: the secret is spent, so drop the raw bearer. A
       // remount then shows the completed state rather than offering the form
       // again for a link that no longer works.
@@ -152,16 +151,16 @@ export function RecoveryResetForm() {
   }
 
   if (state === "capturing") {
-    return <Alert title={t.auth.resetPassword.checking} />;
+    return <Alert title={strings.auth.resetPassword.checking} />;
   }
 
   if (state === "missing") {
     return (
       <div className="space-y-5">
-        <Alert tone="error" title={t.auth.resetPassword.missingToken} />
+        <Alert tone="error" title={strings.auth.resetPassword.missingToken} />
         <Button asChild className="w-full" size="lg">
           <Link href={withReturnTo("/auth/reset", searchParams.get("returnTo"))}>
-            {t.auth.resetPassword.requestNew}
+            {strings.auth.resetPassword.requestNew}
           </Link>
         </Button>
       </div>
@@ -171,12 +170,12 @@ export function RecoveryResetForm() {
   if (state === "done") {
     return (
       <div className="space-y-5">
-        <Alert tone="success" title={t.auth.resetPassword.successTitle}>
-          {t.auth.resetPassword.successBody}
+        <Alert tone="success" title={strings.auth.resetPassword.successTitle}>
+          {strings.auth.resetPassword.successBody}
         </Alert>
         <Button asChild className="w-full" size="lg">
           <Link href={withReturnTo("/auth/login", searchParams.get("returnTo"))}>
-            {t.auth.resetPassword.goToSignIn}
+            {strings.auth.resetPassword.goToSignIn}
           </Link>
         </Button>
       </div>
@@ -185,11 +184,11 @@ export function RecoveryResetForm() {
 
   return (
     <form className="space-y-5" onSubmit={submit} noValidate>
-      {error ? <Alert tone="error" title={t.auth.resetPassword[error]} /> : null}
+      {error ? <Alert tone="error" title={strings.auth.resetPassword[error]} /> : null}
       <Field
-        label={t.auth.resetPassword.password}
+        label={strings.auth.resetPassword.password}
         htmlFor="reset-password"
-        hint={t.auth.common.passwordRule}
+        hint={strings.auth.common.passwordRule}
       >
         <PasswordInput
           id="reset-password"
@@ -202,7 +201,7 @@ export function RecoveryResetForm() {
           aria-describedby="reset-password-hint"
         />
       </Field>
-      <Field label={t.auth.resetPassword.confirm} htmlFor="reset-password-confirm">
+      <Field label={strings.auth.resetPassword.confirm} htmlFor="reset-password-confirm">
         <PasswordInput
           id="reset-password-confirm"
           autoComplete="new-password"
@@ -212,7 +211,7 @@ export function RecoveryResetForm() {
         />
       </Field>
       <Button type="submit" className="w-full" size="lg" disabled={submitting}>
-        {submitting ? t.auth.resetPassword.submitting : t.auth.resetPassword.submit}
+        {submitting ? strings.auth.resetPassword.submitting : strings.auth.resetPassword.submit}
       </Button>
     </form>
   );

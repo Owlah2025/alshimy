@@ -13,14 +13,13 @@ import { ProblemError } from "@/lib/api/problem";
 import { validEmail } from "@/lib/identity/validation";
 import { postAuthenticationDestination, withReturnTo } from "@/lib/identity/return-to";
 import { setSession } from "@/lib/identity/session";
-import { useLocale } from "@/lib/i18n/locale-provider";
+import { strings } from "@/lib/strings";
 
 type FieldErrors = Partial<Record<"email" | "password", string>>;
 
 const fieldOrder: Array<keyof FieldErrors> = ["email", "password"];
 
 export function LoginForm() {
-  const { locale, t } = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [fields, setFields] = React.useState({ email: "", password: "" });
@@ -42,26 +41,26 @@ export function LoginForm() {
   const reason = searchParams.get("reason");
   const notice =
     reason === "expired"
-      ? { title: t.auth.session.expiredTitle, body: t.auth.session.expiredBody }
+      ? { title: strings.auth.session.expiredTitle, body: strings.auth.session.expiredBody }
       : reason === "replaced"
         ? {
-            title: t.auth.session.replacedTitle,
-            body: t.auth.session.replacedBody,
+            title: strings.auth.session.replacedTitle,
+            body: strings.auth.session.replacedBody,
           }
         : reason === "reuse"
-          ? { title: t.auth.session.reuseTitle, body: t.auth.session.reuseBody }
+          ? { title: strings.auth.session.reuseTitle, body: strings.auth.session.reuseBody }
           : reason === "signed-out"
             ? {
-                title: t.auth.session.signedOutTitle,
-                body: t.auth.session.signedOutBody,
+                title: strings.auth.session.signedOutTitle,
+                body: strings.auth.session.signedOutBody,
               }
             : null;
 
   function validate() {
     const next: FieldErrors = {};
-    if (!validEmail(fields.email)) next.email = t.auth.login.invalidEmail;
+    if (!validEmail(fields.email)) next.email = strings.auth.login.invalidEmail;
     if (fields.password.length === 0) {
-      next.password = t.auth.login.invalidPassword;
+      next.password = strings.auth.login.invalidPassword;
     }
     setErrors(next);
     const first = fieldOrder.find((field) => next[field]);
@@ -80,7 +79,6 @@ export function LoginForm() {
       const session = await createSession(
         fields.email,
         fields.password,
-        locale,
       );
       // Clear the password from component state before navigating so it does
       // not sit in memory behind the next screen.
@@ -93,7 +91,6 @@ export function LoginForm() {
         postAuthenticationDestination(
           session.role,
           searchParams.get("returnTo"),
-          locale,
           session.password_change_required === true,
         ),
       );
@@ -105,13 +102,13 @@ export function LoginForm() {
         const { code } = error.problem;
         setRequestError(
           code === "RATE_LIMITED"
-            ? t.auth.login.limited
+            ? strings.auth.login.limited
             : code === "AUTHENTICATION_UNAVAILABLE"
-              ? t.auth.login.unavailable
-              : t.auth.login.failed,
+              ? strings.auth.login.unavailable
+              : strings.auth.login.failed,
         );
       } else {
-        setRequestError(t.auth.login.failed);
+        setRequestError(strings.auth.login.failed);
       }
       setFields({ email: fields.email, password: "" });
       refs.password.current?.focus();
@@ -130,7 +127,7 @@ export function LoginForm() {
       ) : null}
       {requestError ? <Alert tone="error" title={requestError} /> : null}
 
-      <Field label={t.auth.login.email} htmlFor="email" error={errors.email}>
+      <Field label={strings.auth.login.email} htmlFor="email" error={errors.email}>
         <Input
           id="email"
           ref={refs.email}
@@ -148,7 +145,7 @@ export function LoginForm() {
       </Field>
 
       <Field
-        label={t.auth.login.password}
+        label={strings.auth.login.password}
         htmlFor="password"
         error={errors.password}
       >
@@ -168,7 +165,7 @@ export function LoginForm() {
       {/* Explicit, so the form's submit is distinguishable from the password
           field's reveal control without relying on either order or wording. */}
       <Button type="submit" className="w-full" size="lg" disabled={submitting}>
-        {submitting ? t.auth.login.signingIn : t.auth.login.signIn}
+        {submitting ? strings.auth.login.signingIn : strings.auth.login.signIn}
       </Button>
 
       <p className="text-center text-sm">
@@ -176,17 +173,17 @@ export function LoginForm() {
           className="underline"
           href={withReturnTo("/auth/reset", searchParams.get("returnTo"))}
         >
-          {t.auth.login.forgotPassword}
+          {strings.auth.login.forgotPassword}
         </Link>
       </p>
 
       <p className="text-center text-sm text-muted-foreground">
-        {t.auth.login.noAccount}{" "}
+        {strings.auth.login.noAccount}{" "}
         <Link
           className="font-bold text-primary underline"
           href={withReturnTo("/auth/signup", searchParams.get("returnTo"))}
         >
-          {t.auth.login.createAccount}
+          {strings.auth.login.createAccount}
         </Link>
       </p>
     </form>

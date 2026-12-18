@@ -24,8 +24,8 @@ import {
   challengeParameter,
   rememberChallenge,
 } from "@/lib/identity/verification-challenge";
-import { formatDate } from "@/lib/i18n/format";
-import { useLocale } from "@/lib/i18n/locale-provider";
+import { formatDate } from "@/lib/formatters/date";
+import { strings } from "@/lib/strings";
 
 type FieldErrors = Partial<Record<"display_name" | "email" | "password" | "policy", string>>;
 type FieldName = keyof FieldErrors;
@@ -39,7 +39,6 @@ function focusFirstError(errors: FieldErrors, refs: FieldRefs) {
 }
 
 export function RegistrationForm() {
-  const { locale, t } = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [policySet, setPolicySet] = React.useState<RegistrationPolicySet | null>(null);
@@ -64,21 +63,21 @@ export function RegistrationForm() {
     setPolicySet(null);
     setPolicyError(false);
     setAccepted({});
-    getRegistrationPolicySet(locale)
+    getRegistrationPolicySet()
       .then((next) => active && setPolicySet(next))
       .catch(() => active && setPolicyError(true));
     return () => {
       active = false;
     };
-  }, [locale]);
+  }, []);
 
   function validate() {
     const next: FieldErrors = {};
-    if (!validDisplayName(fields.displayName)) next.display_name = t.auth.register.invalidName;
-    if (!validEmail(fields.email)) next.email = t.auth.register.invalidEmail;
-    if (!validPassword(fields.password)) next.password = t.auth.register.invalidPassword;
+    if (!validDisplayName(fields.displayName)) next.display_name = strings.auth.register.invalidName;
+    if (!validEmail(fields.email)) next.email = strings.auth.register.invalidEmail;
+    if (!validPassword(fields.password)) next.password = strings.auth.register.invalidPassword;
     if (!policySet || policySet.policies.some((policy) => !accepted[policy.kind])) {
-      next.policy = t.auth.register.acceptPolicies;
+      next.policy = strings.auth.register.acceptPolicies;
     }
     setErrors(next);
     focusFirstError(next, refs);
@@ -97,7 +96,7 @@ export function RegistrationForm() {
         display_name: fields.displayName,
         email: fields.email,
         password: fields.password,
-        locale,
+        locale: "ar",
         policy_set_id: policySet.id,
       });
       setFields({ displayName: "", email: "", password: "" });
@@ -119,20 +118,20 @@ export function RegistrationForm() {
         for (const violation of error.problem.errors) {
           const pointer = violation.pointer?.replace("#/", "");
           if (pointer === "display_name") {
-            backendErrors.display_name = t.auth.register.invalidName;
+            backendErrors.display_name = strings.auth.register.invalidName;
           } else if (pointer === "email") {
-            backendErrors.email = t.auth.register.invalidEmail;
+            backendErrors.email = strings.auth.register.invalidEmail;
           } else if (pointer === "password") {
             // The form already checked the length, so a refusal of a password that passes it is the
             // server's common-or-breached screen, and repeating the length rule would mislead.
             backendErrors.password = validPassword(fields.password)
-              ? t.auth.register.passwordRejected
-              : t.auth.register.invalidPassword;
+              ? strings.auth.register.passwordRejected
+              : strings.auth.register.invalidPassword;
           } else if (pointer === "policy_set_id") {
-            backendErrors.policy = t.auth.register.acceptPolicies;
+            backendErrors.policy = strings.auth.register.acceptPolicies;
             setAccepted({});
             setPolicyError(false);
-            getRegistrationPolicySet(locale)
+            getRegistrationPolicySet()
               .then(setPolicySet)
               .catch(() => {
                 setPolicySet(null);
@@ -147,7 +146,7 @@ export function RegistrationForm() {
         // louder. Only speak when nothing more precise was said.
         if (Object.keys(backendErrors).length > 0) return;
       }
-      setRequestError(t.auth.register.failed);
+      setRequestError(strings.auth.register.failed);
     } finally {
       inFlight.current = false;
       setSubmitting(false);
@@ -158,9 +157,9 @@ export function RegistrationForm() {
     <form className="space-y-5" onSubmit={submit} noValidate>
       {requestError ? <Alert tone="error" title={requestError} /> : null}
       <Field
-        label={t.auth.register.displayName}
+        label={strings.auth.register.displayName}
         htmlFor="display-name"
-        hint={t.auth.register.displayHint}
+        hint={strings.auth.register.displayHint}
         error={errors.display_name}
       >
         <Input
@@ -173,7 +172,7 @@ export function RegistrationForm() {
           aria-describedby={errors.display_name ? "display-name-error" : "display-name-hint"}
         />
       </Field>
-      <Field label={t.auth.register.email} htmlFor="email" error={errors.email}>
+      <Field label={strings.auth.register.email} htmlFor="email" error={errors.email}>
         <Input
           id="email"
           ref={refs.email}
@@ -188,9 +187,9 @@ export function RegistrationForm() {
         />
       </Field>
       <Field
-        label={t.auth.register.password}
+        label={strings.auth.register.password}
         htmlFor="password"
-        hint={t.auth.common.passwordRule}
+        hint={strings.auth.common.passwordRule}
         error={errors.password}
       >
         <PasswordInput
@@ -215,19 +214,19 @@ export function RegistrationForm() {
         aria-describedby={errors.policy ? "policy-error" : undefined}
       >
         <legend className="px-2 font-display text-sm font-bold">
-          {t.auth.register.policiesLegend}
+          {strings.auth.register.policiesLegend}
         </legend>
         {!policySet && !policyError ? (
-          <p className="text-sm text-muted-foreground">{t.auth.register.policiesLoading}</p>
+          <p className="text-sm text-muted-foreground">{strings.auth.register.policiesLoading}</p>
         ) : null}
         {policyError ? (
-          <Alert tone="error" title={t.auth.register.policiesUnavailable} />
+          <Alert tone="error" title={strings.auth.register.policiesUnavailable} />
         ) : null}
         {policySet?.version ? (
           <p className="mb-3 text-xs text-muted-foreground" data-testid="registration-policy-version">
-            {t.auth.register.policySetLabel} {policySet.version}
+            {strings.auth.register.policySetLabel} {policySet.version}
             {policySet.effective_date
-              ? ` · ${t.auth.register.policyEffective} ${formatDate(policySet.effective_date, locale)}`
+              ? ` · ${strings.auth.register.policyEffective} ${formatDate(policySet.effective_date)}`
               : ""}
           </p>
         ) : null}
@@ -237,7 +236,7 @@ export function RegistrationForm() {
               <input
                 ref={index === 0 ? refs.policy : undefined}
                 type="checkbox"
-                className="mt-1 size-4 accent-gx-blue-deep focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="mt-1 size-4 accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 checked={Boolean(accepted[policy.kind])}
                 aria-invalid={Boolean(errors.policy)}
                 onChange={(event) =>
@@ -245,7 +244,7 @@ export function RegistrationForm() {
                 }
               />
               <span>
-                {t.auth.register.acceptPrefix}{" "}
+                {strings.auth.register.acceptPrefix}{" "}
                 {/* A new tab, because this link sits mid-form. Following it in
                     place discarded a name, an email, a passphrase and every
                     box already ticked — to read the document the form is
@@ -258,7 +257,7 @@ export function RegistrationForm() {
                 >
                   {policy.label}
                 </a>
-                <span className="sr-only"> ({t.auth.common.opensInNewTab})</span>
+                <span className="sr-only"> ({strings.auth.common.opensInNewTab})</span>
               </span>
             </label>
           ))}
@@ -271,7 +270,7 @@ export function RegistrationForm() {
       </fieldset>
 
       <Button type="submit" className="w-full" size="lg" disabled={submitting || !policySet || policyError}>
-        {submitting ? t.auth.register.creating : t.auth.register.create}
+        {submitting ? strings.auth.register.creating : strings.auth.register.create}
       </Button>
     </form>
   );

@@ -1,4 +1,3 @@
-import type { SessionDeviceTrust } from "@/lib/api/devices";
 import type { SessionRole } from "./return-to";
 
 /**
@@ -27,12 +26,6 @@ export type AuthenticatedSession = {
    * which is the same behaviour as before the field existed.
    */
   password_change_required?: boolean;
-  /**
-   * The server-derived Student device state. New password logins are TRUSTED;
-   * historical unbound or pending sessions remain restricted until cutover.
-   * The opaque device credential stays in the HttpOnly cookie.
-   */
-  device_trust?: SessionDeviceTrust;
   csrf_token: string;
   idle_expires_at: string;
   absolute_expires_at: string;

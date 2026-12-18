@@ -3,12 +3,11 @@
 import * as React from "react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { RegistrationForm } from "@/components/auth/registration-form";
-import { useLocale } from "@/lib/i18n/locale-provider";
+import { strings } from "@/lib/strings";
 
 export default function RegisterPage() {
-  const { t } = useLocale();
   return (
-    <AuthShell title={t.auth.register.title} intro={t.auth.register.intro} activeStep={0}>
+    <AuthShell title={strings.auth.register.title} intro={strings.auth.register.intro} activeStep={0}>
       {/* RegistrationForm reads query parameters, so it needs a Suspense
           boundary to stay statically renderable. */}
       <React.Suspense fallback={null}>

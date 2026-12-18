@@ -3,8 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
-import { en } from "../../lib/i18n/dictionaries/en";
-import { ar } from "../../lib/i18n/dictionaries/ar";
+import { strings } from "../../lib/strings";
 import { safeReturnTo } from "../../lib/identity/return-to";
 
 function readSource(relative: string): string {
@@ -55,7 +54,7 @@ test("the code field is one accessible input, not six unlabelled boxes", () => {
   assert.match(source, /inputMode="numeric"/);
   assert.match(source, /autoComplete="one-time-code"/);
   assert.match(source, /maxLength=\{6\}/);
-  assert.match(source, /<Field label=\{t\.auth\.code\.label\}/);
+  assert.match(source, /<Field label=\{strings\.auth\.code\.label\}/);
   assert.match(source, /aria-invalid=\{Boolean\(error\)\}/);
   // Pasting "482 913" or "code: 482913" out of a mail client is the common
   // case, so the digits are extracted rather than the paste refused.
@@ -93,13 +92,10 @@ test("every code outcome the Student can act on has its own message", () => {
   // Wrong, unknown, expired, and superseded arrive as one problem code on
   // purpose. Inventing four messages for one response would claim a
   // distinction the server deliberately refuses to make.
-  assert.match(source, /default:\s*\n\s*return t\.auth\.code\.unavailable/);
-  for (const dictionary of [en, ar]) {
-    for (const key of ["invalid", "exhausted", "resendTooSoon", "unavailable", "malformed"] as const) {
-      assert.equal(typeof dictionary.auth.code[key], "string", `auth.code.${key}`);
-    }
+  assert.match(source, /default:\s*\n\s*return strings\.auth\.code\.unavailable/);
+  for (const key of ["invalid", "exhausted", "resendTooSoon", "unavailable", "malformed"] as const) {
+    assert.equal(typeof strings.auth.code[key], "string", `auth.code.${key}`);
   }
-  assert.notEqual(ar.auth.code.invalid, en.auth.code.invalid, "Arabic code copy is untranslated");
 });
 
 test("a proven code signs the Student in without asking for the password again", () => {
