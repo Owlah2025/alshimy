@@ -19,7 +19,7 @@ export const Chip = React.forwardRef<
     aria-pressed={pressed}
     className={cn(
       "relative inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-pill border px-[14px] font-body text-sm font-medium transition-colors duration-fast ease-out-soft",
-      "after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']",
+      "after:absolute after:-inset-y-1 after:start-0 after:end-0 after:content-['']",
       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
       "disabled:cursor-not-allowed disabled:opacity-50",
       pressed
