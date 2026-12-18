@@ -1,28 +1,26 @@
 import type { Metadata, Viewport } from "next";
-import { Alexandria, IBM_Plex_Sans_Arabic, IBM_Plex_Mono } from "next/font/google";
+import { Amiri, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { SkipLink } from "@/components/common/skip-link";
 import { siteConfig } from "@/config/site";
 import "./globals.css";
 
-const display = Alexandria({
-  subsets: ["latin", "arabic"],
-  weight: ["400", "500", "600", "700", "800"],
+/**
+ * The two families of `DESIGN_SYSTEM.md` §3 (research R9). `next/font` downloads them at build time
+ * and serves them from the site, so visitors make no request to Google. Each exposes a CSS variable
+ * that Tailwind's `font-display` and `font-body` read.
+ */
+const display = Amiri({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "700"],
   variable: "--font-display",
   display: "swap",
 });
 
 const body = IBM_Plex_Sans_Arabic({
-  subsets: ["latin", "arabic"],
+  subsets: ["arabic", "latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-body",
-  display: "swap",
-});
-
-const mono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-mono",
   display: "swap",
 });
 
@@ -66,7 +64,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="ar"
       dir="rtl"
       suppressHydrationWarning
-      className={`${display.variable} ${body.variable} ${mono.variable}`}
+      className={`${display.variable} ${body.variable}`}
     >
       <body>
         <Providers>
