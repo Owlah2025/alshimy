@@ -39,7 +39,7 @@ security test. Commit after each task or small group, Conventional Commits.
 
 - [ ] T003 Delete the packages `backend/internal/{academic,access,catalog,catalogpublic,entitlement,instructorprofile,learning,legacymigrate,playback}/`
 - [ ] T004 Delete the commands `backend/cmd/{catalog-import,catalog-migrate,contact-reminder,device-cutover,e2e-material-fixture,e2e-media-diagnostic,loadtest-capture}/`
-- [ ] T005 Adapt `backend/internal/identity/`: delete `device*.go`, `contact_reminder*.go`, `whatsapp*.go`, `staff*.go`, `invitation*.go`, `compromised.go` if only devices use it, and the academic-profile and policy-acceptance parts of `admission*.go` and `account_profile.go`; reduce `Role` to `RoleAdmin` and `RoleStudent` in `principal.go`/`policy.go`; keep email OTP, credentials, sessions, password change, recovery, action secrets, security events, bootstrap, HIBP; keep their tests green
+- [ ] T005 Adapt `backend/internal/identity/`: delete `device*.go`, `contact_reminder*.go`, `whatsapp*.go`, `staff*.go`, `invitation*.go`, and the academic-profile and policy-acceptance parts of `admission*.go` and `account_profile.go`; reduce `Role` to `RoleAdmin` and `RoleStudent` in `principal.go`/`policy.go`; keep email OTP, credentials, sessions, password change, recovery, action secrets, security events, bootstrap, and the compromised-password check (`compromised.go`, `hibp*.go`); keep their tests green
 - [ ] T006 [P] Adapt `backend/internal/auth/`: delete `entitlement.go` and fake entitlements from `fake.go`
 - [ ] T007 [P] Adapt `backend/internal/email/`: delete `contact_reminder*.go` and every template except the verification code and password reset (`BR-T1`); set the sender name from site configuration
 - [ ] T008 Adapt `backend/internal/media/`: delete `delivery_lesson_preview.go`, `delivery_watermark.go`, entitlement/playback-gated delivery in `delivery.go`/`delivery_hls.go`, and every reference to courses, lessons, `catalogpublic`, `entitlement`, `playback`; give assets the neutral `owner_kind`/`owner_id` reference from data-model.md; keep the pipeline tests green
@@ -93,7 +93,7 @@ security test. Commit after each task or small group, Conventional Commits.
 ### Tests for User Story 1
 
 - [ ] T038 [P] [US1] Write `frontend/e2e/layout.spec.ts`: mobile header, bottom nav with الرئيسية active on `/` and السلاسل on `/series`, menu opens/closes by button, Escape and outside tap with focus returned, desktop header at 1440 px and no bottom nav, theme choice persists across reloads, `/en` and `/en/x` return 404, coming-soon pages render inside the layout
-- [ ] T039 [P] [US1] Write `frontend/e2e/a11y.spec.ts`: axe (WCAG 2.2 AA) on `/`, `/series`, `/auth/login` in light and dark; skip link present; 44 px targets in header and bottom nav
+- [ ] T039 [P] [US1] Write `frontend/e2e/a11y.spec.ts`: axe (WCAG 2.2 AA) on `/`, `/series`, `/auth/login`, and `/admin` signed in as the seeded admin, in light and dark; skip link present; 44 px targets in header, bottom nav and sidebar (SC-005)
 
 ### Implementation for User Story 1
 
@@ -180,9 +180,10 @@ security test. Commit after each task or small group, Conventional Commits.
 - [ ] T067 [P] Update `docs/product/` for every behaviour this feature changed: `ARCHITECTURE.md` reuse map rows marked done with the final package list, `DESIGN_SYSTEM.md` notes for the switch and segmented components if their final values differ (constitution I)
 - [ ] T068 Visual check: run `npm run screenshots -- / /series /admin /admin/settings /styleguide /auth/login`; put each picture next to `design/screens/{Main,Menu,NavBar,HomeDesktop,AdminSidebar,Tokens-1,Tokens-2,Tokens-3}.png` in `specs/001-foundation-shell/review-notes.md`; list every difference as fixed or as a design decision (coming-soon wording, tablet widths 391–1023 px, not-allowed page) (constitution II)
 - [ ] T069 [P] Run Lighthouse mobile on `/` and `/admin` locally and record performance and accessibility scores (target ≥ 90) in review-notes.md
-- [ ] T070 Run every step of quickstart.md on a fresh clone and record the results in review-notes.md (SC-003)
-- [ ] T071 After Ahmed accepts the layouts, commit `toHaveScreenshot` baselines for the layout pages and enable the baseline check in CI (constitution II)
-- [ ] T072 Hand the slice to the reviewer with the exact commit range `<main>..001-foundation-shell` and review-notes.md
+- [ ] T070 List in review-notes.md every deleted test file with the removed capability it covered; the reviewer checks that no test of a kept capability (sessions, password policy, compromised-password check, rate limits, audit, admin authorisation) was deleted or weakened (FR-022, constitution V)
+- [ ] T071 Run every step of quickstart.md on a fresh clone and record the results in review-notes.md (SC-003)
+- [ ] T072 After Ahmed accepts the layouts, commit `toHaveScreenshot` baselines for the layout pages and enable the baseline check in CI (constitution II)
+- [ ] T073 Hand the slice to the reviewer with the exact commit range `<main>..001-foundation-shell` and review-notes.md
 
 ---
 
@@ -197,7 +198,7 @@ security test. Commit after each task or small group, Conventional Commits.
   reuses `coming-soon.tsx` from T046.
 - **US3 (Phase 5)** depends on Phase 2; T061 (CI) runs the suites written in US1, US2.
 - **US4 (Phase 6)** depends on US1 (pages to photograph) and T026–T037.
-- **Polish (Phase 7)** last; T071 waits for Ahmed.
+- **Polish (Phase 7)** last; T072 waits for Ahmed.
 
 ### Parallel opportunities
 

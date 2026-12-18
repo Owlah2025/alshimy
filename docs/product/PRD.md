@@ -274,9 +274,9 @@ Each milestone is one numbered feature in `specs/`, built and reviewed as one sl
 | `004` | M4 | YouTube import, sync, live |
 | `005` | M5 | R2 video |
 | `006` | M6 | Ask the sheikh |
-| `007` | M7 | Accounts and exams, including essay grading |
+| `007` | M7 | Accounts and exams, including essay grading; Turnstile on sign-in and sign-up |
 | `008` | M8 | Awards |
-| `009` | Deployment | VPS, domain, Cloudflare, R2 buckets, backups. Can move earlier as soon as the VPS is bought |
+| `009` | Deployment | VPS, domain, Cloudflare, R2 buckets, backups. Can move earlier as soon as the VPS is bought, but not before Turnstile protects sign-in |
 | `010` | M9 | Launch |
 
 ## 9. Open questions
