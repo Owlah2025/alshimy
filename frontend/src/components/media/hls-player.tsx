@@ -5,21 +5,15 @@ import { useEffect, useRef, useState } from "react";
 import { chooseHLSEngine, isAppleWebKit } from "./hls-engine";
 
 /**
- * The one HLS attachment and teardown used by every surface that plays an
- * application-issued protected manifest.
+ * The one HLS attachment and teardown used by every surface that plays a lesson video.
  *
- * It was extracted from the Admin review player rather than written afresh, and
- * every surface now shares it, because the fatal-error and teardown behaviour is
- * the part that is easy to get subtly wrong: a player that keeps a dead `Hls`
- * instance attached after a fatal error leaks a worker and a network loop, and one
- * that leaves `src` set on unmount keeps fetching segments for a video nobody is
- * watching. Duplicating that per surface means fixing it once and missing it
- * everywhere else.
- *
- * It never decides what may be watched. The `manifestURL` is an application route
- * the server already authorized; this only renders it.
+ * Lesson videos are public and unprotected (`BR-C6`): the manifest is served from the public
+ * bucket, with no playback token, no watermark and no download blocking. What this component owns
+ * is the part that is easy to get subtly wrong: a player that keeps a dead `Hls` instance attached
+ * after a fatal error leaks a worker and a network loop, and one that leaves `src` set on unmount
+ * keeps fetching segments for a video nobody is watching.
  */
-export function ProtectedHLSPlayer({
+export function HLSPlayer({
   manifestURL,
   label,
   unavailableLabel,
@@ -28,7 +22,7 @@ export function ProtectedHLSPlayer({
   className,
   autoPlay = false,
 }: {
-  /** An application manifest route. Never a storage object URL. */
+  /** The public HLS manifest (`.m3u8`) of the video. */
   manifestURL: string;
   /** The accessible name for the video element. */
   label: string;
@@ -68,7 +62,7 @@ export function ProtectedHLSPlayer({
       hls.loadSource(manifestURL);
       hls.attachMedia(video);
     } else if (engine === "native") {
-      // Safari plays HLS natively and has no hls.js instance to tear down.
+      // Apple WebKit plays HLS natively and has no hls.js instance to tear down.
       video.src = manifestURL;
     } else {
       setUnavailable(true);
