@@ -32,6 +32,22 @@
     --radius: 0.5rem;                  /* 8px */
   }
 
+  /*
+   * Component tokens: colours the prototype draws that are not in the §2.2 set. Each is named for
+   * its job and set for both themes.
+   */
+  :root {
+    /* Secondary button outline and text (Tokens artboard «الأزرار»): navy-700. */
+    --button-outline: 212 50% 24%;             /* #1F3B5C */
+    --button-outline-foreground: 212 50% 24%;
+  }
+
+  .dark {
+    /* The dark preview's secondary button (Tokens artboard «الوضع الداكن»). */
+    --button-outline: 218 28% 32%;             /* #3A4B68 */
+    --button-outline-foreground: 214 26% 95%;  /* #EEF1F5 */
+  }
+
   .dark {
     --background: 218 46% 10%;         /* #0E1726 */
     --foreground: 214 26% 95%;         /* #EEF1F5 */

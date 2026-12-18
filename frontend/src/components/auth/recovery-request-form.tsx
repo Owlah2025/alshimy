@@ -161,7 +161,7 @@ export function RecoveryRequestForm() {
         ) : null}
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           className="w-full"
           size="lg"
           disabled={submitting}

@@ -34,6 +34,8 @@ const config: Config = {
         accent: { DEFAULT: hsl("accent"), foreground: hsl("accent-foreground") },
         popover: { DEFAULT: hsl("popover"), foreground: hsl("popover-foreground") },
         card: { DEFAULT: hsl("card"), foreground: hsl("card-foreground") },
+        // Component tokens (globals.css).
+        "button-outline": { DEFAULT: hsl("button-outline"), foreground: hsl("button-outline-foreground") },
         // Brand ramp — DESIGN_SYSTEM.md §2.1.
         sh: {
           "navy-900": "#13263D",

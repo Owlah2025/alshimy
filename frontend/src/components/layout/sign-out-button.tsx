@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
  */
 export function SignOutButton({
   size = "sm",
-  variant = "outline",
+  variant = "secondary",
   className,
 }: {
   size?: ButtonProps["size"];

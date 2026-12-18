@@ -115,13 +115,13 @@ export function ConfirmDialog({
           <div className="mt-6 flex flex-wrap justify-end gap-2">
             {/* Cancel is first in the DOM so it takes initial focus. */}
             <DialogPrimitive.Close asChild>
-              <Button type="button" variant="outline" size="sm" data-testid="confirm-cancel">
+              <Button type="button" variant="secondary" size="sm" data-testid="confirm-cancel">
                 {cancelLabel}
               </Button>
             </DialogPrimitive.Close>
             <Button
               type="button"
-              variant={tone === "destructive" ? "destructive" : "default"}
+              variant={tone === "destructive" ? "destructive" : "primary"}
               size="sm"
               disabled={busy || confirmDisabled}
               onClick={onConfirm}
