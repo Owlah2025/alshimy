@@ -4,7 +4,8 @@ import path from "node:path";
 import { test } from "node:test";
 
 /**
- * The one design-token guarantee worth asserting rather than commenting.
+ * Design-token guarantees worth asserting rather than commenting: that components use tokens only,
+ * and that the token pairs the site paints clear WCAG AA.
  *
  * `--muted-foreground` is the colour of every secondary line in the site — captions, field hints,
  * empty-state descriptions. `DESIGN_SYSTEM.md` §2.2 sets it at 5.1:1 on the page and 5.6:1 on a
@@ -13,6 +14,62 @@ import { test } from "node:test";
  * A contrast ratio is arithmetic on two numbers that live in one file, so it can be proved here
  * without a browser and cannot silently regress the next time someone reaches for a lighter grey.
  */
+
+function frontendRoot(): string {
+  return process.cwd().endsWith("/frontend") ? process.cwd() : path.join(process.cwd(), "frontend");
+}
+
+/* ---------------------------------------------------------------- tokens only */
+
+/**
+ * Constitution II: components use the design tokens only. A hex colour anywhere under
+ * `src/components` — in a class name, a style, an SVG attribute, a comment or a test — is a colour
+ * that bypassed the token layer, so the guard reads every file and allows none. Colours live in
+ * `tailwind.config.ts` (the `sh.*` ramp) and `src/app/globals.css` (the HSL variables).
+ *
+ * An HTML numeric character reference (an ampersand, a hash and digits) is not a colour and is not
+ * matched.
+ */
+const HEX_COLOUR = /(?<!&)#[0-9a-fA-F]{3,8}\b/g;
+
+function filesUnder(dir: string): string[] {
+  const found: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) found.push(...filesUnder(full));
+    else found.push(full);
+  }
+  return found;
+}
+
+test("no file under src/components contains a hex colour", () => {
+  const root = frontendRoot();
+  const components = path.join(root, "src", "components");
+  const offenders: string[] = [];
+  for (const file of filesUnder(components)) {
+    const lines = fs.readFileSync(file, "utf8").split("\n");
+    lines.forEach((line, index) => {
+      for (const match of line.matchAll(HEX_COLOUR)) {
+        offenders.push(`${path.relative(root, file)}:${index + 1}: ${match[0]}`);
+      }
+    });
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    "hex colours bypass the design tokens; use an sh.* or semantic token:\n" + offenders.join("\n"),
+  );
+});
+
+test("the guard itself recognises the shapes a hex colour takes", () => {
+  // Built from parts, so this file does not itself contain the literals it is about.
+  for (const colour of ["fff", "FFFF", "1F3B5C", "1f3b5c80"].map((digits) => `#${digits}`)) {
+    assert.ok(new RegExp(HEX_COLOUR.source).test(`color: ${colour};`), `${colour} was not recognised`);
+  }
+  for (const text of ["href=\"#main\"", `&${"#"}1234;`, "step #2"]) {
+    assert.ok(!new RegExp(HEX_COLOUR.source).test(text), `${text} was taken for a colour`);
+  }
+});
 
 function stylesheet(): string {
   const root = process.cwd().endsWith("/frontend")
@@ -107,7 +164,7 @@ test("secondary text stays clearly subordinate to primary text", () => {
 /* ---------------------------------------------------------------- success */
 
 /**
- * The success colour (`sh.success`, #17603B) is painted as text: the "مكتملة" badge on its soft
+ * The success colour (`sh.success`) is painted as text: the "مكتملة" badge on its soft
  * ground, and success notes on cards. It is a hex in the brand ramp of the Tailwind config, so it is
  * read from there.
  */
