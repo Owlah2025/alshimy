@@ -1,0 +1,224 @@
+import type { Dictionary } from "@/lib/i18n/dictionaries/en";
+import type { LearningStatus } from "@/lib/api/learning";
+
+type LearningLabels = Dictionary["learning"];
+
+/**
+ * Narrow label sets for the learning surfaces (T7, GAP-04).
+ *
+ * # WHY THIS EXISTS
+ *
+ * `report-labels.ts` already established the rule for client components: hand a component the copy
+ * it renders, never the catalogue it could choose from, because "handing it the whole learning
+ * dictionary would put unrelated strings — 'Active access' among them — into the markup of pages
+ * that must not contain them".
+ *
+ * That rule was applied to client components only, on the reasonable belief that only client props
+ * are serialized. They are not the only ones. In development React emits a server-component owner
+ * stack for every element it renders, and that stack carries each **server** component's props
+ * verbatim into the page. So a server component handed the whole dictionary publishes the whole
+ * dictionary, exactly as a client component would.
+ *
+ * The correction is the same rule, applied one level up: **every** component receives the narrowest
+ * data it renders. That makes the leak structurally impossible rather than dependent on which build
+ * mode is running, which is why the S5 evidence now passes in development and production alike.
+ *
+ * These are `Pick`s rather than hand-written types so a renamed dictionary key is a compile error
+ * here, and builders rather than casts so the narrowing is a real object at runtime — a `Pick` alone
+ * would type-check while still serializing every key the value actually carries.
+ */
+
+export type StatusLabels = Pick<LearningLabels, "active" | "expired" | "activeDetail" | "activeDetailSections" | "activeDetailKept" | "expiredDetail">;
+export type ProgressLabels = Pick<LearningLabels, "progress" | "completedLessons">;
+export type AccessLabels = Pick<LearningLabels, "accessUntil" | "noExpiry">;
+export type CompletionLabels = Pick<LearningLabels, "completed" | "completedOn" | "newContentAdded">;
+export type UnavailableLabels = Pick<LearningLabels, "unavailableTitle" | "unavailableBody">;
+
+/**
+ * What a Lesson's own state is called.
+ *
+ * The raw playback position deliberately left this set. "Progress: 145 seconds · Not completed" was
+ * a database row read aloud: seconds are the reporter's unit, not a fact a Student has any use for,
+ * and the Lesson Player already returns them to the exact second they stopped at. What remains is
+ * the state itself, which is the part they can act on.
+ */
+export type LessonStateLabels = Pick<
+  LearningLabels,
+  "completed" | "lessonInProgress" | "lessonNotStarted"
+>;
+
+export type MaterialsLabels = Pick<
+  LearningLabels,
+  | "materials"
+  | "resources"
+  | "labMaterials"
+  | "resource"
+  | "labMaterial"
+  | "openResource"
+  | "openLabMaterial"
+  | "download"
+  | "preparingDownload"
+  | "downloadUnavailable"
+>;
+
+export type CurriculumLabels = Pick<
+  LearningLabels,
+  | "currentLessonLabel"
+  | "completedLessons"
+  | "files"
+  | "sectionNotOwned"
+  | "sectionLessons"
+  | "sectionBuy"
+  | "lessonUnreleased"
+  | "lessonLocked"
+  | "lessonKept"
+  | "sectionKept"
+  | "lessonArchived"
+> &
+  LessonStateLabels;
+
+export type NavigationLabels = Pick<
+  LearningLabels,
+  "lessonNavigation" | "previousLesson" | "nextLesson" | "firstLesson" | "lastLesson"
+>;
+
+/** The learning frame's own copy: navigation and the two sheet controls, and nothing else. */
+export type ShellLabels = {
+  learningNavigation: string;
+  myCourses: string;
+  learningHistory: string;
+  myProfile: string;
+  /** The sidebar's name for the Dashboard, as in the V3 prototype. */
+  myLearning: string;
+  /** The public catalogue, so a Student can find a Course they do not yet hold. */
+  catalogue: string;
+  /** The Student's access and purchase page. */
+  purchases: string;
+  learnGroup: string;
+  accountGroup: string;
+  openMenu: string;
+  closeMenu: string;
+  skipToContent: string;
+};
+
+/**
+ * learningStatusLabel resolves the badge text on the server.
+ *
+ * The badge used to receive both strings and choose between them, which meant an expired page
+ * carried the active copy it deliberately does not display. Resolving here is what makes
+ * `"Active access"` genuinely absent from an expired render rather than merely unrendered.
+ */
+export function learningStatusLabel(status: LearningStatus, labels: StatusLabels): string {
+  return status === "expired" ? labels.expired : labels.active;
+}
+
+/**
+ * The same resolution for the sentence beside the badge, for the same reason.
+ *
+ * `scope` says what the Student holds of the Course (D-119 items 4 and 9). Telling a Student who
+ * owns only some Sections that they can open every lesson would be false, so they are told it is
+ * every lesson in their Sections; one who owns no Section, only Lessons a published move kept for
+ * them, is told exactly that.
+ */
+export type LearningAccessScope = "COURSE" | "SECTIONS" | "KEPT";
+
+export function learningStatusDetail(status: LearningStatus, labels: StatusLabels, scope: LearningAccessScope = "COURSE"): string {
+  if (status === "expired") return labels.expiredDetail;
+  if (scope === "KEPT") return labels.activeDetailKept;
+  return scope === "SECTIONS" ? labels.activeDetailSections : labels.activeDetail;
+}
+
+/** What a Course read's Sections say the Student holds: all of it, some Sections, or kept Lessons only. */
+export function sectionAccessScope(sections: readonly { access?: string }[] | undefined): LearningAccessScope {
+  const marked = (sections ?? []).filter((section) => section.access !== undefined);
+  if (!marked.some((section) => section.access !== "owned")) return "COURSE";
+  if (!marked.some((section) => section.access === "owned") && marked.some((section) => section.access === "kept")) return "KEPT";
+  return "SECTIONS";
+}
+
+export function progressLabels(labels: LearningLabels): ProgressLabels {
+  return { progress: labels.progress, completedLessons: labels.completedLessons };
+}
+
+export function accessLabels(labels: LearningLabels): AccessLabels {
+  return { accessUntil: labels.accessUntil, noExpiry: labels.noExpiry };
+}
+
+export function completionLabels(labels: LearningLabels): CompletionLabels {
+  return {
+    completed: labels.completed,
+    completedOn: labels.completedOn,
+    newContentAdded: labels.newContentAdded,
+  };
+}
+
+export function unavailableLabels(labels: LearningLabels): UnavailableLabels {
+  return { unavailableTitle: labels.unavailableTitle, unavailableBody: labels.unavailableBody };
+}
+
+export function lessonStateLabels(labels: LearningLabels): LessonStateLabels {
+  return {
+    completed: labels.completed,
+    lessonInProgress: labels.lessonInProgress,
+    lessonNotStarted: labels.lessonNotStarted,
+  };
+}
+
+export function materialsLabels(labels: LearningLabels): MaterialsLabels {
+  return {
+    materials: labels.materials,
+    resources: labels.resources,
+    labMaterials: labels.labMaterials,
+    resource: labels.resource,
+    labMaterial: labels.labMaterial,
+    openResource: labels.openResource,
+    openLabMaterial: labels.openLabMaterial,
+    download: labels.download,
+    preparingDownload: labels.preparingDownload,
+    downloadUnavailable: labels.downloadUnavailable,
+  };
+}
+
+export function curriculumLabels(labels: LearningLabels): CurriculumLabels {
+  return {
+    currentLessonLabel: labels.currentLessonLabel,
+    completedLessons: labels.completedLessons,
+    files: labels.files,
+    sectionNotOwned: labels.sectionNotOwned,
+    sectionLessons: labels.sectionLessons,
+    sectionBuy: labels.sectionBuy,
+    lessonUnreleased: labels.lessonUnreleased,
+    lessonLocked: labels.lessonLocked,
+    lessonKept: labels.lessonKept,
+    sectionKept: labels.sectionKept,
+    lessonArchived: labels.lessonArchived,
+    ...lessonStateLabels(labels),
+  };
+}
+
+export function navigationLabels(labels: LearningLabels): NavigationLabels {
+  return {
+    lessonNavigation: labels.lessonNavigation,
+    previousLesson: labels.previousLesson,
+    nextLesson: labels.nextLesson,
+    firstLesson: labels.firstLesson,
+    lastLesson: labels.lastLesson,
+  };
+}
+
+export function shellLabels(dictionary: Dictionary): ShellLabels {
+  return {
+    learningNavigation: dictionary.learning.learningNavigation,
+    myCourses: dictionary.learning.myCourses,
+    learningHistory: dictionary.learning.learningHistory,
+    myProfile: dictionary.learning.myProfile,
+    myLearning: dictionary.learning.shellMyLearning,
+    catalogue: dictionary.learning.shellCatalogue,
+    purchases: dictionary.learning.shellPurchases,
+    learnGroup: dictionary.learning.shellLearnGroup,
+    accountGroup: dictionary.learning.shellAccountGroup,
+    openMenu: dictionary.meta.openMenu,
+    closeMenu: dictionary.meta.closeMenu,
+    skipToContent: dictionary.meta.skipToContent,
+  };
+}

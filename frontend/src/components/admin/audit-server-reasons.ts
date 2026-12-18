@@ -1,0 +1,88 @@
+/**
+ * Reasons the server writes on its own (D-119 Activity Center).
+ *
+ * The backend stamps these English sentences on events no person typed a reason for. They restate
+ * the action shown beside them, so the Activity Center shows them as "Recorded automatically" in
+ * both languages instead of passing them off as an Administrator's own words. The privileged-read
+ * reasons are not listed here: they say what was looked at, so they get their own labels in the
+ * dictionaries (`adminAudit.reasonLabels`).
+ *
+ * `audit-server-reasons.test.ts` re-reads the backend (Reason literals, audit INSERT literals and
+ * the sentences returned by `*Reason` helper functions) and fails when a new server-written reason
+ * appears without being listed here or labelled — an untranslated English sentence would otherwise
+ * reach the Arabic Activity Center.
+ */
+export const SERVER_WRITTEN_REASONS: ReadonlySet<string> = new Set([
+  "Academic Curriculum created by Admin",
+  "Academic Curriculum retired by Admin",
+  "Academic Curriculum updated by Admin",
+  "Academic Institution created by Admin",
+  "Academic Institution created by an Instructor",
+  "Academic Institution retired by Admin",
+  "Academic Institution updated by Admin",
+  "Academic Program created by Admin",
+  "Academic Program retired by Admin",
+  "Academic Program updated by Admin",
+  "Academic Subject created by Admin",
+  "Academic Subject retired by Admin",
+  "Academic Subject updated by Admin",
+  "Academic Unit created by Admin",
+  "Academic Unit retired by Admin",
+  "Academic Unit updated by Admin",
+  "Account changed its password after recent authentication",
+  "Admin approved the request as a new canonical Subject",
+  "Admin content preview",
+  "Admin linked the request to an existing canonical Subject",
+  "Automatic trusted-device slot rotation",
+  "Bundle draft created by Admin",
+  "Bundle lifecycle changed by Admin",
+  "Bundle metadata and membership updated by Admin",
+  "Bundle purchase request persisted before WhatsApp handoff",
+  "Bundle snapshot Course access granted atomically",
+  "Completed the mandatory bootstrap Administrator password change",
+  "Course access entitlement granted by invitation approval",
+  "Course access granted on external payment confirmation",
+  "Course access invitation accepted",
+  "Course access invitation approved",
+  "Course access invitation cancelled",
+  "Course access invitation created",
+  "Course access invitation link reissued",
+  "Course access invitation rejected",
+  "Course archived by Admin",
+  "Course created in DRAFT",
+  "Course delisted by Admin",
+  "Course lifecycle changed by Admin",
+  "Course purchase request persisted before WhatsApp handoff",
+  "Course relisted by Admin",
+  "Course submitted for review",
+  "Expired purchase quote replaced by a new request",
+  "External/manual Bundle payment confirmed",
+  "External/manual payment confirmed and Section access granted",
+  "Historical Student device-authority cutover",
+  "Lesson archived by the Course instructor",
+  "Lesson marked coming soon by the Course instructor",
+  "Lesson released by the Course instructor",
+  "Lesson temporarily locked by the Course instructor",
+  "Lesson unlocked by the Course instructor",
+  "Linked purchase invitation cancelled",
+  "Manual purchase request cancelled",
+  "One-time cleanup of an expired non-Student legacy session family",
+  "Operator campaign asking the Student to add or confirm a WhatsApp number",
+  "Pre-authorized purchase invitation accepted",
+  "Purchase entitlement granted after matching Student acceptance",
+  "Purchase-backed Course access invitation cancelled",
+  "Retire historical device sessions and challenges",
+  "Section access granted on external payment confirmation",
+  "Student provided a WhatsApp number with a purchase request",
+  "Student updated their own profile",
+  "Subject mapped into Curriculum by Admin",
+  "Subject unmapped from Curriculum by Admin",
+  "Taxonomy term created by Admin",
+  "Taxonomy term deleted by Admin",
+  "Taxonomy term renamed by Admin",
+  "Taxonomy term retired by Admin",
+  "Trusted device count exceeded configured limit",
+  "Unreferenced Bundle deleted by Admin",
+  "development environment: no malware inspection was performed",
+  "object identity is incomplete",
+]);

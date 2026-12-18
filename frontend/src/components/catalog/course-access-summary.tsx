@@ -1,0 +1,259 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { Dictionary } from "@/lib/i18n/dictionaries/en";
+import type { PublicCourseDetail } from "@/lib/api/public-catalog";
+import { Button } from "@/components/ui/button";
+import { LoadingState } from "@/components/common/loading-state";
+import { PriceDisplay } from "./price-display";
+import { CourseAccessPanel } from "./course-access-panel";
+import {
+  courseAccessRelationship,
+  type AccessLookup,
+} from "./course-access-relationship";
+import { PurchaseAction, usePurchaseQuote } from "./purchase-action";
+
+/** The id the mobile bar scrolls to, and the anchor the access column owns. */
+export const ACCESS_SECTION_ID = "course-access";
+
+/**
+ * The states in which a visitor still has to obtain access, and so is offered the request handoff.
+ *
+ * Held here rather than inline so the mobile bar and the panel cannot disagree about whether there
+ * is anything to act on.
+ */
+const AWAITING_ACCESS = [
+  "ANONYMOUS",
+  "NO_ACCESS",
+  "ACCESS_ENDED",
+  "REJECTED",
+  "CANCELLED",
+  // Owns some Sections (D-119): the rest of the Course is still for sale to them, and a Section they
+  // own says so in the list below instead of offering itself again.
+  "SECTIONS_ACTIVE",
+] as const;
+
+/**
+ * "What does this cost, and what do I do next" — answered in one place.
+ *
+ * Gradex has no checkout. There is no cart, no gateway, no coupon field and no card form anywhere in
+ * this component, because none of those exists in the product: access begins with an administrator
+ * invitation, and the one approved handoff is the manual request that records an email address and
+ * continues the conversation off-platform. The CTA therefore describes the real path rather than a
+ * marketplace-shaped imitation of one.
+ *
+ * The price is labelled as guidance for the same reason — it is what the course is listed at, not a
+ * figure the visitor is about to be charged by this page.
+ */
+export function CourseAccessSummary({
+  course,
+  lookup,
+  copy,
+  accessLabels,
+  priceLabel,
+  loadingLabel,
+  locale,
+  onRetry,
+}: {
+  course: PublicCourseDetail;
+  /** `null` until the Student's own access records have settled. */
+  lookup: AccessLookup | null;
+  copy: Dictionary["courseDetail"];
+  accessLabels: Dictionary["access"];
+  /** The catalogue's own price wording, shared with the list. */
+  priceLabel: string;
+  loadingLabel: string;
+  locale: "ar" | "en";
+  onRetry: () => void;
+}) {
+  const relationship = lookup ? courseAccessRelationship(lookup, course.id) : null;
+
+  return (
+    <aside
+      id={ACCESS_SECTION_ID}
+      aria-label={copy.accessRegion}
+      data-testid="course-access-summary"
+      className="mt-8 scroll-mt-24 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto"
+    >
+      <div className="rounded-lg border border-border bg-card p-5 shadow-sm">
+        {course.price ? (
+          <div data-testid="course-access-price">
+            <p className="text-sm text-muted-foreground">{priceLabel}</p>
+            <PriceDisplay price={course.price} locale={locale} className="mt-1" />
+          </div>
+        ) : null}
+
+        {/* Rendered only once the access lookup has settled, so the state shown is never a guess. */}
+        {relationship === null ? (
+          <LoadingState
+            label={loadingLabel}
+            className={course.price ? "mt-4 py-0" : "py-0"}
+            testID="course-access-loading"
+          />
+        ) : (
+          <>
+            <CourseAccessPanel
+              relationship={relationship}
+              courseID={course.id}
+              labels={accessLabels}
+              locale={locale}
+              onRetry={onRetry}
+              className={course.price ? "mt-6 border-t border-border pt-5" : ""}
+            />
+            {(AWAITING_ACCESS as readonly string[]).includes(relationship) ? (
+              <PurchaseAction
+                courseId={course.id}
+                courseTitle={course.title}
+                priceMinorUnits={course.price ? course.price.minor_units : null}
+                price={course.price}
+                locale={locale}
+                labels={accessLabels.purchase}
+                // ANONYMOUS is the one awaiting-access state with no session,
+                // and it is the state that must lead into the auth journey
+                // rather than into a confirmation.
+                authenticated={relationship !== "ANONYMOUS"}
+                className="mt-5 w-full"
+              />
+            ) : null}
+            {(AWAITING_ACCESS as readonly string[]).includes(relationship) ? (
+              <SectionPurchaseOptions
+                course={course}
+                labels={accessLabels.purchase}
+                locale={locale}
+                authenticated={relationship !== "ANONYMOUS"}
+              />
+            ) : null}
+          </>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+/**
+ * A way back to the access card once it has scrolled away on a phone.
+ *
+ * It is a link to the section, not a second copy of the CTA. Duplicating the real action would put
+ * two controls on the page that must be kept in step with the same access state, and the state is
+ * the part that is easy to get wrong; a jump link cannot drift.
+ *
+ * It hides itself whenever the access card or the footer is on screen, so it never covers the
+ * content it points at and never sits on top of the page's own ending.
+ */
+export function MobileAccessBar({
+  label,
+  priceLabel,
+  price,
+  locale,
+}: {
+  label: string;
+  priceLabel: string;
+  price: PublicCourseDetail["price"];
+  locale: "ar" | "en";
+}) {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const watched = [
+      document.getElementById(ACCESS_SECTION_ID),
+      document.querySelector("footer"),
+    ].filter((element): element is HTMLElement => element !== null);
+    if (watched.length === 0) return;
+
+    const onScreen = new Map<Element, boolean>();
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) onScreen.set(entry.target, entry.isIntersecting);
+      setVisible(![...onScreen.values()].some(Boolean));
+    });
+    for (const element of watched) observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  if (!visible) return null;
+
+  return (
+    <div
+      data-testid="course-access-mobile-bar"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-5 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden"
+    >
+      <div className="mx-auto flex max-w-container items-center justify-between gap-4">
+        {price ? (
+          <div className="min-w-0">
+            <span className="block text-xs text-muted-foreground">{priceLabel}</span>
+            <PriceDisplay price={price} locale={locale} compact />
+          </div>
+        ) : (
+          <span />
+        )}
+        <Button asChild size="sm">
+          <a href={`#${ACCESS_SECTION_ID}`} data-testid="course-access-mobile-jump">
+            {label}
+          </a>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The Sections the owner listed for sale on their own (D-119 item 4). Each one
+ * opens the same confirmation as the full Course, for that Section only. A
+ * Section the Student already owns says so instead of offering itself again.
+ */
+function SectionPurchaseOptions({
+  course,
+  labels,
+  locale,
+  authenticated,
+}: {
+  course: PublicCourseDetail;
+  labels: Dictionary["access"]["purchase"];
+  locale: "ar" | "en";
+  authenticated: boolean;
+}) {
+  const forSale = course.sections.filter((section) => section.section_id && section.price);
+  const quote = usePurchaseQuote(course.id, locale, authenticated && forSale.length > 0);
+  if (forSale.length === 0) return null;
+  return (
+    <section className="mt-6 border-t border-border pt-5" aria-labelledby="section-purchase-heading" data-testid="section-purchase-options">
+      <h3 id="section-purchase-heading" className="font-display text-base font-bold text-foreground">
+        {labels.sectionsHeading}
+      </h3>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">{labels.sectionsLead}</p>
+      <ul className="mt-3 space-y-3">
+        {forSale.map((section) => {
+          const id = section.section_id as string;
+          const ownership = quote?.sections.find((entry) => entry.section_id === id);
+          return (
+            <li key={id} className="rounded-md border border-border p-3" data-testid={`section-purchase-${id}`}>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className="text-sm font-semibold text-foreground">
+                  <bdi>{section.title}</bdi>
+                </p>
+                {section.price ? <PriceDisplay price={section.price} locale={locale} compact /> : null}
+              </div>
+              {ownership?.owned ? (
+                <p className="mt-2 text-xs font-semibold text-primary" data-testid="section-owned">
+                  {labels.sectionOwned}
+                </p>
+              ) : (
+                <PurchaseAction
+                  courseId={course.id}
+                  courseTitle={course.title}
+                  section={{ id, title: section.title }}
+                  actionLabel={labels.sectionAction}
+                  priceMinorUnits={section.price ? section.price.minor_units : null}
+                  price={section.price}
+                  locale={locale}
+                  labels={labels}
+                  authenticated={authenticated}
+                  className="mt-3 w-full"
+                />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

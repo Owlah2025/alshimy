@@ -1,0 +1,289 @@
+import { clampMediaValue, isPlaybackRate, TAP_SEEK_STEP_SECONDS, TAP_SEEK_WINDOW_MS } from "./player-controls-model";
+
+export type MediaPlaybackTarget = {
+  paused: boolean;
+  ended: boolean;
+  play: () => Promise<void>;
+  pause: () => void;
+};
+
+export function toggleMediaPlayback(target: MediaPlaybackTarget, onFailure: () => void): "play" | "pause" {
+  if (target.paused || target.ended) {
+    void target.play().catch(onFailure);
+    return "play";
+  }
+  target.pause();
+  return "pause";
+}
+
+export type MediaSeekTarget = {
+  currentTime: number;
+  duration: number;
+};
+
+export function seekMedia(target: MediaSeekTarget, value: number): number | null {
+  const nextTime = clampMediaValue(value, target.duration);
+  if (!Number.isFinite(target.duration) || target.duration <= 0) return null;
+  target.currentTime = nextTime;
+  return nextTime;
+}
+
+export type MediaVolumeTarget = {
+  volume: number;
+  muted: boolean;
+};
+
+export function setMediaVolume(target: MediaVolumeTarget, value: number): number {
+  const nextVolume = clampMediaValue(value, 1);
+  target.volume = nextVolume;
+  target.muted = nextVolume === 0;
+  return nextVolume;
+}
+
+export function toggleMediaMute(target: MediaVolumeTarget, lastAudibleVolume: number): number {
+  if (target.muted || target.volume === 0) {
+    target.muted = false;
+    target.volume = lastAudibleVolume > 0 ? lastAudibleVolume : 1;
+    return target.volume;
+  }
+  target.muted = true;
+  return target.volume;
+}
+
+export type QualityTarget = { currentLevel: number };
+
+export function setQualityLevel(target: QualityTarget, levelIndex: number, availableLevels: readonly number[]): boolean {
+  if (levelIndex !== -1 && !availableLevels.includes(levelIndex)) return false;
+  target.currentLevel = levelIndex;
+  return true;
+}
+
+export type FullscreenTarget = { requestFullscreen: () => Promise<void> };
+export type FullscreenDocument = {
+  fullscreenElement: unknown;
+  exitFullscreen: () => Promise<void>;
+};
+
+export function toggleFullscreen(
+  target: FullscreenTarget,
+  fullscreenDocument: FullscreenDocument,
+  onFailure: () => void,
+): "enter" | "exit" {
+  if (fullscreenDocument.fullscreenElement === target) {
+    void fullscreenDocument.exitFullscreen().catch(onFailure);
+    return "exit";
+  }
+  void target.requestFullscreen().catch(onFailure);
+  return "enter";
+}
+
+/**
+ * Skipping by a fixed interval.
+ *
+ * Expressed in terms of `seekMedia` so a skip cannot land anywhere a drag of the timeline could
+ * not: it is bounded by the same media, refused on the same unknown duration, and does not mark
+ * completion either. A skip past the end lands on the end, and a skip before the start lands on
+ * the start; neither is an error the Student has to notice.
+ */
+export function seekBy(target: MediaSeekTarget, offsetSeconds: number): number | null {
+  if (!Number.isFinite(offsetSeconds)) return null;
+  const from = Number.isFinite(target.currentTime) ? target.currentTime : 0;
+  return seekMedia(target, from + offsetSeconds);
+}
+
+export type MediaRateTarget = { playbackRate: number };
+
+/**
+ * The rate the media element plays at.
+ *
+ * A rate outside the offered set is refused rather than clamped: the only rates that reach here
+ * come from the control or the shortcut set, so an unrecognised one is a defect and silently
+ * rounding it would hide it. The applied rate is returned so React state records what the element
+ * actually took, never what it was asked for.
+ */
+export function setMediaPlaybackRate(target: MediaRateTarget, rate: number): number | null {
+  if (!isPlaybackRate(rate)) return null;
+  target.playbackRate = rate;
+  return rate;
+}
+
+export type FullscreenCapableElement = { requestFullscreen?: unknown };
+export type FullscreenCapableDocument = { exitFullscreen?: unknown };
+
+/**
+ * Whether this browser can put *this* element into fullscreen.
+ *
+ * It takes the element, not just the document, because the capability is a property of the pair
+ * and because the answer is worthless before the element exists. The Lesson Player renders a
+ * placeholder while playback authorisation is in flight, so the first time this question was asked
+ * there was no player node to ask it about — and a `null` element answered "unsupported", which is
+ * what hid the fullscreen control on browsers that support it perfectly well. Answering `false`
+ * for a missing element is correct; the fix is that the caller must ask again once the node is
+ * mounted, which is why the capability is keyed to the node rather than to the mount.
+ */
+export function supportsFullscreen(
+  element: FullscreenCapableElement | null | undefined,
+  fullscreenDocument: FullscreenCapableDocument | null | undefined,
+): boolean {
+  if (!element || !fullscreenDocument) return false;
+  return typeof element.requestFullscreen === "function" && typeof fullscreenDocument.exitFullscreen === "function";
+}
+
+/**
+ * There is deliberately no Picture-in-Picture helper in this module.
+ *
+ * Protected Student playback refuses PiP: the Student watermark is a DOM layer over the media
+ * surface, and browser PiP presents the bare `<video>` element in a window the page does not draw
+ * into, so the picture would leave the watermark behind. The player sets `disablePictureInPicture`
+ * on the element and offers neither a control nor a shortcut. Re-adding a helper here is the first
+ * step of undoing that, which is why the absence is written down rather than left as a gap.
+ */
+
+/**
+ * Put playback back the way it was, without asking the element where it currently is.
+ *
+ * `play()` is asynchronous. Between a click that requested play and the `dblclick` that completes
+ * the gesture, the element is still `paused` — the request has not settled — so anything that
+ * decides what to do by *toggling* the element's present state requests play a second time and
+ * leaves a Lesson running that the Student never started. The pre-gesture state is therefore the
+ * only input: this restores it outright rather than inferring it.
+ *
+ * The paused branch calls `pause()` unconditionally, which is also how an in-flight `play()` is
+ * neutralised: the HTML media spec has `pause()` abort a pending play request and reject its
+ * promise with `AbortError`. That rejection is a transient control outcome like any other and is
+ * routed to `onFailure`, never to the Lesson's availability.
+ */
+export function restoreMediaPlayback(
+  target: MediaPlaybackTarget,
+  playingBefore: boolean,
+  onFailure: () => void,
+): "play" | "pause" {
+  if (!playingBefore) {
+    target.pause();
+    return "pause";
+  }
+  // Unconditional, for the mirror case: a first click that paused a running Lesson must be undone
+  // even though the element already reports `paused`. Calling `play()` on a running element is a
+  // no-op that resolves immediately.
+  void target.play().catch(onFailure);
+  return "play";
+}
+
+/**
+ * The click / double-click gesture on the media surface.
+ *
+ * A double-click arrives as a click, a second click, and then a `dblclick`, and the gesture is not
+ * knowable until the last of the three. Single-click play/pause therefore stays immediate — no
+ * timer sits in front of it deciding whether a second click is coming — and the `dblclick`, once it
+ * is known to be a `dblclick`, undoes what the first click did. What makes that deterministic is
+ * that the state to undo *to* was recorded before the first click acted, rather than read back off
+ * an element whose `play()` may still be in flight.
+ */
+export type SurfaceGesture = { playingBeforeGesture: boolean | null };
+
+export function createSurfaceGesture(): SurfaceGesture {
+  return { playingBeforeGesture: null };
+}
+
+/** A source replacement or an unmount ends any gesture in progress. */
+export function resetSurfaceGesture(gesture: SurfaceGesture): void {
+  gesture.playingBeforeGesture = null;
+}
+
+/**
+ * A click on the media surface. `clickCount` is the event's `detail`: the second click of a
+ * double-click is ignored outright, and must not overwrite what the first one recorded.
+ */
+export function gestureClick(
+  gesture: SurfaceGesture,
+  target: MediaPlaybackTarget,
+  clickCount: number,
+  onFailure: () => void,
+): "play" | "pause" | "ignored" {
+  if (clickCount > 1) return "ignored";
+  gesture.playingBeforeGesture = !target.paused && !target.ended;
+  return toggleMediaPlayback(target, onFailure);
+}
+
+/**
+ * The gesture completed. Playback returns to what it was before the first click, and the gesture
+ * state is spent — a later `dblclick` with nothing recorded changes no playback at all.
+ */
+export function gestureDoubleClick(
+  gesture: SurfaceGesture,
+  target: MediaPlaybackTarget,
+  onFailure: () => void,
+): "play" | "pause" | "unknown" {
+  const playingBefore = gesture.playingBeforeGesture;
+  gesture.playingBeforeGesture = null;
+  if (playingBefore === null) return "unknown";
+  return restoreMediaPlayback(target, playingBefore, onFailure);
+}
+
+/**
+ * The tap gesture on the media surface of a touch screen — YouTube's double-tap seek.
+ *
+ * A first tap plays or pauses at once, exactly like a click, so a single tap never waits on a timer
+ * to find out whether a second is coming. A second tap inside the window makes it a seek: playback
+ * is put back to what it was before the first tap — restored from the recorded state, for the same
+ * in-flight `play()` reason as the click gesture — and the media moves one step. Every further tap
+ * in the burst moves one more step. The side tapped decides the direction.
+ *
+ * Direction is physical, not reading order: the left half goes back and the right half goes
+ * forward in both languages, because the timeline runs left to right in both.
+ */
+export type TouchTapGesture = {
+  lastTapAt: number | null;
+  taps: number;
+  playingBeforeGesture: boolean | null;
+  direction: TapSeekDirection | null;
+  seekedSeconds: number;
+};
+
+export type TapSeekDirection = -1 | 1;
+
+export type TouchTapOutcome =
+  | { kind: "toggle"; result: "play" | "pause" }
+  | { kind: "seek"; direction: TapSeekDirection; seconds: number };
+
+export function createTouchTapGesture(): TouchTapGesture {
+  return { lastTapAt: null, taps: 0, playingBeforeGesture: null, direction: null, seekedSeconds: 0 };
+}
+
+/** A source replacement or an unmount ends any burst in progress. */
+export function resetTouchTapGesture(gesture: TouchTapGesture): void {
+  Object.assign(gesture, createTouchTapGesture());
+}
+
+/** Which way a tap at `offsetX` across a surface `width` wide seeks. */
+export function tapSeekDirection(offsetX: number, width: number): TapSeekDirection {
+  return width > 0 && offsetX < width / 2 ? -1 : 1;
+}
+
+export function touchTap(
+  gesture: TouchTapGesture,
+  target: MediaPlaybackTarget & MediaSeekTarget,
+  now: number,
+  direction: TapSeekDirection,
+  onFailure: () => void,
+): TouchTapOutcome {
+  const inBurst = gesture.lastTapAt !== null && now - gesture.lastTapAt >= 0 && now - gesture.lastTapAt <= TAP_SEEK_WINDOW_MS;
+  gesture.lastTapAt = now;
+  if (!inBurst) {
+    gesture.taps = 1;
+    gesture.direction = null;
+    gesture.seekedSeconds = 0;
+    gesture.playingBeforeGesture = !target.paused && !target.ended;
+    return { kind: "toggle", result: toggleMediaPlayback(target, onFailure) };
+  }
+  gesture.taps += 1;
+  if (gesture.taps === 2 && gesture.playingBeforeGesture !== null) {
+    restoreMediaPlayback(target, gesture.playingBeforeGesture, onFailure);
+  }
+  // Turning to the other side inside one burst starts that side's count afresh, as the badge does.
+  if (gesture.direction !== direction) gesture.seekedSeconds = 0;
+  gesture.direction = direction;
+  seekBy(target, direction * TAP_SEEK_STEP_SECONDS);
+  gesture.seekedSeconds += TAP_SEEK_STEP_SECONDS;
+  return { kind: "seek", direction, seconds: gesture.seekedSeconds };
+}
