@@ -26,8 +26,8 @@ security test. Commit after each task or small group, Conventional Commits.
 
 ## Phase 1: Setup
 
-- [ ] T001 Move every Gradex document still in `docs/` (all files and folders except `docs/product/` and `docs/history/`) to `docs/history/gradex/` with `git mv`, then fix the paths the frontend legal generator and the `t072` tests read, or delete those consumers if they are removed in T019/T020 (FR-007)
-- [ ] T002 Create the feature branch `001-foundation-shell` from `main` and confirm `backend` builds and `frontend` type-checks before any change, recording the baseline results in `specs/001-foundation-shell/review-notes.md`
+- [x] T001 Move every Gradex document still in `docs/` (all files and folders except `docs/product/` and `docs/history/`) to `docs/history/gradex/` with `git mv`, then fix the paths the frontend legal generator and the `t072` tests read, or delete those consumers if they are removed in T019/T020 (FR-007)
+- [x] T002 Create the feature branch `001-foundation-shell` from `main` and confirm `backend` builds and `frontend` type-checks before any change, recording the baseline results in `specs/001-foundation-shell/review-notes.md`
 
 ---
 
