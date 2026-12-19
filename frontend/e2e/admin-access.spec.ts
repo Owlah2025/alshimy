@@ -31,9 +31,16 @@ for (const [path] of sections) {
   });
 }
 
+// Each refused student page costs about four session lookups (the ping, the password-change
+// question, and the page's own session check), and the API allows 60 session lookups a minute from
+// one address (`DevelopmentSessionPolicy`). The whole e2e run comes from one address, so these ten
+// checks are paced to stay inside that limit rather than raise it.
+const STUDENT_CHECK_PACE_MS = 5_000;
+
 for (const [path] of sections) {
   test(`a student on ${path} sees the not-allowed page and none of the admin area`, async ({ context }) => {
     const page = await signInWithSeededSession(context, STUDENT);
+    await page.waitForTimeout(STUDENT_CHECK_PACE_MS);
     await page.goto(path);
     await expect(page).toHaveURL(/\/not-allowed$/);
     await expect(page.getByTestId("not-allowed")).toBeVisible();
