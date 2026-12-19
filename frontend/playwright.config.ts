@@ -31,6 +31,9 @@ const visualCells = [
 
 export default defineConfig({
   testDir: "./e2e",
+  // The layout baselines (T072): one file per page, width and theme, shared by the four visual
+  // projects, e.g. e2e/visual/baselines/home-390-light.png.
+  snapshotPathTemplate: "{testDir}/visual/baselines/{arg}{ext}",
   fullyParallel: false,
   /**
    * One worker, because this harness is single-tenant by construction: one seeded database per

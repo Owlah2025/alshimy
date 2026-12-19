@@ -472,6 +472,25 @@ jobs:
             commit -q -m "chore(screenshots): review pictures for ${HEAD_SHA:0:7}"
           git -C "$work" push -q "$remote" "HEAD:refs/heads/$HEAD_REF"
           echo "Committed $(ls "$target" | wc -l) pictures to $HEAD_REF."
+      # T072 (constitution II): the accepted layouts are committed baselines in
+      # frontend/e2e/visual/baselines/. Any changed pixel on a layout page fails here. The review
+      # pictures above are committed first, so a failing change can still be looked at.
+      - name: Check the layouts against their baselines
+        working-directory: frontend
+        env:
+          ALSHIMY_E2E_FRONTEND_MODE: production
+          APP_ENV: development
+        run: >-
+          npx playwright test e2e/visual/baselines.spec.ts
+          --project visual-390-light --project visual-390-dark
+          --project visual-1440-light --project visual-1440-dark
+      - name: Upload the baseline differences
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: baseline-diff-${{ github.sha }}
+          path: frontend/test-results
+          retention-days: 30
 
   lighthouse:
     name: Lighthouse

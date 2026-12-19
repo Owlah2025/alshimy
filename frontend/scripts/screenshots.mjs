@@ -3,7 +3,7 @@
  * `npm run screenshots -- / /series /admin` — takes the review pictures (T065).
  *
  * Playwright reads extra arguments as test filters, so the paths travel in an environment variable
- * and only the four visual projects run. Pictures land in `frontend/screenshots/<branch>/`.
+ * and only the four visual projects run, with the picture spec alone (not the baseline check). Pictures land in `frontend/screenshots/<branch>/`.
  */
 import { spawnSync } from "node:child_process";
 
@@ -16,7 +16,7 @@ if (paths.length === 0) {
 const projects = ["visual-390-light", "visual-390-dark", "visual-1440-light", "visual-1440-dark"];
 const result = spawnSync(
   "npx",
-  ["playwright", "test", ...projects.flatMap((name) => ["--project", name])],
+  ["playwright", "test", "e2e/visual/screenshots.spec.ts", ...projects.flatMap((name) => ["--project", name])],
   { stdio: "inherit", env: { ...process.env, ALSHIMY_SCREENSHOT_PATHS: paths.join(",") } },
 );
 process.exit(result.status ?? 1);

@@ -1,9 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { expect, test } from "@playwright/test";
-import { ADMIN } from "../session/principals";
-import { signInWithSeededSession } from "../session/sign-in";
+import { test } from "@playwright/test";
+import { openForPicture, pictureName } from "./open-page";
 
 /**
  * T065 — pictures of the pages for the review (constitution II, SC-006).
@@ -17,8 +16,6 @@ import { signInWithSeededSession } from "../session/sign-in";
  * animations and the caret are off, and the shot waits for the fonts. CI takes them twice and
  * compares the hashes (T066).
  */
-
-const FIXED_CLOCK = new Date("2026-12-18T09:00:00+02:00");
 
 function requestedPaths(): string[] {
   const raw = process.env.ALSHIMY_SCREENSHOT_PATHS ?? "/";
@@ -35,12 +32,6 @@ function branchName(): string {
   }
 }
 
-/** `/` → `home`, `/admin/settings` → `admin-settings`. */
-export function pageName(route: string): string {
-  const trimmed = route.replace(/^\/+|\/+$/g, "");
-  return trimmed === "" ? "home" : trimmed.replace(/[^a-zA-Z0-9]+/g, "-");
-}
-
 function outputDirectory(): string {
   const root = process.env.ALSHIMY_SCREENSHOT_DIR || path.join(__dirname, "..", "..", "screenshots");
   return path.join(root, branchName().replace(/[^a-zA-Z0-9._-]+/g, "-"));
@@ -48,24 +39,10 @@ function outputDirectory(): string {
 
 for (const route of requestedPaths()) {
   test(`picture of ${route}`, async ({ context }, testInfo) => {
-    const viewport = testInfo.project.use.viewport!;
-    const theme = testInfo.project.use.colorScheme === "dark" ? "dark" : "light";
-
-    const page = route.startsWith("/admin") ? await signInWithSeededSession(context, ADMIN) : await context.newPage();
-    await page.clock.setFixedTime(FIXED_CLOCK);
-    // next-themes follows the device unless a choice is stored; store none, so the project's colour
-    // scheme decides the theme.
-    await page.addInitScript(() => window.localStorage.removeItem("alshimy-theme"));
-
-    const response = await page.goto(route, { waitUntil: "networkidle" });
-    expect(response?.status(), route).toBeLessThan(400);
-    await page.evaluate(async () => {
-      await document.fonts.ready;
-    });
-
+    const page = await openForPicture(context, route);
     const directory = outputDirectory();
     fs.mkdirSync(directory, { recursive: true });
-    const file = path.join(directory, `${pageName(route)}-${viewport.width}-${theme}.png`);
+    const file = path.join(directory, pictureName(route, testInfo));
     await page.screenshot({ path: file, fullPage: false, animations: "disabled", caret: "hide", scale: "css" });
   });
 }

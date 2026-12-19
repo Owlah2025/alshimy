@@ -1,0 +1,39 @@
+import { expect, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
+import { ADMIN } from "../session/principals";
+import { signInWithSeededSession } from "../session/sign-in";
+
+/**
+ * Shared by the review pictures (screenshots.spec.ts) and the layout baselines (baselines.spec.ts),
+ * so both photograph a page in exactly the same state: the clock is fixed, motion is reduced (the
+ * project), the stored theme is cleared so the project's colour scheme decides it, and the shot
+ * waits for the fonts. Admin pages are opened signed in as the seeded admin.
+ */
+export const FIXED_CLOCK = new Date("2026-12-18T09:00:00+02:00");
+
+/** `/` → `home`, `/admin/settings` → `admin-settings`. */
+export function pageName(route: string): string {
+  const trimmed = route.replace(/^\/+|\/+$/g, "");
+  return trimmed === "" ? "home" : trimmed.replace(/[^a-zA-Z0-9]+/g, "-");
+}
+
+/** `home-390-light.png`: the name a picture of `route` has in this project. */
+export function pictureName(route: string, testInfo: TestInfo): string {
+  const viewport = testInfo.project.use.viewport!;
+  const theme = testInfo.project.use.colorScheme === "dark" ? "dark" : "light";
+  return `${pageName(route)}-${viewport.width}-${theme}.png`;
+}
+
+export async function openForPicture(context: BrowserContext, route: string): Promise<Page> {
+  const page = route.startsWith("/admin") ? await signInWithSeededSession(context, ADMIN) : await context.newPage();
+  await page.clock.setFixedTime(FIXED_CLOCK);
+  // next-themes follows the device unless a choice is stored; store none, so the project's colour
+  // scheme decides the theme.
+  await page.addInitScript(() => window.localStorage.removeItem("alshimy-theme"));
+
+  const response = await page.goto(route, { waitUntil: "networkidle" });
+  expect(response?.status(), route).toBeLessThan(400);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  return page;
+}
