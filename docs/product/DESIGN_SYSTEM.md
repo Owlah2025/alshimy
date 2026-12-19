@@ -120,6 +120,7 @@ Loaded with `next/font/google` in `layout.tsx` (Gradex pattern):
 - Arabic needs generous line-height: never below 1.6 for body text.
 - Amiri is for headings and names (ijazah, series titles) only, never for UI controls.
 - Drop Alexandria. Drop IBM Plex Mono unless it is needed later.
+- **Loading** [DECIDED 2026-12-19]: load only the weights in the table, Amiri 700 and IBM Plex Sans Arabic 400/500/600, Arabic subset only. Preload only what is above the fold (both families are, in the header and the first heading). No other weight is used, so `font-bold` is for Amiri headings only and controls use 600 at most.
 
 ## 4. Shape, spacing, elevation
 
@@ -139,7 +140,7 @@ Loaded with `next/font/google` in `layout.tsx` (Gradex pattern):
 
 `House` · `BookOpen` · `MessageCircleQuestion` · `Search` · `Menu` · `Headphones` · `Radio` · `Play` / `Pause` · `RotateCcw` / `RotateCw` (±15s) · `Download` · `Share2` · `Mic` · `Send` · `Link` · `Award` · `ClipboardCheck` · `Calendar` · `MapPin` · `FileText` · `Moon` · `Lock` · `CircleCheck` · `ExternalLink`.
 
-**Mosque:** recent Lucide versions have a `mosque` icon, but Gradex pins `lucide-react ^0.417.0`. Upgrade Lucide, or use the small custom SVG from the prototype.
+**Mosque:** recent Lucide versions have a `mosque` icon, but Gradex pins `lucide-react ^0.417.0`. [DECIDED 2026-12-19] Use the prototype's own mosque drawing (the one in the styleguide) everywhere, the menu included. It lives in `components/brand/mosque-icon.ts`, drawn at stroke 1.75 like the Lucide icons. Lucide stays pinned.
 
 **RTL:** "back" chevrons point right; "next" and list-row chevrons point left. Progress bars fill from right to left.
 

@@ -28,8 +28,8 @@ Integration suites on `main` at `9c6c5ad`, against local PostgreSQL 16 and Redis
 - **Browsers.** Browser downloads are switched off in the sandbox, so Playwright (the e2e, a11y and
   layout suites), the screenshots and Lighthouse ran only in CI on the pull request. Their results are
   below and in the CI run.
-- **MinIO.** The three real-S3 tests in `internal/storage` need MinIO, whose images are no longer on
-  Docker Hub (see question 1). Every other integration package ran locally and passes.
+- **MinIO.** Settled by Ahmed (question 1): local development and CI use `pgsty/minio`. The three
+  real-S3 tests in `internal/storage` now pass locally against it, like every other integration package.
 - **Docker image builds** run in CI (Images job).
 
 ## Screenshots (T068)
@@ -80,8 +80,9 @@ how the build differs from a picture on purpose, or a choice the prototype does 
    DESIGN_SYSTEM.md §8 says). The Menu artboard draws it 46×28 with a navy track.
 5. **The menu's admin entry** «لوحة التحكم (للأدمن)» shows to every visitor, as drawn; the admin
    gate decides who gets in.
-6. **«عن الشيخ» icon in the menu.** lucide-react 0.417 has no mosque icon, so the menu uses
-   `Landmark`. The styleguide draws the prototype's own mosque path.
+6. **«عن الشيخ» icon in the menu.** Fixed (Ahmed, 2026-12-19): the menu now draws the prototype's
+   own mosque, as the styleguide does, from `components/brand/mosque-icon.ts`. lucide-react stays at
+   0.417.
 7. **Footer.** Below 1024 px it is the Main artboard's footer: the sheikh's name and the channel
    links. With no channel URL configured (the default) it shows only the name. The desktop footer
    leaves out «التحقق من إجازة» because `/verify` is not a route yet, and hides the channels column
@@ -98,11 +99,17 @@ how the build differs from a picture on purpose, or a choice the prototype does 
 
 ## Questions for Ahmed
 
+Ahmed answered on 2026-12-19. Each answer is under its question; anything not listed below he
+asked to keep as built.
+
 1. **Which S3 image for local development and CI?** MinIO no longer publishes images on Docker Hub
    (`minio/minio` is gone) and quay.io refuses anonymous pulls. The compose file and the CI Storage
    job point at `quay.io/minio/minio` and fail until this is decided. Options: the community fork
    `pgsty/minio`, the frozen `bitnamilegacy/minio`, or a Cloudflare R2 test bucket (production uses
    R2). I did not try a fork without your word.
+   **Answer:** `pgsty/minio` for local and CI only; production stays on R2. Done in
+   `backend/docker-compose.yml` (server and `minio-init`, which uses the image's own `mc`) and the CI
+   Storage job; ARCHITECTURE.md §11 records it.
 2. **Scope of the product guard.** Quickstart §4 as written matches `docs/product/`, `specs/`,
    `CLAUDE.md` and `.specify/`, which name Gradex on purpose (the reuse map, the history), and
    `bundler` in `tsconfig.json`. `scripts/product-guard.sh` therefore skips those documents and
@@ -113,6 +120,7 @@ how the build differs from a picture on purpose, or a choice the prototype does 
    behaves (local fallback, concurrency, retry-after). I kept them rather than delete rate-limit tests.
    Delete them and rewrite those tests against a policy this site uses, or keep them until the
    feature that adds the site's own limits?
+   **Answer:** keep them until spec 006 adds the site's own limits.
 4. **Three seeded e2e accounts, not two.** The seeder makes the admin, the student, and a bootstrap
    admin with a forced password change, which the kept forced-password-change suite needs. T016 says
    one admin and one student.
@@ -122,6 +130,7 @@ how the build differs from a picture on purpose, or a choice the prototype does 
 6. **Sign-up no longer asks to accept terms.** Gradex served a "registration policy set" (terms and
    privacy) at sign-up; the contract called it the password and registration rules. I removed it with
    its production approval flag. Should sign-up show terms later?
+   **Answer:** no terms at sign-up for now; a privacy page is decided before launch (spec 010).
 7. **The whole protected media delivery layer is deleted.** T008 said to delete the gated parts; all
    of Gradex's delivery was course- and entitlement-gated, so nothing public was left. Public delivery
    is spec 003. `internal/admin/audit_context.go` (course and lesson names for audit rows) went too,
@@ -136,11 +145,18 @@ how the build differs from a picture on purpose, or a choice the prototype does 
     reads the password from `BOOTSTRAP_ADMIN_PASSWORD` (no password flag, on purpose).
     docs/LOCAL_DEVELOPMENT.md shows the working command. Step 3 runs no test without
     `-tags=integration`. Should I correct quickstart.md?
+    **Answer:** yes. quickstart.md is corrected (steps 1–5); the new step 2 command was run against
+    a fresh database and created the admin with a password that must be changed.
 11. **Lighthouse runs through `npx lighthouse@12`** in CI only, so it is not a project dependency.
     Acceptable under "no new dependencies"?
 12. **Lighthouse performance is 81–83, under the 90 target**, likely because of the font files
     T028 asks for (see the Lighthouse section). Shall I load fewer weights or subsets, or stop
     preloading the body weights, in a follow-up?
+    **Answer:** Amiri 700 only; IBM Plex Sans Arabic 400/500/600; Arabic subset only; preload only
+    what is above the fold; re-run Lighthouse with a target of 90. Done in `app/layout.tsx`: both
+    families are above the fold, so both stay preloaded, and the page now preloads 4 font files.
+    Two sign-in headings that used Plex 700 now use 600. DESIGN_SYSTEM.md §3 records the rule. The
+    new scores are in the Lighthouse section.
 
 ## Changes a reviewer should look at closely
 
@@ -162,20 +178,21 @@ how the build differs from a picture on purpose, or a choice the prototype does 
 
 Run by CI (Lighthouse job) on a production build (`next build` + `next start`), Lighthouse 12,
 mobile form factor with its default simulated slow 4G. `/admin` was measured signed in as the seeded
-admin. Reports: the `lighthouse-<sha>` artifact of [the CI run](https://github.com/Owlah2025/alshimy/actions/runs/50470522849).
+admin.
+
+**Before the font change** ([CI run](https://github.com/Owlah2025/alshimy/actions/runs/50470522849)),
+with every file of Amiri 400/700 and IBM Plex Sans Arabic 400/500/600/700, Arabic and Latin, preloaded:
 
 | Page | Performance | Accessibility |
 |---|---|---|
 | `/` | 83 | 100 |
 | `/admin` | 81 | 100 |
 
-Accessibility meets the target; performance does not (target 90). Cumulative layout shift is 0 and
-total blocking time is low; what costs the points is largest contentful paint at about 4.6 s (`/`)
-and 4.8 s (`/admin`) under the simulated slow network. The likely cause is the web fonts: `next/font`
-preloads every file of the two families T028 asks for (Amiri 400/700 and IBM Plex Sans Arabic
-400/500/600/700, Arabic and Latin subsets each), and the Amiri heading is the page's largest text.
-I did not change the font set, because T028 fixes it. Loading fewer weights or subsets, or not
-preloading the body weights, should bring performance over 90; that is a choice for Ahmed.
+Cumulative layout shift was 0 and total blocking time low; largest contentful paint (about 4.6 s and
+4.8 s) cost the points, and the Amiri heading is the page's largest text.
+
+**After the font change** (question 12: Amiri 700, Plex 400/500/600, Arabic only, 4 preloaded files):
+Waiting for the CI run on this commit; the scores go here once it runs.
 
 ## Quickstart results (T071)
 
@@ -183,14 +200,14 @@ Run in the builder's sandbox on 2026-12-19 unless marked CI.
 
 | Step | Result |
 |---|---|
-| 1. Start the stack | **Not run here, and blocked as written.** The sandbox cannot run image builds that download inside containers; CI's Images job builds both images and validates the compose file (pass). The stack itself cannot start until question 1 is settled: the MinIO image does not pull. |
-| 2. Create the first admin | **Command differs.** `bootstrap-admin` is not in the API image and takes the password from `BOOTSTRAP_ADMIN_PASSWORD`, so the step as written fails (question 10). The working command is in docs/LOCAL_DEVELOPMENT.md. The flow itself (sign in, forced change, land on `/admin`) passes in CI (`s13-mandatory-password-change.spec.ts`). |
-| 3. Check the schema | As written it runs no test (missing `-tags=integration`). With the tag: `TestBaselineTables` and `TestBaselineVersionIsTheWholeSupportedRange` pass. |
-| 4. Gradex is gone | The two `rg` commands as written still match 17 documents that name Gradex on purpose, `bundler` in `tsconfig.json`, and the guard's own word list (question 2). `scripts/product-guard.sh`: **ok** (also in CI). |
+| 1. Start the stack | quickstart.md corrected (question 10). The `pgsty/minio` server and `minio-init` run locally: the bucket is created with versioning and `mc ready` passes. The sandbox cannot run image builds that download inside containers; CI's Images job builds both images and validates the compose file. |
+| 2. Create the first admin | Corrected command run against a fresh database: it creates the admin with a password that must be changed. The flow itself (sign in, forced change, land on `/admin`) passes in CI (`s13-mandatory-password-change.spec.ts`). |
+| 3. Check the schema | Corrected to use `-tags=integration`: `TestBaselineTables` and `TestBaselineVersionIsTheWholeSupportedRange` pass. |
+| 4. Gradex is gone | Corrected to run `scripts/product-guard.sh`, whose scope is now described in the step: **ok** (also in CI). |
 | 5. Layouts | CI: 24 pictures (6 pages × 4 cells), taken twice; the two runs are **byte-identical** (SC-006). |
 | 6. Permissions | CI: `admin-access.spec.ts` passes: signed out → sign-in with `returnTo`, student → not-allowed, admin → sidebar and every section. Backend `admin_ping_test.go`: 204 / 403 / 401. |
 | 7. Accessibility and English routes | CI: `a11y.spec.ts` passes (no axe WCAG 2.2 AA violation on `/`, `/series`, `/auth/login` and `/admin`, light and dark, 390 and 1440 px; skip link; 44 px targets). `layout.spec.ts`: `/en` and `/en/x` answer 404, the menu traps and returns focus. All 33 tests of the end-to-end job pass. |
-| 8. Full checks | Local: `gofmt -l` clean, `go vet` (both tag sets) clean, `go test -race ./...` pass; `npm run lint`, `npm run typecheck` clean, `npm test` 143 pass. Backend integration: every package passes locally and in CI except `internal/storage` (MinIO, question 1). |
+| 8. Full checks | Local: `gofmt -l` clean, `go vet` (both tag sets) clean, `go test -race ./...` pass; `npm run lint`, `npm run typecheck` clean, `npm test` 143 pass. Backend integration: every package passes locally, `internal/storage` included against `pgsty/minio`. |
 
 ## Deleted tests (T070)
 

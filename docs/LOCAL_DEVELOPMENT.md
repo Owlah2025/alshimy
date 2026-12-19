@@ -26,7 +26,7 @@ in `backend/docker-compose.yml` is a development fixture.
 | http://localhost:3000/admin | The admin area (sign in as an admin first) |
 | http://localhost:8080/readyz | API readiness |
 | http://localhost:8025 | Mailpit: every email the site sends, such as verification codes |
-| http://localhost:9001 | MinIO console (user and password `alshimyminio`) |
+| http://localhost:9001 | MinIO console (user and password `alshimyminio`); the image is `pgsty/minio`, a maintained MinIO build, for development and CI only |
 
 Stop it with `docker compose down`; add `-v` to delete the database and the stored files too.
 
@@ -40,12 +40,17 @@ admin.
 cd backend
 BOOTSTRAP_ADMIN_PASSWORD='choose-a-temporary-passphrase' \
 DATABASE_URL='postgres://alshimy:alshimy@localhost:5432/alshimy?sslmode=disable' \
+PASSWORD_SCREEN_MODE=deterministic \
 go run ./cmd/bootstrap-admin \
   -email admin@example.com \
   -display-name "مدير الموقع" \
   -operation-id local-first-admin \
   -principal "$(whoami)@localhost"
 ```
+
+`PASSWORD_SCREEN_MODE=deterministic` is the development password screen; production uses the
+compromised-password check. The command prints `created Administrator …` and says the password
+must be changed at first sign-in.
 
 Then open http://localhost:3000/auth/login and sign in with that email and password. The site asks
 for a new password first; after it is changed you land on `/admin`.

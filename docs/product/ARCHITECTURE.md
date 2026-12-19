@@ -279,6 +279,7 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
   - ≥ 2 vCPU / 4 GB RAM for audio + YouTube-only content.
   - 4 vCPU / 8 GB recommended if R2 video transcoding and Chromium share the box.
 - **Environments:** production + local dev (staging later).
+- **Object storage outside production** [DECIDED 2026-12-19]: local dev and CI use `pgsty/minio` (a maintained build of MinIO that ships the `mc` client) as an S3 stand-in. Production stays on Cloudflare R2.
 - **CI** (from Gradex): test → build images → deploy over SSH (`compose pull && up -d`).
 - **Hostnames:**
   - `alshimy.com` → web, with `/api/*` → api.
