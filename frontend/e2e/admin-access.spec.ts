@@ -20,20 +20,27 @@ const sections: [string, string][] = [
   ["/admin/settings", "الإعدادات"],
 ];
 
-test("a signed-out visitor is sent to sign in and carries the page they asked for", async ({ page }) => {
-  await page.goto("/admin/settings");
-  await expect(page).toHaveURL(/\/auth\/login\?returnTo=%2Fadmin%2Fsettings$/);
-  await expect(page.getByTestId("admin-sidebar")).toHaveCount(0);
-});
+// SC-007: every admin section, not only one, refuses a signed-out visitor and a student.
+for (const [path] of sections) {
+  test(`a signed-out visitor on ${path} is sent to sign in and carries the page they asked for`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    await expect(page).toHaveURL(new RegExp(`/auth/login\\?returnTo=${encodeURIComponent(path)}$`));
+    await expect(page.getByTestId("admin-sidebar")).toHaveCount(0);
+  });
+}
 
-test("a student sees the not-allowed page and none of the admin area", async ({ context }) => {
-  const page = await signInWithSeededSession(context, STUDENT);
-  await page.goto("/admin");
-  await expect(page).toHaveURL(/\/not-allowed$/);
-  await expect(page.getByTestId("not-allowed")).toBeVisible();
-  await expect(page.getByTestId("admin-sidebar")).toHaveCount(0);
-  await expect(page.getByTestId("site-footer")).toBeVisible();
-});
+for (const [path] of sections) {
+  test(`a student on ${path} sees the not-allowed page and none of the admin area`, async ({ context }) => {
+    const page = await signInWithSeededSession(context, STUDENT);
+    await page.goto(path);
+    await expect(page).toHaveURL(/\/not-allowed$/);
+    await expect(page.getByTestId("not-allowed")).toBeVisible();
+    await expect(page.getByTestId("admin-sidebar")).toHaveCount(0);
+    await expect(page.getByTestId("site-footer")).toBeVisible();
+  });
+}
 
 test("an admin gets the sidebar, and every section lands on its coming-soon page with that item active", async ({
   context,

@@ -477,6 +477,81 @@ func TestSuspendedAccountIsDeniedOnRealProtectedRoutes(t *testing.T) {
 	}
 }
 
+// SC-007: a student is refused every admin data route, not only the ping.
+// Every capability-protected route is swept with an active student whose
+// password needs no change, so the only reason left to refuse is the role.
+func TestStudentIsDeniedOnEveryProtectedRoute(t *testing.T) {
+	student := identity.Principal{
+		AccountID:       "22222222-2222-2222-2222-222222222222",
+		Role:            identity.RoleStudent,
+		Status:          identity.StatusActive,
+		CredentialState: identity.CredentialActive,
+	}
+
+	r, _ := authzRouter(t, fixedPrincipals{principal: student})
+	protectedRoutes := derivedProtectedRoutes(r)
+	if len(protectedRoutes) == 0 {
+		t.Fatal("no protected route was derived from the mounted router")
+	}
+
+	for _, route := range protectedRoutes {
+		t.Run(route.method+" "+route.path, func(t *testing.T) {
+			r, buf := authzRouter(t, fixedPrincipals{principal: student})
+			var body []byte
+			if route.method == http.MethodPost {
+				body = []byte(`{"kind":"VIDEO","content_type":"video/mp4","size_bytes":1}`)
+			}
+			rec := do(r, newAuthenticatedRequest(route.method, route.path, body))
+
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("status = %d, want 403 (body %s)", rec.Code, rec.Body.String())
+			}
+			if p := assertProblemEnvelope(t, rec); p.Code != "NOT_AUTHORIZED" {
+				t.Errorf("code = %q, want NOT_AUTHORIZED", p.Code)
+			}
+			assertDenyLogged(t, buf, "ROLE_LACKS_CAPABILITY")
+		})
+	}
+}
+
+// SC-007: a caller with no session is refused every admin data route with 401,
+// before any principal is resolved. The resolver would hand back an active
+// admin, so a route that skipped the session check would answer instead.
+func TestSignedOutCallerIsDeniedOnEveryProtectedRoute(t *testing.T) {
+	admin := identity.Principal{
+		AccountID:       "11111111-1111-1111-1111-111111111111",
+		Role:            identity.RoleAdmin,
+		Status:          identity.StatusActive,
+		CredentialState: identity.CredentialActive,
+	}
+
+	r, _ := authzRouter(t, fixedPrincipals{principal: admin})
+	protectedRoutes := derivedProtectedRoutes(r)
+	if len(protectedRoutes) == 0 {
+		t.Fatal("no protected route was derived from the mounted router")
+	}
+
+	for _, route := range protectedRoutes {
+		t.Run(route.method+" "+route.path, func(t *testing.T) {
+			r, _ := authzRouter(t, fixedPrincipals{principal: admin})
+			var req *http.Request
+			if route.method == http.MethodPost {
+				req = httptest.NewRequest(route.method, route.path,
+					bytes.NewReader([]byte(`{"kind":"VIDEO","content_type":"video/mp4","size_bytes":1}`)))
+				req.Header.Set("Content-Type", "application/json")
+			} else {
+				req = httptest.NewRequest(route.method, route.path, nil)
+			}
+			req.Header.Set("Origin", "https://alshimy.example")
+
+			rec := do(r, req)
+			if rec.Code != http.StatusUnauthorized {
+				t.Fatalf("status = %d, want 401 (body %s)", rec.Code, rec.Body.String())
+			}
+		})
+	}
+}
+
 func TestUnknownPrincipalIsDenied(t *testing.T) {
 	r, buf := authzRouter(t, fixedPrincipals{err: identity.ErrPrincipalNotFound})
 
