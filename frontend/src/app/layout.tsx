@@ -9,19 +9,26 @@ import "./globals.css";
  * The two families of `DESIGN_SYSTEM.md` §3 (research R9). `next/font` downloads them at build time
  * and serves them from the site, so visitors make no request to Google. Each exposes a CSS variable
  * that Tailwind's `font-display` and `font-body` read.
+ *
+ * Only what the site uses is loaded (Ahmed, 2026-12-19): Amiri 700 for headings and names, IBM Plex
+ * Sans Arabic 400/500/600 for everything else, Arabic subset only (Latin letters and digits fall
+ * back to the system font). Both families draw text above the fold on every page — the header name
+ * is Amiri, the navigation is IBM Plex — so both are preloaded; that is four font files.
  */
 const display = Amiri({
-  subsets: ["arabic", "latin"],
-  weight: ["400", "700"],
+  subsets: ["arabic"],
+  weight: ["700"],
   variable: "--font-display",
   display: "swap",
+  preload: true,
 });
 
 const body = IBM_Plex_Sans_Arabic({
-  subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700"],
+  subsets: ["arabic"],
+  weight: ["400", "500", "600"],
   variable: "--font-body",
   display: "swap",
+  preload: true,
 });
 
 export const metadata: Metadata = {

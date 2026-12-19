@@ -180,7 +180,7 @@ export function LoginForm() {
       <p className="text-center text-sm text-muted-foreground">
         {strings.auth.login.noAccount}{" "}
         <Link
-          className="font-bold text-primary underline"
+          className="font-semibold text-primary underline"
           href={withReturnTo("/auth/signup", searchParams.get("returnTo"))}
         >
           {strings.auth.login.createAccount}

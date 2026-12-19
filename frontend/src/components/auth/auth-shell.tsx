@@ -99,7 +99,7 @@ export function AuthShell({
                     <span className="absolute start-[15px] top-8 h-12 w-px bg-white/25" aria-hidden />
                   ) : null}
                   <span
-                    className={`relative z-10 grid size-8 shrink-0 place-items-center rounded-full border text-xs font-bold ${
+                    className={`relative z-10 grid size-8 shrink-0 place-items-center rounded-full border text-xs font-semibold ${
                       current
                         ? "border-sh-gold-500 bg-sh-gold-500 text-sh-navy-900"
                         : "border-white/35 bg-sh-navy-900 text-white/70"
