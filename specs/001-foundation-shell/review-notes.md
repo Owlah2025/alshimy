@@ -2,8 +2,9 @@
 
 Builder notes for the reviewer. The builder does not approve this slice.
 
-Commit range: `9c6c5ad..001-foundation-shell` (`main` at `9c6c5ad`). Tasks T001–T071 and T073 are
-done; T072 waits for Ahmed's approval of the layouts.
+Commit range: `9c6c5ad..001-foundation-shell` (`main` at `9c6c5ad`). All tasks T001–T073 are
+done. Ahmed accepted the layouts and the ten design decisions as built on 2026-12-19, and T072
+committed the baselines then.
 
 ## Baseline before any change (T002)
 
@@ -38,7 +39,13 @@ Taken by CI (Screenshots job) on a production build with `npm run screenshots --
 /admin/settings /styleguide /auth/login`: 24 pictures, `<page>-<width>-<theme>.png`, at 390×844 and
 1440×900 in light and dark. The job commits them to this branch under [screenshots/](screenshots/)
 whenever they change (Ahmed, 2026-12-19), so each link below opens the pictures of the branch's
-latest photographed commit. T072 still waits for Ahmed's acceptance of the layouts.
+latest photographed commit.
+
+**Baselines (T072).** The accepted pictures of the five layout pages (`/`, `/series`, `/admin`,
+`/admin/settings`, `/auth/login`), 20 in all, are committed in `frontend/e2e/visual/baselines/`.
+The Screenshots job now checks every layout page against them with `toHaveScreenshot`
+(`e2e/visual/baselines.spec.ts`) and fails on any changed pixel. The styleguide has no baseline
+(see below).
 
 | Our pictures | Artboard | What to compare |
 |---|---|---|
@@ -64,9 +71,12 @@ how the build differs from a picture on purpose, or a choice the prototype does 
 hero and the colour cards cut at the edges. Making its single-column sections `grid-cols-1`
 (`9620b3d`) moved it but did not cure it, so something else in the page sets a wider minimum width.
 The 1440 px pictures and every other page are fine. `/styleguide` is a development page that
-production answers with 404, and the Tokens artboard is drawn for desktop only.
+production answers with 404, and the Tokens artboard is drawn for desktop only. Ahmed left it for
+later (2026-12-19), so it has no baseline.
 
 ### Design decisions for Ahmed
+
+Accepted by Ahmed as built on 2026-12-19.
 
 1. **Coming-soon wording.** Every page whose feature comes later shows one card: an hourglass icon,
    the badge «قريبًا», the page's own title, «نجهّز هذه الصفحة الآن، وستكون متاحة قريبًا.» and

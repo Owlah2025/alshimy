@@ -95,10 +95,14 @@ cd frontend && npm run lint && npm run typecheck && npm test && npm run build
 
 # End-to-end and accessibility suites (needs PostgreSQL, Redis and Mailpit running, and a
 # Chromium installed with `npx playwright install chromium`)
-cd frontend && npx playwright test
+cd frontend && npx playwright test --project chromium
 
 # Screenshots at 390×844 and 1440×900, light and dark, into frontend/screenshots/<branch>/
 cd frontend && npm run screenshots -- / /series /admin /styleguide
+
+# The layout baselines (frontend/e2e/visual/baselines/) are checked in CI only, against CI's own
+# pictures of a production build; fonts render differently on other machines. To accept a new
+# layout, copy the pictures CI commits under specs/<feature>/screenshots/ over the baselines.
 
 # Repository guards
 ./scripts/product-guard.sh

@@ -182,7 +182,7 @@ security test. Commit after each task or small group, Conventional Commits.
 - [x] T069 [P] Run Lighthouse mobile on `/` and `/admin` locally and record performance and accessibility scores (target ≥ 90) in review-notes.md
 - [x] T070 List in review-notes.md every deleted test file with the removed capability it covered; the reviewer checks that no test of a kept capability (sessions, password policy, compromised-password check, rate limits, audit, admin authorisation) was deleted or weakened (FR-022, constitution V)
 - [x] T071 Run every step of quickstart.md on a fresh clone and record the results in review-notes.md (SC-003)
-- [ ] T072 After Ahmed accepts the layouts, commit `toHaveScreenshot` baselines for the layout pages and enable the baseline check in CI (constitution II)
+- [x] T072 After Ahmed accepts the layouts, commit `toHaveScreenshot` baselines for the layout pages and enable the baseline check in CI (constitution II)
 - [x] T073 Hand the slice to the reviewer with the exact commit range `<main>..001-foundation-shell` and review-notes.md
 
 ---
