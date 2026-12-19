@@ -10,19 +10,8 @@ import (
 )
 
 // The opaque-credential primitive shared by every unguessable first-party
-// browser value Gradex mints.
-//
-// It exists as its own file because a second consumer arrived. Session
-// credentials had these properties first, but they are not *session* properties
-// — they are the properties of any 256-bit CSPRNG value a browser stores and
-// the server recognizes by digest. A trusted-device credential needs exactly
-// them and needs to be conceptually unrelated to a session credential: it
-// authenticates nobody, it grants no capability by itself, and giving it a
-// session-domain type would invite exactly the confusion where one is later
-// accepted where the other was meant.
-//
-// So the primitive is extracted rather than shared by reference: both callers
-// get identical cryptography and neither borrows the other's meaning.
+// browser value the site mints: a 256-bit CSPRNG value a browser stores and the
+// server recognizes by digest.
 
 // OpaqueCredentialBytes is the security floor for a bearer-equivalent value.
 const OpaqueCredentialBytes = 32

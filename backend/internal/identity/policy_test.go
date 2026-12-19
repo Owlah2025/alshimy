@@ -12,9 +12,8 @@ func principal(role Role, status AccountStatus, cred CredentialState) Principal 
 }
 
 // The restricted bootstrap principal is the reason this policy exists. It
-// carries the ADMIN role and must still be refused every Admin, financial,
-// security, retention, provider, and content-management capability until its
-// password is changed.
+// carries the ADMIN role and must still be refused every Admin, security and
+// content-management capability until its password is changed.
 func TestRestrictedBootstrapAdminIsDeniedEverythingButPasswordChange(t *testing.T) {
 	p := principal(RoleAdmin, StatusActive, CredentialChangeRequired)
 
@@ -41,7 +40,7 @@ func TestRestrictedBootstrapAdminIsDeniedEverythingButPasswordChange(t *testing.
 // permission. A suspended Account must not be able to act at all — including
 // to rehabilitate itself.
 func TestSuspensionOverridesEveryCapability(t *testing.T) {
-	for _, role := range []Role{RoleStudent, RoleInstructor, RoleAdmin} {
+	for _, role := range []Role{RoleStudent, RoleAdmin} {
 		for _, cred := range []CredentialState{CredentialActive, CredentialChangeRequired} {
 			p := principal(role, StatusSuspended, cred)
 			for _, c := range AllCapabilities {
@@ -79,44 +78,13 @@ func TestRoleCapabilityMatrix(t *testing.T) {
 	matrix := map[Role]map[Capability]bool{
 		RoleAdmin: {
 			CapPasswordChange: true, CapSessionTerminate: true,
-			CapAdminOperations: true, CapFinancialOperations: true,
-			CapSecurityOperations: true, CapRetentionOperations: true,
-			CapProviderOperations: true, CapContentManagement: true,
-			CapLearningAccess: false,
-			CapCatalogPublish: true, CapCatalogPricing: true, CapCatalogTaxonomy: true,
-			CapAcademicCatalog:    true,
-			CapCourseAccessGrant:  true,
-			CapUserDirectoryRead:  true,
-			CapUserAdministration: true,
-			// An operator acts on another Account's devices under
-			// CapSecurityOperations, never under the Student's own subject.
-			CapDeviceManagement: false,
-		},
-		RoleInstructor: {
-			CapPasswordChange: true, CapSessionTerminate: true,
+			CapAdminOperations: true, CapSecurityOperations: true,
 			CapContentManagement: true,
-			CapAdminOperations:   false, CapFinancialOperations: false,
-			CapSecurityOperations: false, CapRetentionOperations: false,
-			CapProviderOperations: false, CapLearningAccess: false,
-			CapCatalogPublish: false, CapCatalogPricing: false, CapCatalogTaxonomy: false,
-			CapAcademicCatalog:    false,
-			CapCourseAccessGrant:  false,
-			CapUserDirectoryRead:  false,
-			CapUserAdministration: false,
-			CapDeviceManagement:   false,
 		},
 		RoleStudent: {
 			CapPasswordChange: true, CapSessionTerminate: true,
-			CapLearningAccess:  true,
-			CapAdminOperations: false, CapFinancialOperations: false,
-			CapSecurityOperations: false, CapRetentionOperations: false,
-			CapProviderOperations: false, CapContentManagement: false,
-			CapCatalogPublish: false, CapCatalogPricing: false, CapCatalogTaxonomy: false,
-			CapAcademicCatalog:    false,
-			CapCourseAccessGrant:  false,
-			CapUserDirectoryRead:  false,
-			CapUserAdministration: false,
-			CapDeviceManagement:   true,
+			CapAdminOperations: false, CapSecurityOperations: false,
+			CapContentManagement: false,
 		},
 	}
 
@@ -149,8 +117,8 @@ func TestUnverifiedAccountIsLimited(t *testing.T) {
 	if !Authorize(p, CapSessionTerminate).Allowed {
 		t.Error("an unverified Account could not end its session")
 	}
-	if d := Authorize(p, CapLearningAccess); d.Allowed || d.Reason != DenyAccountUnverified {
-		t.Errorf("unverified learning access = %+v, want denial with %q", d, DenyAccountUnverified)
+	if d := Authorize(p, CapAdminOperations); d.Allowed || d.Reason != DenyAccountUnverified {
+		t.Errorf("unverified admin access = %+v, want denial with %q", d, DenyAccountUnverified)
 	}
 }
 
@@ -163,6 +131,7 @@ func TestIncoherentPrincipalIsDenied(t *testing.T) {
 	}{
 		{"no account ID", Principal{Role: RoleAdmin, Status: StatusActive, CredentialState: CredentialActive}},
 		{"unknown role", principal("SUPERUSER", StatusActive, CredentialActive)},
+		{"removed instructor role", principal("INSTRUCTOR", StatusActive, CredentialActive)},
 		{"unknown status", principal(RoleAdmin, "DELETED", CredentialActive)},
 		{"unknown credential state", principal(RoleAdmin, StatusActive, "EXPIRED")},
 		{"zero value", Principal{}},
@@ -202,7 +171,7 @@ func TestUnknownCapabilityIsDenied(t *testing.T) {
 // this, a policy could pass every case above and still fall through to an
 // unlabelled default on a combination nobody wrote a test for.
 func TestPolicyIsTotal(t *testing.T) {
-	roles := []Role{RoleStudent, RoleInstructor, RoleAdmin}
+	roles := []Role{RoleStudent, RoleAdmin}
 	statuses := []AccountStatus{StatusPendingVerification, StatusActive, StatusSuspended}
 	creds := []CredentialState{CredentialActive, CredentialChangeRequired}
 

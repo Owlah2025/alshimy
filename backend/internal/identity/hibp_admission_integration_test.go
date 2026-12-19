@@ -63,19 +63,13 @@ func approvedRegistrationService(
 	compromised CompromisedRangeSource,
 ) *AdmissionService {
 	t.Helper()
-	resolver, err := NewApprovedPolicySetResolver("https://gradex.example", ApprovedPolicySetID)
-	if err != nil {
-		t.Fatalf("constructing approved policy resolver: %v", err)
-	}
-	return admissionServiceWithResolver(
-		t, pool, time.Now().UTC(), randomByte, compromised, resolver,
+	return admissionServiceWithCompromised(
+		t, pool, time.Now().UTC(), randomByte, compromised,
 	)
 }
 
 func approvedStudentRegistration() StudentRegistration {
-	registration := studentRegistration()
-	registration.PolicySetID = ApprovedPolicySetID
-	return registration
+	return studentRegistration()
 }
 
 func TestProductionHIBPRegistrationAcceptsValidUncompromisedPassword(t *testing.T) {

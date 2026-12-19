@@ -18,17 +18,15 @@ const actionSecretBytes = 32
 type ActionSecretPurpose string
 
 const (
-	ActionEmailVerification      ActionSecretPurpose = "EMAIL_VERIFICATION"
-	ActionPasswordReset          ActionSecretPurpose = "PASSWORD_RESET"
-	ActionStaffInvitation        ActionSecretPurpose = "STAFF_INVITATION"
-	ActionCourseAccessInvitation ActionSecretPurpose = "COURSE_ACCESS_INVITATION"
+	ActionEmailVerification ActionSecretPurpose = "EMAIL_VERIFICATION"
+	ActionPasswordReset     ActionSecretPurpose = "PASSWORD_RESET"
 )
 
 // valid reports whether the purpose is one the database allowlist admits.
 // Keeping this beside the constants means a new purpose fails in Go before it
 // reaches the identity_action_secrets CHECK constraint.
 func (p ActionSecretPurpose) valid() bool {
-	return p == ActionEmailVerification || p == ActionPasswordReset || p == ActionStaffInvitation || p == ActionCourseAccessInvitation
+	return p == ActionEmailVerification || p == ActionPasswordReset
 }
 
 var ErrTokenInvalid = errors.New("action secret is invalid")

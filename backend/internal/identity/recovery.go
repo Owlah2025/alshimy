@@ -42,14 +42,7 @@ type RecoveryService struct {
 	now         func() time.Time
 	random      io.Reader
 	randomMu    sync.Mutex
-	devices     *DeviceService
 }
-
-// AttachDevices wires recovery to the trusted-device authority after both
-// services have been constructed. Recovery remains usable without device
-// policy, while a composed Student runtime revokes both forms of remembered
-// browser authority in one transaction.
-func (s *RecoveryService) AttachDevices(devices *DeviceService) { s.devices = devices }
 
 type RecoveryServiceOptions struct {
 	Pool        *pgxpool.Pool
@@ -198,9 +191,8 @@ type recoverableAccount struct {
 //
 // Eligibility follows the authoritative Account and password-credential
 // lifecycle, not today's journey. Role is deliberately not part of the
-// predicate: restricting recovery to Students because the current slice is
-// Student-focused would leave an Instructor or Admin with no self-service path,
-// and role is not a property recovery needs to know.
+// predicate: restricting recovery to Students would leave an Admin with no
+// self-service path, and role is not a property recovery needs to know.
 //
 // A credential in CHANGE_REQUIRED is still recoverable. That state means the
 // holder must set a new password, which is exactly what recovery does, so
@@ -498,15 +490,6 @@ func (s *RecoveryService) CompletePasswordReset(
 	if err != nil {
 		return err
 	}
-	var revokedDeviceIDs []string
-	if s.devices != nil {
-		revokedDeviceIDs, err = s.devices.RevokeAllForSecurityRecovery(
-			ctx, tx, accountID, revision, DeviceRevokedByReset, requestID, now,
-		)
-		if err != nil {
-			return err
-		}
-	}
 	if err := consumeResetSecret(ctx, tx, secretID, now); err != nil {
 		return err
 	}
@@ -553,9 +536,6 @@ func (s *RecoveryService) CompletePasswordReset(
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("committing password reset: %w", err)
-	}
-	if s.devices != nil {
-		s.devices.ReleasePlaybackForDevices(ctx, accountID, revokedDeviceIDs)
 	}
 	return nil
 }

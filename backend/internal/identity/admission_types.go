@@ -23,7 +23,6 @@ type StudentRegistration struct {
 	Email       string
 	Password    config.Secret
 	Locale      Locale
-	PolicySetID string
 	RequestID   string
 }
 
@@ -34,7 +33,6 @@ type VerificationRequest struct {
 
 type AdmissionServiceOptions struct {
 	Pool        *pgxpool.Pool
-	Policies    PolicySetResolver
 	Compromised CompromisedRangeSource
 	Outbox      *outbox.Writer
 	// Sessions is required because proving a verification code authenticates

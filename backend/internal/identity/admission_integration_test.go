@@ -50,20 +50,6 @@ func admissionServiceWithCompromised(
 	compromised CompromisedRangeSource,
 ) *AdmissionService {
 	t.Helper()
-	return admissionServiceWithResolver(
-		t, pool, now, randomByte, compromised, testPolicyResolver(t),
-	)
-}
-
-func admissionServiceWithResolver(
-	t *testing.T,
-	pool *pgxpool.Pool,
-	now time.Time,
-	randomByte byte,
-	compromised CompromisedRangeSource,
-	policies PolicySetResolver,
-) *AdmissionService {
-	t.Helper()
 	writer, err := outbox.NewWriter("test-v1", bytes.Repeat([]byte{0x51}, 32))
 	if err != nil {
 		t.Fatalf("constructing outbox writer: %v", err)
@@ -71,7 +57,6 @@ func admissionServiceWithResolver(
 	sessions := sessionRepository(t, pool, now)
 	service, err := NewAdmissionService(AdmissionServiceOptions{
 		Pool:            pool,
-		Policies:        policies,
 		Compromised:     compromised,
 		Outbox:          writer,
 		Sessions:        sessions,
@@ -84,7 +69,6 @@ func admissionServiceWithResolver(
 	if err != nil {
 		t.Fatalf("constructing admission service: %v", err)
 	}
-	service.AttachDevices(sessions.devices)
 	return service
 }
 
@@ -167,7 +151,6 @@ func studentRegistration() StudentRegistration {
 		Email:       " Student.Name@Example.com ",
 		Password:    config.NewSecret("correct horse battery staple 9"),
 		Locale:      LocaleArabic,
-		PolicySetID: "registration-v1",
 		RequestID:   "request-registration-1",
 	}
 }
@@ -341,85 +324,6 @@ func TestRegisterStudentCommitsCompletePendingIdentity(t *testing.T) {
 	)
 }
 
-func TestApprovedPolicyAcceptancesPersistExactVersionsAcrossResolverChanges(t *testing.T) {
-	pool := admissionPool(t)
-	approved, err := NewApprovedPolicySetResolver("https://gradex.example", ApprovedPolicySetID)
-	if err != nil {
-		t.Fatalf("constructing approved resolver: %v", err)
-	}
-	firstService := admissionServiceWithResolver(
-		t, pool, time.Now().UTC(), 0x61, clearCompromisedSource(), approved,
-	)
-	first := studentRegistration()
-	first.Email = "approved-policy@example.com"
-	first.Locale = LocaleEnglish
-	first.PolicySetID = ApprovedPolicySetID
-	first.RequestID = "approved-policy-registration"
-	if _, err := firstService.RegisterStudent(context.Background(), first); err != nil {
-		t.Fatalf("registering under approved policy: %v", err)
-	}
-
-	futureVersion := "2026-09-01-v2"
-	futureID := "gradex-legal-2026-09-01-v2"
-	futurePolicy := func(locale Locale, prefix string) RegistrationPolicySet {
-		return RegistrationPolicySet{
-			ID: futureID, Version: futureVersion, EffectiveDate: "2026-09-01",
-			MinimumAge: 18, PrimaryLocale: LocaleArabic, Locale: locale,
-			Policies: []RegistrationPolicy{
-				{Kind: PolicyPrivacyNotice, Version: futureVersion, Label: "Privacy", URL: prefix + "/privacy"},
-				{Kind: PolicyTermsOfService, Version: futureVersion, Label: "Terms", URL: prefix + "/terms"},
-			},
-		}
-	}
-	future, err := NewStaticPolicySetResolver(
-		futurePolicy(LocaleEnglish, "/en"),
-		futurePolicy(LocaleArabic, "/ar"),
-	)
-	if err != nil {
-		t.Fatalf("constructing future policy resolver: %v", err)
-	}
-	secondService := admissionServiceWithResolver(
-		t, pool, time.Now().UTC(), 0x71, clearCompromisedSource(), future,
-	)
-	second := studentRegistration()
-	second.Email = "future-policy@example.com"
-	second.PolicySetID = futureID
-	second.RequestID = "future-policy-registration"
-	if _, err := secondService.RegisterStudent(context.Background(), second); err != nil {
-		t.Fatalf("registering under future policy: %v", err)
-	}
-
-	rows, err := pool.Query(context.Background(), `
-		SELECT a.normalized_email, min(p.policy_set_id),
-		       string_agg(p.policy_version, ',' ORDER BY p.policy_kind)
-		FROM policy_acceptances p
-		JOIN accounts a ON a.id = p.account_id
-		GROUP BY a.normalized_email
-		ORDER BY a.normalized_email`)
-	if err != nil {
-		t.Fatalf("querying historical acceptances: %v", err)
-	}
-	defer rows.Close()
-	got := map[string][2]string{}
-	for rows.Next() {
-		var email, setID, versions string
-		if err := rows.Scan(&email, &setID, &versions); err != nil {
-			t.Fatalf("scanning historical acceptance: %v", err)
-		}
-		got[email] = [2]string{setID, versions}
-	}
-	if err := rows.Err(); err != nil {
-		t.Fatalf("reading historical acceptances: %v", err)
-	}
-	if got["approved-policy@example.com"] != [2]string{ApprovedPolicySetID, ApprovedPolicySetVersion + "," + ApprovedPolicySetVersion} {
-		t.Fatalf("approved acceptance was rewritten: %v", got["approved-policy@example.com"])
-	}
-	if got["future-policy@example.com"] != [2]string{futureID, futureVersion + "," + futureVersion} {
-		t.Fatalf("future acceptance mismatch: %v", got["future-policy@example.com"])
-	}
-}
-
-// BR-001: an existing normalized email is a complete hidden no-op.
 func TestRegisterExistingEmailCreatesNoAdditionalFacts(t *testing.T) {
 	pool := admissionPool(t)
 	service := admissionService(t, pool, time.Now().UTC(), 0x42)
@@ -440,7 +344,6 @@ func TestRegisterExistingEmailCreatesNoAdditionalFacts(t *testing.T) {
 	}
 	if _, err := service.VerifyEmailOTP(
 		context.Background(), secondChallenge.ChallengeID, deterministicCode(0x42, 1), "request-synthetic",
-		testDeviceContext(),
 	); !errors.Is(err, ErrOTPInvalid) {
 		t.Fatal("the synthetic duplicate challenge was usable")
 	}
@@ -533,12 +436,12 @@ func TestVerificationResendSupersedesAndConsumptionIsSingleUse(t *testing.T) {
 	}
 
 	if _, err := later.VerifyEmailOTP(
-		context.Background(), challenge.ChallengeID, original, "request-consume-old", testDeviceContext(),
+		context.Background(), challenge.ChallengeID, original, "request-consume-old",
 	); !errors.Is(err, ErrOTPInvalid) {
 		t.Fatalf("superseded code error = %v, want ErrOTPInvalid", err)
 	}
 	grant, err := later.VerifyEmailOTP(
-		context.Background(), replacement.ChallengeID, replacementCode, "request-consume-new", testDeviceContext(),
+		context.Background(), replacement.ChallengeID, replacementCode, "request-consume-new",
 	)
 	if err != nil {
 		t.Fatalf("consuming replacement: %v", err)
@@ -547,7 +450,7 @@ func TestVerificationResendSupersedesAndConsumptionIsSingleUse(t *testing.T) {
 		t.Fatal("verification returned an incomplete session grant")
 	}
 	if _, err := later.VerifyEmailOTP(
-		context.Background(), replacement.ChallengeID, replacementCode, "request-replay", testDeviceContext(),
+		context.Background(), replacement.ChallengeID, replacementCode, "request-replay",
 	); !errors.Is(err, ErrOTPInvalid) {
 		t.Fatalf("replay error = %v, want ErrOTPInvalid", err)
 	}
@@ -576,7 +479,7 @@ func TestSuccessfulVerificationCreatesOneOrdinarySession(t *testing.T) {
 	challenge := mustRegister(t, service, studentRegistration())
 
 	grant, err := service.VerifyEmailOTP(
-		context.Background(), challenge.ChallengeID, deterministicCode(0x44, 0), "request-verify", testDeviceContext())
+		context.Background(), challenge.ChallengeID, deterministicCode(0x44, 0), "request-verify")
 	if err != nil {
 		t.Fatalf("verifying: %v", err)
 	}
@@ -620,7 +523,7 @@ func TestVerificationRefusesToAuthenticateBeforeTheCodeIsProven(t *testing.T) {
 	challenge := mustRegister(t, service, studentRegistration())
 
 	if _, err := service.VerifyEmailOTP(
-		context.Background(), challenge.ChallengeID, "000000", "request-wrong", testDeviceContext(),
+		context.Background(), challenge.ChallengeID, "000000", "request-wrong",
 	); !errors.Is(err, ErrOTPInvalid) {
 		t.Fatalf("wrong code error = %v, want ErrOTPInvalid", err)
 	}
@@ -654,7 +557,7 @@ func TestVerificationAttemptBudgetIsEnforcedAndRecorded(t *testing.T) {
 	for attempt := 1; attempt <= EmailOTPMaxAttempts; attempt++ {
 		_, err := service.VerifyEmailOTP(
 			context.Background(), challenge.ChallengeID, wrong,
-			"request-guess-"+string(rune('a'+attempt)), testDeviceContext())
+			"request-guess-"+string(rune('a'+attempt)))
 		wantExhausted := attempt == EmailOTPMaxAttempts
 		if wantExhausted && !errors.Is(err, ErrOTPAttemptsExhausted) {
 			t.Fatalf("attempt %d error = %v, want ErrOTPAttemptsExhausted", attempt, err)
@@ -680,7 +583,7 @@ func TestVerificationAttemptBudgetIsEnforcedAndRecorded(t *testing.T) {
 	// never existed — which is what keeps a retired handle from confirming that
 	// it once named a real pending Account.
 	if _, err := service.VerifyEmailOTP(
-		context.Background(), challenge.ChallengeID, correct, "request-late-correct", testDeviceContext(),
+		context.Background(), challenge.ChallengeID, correct, "request-late-correct",
 	); !errors.Is(err, ErrOTPInvalid) {
 		t.Fatalf("correct code after exhaustion = %v, want ErrOTPInvalid", err)
 	}
@@ -718,7 +621,7 @@ func TestExhaustedChallengeIsRecoverableWithANewCode(t *testing.T) {
 	for attempt := 0; attempt < EmailOTPMaxAttempts; attempt++ {
 		_, _ = service.VerifyEmailOTP(
 			context.Background(), challenge.ChallengeID, "000000",
-			"request-burn-"+string(rune('a'+attempt)), testDeviceContext())
+			"request-burn-"+string(rune('a'+attempt)))
 	}
 
 	// The challenge is retired, so a challenge-keyed resend can no longer act
@@ -731,7 +634,7 @@ func TestExhaustedChallengeIsRecoverableWithANewCode(t *testing.T) {
 		t.Fatalf("recovering after exhaustion: %v", err)
 	}
 	grant, err := recovery.VerifyEmailOTP(
-		context.Background(), replacement.ChallengeID, deterministicCode(0x47, 0), "request-recovered", testDeviceContext())
+		context.Background(), replacement.ChallengeID, deterministicCode(0x47, 0), "request-recovered")
 	if err != nil {
 		t.Fatalf("verifying the recovery code: %v", err)
 	}
@@ -782,7 +685,7 @@ func TestExpiredVerificationCodeIsUniformlyInvalid(t *testing.T) {
 
 	consumer := admissionService(t, pool, issuedAt.Add(11*time.Minute), 0x70)
 	if _, err := consumer.VerifyEmailOTP(
-		context.Background(), challenge.ChallengeID, deterministicCode(0x60, 0), "request-expired", testDeviceContext()); !errors.Is(err, ErrOTPInvalid) {
+		context.Background(), challenge.ChallengeID, deterministicCode(0x60, 0), "request-expired"); !errors.Is(err, ErrOTPInvalid) {
 		t.Fatalf("expired code error = %v, want ErrOTPInvalid", err)
 	}
 }
@@ -838,7 +741,7 @@ func TestVerifyingByCodeRetiresAnUnexpiredLegacyLink(t *testing.T) {
 	insertLegacyVerificationLink(t, pool, accountID, bearer, now, time.Hour)
 
 	if _, err := service.VerifyEmailOTP(
-		context.Background(), challenge.ChallengeID, deterministicCode(0x44, 0), "request-code", testDeviceContext()); err != nil {
+		context.Background(), challenge.ChallengeID, deterministicCode(0x44, 0), "request-code"); err != nil {
 		t.Fatalf("verifying by code: %v", err)
 	}
 	var liveLinks int
@@ -872,7 +775,7 @@ func TestConcurrentVerificationActivatesExactlyOnce(t *testing.T) {
 			defer wait.Done()
 			_, err := service.VerifyEmailOTP(
 				context.Background(), challenge.ChallengeID, code,
-				"request-concurrent-"+string(rune('a'+index)), testDeviceContext())
+				"request-concurrent-"+string(rune('a'+index)))
 			mutex.Lock()
 			defer mutex.Unlock()
 			switch {
@@ -1004,7 +907,7 @@ func TestUnknownVerificationRequestAndInvalidCodeMutateNothing(t *testing.T) {
 		t.Fatal("an unknown address produced no challenge, which distinguishes it")
 	}
 	if _, err := service.VerifyEmailOTP(
-		context.Background(), challenge.ChallengeID, "123456", "request-invalid", testDeviceContext(),
+		context.Background(), challenge.ChallengeID, "123456", "request-invalid",
 	); !errors.Is(err, ErrOTPInvalid) {
 		t.Fatalf("synthetic challenge error = %v, want ErrOTPInvalid", err)
 	}
@@ -1023,17 +926,4 @@ func TestUnknownVerificationRequestAndInvalidCodeMutateNothing(t *testing.T) {
 		t.Fatalf("hidden outcomes created %d facts", facts)
 	}
 	assertAdmissionCanariesAbsent(t, pool, "unknown@example.com")
-}
-
-// testDeviceContext is the browser evidence integration tests present.
-//
-// A fixed, obviously synthetic credential digest: these tests are about
-// admission and verification, and the device they arrive on only has to be
-// consistent. Device policy has its own suite, which varies this deliberately.
-func testDeviceContext() DeviceContext {
-	return DeviceContext{
-		CredentialDigest: DigestOpaqueCredential("integration-device-credential"),
-		UserAgent:        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120.0 Safari/537.36",
-		SourceAddress:    "203.0.113.10",
-	}
 }
