@@ -177,7 +177,7 @@ security test. Commit after each task or small group, Conventional Commits.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T067 [P] Update `docs/product/` for every behaviour this feature changed: `ARCHITECTURE.md` reuse map rows marked done with the final package list, `DESIGN_SYSTEM.md` notes for the switch and segmented components if their final values differ (constitution I)
+- [x] T067 [P] Update `docs/product/` for every behaviour this feature changed: `ARCHITECTURE.md` reuse map rows marked done with the final package list, `DESIGN_SYSTEM.md` notes for the switch and segmented components if their final values differ (constitution I)
 - [ ] T068 Visual check: run `npm run screenshots -- / /series /admin /admin/settings /styleguide /auth/login`; put each picture next to `design/screens/{Main,Menu,NavBar,HomeDesktop,AdminSidebar,Tokens-1,Tokens-2,Tokens-3}.png` in `specs/001-foundation-shell/review-notes.md`; list every difference as fixed or as a design decision (coming-soon wording, tablet widths 391–1023 px, not-allowed page) (constitution II)
 - [ ] T069 [P] Run Lighthouse mobile on `/` and `/admin` locally and record performance and accessibility scores (target ≥ 90) in review-notes.md
 - [ ] T070 List in review-notes.md every deleted test file with the removed capability it covered; the reviewer checks that no test of a kept capability (sessions, password policy, compromised-password check, rate limits, audit, admin authorisation) was deleted or weakened (FR-022, constitution V)
