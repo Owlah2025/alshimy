@@ -166,7 +166,7 @@ export default function StyleguidePage() {
           </div>
         </section>
 
-        <section className="grid gap-8 lg:grid-cols-2" aria-labelledby="sg-dark">
+        <section className="grid grid-cols-1 gap-8 lg:grid-cols-2" aria-labelledby="sg-dark">
           <div>
             <h2 id="sg-dark" className={sectionTitle}>
               الوضع الداكن
@@ -247,7 +247,7 @@ export default function StyleguidePage() {
           </div>
         </section>
 
-        <section className="grid gap-8 lg:grid-cols-2">
+        <section className="grid grid-cols-1 gap-8 lg:grid-cols-2">
           <div>
             <h2 className={sectionTitle}>الخطوط</h2>
             <div className={cn(card, "flex flex-col gap-3.5 px-6 py-5")}>
@@ -325,7 +325,7 @@ export default function StyleguidePage() {
           <h2 id="sg-components" className={sectionTitle}>
             المكوّنات
           </h2>
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div className={cn(card, "px-6 py-5")}>
               <p className="mb-3 text-small font-semibold text-sh-ink-500">الأزرار</p>
               <div className="flex flex-wrap gap-2.5">
