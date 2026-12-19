@@ -58,6 +58,14 @@ were byte-identical.
 Fixed while building: none left open that the build could settle alone. Each item below is either
 how the build differs from a picture on purpose, or a choice the prototype does not show.
 
+**Still open: the styleguide at 390 px is wider than the screen.** The committed
+[styleguide-390-light](screenshots/styleguide-390-light.png) and
+[styleguide-390-dark](screenshots/styleguide-390-dark.png) show the page pushed sideways, with the
+hero and the colour cards cut at the edges. Making its single-column sections `grid-cols-1`
+(`9620b3d`) moved it but did not cure it, so something else in the page sets a wider minimum width.
+The 1440 px pictures and every other page are fine. `/styleguide` is a development page that
+production answers with 404, and the Tokens artboard is drawn for desktop only.
+
 ### Design decisions for Ahmed
 
 1. **Coming-soon wording.** Every page whose feature comes later shows one card: an hourglass icon,
@@ -202,6 +210,10 @@ meets the target in both runs and `/` in the second; the first run of `/` was on
 is within Lighthouse's usual run-to-run spread on a shared CI machine. What is left on `/` is the one
 global stylesheet (9 KB compressed), which Lighthouse counts as render-blocking (about 760 ms
 estimated under simulated slow 4G). I left it as it is.
+
+Later commits, which change only CI and the styleguide, measured `/` at 90 and 89 and `/admin` at 91
+both times. So `/admin` stays at 91–92 and `/` moves between 89 and 93 from run to run, around the
+target rather than safely over it.
 
 ## Quickstart results (T071)
 
