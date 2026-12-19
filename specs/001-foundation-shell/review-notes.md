@@ -27,31 +27,28 @@ Integration suites on `main` at `9c6c5ad`, against local PostgreSQL 16 and Redis
 
 - **Browsers.** Browser downloads are switched off in the sandbox, so Playwright (the e2e, a11y and
   layout suites), the screenshots and Lighthouse ran only in CI on the pull request. Their results are
-  below and in the CI run. The sandbox also cannot download CI artifacts, so the screenshots are in
-  the run's `screenshots-<sha>` artifact and not committed to the repository.
+  below and in the CI run. CI commits the screenshots to the branch (see Screenshots).
 - **MinIO.** Settled by Ahmed (question 1): local development and CI use `pgsty/minio`. The three
   real-S3 tests in `internal/storage` now pass locally against it, like every other integration package.
 - **Docker image builds** run in CI (Images job).
 
 ## Screenshots (T068)
 
-Taken by CI (Screenshots job) with `npm run screenshots -- / /series /admin /admin/settings
-/styleguide /auth/login`: 24 pictures, `<page>-<width>-<theme>.png`, at 390×844 and 1440×900 in light
-and dark. They are the `screenshots-<sha>` artifact of [the CI run](https://github.com/Owlah2025/alshimy/actions/runs/50470522849); open them from there.
-The builder's sandbox cannot download CI artifacts, so the side-by-side below pairs each picture
-with its artboard by name, and the comparison was made against the artboard sources
-(`design/prototype/*.dc.html`) while building. Please look at the pictures themselves when you
-review; T072 commits them as baselines once you accept them.
+Taken by CI (Screenshots job) on a production build with `npm run screenshots -- / /series /admin
+/admin/settings /styleguide /auth/login`: 24 pictures, `<page>-<width>-<theme>.png`, at 390×844 and
+1440×900 in light and dark. The job commits them to this branch under [screenshots/](screenshots/)
+whenever they change (Ahmed, 2026-12-19), so each link below opens the pictures of the branch's
+latest photographed commit. T072 still waits for Ahmed's acceptance of the layouts.
 
 | Our pictures | Artboard | What to compare |
 |---|---|---|
-| `home-390-light.png`, `home-390-dark.png` | [Main.png](../../design/screens/Main.png), [NavBar.png](../../design/screens/NavBar.png) | Header (menu button, star, «الشيخ الشيمي», search), footer, bottom navigation with الرئيسية active. The page body is the coming-soon card (decision 1). |
+| [home-390-light](screenshots/home-390-light.png), [home-390-dark](screenshots/home-390-dark.png) | [Main.png](../../design/screens/Main.png), [NavBar.png](../../design/screens/NavBar.png) | Header (menu button, star, «الشيخ الشيمي», search), footer, bottom navigation with الرئيسية active. The page body is the coming-soon card (decision 1). |
 | (menu open: not photographed) | [Menu.png](../../design/screens/Menu.png) | The menu is checked by `layout.spec.ts` (8 sections, switch, admin entry, the two buttons, focus). It is not one of the photographed pages; I can add a menu-open picture if you want one. |
-| `home-1440-light.png`, `home-1440-dark.png` | [HomeDesktop.png](../../design/screens/HomeDesktop.png) | Desktop header (star, full name, six links with the gold underline on الرئيسية, search, حسابي, اسأل الشيخ) and the three-column footer. |
-| `series-390-*.png`, `series-1440-*.png` | [Main.png](../../design/screens/Main.png), [HomeDesktop.png](../../design/screens/HomeDesktop.png) | السلاسل active in the bottom navigation, السلاسل العلمية underlined on desktop. |
-| `admin-1440-*.png`, `admin-settings-1440-*.png`, and the 390 px pictures | [AdminSidebar.png](../../design/screens/AdminSidebar.png) | Navy sidebar, star, «الشيخ الشيمي», «لوحة التحكم», the ten sections, «عرض الموقع»; at 390 px the sidebar stacks above the content. |
-| `styleguide-*.png` | [Tokens-1.png](../../design/screens/Tokens-1.png), [Tokens-2.png](../../design/screens/Tokens-2.png), [Tokens-3.png](../../design/screens/Tokens-3.png) | Every section of the Tokens artboard, painted from the tokens. |
-| `auth-login-*.png` | none | Kept Gradex sign-in, re-tokened only; its redesign to the Auth artboard is spec 007. |
+| [home-1440-light](screenshots/home-1440-light.png), [home-1440-dark](screenshots/home-1440-dark.png) | [HomeDesktop.png](../../design/screens/HomeDesktop.png) | Desktop header (star, full name, six links with the gold underline on الرئيسية, search, حسابي, اسأل الشيخ) and the three-column footer. |
+| [series-390-light](screenshots/series-390-light.png), [series-390-dark](screenshots/series-390-dark.png), [series-1440-light](screenshots/series-1440-light.png), [series-1440-dark](screenshots/series-1440-dark.png) | [Main.png](../../design/screens/Main.png), [HomeDesktop.png](../../design/screens/HomeDesktop.png) | السلاسل active in the bottom navigation, السلاسل العلمية underlined on desktop. |
+| [admin-1440-light](screenshots/admin-1440-light.png), [admin-1440-dark](screenshots/admin-1440-dark.png), [admin-390-light](screenshots/admin-390-light.png), [admin-390-dark](screenshots/admin-390-dark.png), [admin-settings-1440-light](screenshots/admin-settings-1440-light.png), [admin-settings-1440-dark](screenshots/admin-settings-1440-dark.png), [admin-settings-390-light](screenshots/admin-settings-390-light.png), [admin-settings-390-dark](screenshots/admin-settings-390-dark.png) | [AdminSidebar.png](../../design/screens/AdminSidebar.png) | Navy sidebar, star, «الشيخ الشيمي», «لوحة التحكم», the ten sections, «عرض الموقع»; at 390 px the sidebar stacks above the content. |
+| [styleguide-1440-light](screenshots/styleguide-1440-light.png), [styleguide-1440-dark](screenshots/styleguide-1440-dark.png), [styleguide-390-light](screenshots/styleguide-390-light.png), [styleguide-390-dark](screenshots/styleguide-390-dark.png) | [Tokens-1.png](../../design/screens/Tokens-1.png), [Tokens-2.png](../../design/screens/Tokens-2.png), [Tokens-3.png](../../design/screens/Tokens-3.png) | Every section of the Tokens artboard, painted from the tokens. |
+| [auth-login-1440-light](screenshots/auth-login-1440-light.png), [auth-login-1440-dark](screenshots/auth-login-1440-dark.png), [auth-login-390-light](screenshots/auth-login-390-light.png), [auth-login-390-dark](screenshots/auth-login-390-dark.png) | none | Kept Gradex sign-in, re-tokened only; its redesign to the Auth artboard is spec 007. |
 
 Determinism (SC-006): CI takes all 24 pictures twice and compares the SHA-256 of each; the two runs
 were byte-identical.

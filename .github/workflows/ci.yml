@@ -393,8 +393,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
       # SC-006: the same pages, taken twice, must give the same bytes.
+      # Against a production build, so the pictures show the shipped site and not the
+      # development server's on-screen indicator.
       - name: Take the review pictures twice
         working-directory: frontend
+        env:
+          ALSHIMY_E2E_FRONTEND_MODE: production
         run: |
           paths="/ /series /admin /admin/settings /styleguide /auth/login"
           ALSHIMY_SCREENSHOT_DIR="$RUNNER_TEMP/shots-1" npm run screenshots -- $paths
