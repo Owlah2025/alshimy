@@ -97,10 +97,6 @@ export default defineConfig({
         env: {
           ALSHIMY_API_ORIGIN: apiOrigin(),
           ALSHIMY_PROXY_API: productionFrontend ? "1" : "",
-          // The harness is a development fixture (global-setup runs the API with
-          // APP_ENV=development). Saying so here keeps /styleguide, which a production
-          // build otherwise hides, available to the screenshots of a production build.
-          APP_ENV: "development",
           PUBLIC_ORIGIN: frontendOrigin(),
           [FRONTEND_PORT_ENV]: String(frontendPort),
           [API_PORT_ENV]: String(apiPort),
