@@ -275,7 +275,7 @@ func TestMediaOperatingModeIsExplicitAndValidated(t *testing.T) {
 	}
 	// An absent or empty value is the safe SCANNER default, consistent with
 	// every other setting; only a present unknown value blocks startup.
-	for _, unknown := range []string{"bypass", "trusted_instructor", "TRUSTED"} {
+	for _, unknown := range []string{"bypass", "trusted_teacher", "TRUSTED"} {
 		wantErrContaining(t, func(settings map[string]string, _ MapSecretResolver) {
 			settings["MEDIA_OPERATING_MODE"] = unknown
 		}, "MEDIA_OPERATING_MODE must be SCANNER, ADMIN_CATALOGUE or TRUSTED_UPLOAD")

@@ -3,10 +3,7 @@ package identity
 import (
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/subtle"
 	"encoding/base64"
-
-	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
 // The opaque-credential primitive shared by every unguessable first-party
@@ -15,21 +12,6 @@ import (
 
 // OpaqueCredentialBytes is the security floor for a bearer-equivalent value.
 const OpaqueCredentialBytes = 32
-
-// NewOpaqueCredential mints one credential and returns the plaintext the
-// browser receives together with the digest the database stores.
-//
-// The plaintext is wrapped in config.Secret so logging or formatting whatever
-// carries it cannot emit a usable value. The two are returned together because
-// they must never be derived apart: a caller that stores a digest it did not
-// mint here has no guarantee about the entropy behind it.
-func NewOpaqueCredential() (config.Secret, string, error) {
-	plaintext, err := newOpaquePlaintext()
-	if err != nil {
-		return config.Secret{}, "", err
-	}
-	return config.NewSecret(plaintext), DigestOpaqueCredential(plaintext), nil
-}
 
 // newOpaquePlaintext is the generator itself.
 //
@@ -58,27 +40,4 @@ func newOpaquePlaintext() (string, error) {
 func DigestOpaqueCredential(credential string) string {
 	sum := sha256.Sum256([]byte(credential))
 	return base64.RawStdEncoding.EncodeToString(sum[:])
-}
-
-// OpaqueDigestEqual compares two digests without leaking their divergence point
-// through timing. Digests are not secret in the way the credential is, but a
-// lookup that short-circuits on the first differing byte is an oracle worth not
-// building in the first place.
-func OpaqueDigestEqual(left, right string) bool {
-	return subtle.ConstantTimeCompare([]byte(left), []byte(right)) == 1
-}
-
-// ValidOpaqueCredential reports whether a presented value has the exact shape
-// this package mints.
-//
-// Checked before the value reaches a database lookup so that a malformed or
-// oversized cookie is refused by shape rather than by failing to match a row —
-// which keeps a hostile client from turning the credential column into a search
-// interface.
-func ValidOpaqueCredential(credential string) bool {
-	decoded, err := base64.RawURLEncoding.DecodeString(credential)
-	if err != nil || len(decoded) != OpaqueCredentialBytes {
-		return false
-	}
-	return base64.RawURLEncoding.EncodeToString(decoded) == credential
 }

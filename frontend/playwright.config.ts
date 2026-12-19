@@ -8,6 +8,27 @@ const externalDeployment = Boolean(process.env.ALSHIMY_E2E_EXTERNAL_ORIGIN);
 const frontendPort = externalDeployment ? 0 : runPort(FRONTEND_PORT_ENV);
 const apiPort = externalDeployment ? 0 : runPort(API_PORT_ENV);
 
+/**
+ * `ALSHIMY_E2E_FRONTEND_MODE=production` serves a production build (`next build` + `next start`)
+ * instead of the development server, for measurements that describe the shipped site (Lighthouse).
+ * The build forwards /api to the run's API (`ALSHIMY_PROXY_API`), as the compose stack's does.
+ */
+const productionFrontend = process.env.ALSHIMY_E2E_FRONTEND_MODE === "production";
+const serveCommand = productionFrontend
+  ? `npm run build && npm run start -- --port ${frontendPort} --hostname 127.0.0.1`
+  : `npm run dev -- --port ${frontendPort} --hostname 127.0.0.1`;
+
+/**
+ * The four screenshot cells of SC-006 (T064): 390×844 and 1440×900, light and dark. Motion is
+ * reduced and the clock is fixed in the spec, so two runs give the same bytes.
+ */
+const visualCells = [
+  { name: "visual-390-light", viewport: { width: 390, height: 844 }, colorScheme: "light" as const },
+  { name: "visual-390-dark", viewport: { width: 390, height: 844 }, colorScheme: "dark" as const },
+  { name: "visual-1440-light", viewport: { width: 1440, height: 900 }, colorScheme: "light" as const },
+  { name: "visual-1440-dark", viewport: { width: 1440, height: 900 }, colorScheme: "dark" as const },
+];
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
@@ -40,16 +61,42 @@ export default defineConfig({
       ? { args: [`--ignore-certificate-errors-spki-list=${process.env.ALSHIMY_E2E_TLS_SPKI}`] }
       : undefined,
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: ["**/visual/**", "**/lighthouse/**"],
+    },
+    ...visualCells.map((cell) => ({
+      name: cell.name,
+      testMatch: "**/visual/**/*.spec.ts",
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: cell.viewport,
+        deviceScaleFactor: 1,
+        colorScheme: cell.colorScheme,
+        reducedMotion: "reduce" as const,
+        timezoneId: "Africa/Cairo",
+        locale: "ar-EG",
+      },
+    })),
+    {
+      name: "lighthouse",
+      testMatch: "**/lighthouse/**/*.spec.ts",
+      use: { ...devices["Desktop Chrome"] },
+    },
+  ],
   webServer: externalDeployment
     ? undefined
     : {
-        command: `npm run dev -- --port ${frontendPort} --hostname 127.0.0.1`,
+        command: serveCommand,
+        timeout: productionFrontend ? 300_000 : 120_000,
         url: frontendOrigin(),
         // Never adopt a server this run did not start, on any port.
         reuseExistingServer: false,
         env: {
           ALSHIMY_API_ORIGIN: apiOrigin(),
+          ALSHIMY_PROXY_API: productionFrontend ? "1" : "",
           PUBLIC_ORIGIN: frontendOrigin(),
           [FRONTEND_PORT_ENV]: String(frontendPort),
           [API_PORT_ENV]: String(apiPort),

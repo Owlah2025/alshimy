@@ -45,7 +45,7 @@ func TestBaselineTables(t *testing.T) {
 			t.Fatalf("storing role %s: %v", role, err)
 		}
 	}
-	for _, role := range []string{"INSTRUCTOR", "STAFF", "SUPERUSER", "admin2"} {
+	for _, role := range []string{"TEACHER", "STAFF", "SUPERUSER", "admin2"} {
 		assertStatementFails(t, pool, ctx,
 			`INSERT INTO accounts (normalized_email, email, role, status, display_name)
 			 VALUES ($1, $1, $2::account_role, 'ACTIVE', 'Role Check')`,

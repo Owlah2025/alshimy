@@ -525,7 +525,7 @@ func TestRestrictedStudentFollowsTheSamePasswordChangeLifecycle(t *testing.T) {
 		authenticatedCookie(t, login.setCookie),
 		csrfFromSessionResponse(t, login.body),
 		httpSessionPassword,
-		"an instructor replacement passphrase 4",
+		"a teacher replacement passphrase 4",
 	)
 	if changed.Code != http.StatusOK {
 		t.Fatalf("student password change = %d: %s", changed.Code, changed.Body.String())

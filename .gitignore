@@ -39,3 +39,6 @@ backend/test-results/
 # Locally built Go binaries
 /backend/api
 /backend/worker
+
+# Review screenshots (npm run screenshots); attach them to the review instead
+/frontend/screenshots/

@@ -320,10 +320,6 @@ func TestAuthorizationMatrixMatchesMountedRouter(t *testing.T) {
 	}
 }
 
-func materializeAuthorizationRoute(path string) string {
-	return materializeRouteParameters(path, "route-99")
-}
-
 // materializeRouteParameters replaces every Gin path parameter, including a
 // future parameter whose name this test does not know yet. A protected-route
 // sweep must never accidentally test a literal ":newParameter" path.

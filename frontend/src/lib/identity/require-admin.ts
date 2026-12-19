@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { passwordChangePath, withReturnTo } from "./return-to";
 import { signInPath } from "./surface-access";
+import { outcomeOfPing } from "./admin-gate";
 
 /** The request header `src/middleware.ts` sets to the path being rendered. */
 export const pathnameHeader = "x-alshimy-pathname";
@@ -14,21 +15,6 @@ export const notAllowedPath = "/not-allowed";
 /** The API as the Next server reaches it: the compose service, or the local API in development. */
 function apiOrigin(): string {
   return (process.env.ALSHIMY_API_ORIGIN ?? "http://127.0.0.1:8080").replace(/\/$/, "");
-}
-
-/** What the gate decided for one status of `GET /api/v1/admin/ping`. */
-export type AdminGateOutcome =
-  | { kind: "allow" }
-  | { kind: "sign-in" }
-  | { kind: "forbidden" }
-  | { kind: "fault"; status: number };
-
-/** 204 lets the page render; 401 asks to sign in; 403 is not allowed; anything else is a fault. */
-export function outcomeOfPing(status: number): AdminGateOutcome {
-  if (status === 204) return { kind: "allow" };
-  if (status === 401) return { kind: "sign-in" };
-  if (status === 403) return { kind: "forbidden" };
-  return { kind: "fault", status };
 }
 
 async function apiRequest(path: string, cookieHeader: string): Promise<Response> {

@@ -32,8 +32,6 @@ func TestOfflinePreflightDoesNotRequireUnrelatedRuntimeDependencies(t *testing.T
 	t.Setenv("S3_BUCKET", "")
 	t.Setenv("S3_ACCESS_KEY", "")
 	t.Setenv("S3_SECRET_KEY", "")
-	t.Setenv("LEGAL_REGISTRATION_NUMBER", "")
-	t.Setenv("LEGAL_REGISTERED_ADDRESS", "")
 
 	var stdout bytes.Buffer
 	err := run([]string{"-offline"}, &stdout)

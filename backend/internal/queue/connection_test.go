@@ -21,13 +21,8 @@ func loadRedisSettings(
 	settings := map[string]string{
 		"APP_ENV": "production", "PUBLIC_ORIGIN": "https://alshimy.example",
 		"CORS_ALLOWED_ORIGINS": "https://alshimy.example", "CORS_ALLOW_CREDENTIALS": "true",
-		"SALES_WHATSAPP_NUMBER": "15550000000",
-		"REDIS_ADDR":            "redis.internal:6379", "REDIS_TLS_ENABLED": "true",
+		"REDIS_ADDR": "redis.internal:6379", "REDIS_TLS_ENABLED": "true",
 		"S3_ENDPOINT": "https://storage.example", "S3_BUCKET": "alshimy-media",
-		"LEGAL_IDENTITY_MODE": "public", "LEGAL_OPERATOR_NAME": "Alshimy Courses",
-		"LEGAL_REGISTRATION_NUMBER": "KWT-REAL-123", "LEGAL_REGISTERED_ADDRESS": "Kuwait City, Kuwait",
-		"PRIVACY_EMAIL": "privacy@alshimy.example", "SUPPORT_EMAIL": "support@alshimy.example",
-		"SECURITY_EMAIL": "security@alshimy.example",
 	}
 	secrets := config.MapSecretResolver{
 		"DATABASE_URL": "postgres://alshimy:pw@db:5432/alshimy", "REDIS_PASSWORD": "redis-password-canary",

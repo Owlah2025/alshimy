@@ -104,7 +104,7 @@ func (c *Client) CheckBucket(ctx context.Context) error {
 }
 
 // PresignPutURL returns a time-limited URL the caller can PUT a file's bytes
-// directly to (browser or instructor tool), bypassing the API server.
+// directly to (the admin's browser), bypassing the API server.
 func (c *Client) PresignPutURL(ctx context.Context, key, contentType string, expiry time.Duration) (string, error) {
 	req, err := c.presign.PresignPutObject(ctx, &s3.PutObjectInput{
 		Bucket:      aws.String(c.bucket),
@@ -246,7 +246,7 @@ func downloadContentDisposition(filename string) string {
 }
 
 // HeadObject reports whether an object exists and its size, used by
-// CompleteUpload to verify the instructor's direct-to-storage PUT actually
+// CompleteUpload to verify the admin's direct-to-storage PUT actually
 // landed before enqueuing processing.
 func (c *Client) HeadObject(ctx context.Context, key string) (sizeBytes int64, exists bool, err error) {
 	return c.HeadObjectVersion(ctx, key, "")

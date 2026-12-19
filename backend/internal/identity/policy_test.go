@@ -131,7 +131,7 @@ func TestIncoherentPrincipalIsDenied(t *testing.T) {
 	}{
 		{"no account ID", Principal{Role: RoleAdmin, Status: StatusActive, CredentialState: CredentialActive}},
 		{"unknown role", principal("SUPERUSER", StatusActive, CredentialActive)},
-		{"removed instructor role", principal("INSTRUCTOR", StatusActive, CredentialActive)},
+		{"a third role", principal("TEACHER", StatusActive, CredentialActive)},
 		{"unknown status", principal(RoleAdmin, "DELETED", CredentialActive)},
 		{"unknown credential state", principal(RoleAdmin, StatusActive, "EXPIRED")},
 		{"zero value", Principal{}},

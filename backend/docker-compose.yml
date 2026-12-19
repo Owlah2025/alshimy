@@ -1,3 +1,54 @@
+# The local development stack for alshimy.com (docs/LOCAL_DEVELOPMENT.md).
+#
+#   docker compose up -d --build
+#
+# starts PostgreSQL, Redis, MinIO and Mailpit, then the API, the worker and the
+# web app on top of them. The API and the worker run the migrations before they
+# start (golang-migrate takes an advisory lock, so the two never race). Every
+# value here is a development fixture: nothing is a real credential, and the
+# stack refuses to start in production mode with these values.
+#
+# The infrastructure alone, for running the API with `go run` instead:
+#
+#   docker compose up -d postgres redis minio minio-init mailpit
+
+x-backend-environment: &backend-environment
+  APP_ENV: development
+  PUBLIC_ORIGIN: http://localhost:3000
+  CORS_ALLOWED_ORIGINS: http://localhost:3000
+  CORS_ALLOW_CREDENTIALS: "true"
+  LOG_LEVEL: info
+  DATABASE_URL: postgres://alshimy:alshimy@postgres:5432/alshimy?sslmode=disable
+  REDIS_ADDR: redis:6379
+  S3_ENDPOINT: http://minio:9000
+  # Signed upload URLs are opened by the browser, which reaches MinIO on the host.
+  S3_PRESIGN_ENDPOINT: http://localhost:9000
+  S3_BUCKET: alshimy-video
+  S3_REGION: us-east-1
+  S3_USE_PATH_STYLE: "true"
+  S3_ACCESS_KEY: alshimyminio
+  S3_SECRET_KEY: alshimyminio
+  MEDIA_OPERATING_MODE: TRUSTED_UPLOAD
+  MEDIA_SCANNER_MODE: DEVELOPMENT_NO_OP
+  MEDIA_TRANSCODE_CONCURRENCY: "1"
+  STUDENT_REGISTRATION_ENABLED: "true"
+  PASSWORD_SCREEN_MODE: deterministic
+  AUTH_FAKE_MODE: "false"
+  # Mailpit accepts only a loopback address. The worker shares Mailpit's network
+  # namespace (below), so 127.0.0.1:1025 is Mailpit for it; the API only writes
+  # the outbox and never connects.
+  EMAIL_ENABLED: "true"
+  EMAIL_PROVIDER: mailpit
+  EMAIL_SMTP_ADDR: 127.0.0.1:1025
+  EMAIL_FROM_ADDRESS: no-reply@alshimy.test
+  OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION: dev-v1
+  SESSION_CSRF_KEY: changeme-session-csrf-key-for-local-development-only
+  ANONYMOUS_COOKIE_SIGNING_KEY: changeme-anonymous-cookie-key-for-local-development
+  ANONYMOUS_CSRF_KEY: changeme-anonymous-csrf-key-for-local-development-only
+  IDENTITY_OTP_PEPPER: changeme-otp-pepper-for-local-development-only-000
+  ADMISSION_LIMITER_HMAC_KEY: changeme-limiter-hmac-key-for-local-development-00
+  OUTBOX_PROTECTED_PAYLOAD_KEY: changeme-outbox-payload-key-for-local-development
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -63,6 +114,64 @@ services:
       mc version enable local/alshimy-video &&
       exit 0
       "
+
+  api:
+    build:
+      context: .
+      target: runtime
+    command: ["sh", "-ec", "alshimy-migrate up && exec alshimy-api"]
+    environment:
+      <<: *backend-environment
+      SERVICE_ROLE: api
+      PORT: "8080"
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+
+  worker:
+    build:
+      context: .
+      target: runtime
+    command: ["sh", "-ec", "alshimy-migrate up && exec alshimy-worker"]
+    environment:
+      <<: *backend-environment
+      SERVICE_ROLE: worker
+    # Shares Mailpit's network namespace so the loopback SMTP address reaches it.
+    # The compose network still resolves postgres, redis and minio by name.
+    network_mode: "service:mailpit"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+
+  web:
+    build:
+      context: ../frontend
+      args:
+        # The browser calls /api/v1 on the web origin; in this stack the web
+        # server forwards it to the API (frontend/next.config.mjs).
+        ALSHIMY_PROXY_API: "1"
+        ALSHIMY_API_ORIGIN: http://api:8080
+    environment:
+      ALSHIMY_API_ORIGIN: http://api:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_started
 
 volumes:
   postgres_data:

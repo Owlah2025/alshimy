@@ -142,3 +142,26 @@ test.describe("routes", () => {
     }
   });
 });
+
+test.describe("the styleguide", () => {
+  // The development server serves it; production hides it (unit test: src/lib/styleguide.test.ts,
+  // and the Lighthouse run's production build answers 404 for it).
+  test("/styleguide renders the Tokens sections in development", async ({ page }) => {
+    const response = await page.goto("/styleguide");
+    expect(response?.status()).toBe(200);
+    const guide = page.getByTestId("styleguide");
+    await expect(guide).toBeVisible();
+    for (const heading of [
+      "الألوان · الوضع الفاتح",
+      "الوضع الداكن",
+      "من جريدكس لموقع الشيخ",
+      "الخطوط",
+      "الزوايا والمسافات",
+      "الأيكونات · Lucide outline · سُمك 1.75",
+      "المكوّنات",
+      "قواعد",
+    ]) {
+      await expect(guide.getByRole("heading", { name: heading, level: 2 })).toBeVisible();
+    }
+  });
+});

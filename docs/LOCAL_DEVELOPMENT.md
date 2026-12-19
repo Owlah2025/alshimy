@@ -1,0 +1,102 @@
+# Local development
+
+How to run alshimy.com on your own machine, create the first admin, and run the checks CI runs.
+
+## What you need
+
+- Docker with Compose v2
+- Go (the version in `backend/go.mod`) and Node 22, only if you run the API or the web app outside
+  Docker or run the tests
+- ripgrep (`rg`), for `scripts/product-guard.sh`
+
+## 1. Start the whole stack
+
+```bash
+cd backend
+docker compose up -d --build
+```
+
+This starts PostgreSQL, Redis, MinIO and Mailpit, then the API (port 8080), the worker and the web
+app (port 3000). The API and the worker apply the database migrations before they start. Every value
+in `backend/docker-compose.yml` is a development fixture.
+
+| Address | What it is |
+|---|---|
+| http://localhost:3000 | The site |
+| http://localhost:3000/admin | The admin area (sign in as an admin first) |
+| http://localhost:8080/readyz | API readiness |
+| http://localhost:8025 | Mailpit: every email the site sends, such as verification codes |
+| http://localhost:9001 | MinIO console (user and password `alshimyminio`) |
+
+Stop it with `docker compose down`; add `-v` to delete the database and the stored files too.
+
+## 2. Create the first admin
+
+The first admin is created by a command, never by sign-up. It reads the temporary password from
+`BOOTSTRAP_ADMIN_PASSWORD` (there is no password flag on purpose) and refuses to create a second
+admin.
+
+```bash
+cd backend
+BOOTSTRAP_ADMIN_PASSWORD='choose-a-temporary-passphrase' \
+DATABASE_URL='postgres://alshimy:alshimy@localhost:5432/alshimy?sslmode=disable' \
+go run ./cmd/bootstrap-admin \
+  -email admin@example.com \
+  -display-name "مدير الموقع" \
+  -operation-id local-first-admin \
+  -principal "$(whoami)@localhost"
+```
+
+Then open http://localhost:3000/auth/login and sign in with that email and password. The site asks
+for a new password first; after it is changed you land on `/admin`.
+
+A student account is made through sign-up at http://localhost:3000/auth/signup. The verification
+code arrives in Mailpit.
+
+## 3. Work on one part outside Docker
+
+Start only the infrastructure, then run the part you are changing:
+
+```bash
+cd backend
+docker compose up -d postgres redis minio minio-init mailpit
+cp .env.example .env        # development values; .env is git-ignored
+make migrate-up
+make run-api                # API on :8080
+make run-worker             # in another terminal
+```
+
+```bash
+cd frontend
+npm ci
+npm run dev                 # http://localhost:3000, forwards /api to http://127.0.0.1:8080
+```
+
+`/styleguide` (the design tokens page) exists only in development.
+
+## 4. Run the checks
+
+These are the same checks CI runs (`.github/workflows/ci.yml`).
+
+```bash
+# Backend: format, build, vet, unit tests
+cd backend && make ci
+
+# Backend integration tests (needs the infrastructure from step 3)
+cd backend && go test -tags=integration ./...
+
+# Frontend: lint, types, unit tests, build
+cd frontend && npm run lint && npm run typecheck && npm test && npm run build
+
+# End-to-end and accessibility suites (needs PostgreSQL, Redis and Mailpit running, and a
+# Chromium installed with `npx playwright install chromium`)
+cd frontend && npx playwright test
+
+# Screenshots at 390×844 and 1440×900, light and dark, into frontend/screenshots/<branch>/
+cd frontend && npm run screenshots -- / /series /admin /styleguide
+
+# Repository guards
+./scripts/product-guard.sh
+./scripts/docs-guard.sh
+./scripts/expose-guard.sh
+```

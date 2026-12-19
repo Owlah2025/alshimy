@@ -158,13 +158,3 @@ func validatedEndpointPolicies(
 	}
 	return endpointPolicies, nil
 }
-
-// RateLimiter exposes the already composed public-rate boundary to another
-// public surface. It does not grant authority; callers still supply and
-// validate their own versioned endpoint policy.
-func (f *AdmissionFoundation) RateLimiter() *ratelimit.Limiter {
-	if f == nil {
-		return nil
-	}
-	return f.limiter
-}

@@ -414,25 +414,6 @@ func (p *FFmpegProcessor) uploadVerifiedHLSObject(ctx context.Context, outDir, p
 	return nil
 }
 
-func transcodeResult(prefix string, metadata processingMetadata) TranscodeResult {
-	expectedRenditions := make([]string, len(metadata.rungs))
-	result := TranscodeResult{
-		OutputPrefix:       prefix,
-		TrustedDurationMS:  metadata.durationMS,
-		Renditions:         make([]Rendition, 0, len(metadata.rungs)),
-		ExpectedRenditions: expectedRenditions,
-	}
-	for i, rung := range metadata.rungs {
-		expectedRenditions[i] = rung.Name
-		result.Renditions = append(result.Renditions, Rendition{
-			Name: rung.Name, StorageObjectKey: prefix + "/" + rung.Name + "/playlist.m3u8",
-			Width: rung.Width, Height: rung.Height, BitrateKbps: rung.VideoKbps,
-			DurationMS: metadata.durationMS,
-		})
-	}
-	return result
-}
-
 func (p *FFmpegProcessor) probe(ctx context.Context, localPath string) (processorProbe, error) {
 	cmd := exec.CommandContext(ctx, p.ffprobePath, "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", localPath)
 	diagnostics := cappedBuffer{limit: maxProcessorDiagnosticBytes}

@@ -1,6 +1,6 @@
 /**
  * Site configuration (`src/config/site.ts`) is read from `SITE_*` variables. Listing them under
- * `env` inlines them at build time into both the server and the browser bundles, so a client
+ * `env` inlines them at build time into both the server and the browser code, so a client
  * component renders the same name the server rendered. An unset variable stays empty and the
  * module's default applies.
  */
@@ -22,8 +22,11 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   env: Object.fromEntries(siteEnvironment.map((key) => [key, process.env[key] ?? ""])),
+  // In development, and in a build made for the local compose stack (ALSHIMY_PROXY_API=1), the
+  // web server forwards /api to the Go API. A production build leaves /api to the edge in front of
+  // both, so no rewrite is compiled in.
   async rewrites() {
-    if (process.env.NODE_ENV !== "development") return [];
+    if (process.env.NODE_ENV !== "development" && process.env.ALSHIMY_PROXY_API !== "1") return [];
     const apiOrigin = (process.env.ALSHIMY_API_ORIGIN ?? "http://127.0.0.1:8080").replace(/\/$/, "");
     return [
       {

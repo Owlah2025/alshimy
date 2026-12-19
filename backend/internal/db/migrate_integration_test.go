@@ -13,7 +13,6 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -349,27 +348,5 @@ func assertStatementFails(
 	t.Helper()
 	if _, err := pool.Exec(ctx, statement, args...); err == nil {
 		t.Fatalf("statement unexpectedly succeeded: %s", statement)
-	}
-}
-
-func assertConstraintViolation(
-	t *testing.T,
-	pool *pgxpool.Pool,
-	ctx context.Context,
-	expectedConstraint string,
-	statement string,
-	args ...any,
-) {
-	t.Helper()
-	_, err := pool.Exec(ctx, statement, args...)
-	if err == nil {
-		t.Fatalf("statement unexpectedly succeeded, expected constraint violation %s: %s", expectedConstraint, statement)
-	}
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) {
-		t.Fatalf("expected pgconn.PgError for constraint %s, got %v", expectedConstraint, err)
-	}
-	if pgErr.ConstraintName != expectedConstraint {
-		t.Fatalf("expected constraint violation %s, got constraint %s (code %s, msg: %s)", expectedConstraint, pgErr.ConstraintName, pgErr.Code, pgErr.Message)
 	}
 }

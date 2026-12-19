@@ -305,7 +305,7 @@ func (l *Logger) AuthorizationFault(ev AuthorizationFaultEvent) {
 // different incidents with different responders, and a protected route answers both with the same
 // uniform refusal, so the log is the only place they can be told apart. Recording a failed insert
 // as `authorization_denied` would make an outage read as a spike in refusals and send whoever is on
-// call looking at the entitlement model.
+// call looking at the authorization model.
 //
 // It carries no error text. The store's message is where SQL, constraint names, and column values
 // surface, and a protected-learning log must not become the channel that leaks them. The operation,

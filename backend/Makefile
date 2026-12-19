@@ -42,6 +42,7 @@ ci:
 	go vet -tags=integration ./...
 	go test -race ./...
 	../scripts/docs-guard.sh
+	../scripts/product-guard.sh
 	../scripts/expose-guard.sh
 
 test:

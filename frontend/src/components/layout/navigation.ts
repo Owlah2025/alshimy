@@ -15,7 +15,7 @@ import {
   SlidersHorizontal,
   type LucideIcon,
 } from "lucide-react";
-import { strings } from "@/lib/strings";
+import { strings } from "../../lib/strings";
 
 /**
  * Every navigation list of the site, in the prototype's order, with its route and icon. The menu,

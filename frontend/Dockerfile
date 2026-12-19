@@ -14,6 +14,8 @@ ENV NODE_OPTIONS=--no-network-family-autoselection
 # default from specs/001-foundation-shell/data-model.md.
 ARG SITE_URL SITE_NAME SITE_SHEIKH_NAME SITE_SHEIKH_SHORT_NAME SITE_MOSQUE_LINE \
     SITE_YOUTUBE_URL SITE_FACEBOOK_URL SITE_TELEGRAM_URL SITE_TELEGRAM_BOT_URL
+# Only the local compose stack sets these: the web server then forwards /api to the API service.
+ARG ALSHIMY_PROXY_API ALSHIMY_API_ORIGIN
 
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY . .
