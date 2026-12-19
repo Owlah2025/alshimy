@@ -403,7 +403,7 @@ jobs:
           ALSHIMY_E2E_FRONTEND_MODE: production
           APP_ENV: development
         run: |
-          paths="/ /series /admin /admin/settings /styleguide /auth/login"
+          paths="/ /#menu /series /admin /admin/settings /styleguide /auth/login"
           ALSHIMY_SCREENSHOT_DIR="$RUNNER_TEMP/shots-1" npm run screenshots -- $paths
           ALSHIMY_SCREENSHOT_DIR="$RUNNER_TEMP/shots-2" npm run screenshots -- $paths
       - name: Compare the two runs
@@ -412,8 +412,9 @@ jobs:
           (cd "$RUNNER_TEMP/shots-2" && find . -name '*.png' -type f | sort | xargs sha256sum) > "$RUNNER_TEMP/second.sha256"
           count="$(wc -l < "$RUNNER_TEMP/first.sha256")"
           echo "$count pictures per run"
-          if [ "$count" -ne 24 ]; then
-            echo "expected 24 pictures (6 pages x 4 cells), got $count" >&2
+          # 6 pages x 4 cells, plus the open menu at 390 px light and dark.
+          if [ "$count" -ne 26 ]; then
+            echo "expected 26 pictures (6 pages x 4 cells + the open menu x 2), got $count" >&2
             exit 1
           fi
           if ! diff "$RUNNER_TEMP/first.sha256" "$RUNNER_TEMP/second.sha256"; then

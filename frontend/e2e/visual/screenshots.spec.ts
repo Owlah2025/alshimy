@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { test } from "@playwright/test";
-import { openForPicture, pictureName } from "./open-page";
+import { openForPicture, opensMenu, pictureName } from "./open-page";
 
 /**
  * T065 — pictures of the pages for the review (constitution II, SC-006).
@@ -10,7 +10,7 @@ import { openForPicture, pictureName } from "./open-page";
  * `npm run screenshots -- / /series /admin` writes
  * `frontend/screenshots/<branch>/<page>-<width>-<theme>.png` for each path in each of the four
  * visual projects (390×844 and 1440×900, light and dark). The folder is git-ignored. Admin paths
- * are taken signed in as the seeded admin.
+ * are taken signed in as the seeded admin. `/#menu` is the home page with the menu open, at 390 px.
  *
  * The pictures are made to be byte-identical from run to run: the clock is fixed, motion is reduced,
  * animations and the caret are off, and the shot waits for the fonts. CI takes them twice and
@@ -39,6 +39,7 @@ function outputDirectory(): string {
 
 for (const route of requestedPaths()) {
   test(`picture of ${route}`, async ({ context }, testInfo) => {
+    test.skip(opensMenu(route) && testInfo.project.use.viewport!.width >= 1024, "the menu opens below 1024 px only");
     const page = await openForPicture(context, route);
     const directory = outputDirectory();
     fs.mkdirSync(directory, { recursive: true });

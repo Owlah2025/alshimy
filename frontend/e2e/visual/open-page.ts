@@ -10,10 +10,25 @@ import { signInWithSeededSession } from "../session/sign-in";
  */
 export const FIXED_CLOCK = new Date("2026-12-18T09:00:00+02:00");
 
-/** `/` → `home`, `/admin/settings` → `admin-settings`. */
+/**
+ * A route ending in `#menu` means that page with the menu open (`/#menu`, the Menu artboard). The
+ * menu button exists only below 1024 px, so such a picture is taken at 390 px alone.
+ */
+const MENU_SUFFIX = "#menu";
+
+export function opensMenu(route: string): boolean {
+  return route.endsWith(MENU_SUFFIX);
+}
+
+function pathOf(route: string): string {
+  return opensMenu(route) ? route.slice(0, -MENU_SUFFIX.length) || "/" : route;
+}
+
+/** `/` → `home`, `/admin/settings` → `admin-settings`, `/#menu` → `home-menu`. */
 export function pageName(route: string): string {
-  const trimmed = route.replace(/^\/+|\/+$/g, "");
-  return trimmed === "" ? "home" : trimmed.replace(/[^a-zA-Z0-9]+/g, "-");
+  const trimmed = pathOf(route).replace(/^\/+|\/+$/g, "");
+  const name = trimmed === "" ? "home" : trimmed.replace(/[^a-zA-Z0-9]+/g, "-");
+  return opensMenu(route) ? `${name}-menu` : name;
 }
 
 /** `home-390-light.png`: the name a picture of `route` has in this project. */
@@ -24,14 +39,19 @@ export function pictureName(route: string, testInfo: TestInfo): string {
 }
 
 export async function openForPicture(context: BrowserContext, route: string): Promise<Page> {
-  const page = route.startsWith("/admin") ? await signInWithSeededSession(context, ADMIN) : await context.newPage();
+  const path = pathOf(route);
+  const page = path.startsWith("/admin") ? await signInWithSeededSession(context, ADMIN) : await context.newPage();
   await page.clock.setFixedTime(FIXED_CLOCK);
   // next-themes follows the device unless a choice is stored; store none, so the project's colour
   // scheme decides the theme.
   await page.addInitScript(() => window.localStorage.removeItem("alshimy-theme"));
 
-  const response = await page.goto(route, { waitUntil: "networkidle" });
+  const response = await page.goto(path, { waitUntil: "networkidle" });
   expect(response?.status(), route).toBeLessThan(400);
+  if (opensMenu(route)) {
+    await page.getByTestId("menu-button").click();
+    await expect(page.getByTestId("menu-drawer")).toBeVisible();
+  }
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
