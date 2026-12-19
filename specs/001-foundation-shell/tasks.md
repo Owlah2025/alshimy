@@ -92,19 +92,19 @@ security test. Commit after each task or small group, Conventional Commits.
 
 ### Tests for User Story 1
 
-- [ ] T038 [P] [US1] Write `frontend/e2e/layout.spec.ts`: mobile header, bottom nav with الرئيسية active on `/` and السلاسل on `/series`, menu opens/closes by button, Escape and outside tap with focus returned, desktop header at 1440 px and no bottom nav, theme choice persists across reloads, `/en` and `/en/x` return 404, coming-soon pages render inside the layout
-- [ ] T039 [P] [US1] Write `frontend/e2e/a11y.spec.ts`: axe (WCAG 2.2 AA) on `/`, `/series`, `/auth/login`, and `/admin` signed in as the seeded admin, in light and dark; skip link present; 44 px targets in header, bottom nav and sidebar (SC-005)
+- [x] T038 [P] [US1] Write `frontend/e2e/layout.spec.ts`: mobile header, bottom nav with الرئيسية active on `/` and السلاسل on `/series`, menu opens/closes by button, Escape and outside tap with focus returned, desktop header at 1440 px and no bottom nav, theme choice persists across reloads, `/en` and `/en/x` return 404, coming-soon pages render inside the layout
+- [x] T039 [P] [US1] Write `frontend/e2e/a11y.spec.ts`: axe (WCAG 2.2 AA) on `/`, `/series`, `/auth/login`, and `/admin` signed in as the seeded admin, in light and dark; skip link present; 44 px targets in header, bottom nav and sidebar (SC-005)
 
 ### Implementation for User Story 1
 
-- [ ] T040 [P] [US1] Build `frontend/src/components/layout/site-header.tsx` (mobile) per the Main artboard header: menu button, star mark + `SITE_SHEIKH_SHORT_NAME`, search link
-- [ ] T041 [P] [US1] Build `frontend/src/components/layout/menu-drawer.tsx` per the Menu artboard: Radix dialog from the start side, sheikh name and mosque line, the 8 items with lucide icons, dark-mode `switch`, admin entry, حسابي and اسأل الشيخ buttons; focus trap; reduced motion respected
-- [ ] T042 [P] [US1] Build `frontend/src/components/layout/bottom-nav.tsx` per the NavBar artboard: 4 items, active state from the pathname, 44 px targets
-- [ ] T043 [P] [US1] Build `frontend/src/components/layout/player-slot.tsx` per the MiniPlayer artboard (container styling only, hidden while nothing plays; the player is spec 003)
-- [ ] T044 [P] [US1] Build `frontend/src/components/layout/desktop-header.tsx` per the HomeDesktop artboard header: mark, full name, 6 links with the active underline, search, حسابي, اسأل الشيخ
-- [ ] T045 [P] [US1] Build `frontend/src/components/layout/site-footer.tsx` per the Main (mobile) and HomeDesktop (desktop) footers: pattern, name, mosque line, site links, channel links hidden when empty
-- [ ] T046 [P] [US1] Build `frontend/src/components/layout/coming-soon.tsx` (public and admin variants; wording listed as a design decision in review-notes.md)
-- [ ] T047 [US1] Assemble `frontend/src/app/(public)/layout.tsx` (skip link, landmarks, mobile < 1024 px vs desktop ≥ 1024 px, 1200 px container) and pages `frontend/src/app/(public)/{page.tsx,series,lectures,ask,qa,search,schedule,about,exams,me}/page.tsx` with coming-soon content and metadata
+- [x] T040 [P] [US1] Build `frontend/src/components/layout/site-header.tsx` (mobile) per the Main artboard header: menu button, star mark + `SITE_SHEIKH_SHORT_NAME`, search link
+- [x] T041 [P] [US1] Build `frontend/src/components/layout/menu-drawer.tsx` per the Menu artboard: Radix dialog from the start side, sheikh name and mosque line, the 8 items with lucide icons, dark-mode `switch`, admin entry, حسابي and اسأل الشيخ buttons; focus trap; reduced motion respected
+- [x] T042 [P] [US1] Build `frontend/src/components/layout/bottom-nav.tsx` per the NavBar artboard: 4 items, active state from the pathname, 44 px targets
+- [x] T043 [P] [US1] Build `frontend/src/components/layout/player-slot.tsx` per the MiniPlayer artboard (container styling only, hidden while nothing plays; the player is spec 003)
+- [x] T044 [P] [US1] Build `frontend/src/components/layout/desktop-header.tsx` per the HomeDesktop artboard header: mark, full name, 6 links with the active underline, search, حسابي, اسأل الشيخ
+- [x] T045 [P] [US1] Build `frontend/src/components/layout/site-footer.tsx` per the Main (mobile) and HomeDesktop (desktop) footers: pattern, name, mosque line, site links, channel links hidden when empty
+- [x] T046 [P] [US1] Build `frontend/src/components/layout/coming-soon.tsx` (public and admin variants; wording listed as a design decision in review-notes.md)
+- [x] T047 [US1] Assemble `frontend/src/app/(public)/layout.tsx` (skip link, landmarks, mobile < 1024 px vs desktop ≥ 1024 px, 1200 px container) and pages `frontend/src/app/(public)/{page.tsx,series,lectures,ask,qa,search,schedule,about,exams,me}/page.tsx` with coming-soon content and metadata
 
 **Checkpoint**: US1 passes T038–T039 and matches the pictures.
 
@@ -118,17 +118,17 @@ security test. Commit after each task or small group, Conventional Commits.
 
 ### Tests for User Story 2
 
-- [ ] T048 [P] [US2] Add `backend/internal/httpapi/admin_ping_test.go`: 204 for an admin session, 401 signed out, 403 for a student; and an identity test that a role other than `admin`/`student` cannot be stored
-- [ ] T049 [P] [US2] Write `frontend/e2e/admin-access.spec.ts`: signed-out → `/auth/login?next=/admin`; student → not-allowed page; admin → sidebar with الرئيسية active; each sidebar link lands on its coming-soon page with that item active
+- [x] T048 [P] [US2] Add `backend/internal/httpapi/admin_ping_test.go`: 204 for an admin session, 401 signed out, 403 for a student; and an identity test that a role other than `admin`/`student` cannot be stored
+- [x] T049 [P] [US2] Write `frontend/e2e/admin-access.spec.ts`: signed-out → `/auth/login?next=/admin`; student → not-allowed page; admin → sidebar with الرئيسية active; each sidebar link lands on its coming-soon page with that item active
 
 ### Implementation for User Story 2
 
-- [ ] T050 [US2] Add `GET /api/v1/admin/ping` in `backend/internal/httpapi/admin_routes.go` behind the existing session and role middleware; add it to contracts/http-api.md
-- [ ] T051 [P] [US2] Add `frontend/src/lib/identity/require-admin.ts` (server-only) calling `/api/v1/admin/ping` with the request cookies and mapping 401/403 to redirect / not-allowed
-- [ ] T052 [P] [US2] Build `frontend/src/components/layout/admin-sidebar.tsx` per the AdminSidebar artboard: star mark, short name, لوحة التحكم, the 10 items in order with lucide icons, active state, hidden badges, عرض الموقع link
-- [ ] T053 [US2] Assemble `frontend/src/app/admin/layout.tsx` (calls `require-admin`, sidebar `flex: 1 1 248px` + content `flex: 999 1 560px`, stacks on narrow screens) and pages `frontend/src/app/admin/{page.tsx,series,import,questions,ijazah,exams,grading,templates,live,settings}/page.tsx` with the admin coming-soon block
-- [ ] T054 [P] [US2] Build `frontend/src/app/(public)/not-allowed/page.tsx` (design decision; listed in review-notes.md)
-- [ ] T055 [US2] Verify `bootstrap-admin` creates an `admin` with a forced password change and the flow ends in `/admin`; fix paths if the move to `/auth/...` broke a redirect
+- [x] T050 [US2] Add `GET /api/v1/admin/ping` in `backend/internal/httpapi/admin_routes.go` behind the existing session and role middleware; add it to contracts/http-api.md
+- [x] T051 [P] [US2] Add `frontend/src/lib/identity/require-admin.ts` (server-only) calling `/api/v1/admin/ping` with the request cookies and mapping 401/403 to redirect / not-allowed
+- [x] T052 [P] [US2] Build `frontend/src/components/layout/admin-sidebar.tsx` per the AdminSidebar artboard: star mark, short name, لوحة التحكم, the 10 items in order with lucide icons, active state, hidden badges, عرض الموقع link
+- [x] T053 [US2] Assemble `frontend/src/app/admin/layout.tsx` (calls `require-admin`, sidebar `flex: 1 1 248px` + content `flex: 999 1 560px`, stacks on narrow screens) and pages `frontend/src/app/admin/{page.tsx,series,import,questions,ijazah,exams,grading,templates,live,settings}/page.tsx` with the admin coming-soon block
+- [x] T054 [P] [US2] Build `frontend/src/app/(public)/not-allowed/page.tsx` (design decision; listed in review-notes.md)
+- [x] T055 [US2] Verify `bootstrap-admin` creates an `admin` with a forced password change and the flow ends in `/admin`; fix paths if the move to `/auth/...` broke a redirect
 
 **Checkpoint**: US2 passes T048–T049.
 
