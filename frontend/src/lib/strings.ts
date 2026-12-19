@@ -50,12 +50,6 @@ export const strings = {
       displayHint: "من 2 إلى 50 حرفاً عربياً أو لاتينياً. يمكنك تغييره لاحقاً.",
       email: "البريد الإلكتروني",
       password: "كلمة المرور",
-      policiesLoading: "جارٍ تحميل الشروط الحالية…",
-      policySetLabel: "إصدار الشروط",
-      policyEffective: "سارية منذ",
-      policiesUnavailable: "تعذّر تحميل الشروط الحالية.",
-      acceptPrefix: "قرأت وأوافق على",
-      policiesLegend: "الشروط والخصوصية",
       create: "إنشاء الحساب",
       creating: "جارٍ إنشاء الحساب…",
       invalidName: "أدخل اسماً من 2 إلى 50 حرفاً عربياً أو لاتينياً.",
@@ -64,7 +58,6 @@ export const strings = {
       // رفض الخادم كلمة مرور طولها صحيح: كلمة شائعة أو مسرَّبة. لا يذكر الخادم أيّهما.
       passwordRejected:
         "لا يمكن استخدام كلمة المرور هذه لأنها شائعة أو سهلة التخمين. اختر كلمة أخرى لا تقل عن 8 أحرف.",
-      acceptPolicies: "وافق على كل سياسة حالية للمتابعة.",
       failed: "تعذّر قبول طلب إنشاء الحساب.",
     },
     verify: {
@@ -224,7 +217,6 @@ export const strings = {
       required: "هذا الحقل مطلوب.",
       homeLink: "الصفحة الرئيسية",
       backToPage: "العودة إلى الصفحة السابقة",
-      opensInNewTab: "يفتح في تبويب جديد",
       passwordRule: "استخدم من 8 إلى 128 حرفاً. لا يُشترط إضافة أرقام أو رموز.",
       currentStep: "أنت هنا",
       showPassword: "إظهار كلمة المرور",

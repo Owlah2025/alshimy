@@ -134,7 +134,6 @@ export default async function globalSetup(config?: { workers?: number }) {
       S3_SECRET_KEY: "alshimyminio",
       AUTH_FAKE_MODE: "false",
       STUDENT_REGISTRATION_ENABLED: "true",
-      REGISTRATION_POLICY_SET_ID: "e2e-policy-v1",
       PASSWORD_SCREEN_MODE: "deterministic",
       SESSION_CSRF_KEY: "0123456789abcdef0123456789abcdef",
       ANONYMOUS_COOKIE_SIGNING_KEY: "1123456789abcdef0123456789abcdef",
@@ -172,7 +171,7 @@ export default async function globalSetup(config?: { workers?: number }) {
       "ANONYMOUS_CSRF_KEY", "ADMISSION_LIMITER_HMAC_KEY",
       "OUTBOX_PROTECTED_PAYLOAD_KEY", "OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION", "REDIS_ADDR",
       "S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY", "AUTH_FAKE_MODE",
-      "STUDENT_REGISTRATION_ENABLED", "REGISTRATION_POLICY_SET_ID", "PASSWORD_SCREEN_MODE",
+      "STUDENT_REGISTRATION_ENABLED", "PASSWORD_SCREEN_MODE",
       // The seeder's verification query builds the production configuration
       // the same way the API does, and registration refuses to load without
       // the OTP pepper.

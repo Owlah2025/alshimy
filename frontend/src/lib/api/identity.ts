@@ -1,22 +1,5 @@
-import { authenticatedRequest, getJSON, postJSON } from "./http";
+import { authenticatedRequest, postJSON } from "./http";
 import type { AuthenticatedSession } from "@/lib/identity/session";
-
-export type Policy = {
-  kind: "PRIVACY_NOTICE" | "TERMS_OF_SERVICE";
-  version: string;
-  label: string;
-  url: string;
-};
-
-export type RegistrationPolicySet = {
-  id: string;
-  version: string;
-  effective_date: string;
-  minimum_age: number;
-  primary_locale: "ar";
-  locale: "ar";
-  policies: Policy[];
-};
 
 export type StudentRegistrationInput = {
   display_name: string;
@@ -24,12 +7,7 @@ export type StudentRegistrationInput = {
   password: string;
   /** The site is Arabic only; the registration contract still names the account's language. */
   locale: "ar";
-  policy_set_id: string;
 };
-
-export function getRegistrationPolicySet() {
-  return getJSON<RegistrationPolicySet>("/registration-policy-set");
-}
 
 /**
  * What the verification screen may know without holding the code.

@@ -7,11 +7,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Alert } from "@/components/ui/alert";
-import {
-  getRegistrationPolicySet,
-  registerStudent,
-  type RegistrationPolicySet,
-} from "@/lib/api/identity";
+import { registerStudent } from "@/lib/api/identity";
 import { ProblemError } from "@/lib/api/problem";
 import {
   passwordMinimum,
@@ -24,14 +20,13 @@ import {
   challengeParameter,
   rememberChallenge,
 } from "@/lib/identity/verification-challenge";
-import { formatDate } from "@/lib/formatters/date";
 import { strings } from "@/lib/strings";
 
-type FieldErrors = Partial<Record<"display_name" | "email" | "password" | "policy", string>>;
+type FieldErrors = Partial<Record<"display_name" | "email" | "password", string>>;
 type FieldName = keyof FieldErrors;
 type FieldRefs = Record<FieldName, React.RefObject<HTMLInputElement>>;
 
-const fieldOrder: FieldName[] = ["display_name", "email", "password", "policy"];
+const fieldOrder: FieldName[] = ["display_name", "email", "password"];
 
 function focusFirstError(errors: FieldErrors, refs: FieldRefs) {
   const first = fieldOrder.find((field) => errors[field]);
@@ -41,9 +36,6 @@ function focusFirstError(errors: FieldErrors, refs: FieldRefs) {
 export function RegistrationForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [policySet, setPolicySet] = React.useState<RegistrationPolicySet | null>(null);
-  const [policyError, setPolicyError] = React.useState(false);
-  const [accepted, setAccepted] = React.useState<Record<string, boolean>>({});
   const [fields, setFields] = React.useState({ displayName: "", email: "", password: "" });
   const [errors, setErrors] = React.useState<FieldErrors>({});
   const [submitting, setSubmitting] = React.useState(false);
@@ -55,30 +47,13 @@ export function RegistrationForm() {
     display_name: React.useRef<HTMLInputElement>(null),
     email: React.useRef<HTMLInputElement>(null),
     password: React.useRef<HTMLInputElement>(null),
-    policy: React.useRef<HTMLInputElement>(null),
   };
-
-  React.useEffect(() => {
-    let active = true;
-    setPolicySet(null);
-    setPolicyError(false);
-    setAccepted({});
-    getRegistrationPolicySet()
-      .then((next) => active && setPolicySet(next))
-      .catch(() => active && setPolicyError(true));
-    return () => {
-      active = false;
-    };
-  }, []);
 
   function validate() {
     const next: FieldErrors = {};
     if (!validDisplayName(fields.displayName)) next.display_name = strings.auth.register.invalidName;
     if (!validEmail(fields.email)) next.email = strings.auth.register.invalidEmail;
     if (!validPassword(fields.password)) next.password = strings.auth.register.invalidPassword;
-    if (!policySet || policySet.policies.some((policy) => !accepted[policy.kind])) {
-      next.policy = strings.auth.register.acceptPolicies;
-    }
     setErrors(next);
     focusFirstError(next, refs);
     return Object.keys(next).length === 0;
@@ -88,7 +63,7 @@ export function RegistrationForm() {
     event.preventDefault();
     if (inFlight.current) return;
     setRequestError(null);
-    if (!validate() || !policySet) return;
+    if (!validate()) return;
     inFlight.current = true;
     setSubmitting(true);
     try {
@@ -97,7 +72,6 @@ export function RegistrationForm() {
         email: fields.email,
         password: fields.password,
         locale: "ar",
-        policy_set_id: policySet.id,
       });
       setFields({ displayName: "", email: "", password: "" });
       // The verification screen is opened knowing which challenge it is about,
@@ -127,16 +101,6 @@ export function RegistrationForm() {
             backendErrors.password = validPassword(fields.password)
               ? strings.auth.register.passwordRejected
               : strings.auth.register.invalidPassword;
-          } else if (pointer === "policy_set_id") {
-            backendErrors.policy = strings.auth.register.acceptPolicies;
-            setAccepted({});
-            setPolicyError(false);
-            getRegistrationPolicySet()
-              .then(setPolicySet)
-              .catch(() => {
-                setPolicySet(null);
-                setPolicyError(true);
-              });
           }
         }
         setErrors(backendErrors);
@@ -209,67 +173,7 @@ export function RegistrationForm() {
         />
       </Field>
 
-      <fieldset
-        className="rounded-lg border bg-card p-4"
-        aria-describedby={errors.policy ? "policy-error" : undefined}
-      >
-        <legend className="px-2 font-display text-sm font-bold">
-          {strings.auth.register.policiesLegend}
-        </legend>
-        {!policySet && !policyError ? (
-          <p className="text-sm text-muted-foreground">{strings.auth.register.policiesLoading}</p>
-        ) : null}
-        {policyError ? (
-          <Alert tone="error" title={strings.auth.register.policiesUnavailable} />
-        ) : null}
-        {policySet?.version ? (
-          <p className="mb-3 text-xs text-muted-foreground" data-testid="registration-policy-version">
-            {strings.auth.register.policySetLabel} {policySet.version}
-            {policySet.effective_date
-              ? ` · ${strings.auth.register.policyEffective} ${formatDate(policySet.effective_date)}`
-              : ""}
-          </p>
-        ) : null}
-        <div className="space-y-3">
-          {policySet?.policies.map((policy, index) => (
-            <label key={policy.kind} className="flex cursor-pointer items-start gap-3 text-sm">
-              <input
-                ref={index === 0 ? refs.policy : undefined}
-                type="checkbox"
-                className="mt-1 size-4 accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                checked={Boolean(accepted[policy.kind])}
-                aria-invalid={Boolean(errors.policy)}
-                onChange={(event) =>
-                  setAccepted({ ...accepted, [policy.kind]: event.target.checked })
-                }
-              />
-              <span>
-                {strings.auth.register.acceptPrefix}{" "}
-                {/* A new tab, because this link sits mid-form. Following it in
-                    place discarded a name, an email, a passphrase and every
-                    box already ticked — to read the document the form is
-                    asking the reader to agree to. */}
-                <a
-                  className="font-bold text-primary underline"
-                  href={policy.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {policy.label}
-                </a>
-                <span className="sr-only"> ({strings.auth.common.opensInNewTab})</span>
-              </span>
-            </label>
-          ))}
-        </div>
-        {errors.policy ? (
-          <p id="policy-error" className="mt-3 text-sm text-destructive">
-            {errors.policy}
-          </p>
-        ) : null}
-      </fieldset>
-
-      <Button type="submit" className="w-full" size="lg" disabled={submitting || !policySet || policyError}>
+      <Button type="submit" className="w-full" size="lg" disabled={submitting}>
         {submitting ? strings.auth.register.creating : strings.auth.register.create}
       </Button>
     </form>

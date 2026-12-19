@@ -190,15 +190,14 @@ test("registration collects only what the registration contract takes", () => {
     source.indexOf("await registerStudent({"),
     source.indexOf("});", source.indexOf("await registerStudent({")),
   );
-  // Exactly the contract: a name, an email, a password, the account's language,
-  // and which policy set they accepted. Nothing collected "because other
-  // products collect it".
+  // Exactly the contract: a name, an email, a password and the account's
+  // language. Nothing collected "because other products collect it", and no
+  // policy set: the site asks for no terms acceptance at sign-up.
   for (const field of [
     "display_name",
     "email",
     "password",
     "locale",
-    "policy_set_id",
   ]) {
     assert.ok(body.includes(field), `registration stopped sending ${field}`);
   }
@@ -210,29 +209,13 @@ test("registration collects only what the registration contract takes", () => {
     "university",
     "program_id",
     "institution_id",
+    "policy_set_id",
   ]) {
     assert.ok(
       !body.includes(invented),
       `registration invented a ${invented} field the contract does not take`,
     );
   }
-});
-
-test("a mid-form link to the terms does not cost the reader the form", () => {
-  const source = readSource(REGISTER);
-  const anchor = source.slice(
-    source.indexOf("href={policy.url}") - 240,
-    source.indexOf("href={policy.url}") + 160,
-  );
-  assert.ok(anchor.includes('target="_blank"'), "the policy link navigates in place");
-  assert.ok(
-    anchor.includes('rel="noopener noreferrer"'),
-    "the policy link opens a new tab without severing the opener",
-  );
-  assert.ok(
-    source.includes("opensInNewTab"),
-    "the new tab is not announced to a screen reader",
-  );
 });
 
 test("the password reveal is a named, keyboard-operable control with state", () => {
