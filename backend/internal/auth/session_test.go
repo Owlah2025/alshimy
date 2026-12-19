@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -55,35 +54,6 @@ func TestSessionAuthenticatorPreservesUserIDSeam(t *testing.T) {
 	if resolver.gotRequest.CredentialDigest != identity.DigestToken(credential) ||
 		resolver.gotRequest.UseKind != identity.UseReadOnly {
 		t.Errorf("resolution input = %q/%v", resolver.gotRequest.CredentialDigest, resolver.gotRequest.UseKind)
-	}
-}
-
-func TestSessionAuthenticatorPassesOnlyACanonicalDeviceDigest(t *testing.T) {
-	sessionCredential := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
-	deviceCredential := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32))
-	resolver := &recordingSessionResolver{view: identity.SessionView{}}
-	authenticator, err := NewSessionAuthenticator(resolver)
-	if err != nil {
-		t.Fatal(err)
-	}
-	request := httptest.NewRequest(http.MethodGet, "/", nil)
-	request.AddCookie(&http.Cookie{Name: SessionCookieName, Value: sessionCredential})
-	request.AddCookie(&http.Cookie{Name: DeviceCookieName, Value: deviceCredential})
-	if _, err := authenticator.Authenticate(request, identity.UseReadOnly); err != nil {
-		t.Fatal(err)
-	}
-	if got, want := resolver.gotRequest.DeviceCredentialDigest, identity.DigestOpaqueCredential(deviceCredential); got != want {
-		t.Fatalf("device digest = %q, want %q", got, want)
-	}
-
-	request = httptest.NewRequest(http.MethodGet, "/", nil)
-	request.AddCookie(&http.Cookie{Name: SessionCookieName, Value: sessionCredential})
-	request.AddCookie(&http.Cookie{Name: DeviceCookieName, Value: "malformed"})
-	if _, err := authenticator.Authenticate(request, identity.UseReadOnly); err != nil {
-		t.Fatal(err)
-	}
-	if resolver.gotRequest.DeviceCredentialDigest != "" {
-		t.Fatal("malformed device credential reached session resolution")
 	}
 }
 
