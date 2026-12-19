@@ -485,8 +485,10 @@ func TestCompletePasswordResetIsAtomicAndInvalidatesEverySession(t *testing.T) {
 	).Scan(&intents); err != nil {
 		t.Fatalf("counting notification intent: %v", err)
 	}
-	if intents != 1 {
-		t.Fatalf("completion outbox intents = %d, want 1", intents)
+	// BR-T1: email is sent only for codes and answers, so a completed reset
+	// mails nothing.
+	if intents != 0 {
+		t.Fatalf("completion outbox intents = %d, want 0", intents)
 	}
 }
 

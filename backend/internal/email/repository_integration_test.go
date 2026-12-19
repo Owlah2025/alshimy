@@ -61,13 +61,13 @@ func freshEmailDatabase(t *testing.T) *pgxpool.Pool {
 func appendVerificationIntent(t *testing.T, pool *pgxpool.Pool, writer *outbox.Writer, availableAt time.Time) string {
 	t.Helper()
 	event := outbox.Event{
-		Type: "identity.email_verification_requested", SchemaVersion: 1,
+		Type: "identity.email_verification_code_requested", SchemaVersion: 1,
 		SourceModule: "IDENTITY_AND_ACCESS", AggregateType: "ACCOUNT",
 		AggregateID: uuid.NewString(), AggregateRevision: 1, CorrelationID: uuid.NewString(),
-		SafePayload: map[string]any{"purpose": "EMAIL_VERIFICATION", "locale": "en", "template_contract": TemplateVerifyEmail},
+		SafePayload: map[string]any{"purpose": "EMAIL_VERIFICATION_OTP", "locale": "ar", "template_contract": TemplateVerifyEmailOTP},
 	}
 	delivery := outbox.VerificationDelivery{
-		Destination: "student@example.com", Locale: "en", TemplateContract: TemplateVerifyEmail,
+		Destination: "student@example.com", Locale: "ar", TemplateContract: TemplateVerifyEmailOTP,
 		VerificationToken: "PRIVATE_CREDENTIAL_CANARY", ExpiresAt: availableAt.Add(time.Hour),
 	}
 	ctx := context.Background()
@@ -292,14 +292,14 @@ func activateAfterEvent(t *testing.T, pool *pgxpool.Pool, eventID string) time.T
 func appendIntentAvailableAt(t *testing.T, pool *pgxpool.Pool, writer *outbox.Writer, availableAt time.Time) string {
 	t.Helper()
 	event := outbox.Event{
-		Type: "identity.email_verification_requested", SchemaVersion: 1,
+		Type: "identity.email_verification_code_requested", SchemaVersion: 1,
 		SourceModule: "IDENTITY_AND_ACCESS", AggregateType: "ACCOUNT",
 		AggregateID: uuid.NewString(), AggregateRevision: 1, CorrelationID: uuid.NewString(),
 		AvailableAt: &availableAt,
-		SafePayload: map[string]any{"purpose": "EMAIL_VERIFICATION", "locale": "en", "template_contract": TemplateVerifyEmail},
+		SafePayload: map[string]any{"purpose": "EMAIL_VERIFICATION_OTP", "locale": "ar", "template_contract": TemplateVerifyEmailOTP},
 	}
 	delivery := outbox.VerificationDelivery{
-		Destination: "student@example.com", Locale: "en", TemplateContract: TemplateVerifyEmail,
+		Destination: "student@example.com", Locale: "ar", TemplateContract: TemplateVerifyEmailOTP,
 		VerificationToken: "PRIVATE_CREDENTIAL_CANARY", ExpiresAt: availableAt.Add(time.Hour),
 	}
 	ctx := context.Background()
