@@ -26,7 +26,7 @@ func workerConfig(t *testing.T, emailEnabled bool, emailProvider string) *config
 	}
 	settings, err := config.LoadFrom(config.MapLookup(values), config.MapSecretResolver{
 		"DATABASE_URL": "postgres://x", "S3_ACCESS_KEY": "a", "S3_SECRET_KEY": "b",
-		"PLAYBACK_TOKEN_SECRET": "c", "OUTBOX_PROTECTED_PAYLOAD_KEY": "12345678901234567890123456789012",
+		"OUTBOX_PROTECTED_PAYLOAD_KEY": "12345678901234567890123456789012",
 	})
 	if err != nil {
 		t.Fatalf("loading worker configuration: %v", err)

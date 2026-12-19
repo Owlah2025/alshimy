@@ -27,11 +27,11 @@ func main() {
 
 	cfg, err := config.Load()
 	if err != nil {
-		bootstrapLogger := logging.New(os.Stderr, "gradex-worker", "unknown", logging.LevelFromString("info"))
+		bootstrapLogger := logging.New(os.Stderr, "alshimy-worker", "unknown", logging.LevelFromString("info"))
 		exitWorker(bootstrapLogger, "config_load", logging.ErrorClassOf(err))
 		return
 	}
-	logger := logging.New(os.Stdout, "gradex-worker", string(cfg.Environment()), logging.LevelFromString(cfg.LogLevel()))
+	logger := logging.New(os.Stdout, "alshimy-worker", string(cfg.Environment()), logging.LevelFromString(cfg.LogLevel()))
 	if cfg.ServiceRole() != config.RoleWorker {
 		exitWorker(logger, "service_role_validation", "invalid_service_role")
 		return
@@ -45,93 +45,19 @@ func main() {
 		return
 	}
 	defer pool.Close()
-	if cfg.Email().Enabled() {
+	// The baseline schema is the only supported version. A worker against any
+	// other schema would claim work it cannot record, so it refuses to start.
+	{
 		startupCtx, cancel := context.WithTimeout(ctx, cfg.ReadinessTimeout())
-		err := db.CheckSchemaAtLeast(startupCtx, pool, db.TransactionalEmailSchemaVersion)
+		err := db.CheckSchemaAtLeast(startupCtx, pool, db.APIRequiredSchemaVersion)
 		cancel()
 		if err != nil {
-			exitWorker(logger, "email_schema_check", logging.ErrorClassOf(err))
+			exitWorker(logger, "schema_check", logging.ErrorClassOf(err))
 			return
 		}
 	}
-	// The media pipeline writes the D-098 processing-progress observation when
-	// it claims a transcode. Against an older schema that write fails, and the
-	// claim fails with it, so every video would sit unprocessed with no failure
-	// state to show its Instructor. The worker refuses to start instead — an
-	// unstarted worker is visible; a silently non-processing one is not.
-	//
-	// Phase 3C-B requires 0042: an enhancement claim must persist its kind in
-	// the same update as its operation token, so stale recovery can record the
-	// right failed attempt even if the worker dies before encoding any rung.
-	//
-	// Media workers still require schema 42 for the active attempt kind. The
-	// device-rotation API requires schema 43 because it writes AUTO_REPLACED;
-	// the worker accepts 43 without changing media processing semantics.
-	{
-		startupCtx, cancel := context.WithTimeout(ctx, cfg.ReadinessTimeout())
-		err := db.CheckSchemaAtLeast(startupCtx, pool, db.DurableMultipartSchemaVersion)
-		cancel()
-		if err != nil {
-			exitWorker(logger, "media_schema_check", logging.ErrorClassOf(err))
-			return
-		}
-	}
-
-	// Phase 3C-C automatic enhancement recovery is a SEPARATE capability gate, not
-	// a reason to raise the media floor. The base floor stays at 42: a worker
-	// serving media correctly on 42 must not be refused for a capability it is not
-	// configured to use.
-	//
-	// When the flag IS set, schema 45 is required and the check fails closed. A
-	// worker that started anyway would look like automatic recovery was running
-	// while no candidate could ever be scheduled, which is worse than not starting.
-	autoRecoveryStateAvailable := false
-	{
-		startupCtx, cancel := context.WithTimeout(ctx, cfg.ReadinessTimeout())
-		err := db.CheckSchemaAtLeast(startupCtx, pool, db.AutoEnhancementRecoverySchemaVersion)
-		cancel()
-		switch {
-		case err == nil:
-			autoRecoveryStateAvailable = true
-		case cfg.MediaAutoEnhancementRecoveryEnabled():
-			exitWorker(logger, "media_auto_recovery_schema_check", logging.ErrorClassOf(err))
-			return
-		}
-	}
-	catalogSearchCleanupAvailable := false
-	{
-		startupCtx, cancel := context.WithTimeout(ctx, cfg.ReadinessTimeout())
-		err := db.CheckSchemaAtLeast(startupCtx, pool, db.CatalogSearchAnalyticsSchemaVersion)
-		cancel()
-		switch {
-		case err == nil:
-			catalogSearchCleanupAvailable = true
-		case errors.Is(err, db.ErrSchemaIncompatible), errors.Is(err, db.ErrSchemaMissing):
-			// Older workers remain compatible; the cleanup table is not mounted yet.
-		default:
-			logger.WorkerFailed(logging.WorkerFailureEvent{
-				Operation: "catalog_search_cleanup_schema_check", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1,
-			})
-		}
-	}
-
-	// D-119 item 10 cross-course media copies need schema 63. Like the search
-	// cleanup, an older schema simply has nothing to copy.
-	lessonCopyAvailable := false
-	{
-		startupCtx, cancel := context.WithTimeout(ctx, cfg.ReadinessTimeout())
-		err := db.CheckSchemaAtLeast(startupCtx, pool, db.V3LessonCopySchemaVersion)
-		cancel()
-		switch {
-		case err == nil:
-			lessonCopyAvailable = true
-		case errors.Is(err, db.ErrSchemaIncompatible), errors.Is(err, db.ErrSchemaMissing):
-		default:
-			logger.WorkerFailed(logging.WorkerFailureEvent{
-				Operation: "media_copy_schema_check", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1,
-			})
-		}
-	}
+	// The baseline carries the automatic enhancement recovery state.
+	autoRecoveryStateAvailable := true
 
 	storageClient, err := storage.New(ctx, storage.Options{
 		Endpoint:        cfg.S3Endpoint(),
@@ -270,9 +196,7 @@ func main() {
 	mediaCopyDone := make(chan struct{})
 	go func() {
 		defer close(mediaCopyDone)
-		if lessonCopyAvailable {
-			runMediaCopies(ctx, uploadService, logger)
-		}
+		runMediaCopies(ctx, uploadService, logger)
 	}()
 	verificationDone := make(chan struct{})
 	go func() { defer close(verificationDone); runMultipartVerification(ctx, uploadService, logger) }()
@@ -312,13 +236,6 @@ func main() {
 			runEmailDispatcher(ctx, emailDispatcher, logger)
 		}
 	}()
-	catalogSearchCleanupDone := make(chan struct{})
-	go func() {
-		defer close(catalogSearchCleanupDone)
-		if catalogSearchCleanupAvailable {
-			runCatalogSearchCleanup(ctx, pool, logger)
-		}
-	}()
 
 	<-ctx.Done()
 	logger.WorkerLifecycle(logging.WorkerDraining)
@@ -330,7 +247,6 @@ func main() {
 	<-mediaCopyDone
 	<-autoRecoveryDone
 	<-emailDispatcherDone
-	<-catalogSearchCleanupDone
 	<-thumbnailCleanupDone
 	logger.WorkerLifecycle(logging.WorkerStopped)
 }
@@ -387,25 +303,6 @@ func runEmailDispatcher(ctx context.Context, dispatcher *transactionalemail.Disp
 		if _, err := dispatcher.DispatchPending(ctx, 25); err != nil && !errors.Is(err, context.Canceled) {
 			logger.WorkerFailed(logging.WorkerFailureEvent{
 				Operation: "transactional_email_dispatch", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1,
-			})
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
-}
-
-func runCatalogSearchCleanup(ctx context.Context, pool *pgxpool.Pool, logger *logging.Logger) {
-	ticker := time.NewTicker(time.Hour)
-	defer ticker.Stop()
-	for {
-		if _, err := pool.Exec(ctx, `
-			DELETE FROM catalog_search_events
-			 WHERE occurred_at < now() - interval '180 days'`); err != nil && !errors.Is(err, context.Canceled) {
-			logger.WorkerFailed(logging.WorkerFailureEvent{
-				Operation: "catalog_search_cleanup", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1,
 			})
 		}
 		select {

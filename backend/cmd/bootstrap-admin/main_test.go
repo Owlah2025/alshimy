@@ -113,11 +113,11 @@ func TestProductionBootstrapCompositionSelectsHIBP(t *testing.T) {
 		"SECURITY_EMAIL":                        "security@gradex.example",
 	}
 	secrets := config.MapSecretResolver{
-		"DATABASE_URL":                 "postgres://gradex:pw@db:5432/gradex",
-		"REDIS_PASSWORD":               "redis-password",
-		"S3_ACCESS_KEY":                "access",
-		"S3_SECRET_KEY":                "secret",
-		"PLAYBACK_TOKEN_SECRET":        strings.Repeat("p", 32),
+		"DATABASE_URL":   "postgres://gradex:pw@db:5432/gradex",
+		"REDIS_PASSWORD": "redis-password",
+		"S3_ACCESS_KEY":  "access",
+		"S3_SECRET_KEY":  "secret",
+
 		"SESSION_CSRF_KEY":             strings.Repeat("s", 32),
 		"ANONYMOUS_COOKIE_SIGNING_KEY": strings.Repeat("a", 32),
 		"ANONYMOUS_CSRF_KEY":           strings.Repeat("b", 32),

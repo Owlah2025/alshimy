@@ -76,10 +76,9 @@ func testEngine(t *testing.T) (*gin.Engine, *syncBuffer) {
 		"S3_ENDPOINT": "http://localhost:9000",
 		"S3_BUCKET":   "gradex-test",
 	}), config.MapSecretResolver{
-		"DATABASE_URL":          "postgres://x",
-		"S3_ACCESS_KEY":         "a",
-		"S3_SECRET_KEY":         "b",
-		"PLAYBACK_TOKEN_SECRET": "c",
+		"DATABASE_URL":  "postgres://x",
+		"S3_ACCESS_KEY": "a",
+		"S3_SECRET_KEY": "b",
 	})
 	if err != nil {
 		t.Fatalf("loading test config: %v", err)
@@ -238,10 +237,9 @@ func TestRequestLogCarriesOnlyTypedAdmissionFailureStage(t *testing.T) {
 		"S3_ENDPOINT": "http://localhost:9000",
 		"S3_BUCKET":   "gradex-test",
 	}), config.MapSecretResolver{
-		"DATABASE_URL":          "postgres://x",
-		"S3_ACCESS_KEY":         "a",
-		"S3_SECRET_KEY":         "b",
-		"PLAYBACK_TOKEN_SECRET": "c",
+		"DATABASE_URL":  "postgres://x",
+		"S3_ACCESS_KEY": "a",
+		"S3_SECRET_KEY": "b",
 	})
 	if err != nil {
 		t.Fatalf("loading test config: %v", err)

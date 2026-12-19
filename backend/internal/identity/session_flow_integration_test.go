@@ -24,7 +24,7 @@ func sessionTestSettings(t *testing.T) config.SessionSettings {
 		"S3_ENDPOINT": "http://localhost:9000", "S3_BUCKET": "gradex-test",
 	}), config.MapSecretResolver{
 		"DATABASE_URL": "postgres://x", "S3_ACCESS_KEY": "a",
-		"S3_SECRET_KEY": "b", "PLAYBACK_TOKEN_SECRET": "c",
+		"S3_SECRET_KEY": "b",
 	})
 	if err != nil {
 		t.Fatalf("loading session settings: %v", err)

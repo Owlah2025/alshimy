@@ -14,6 +14,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/Owlah2025/gradex/backend/internal/config"
 	"github.com/Owlah2025/gradex/backend/internal/email"
 	"github.com/Owlah2025/gradex/backend/internal/outbox"
 )
@@ -26,23 +27,11 @@ const (
 	fixtureResetToken   = "preview-reset-token"
 )
 
-var supportedLocales = []string{"en", "ar"}
+var supportedLocales = []string{"ar"}
 
 var supportedContracts = []string{
 	email.TemplateVerifyEmailOTP,
 	email.TemplatePasswordReset,
-	email.TemplatePasswordChanged,
-	email.TemplateStaffInvitation,
-	email.TemplateCourseInvitation,
-	email.TemplateAccessGranted,
-	email.TemplateBundleGranted,
-	email.TemplateInviteRejected,
-	email.TemplateInviteCancelled,
-	email.TemplateAccessAdjusted,
-	email.TemplateAccessRevoked,
-	email.TemplateDeviceTrustOTP,
-	email.TemplateVerifyEmail,
-	email.TemplateContactReminder,
 }
 
 func main() {
@@ -70,9 +59,10 @@ func run(args []string, appEnv string) error {
 	}
 	renderer, err := email.NewRenderer(email.RendererOptions{
 		PublicOrigin: *publicOrigin,
-		FromAddress:  "preview@gradex.invalid",
-		FromName:     "Gradex",
-		ReplyTo:      "support@gradex.invalid",
+		FromAddress:  "preview@alshimy.invalid",
+		FromName:     config.DefaultSiteName,
+		SiteName:     config.DefaultSiteName,
+		ReplyTo:      "support@alshimy.invalid",
 	})
 	if err != nil {
 		return fmt.Errorf("building renderer: %w", err)
@@ -85,18 +75,12 @@ func run(args []string, appEnv string) error {
 		}
 	}
 	for _, locale := range supportedLocales {
-		mux.HandleFunc("/email/"+email.TemplateCourseInvitation+"/purchase/"+locale, previewHandlerWithVariant(renderer, email.TemplateCourseInvitation, locale, true))
-	}
-	for _, locale := range supportedLocales {
 		mux.HandleFunc("/"+email.TemplateVerifyEmailOTP+"/"+locale, previewHandler(renderer, email.TemplateVerifyEmailOTP, locale))
 	}
 	server := &http.Server{Addr: *listen, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	for _, contract := range supportedContracts {
-		fmt.Printf("email preview: http://%s/email/%s/en\n", *listen, contract)
 		fmt.Printf("email preview: http://%s/email/%s/ar\n", *listen, contract)
 	}
-	fmt.Printf("email preview: http://%s/email/%s/purchase/en\n", *listen, email.TemplateCourseInvitation)
-	fmt.Printf("email preview: http://%s/email/%s/purchase/ar\n", *listen, email.TemplateCourseInvitation)
 	return server.ListenAndServe()
 }
 
@@ -116,17 +100,13 @@ func validateLoopbackAddress(address string) error {
 }
 
 func previewHandler(renderer *email.Renderer, contract, locale string) http.HandlerFunc {
-	return previewHandlerWithVariant(renderer, contract, locale, false)
-}
-
-func previewHandlerWithVariant(renderer *email.Renderer, contract, locale string, purchaseBacked bool) http.HandlerFunc {
 	return func(writer http.ResponseWriter, request *http.Request) {
 		if request.Method != http.MethodGet {
 			writer.Header().Set("Allow", http.MethodGet)
 			http.Error(writer, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}
-		message, err := renderFixture(renderer, contract, locale, purchaseBacked)
+		message, err := renderFixture(renderer, contract, locale)
 		if err != nil {
 			http.Error(writer, "preview rendering failed", http.StatusInternalServerError)
 			return
@@ -136,7 +116,7 @@ func previewHandlerWithVariant(renderer *email.Renderer, contract, locale string
 	}
 }
 
-func renderFixture(renderer *email.Renderer, contract, locale string, purchaseBacked bool) (email.Message, error) {
+func renderFixture(renderer *email.Renderer, contract, locale string) (email.Message, error) {
 	request := email.RenderRequest{
 		Event: outbox.Event{
 			ID:          "preview-" + contract,
@@ -158,39 +138,6 @@ func renderFixture(renderer *email.Renderer, contract, locale string, purchaseBa
 	case email.TemplatePasswordReset:
 		request.Event.Type = "identity.password_reset_requested"
 		request.Payload.VerificationToken = fixtureResetToken
-	case email.TemplatePasswordChanged:
-		request.Event.Type = "identity.password_reset_completed"
-		request.Payload.ExpiresAt = time.Time{}
-	case email.TemplateStaffInvitation:
-		request.Event.Type = "identity.staff_invitation_created"
-		request.Payload.VerificationToken = "preview-staff-invitation-token"
-	case email.TemplateCourseInvitation:
-		request.Event.Type = "access.invitation_issued"
-		request.Event.AggregateID = "preview-invitation"
-		request.Payload.VerificationToken = "preview-course-invitation-token"
-		if purchaseBacked {
-			request.Event.SafePayload = map[string]any{"purchase_backed": true}
-		}
-	case email.TemplateAccessGranted:
-		request.Event.Type = "access.granted"
-	case email.TemplateBundleGranted:
-		request.Event.Type = "access.bundle_granted"
-	case email.TemplateInviteRejected:
-		request.Event.Type = "access.invitation_rejected"
-	case email.TemplateInviteCancelled:
-		request.Event.Type = "access.invitation_cancelled"
-	case email.TemplateAccessAdjusted:
-		request.Event.Type = "access.entitlement_adjusted"
-	case email.TemplateAccessRevoked:
-		request.Event.Type = "access.entitlement_revoked"
-	case email.TemplateDeviceTrustOTP:
-		request.Event.Type = "identity.device_trust_code_requested"
-		request.Payload.VerificationToken = fixtureCode
-	case email.TemplateVerifyEmail:
-		request.Event.Type = "identity.email_verification_requested"
-		request.Payload.VerificationToken = "preview-verification-link-token"
-	case email.TemplateContactReminder:
-		request.Event.Type = email.ContactReminderEvent
 	default:
 		return email.Message{}, fmt.Errorf("unsupported preview contract %q", contract)
 	}

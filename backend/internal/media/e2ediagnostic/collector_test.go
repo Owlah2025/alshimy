@@ -30,11 +30,11 @@ func TestFailureArtifactSanitizesRuntimeAndLogs(t *testing.T) {
 			"OUTBOX_PROTECTED_PAYLOAD_KEY": "outbox-key-canary",
 		},
 		"worker": {
-			"REDIS_ADDR":                 "localhost:6379",
-			"REDIS_PASSWORD":             "redis-password-canary",
-			"SESSION_CSRF_KEY":           "session-secret-canary",
-			"ANONYMOUS_CSRF_KEY":         "csrf-canary",
-			"PLAYBACK_TOKEN_SECRET":      "playback-canary",
+			"REDIS_ADDR":         "localhost:6379",
+			"REDIS_PASSWORD":     "redis-password-canary",
+			"SESSION_CSRF_KEY":   "session-secret-canary",
+			"ANONYMOUS_CSRF_KEY": "csrf-canary",
+
 			"S3_SECRET_KEY":              "storage-secret-canary",
 			"ADMISSION_LIMITER_HMAC_KEY": "limiter-key-canary",
 		},
