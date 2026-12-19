@@ -50,7 +50,19 @@ export async function openForPicture(context: BrowserContext, route: string): Pr
   expect(response?.status(), route).toBeLessThan(400);
   if (opensMenu(route)) {
     await page.getByTestId("menu-button").click();
-    await expect(page.getByTestId("menu-drawer")).toBeVisible();
+    const drawer = page.getByTestId("menu-drawer");
+    await expect(drawer).toBeVisible();
+    // Two runs gave different bytes until the shot waited for the drawer and its backdrop to finish
+    // opening, and the pointer left the menu button's spot (now an empty part of the drawer).
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+          .map((animation) => animation.finished.catch(() => undefined)),
+      ),
+    );
+    await page.mouse.move(195, 720);
   }
   await page.evaluate(async () => {
     await document.fonts.ready;
