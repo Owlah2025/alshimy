@@ -39,3 +39,7 @@ backend/test-results/
 
 # Local curation scratch: raw scrape, generated intermediates, throwaway test env.
 .scrape/
+
+# Locally built Go binaries
+/backend/api
+/backend/worker
