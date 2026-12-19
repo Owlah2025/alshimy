@@ -234,21 +234,19 @@ jobs:
           go-version-file: ${{ env.GO_VERSION_FILE }}
           cache-dependency-path: backend/go.sum
       # A service container cannot be given MinIO's `server` command, so MinIO
-      # runs as a plain container on the runner's network.
-      #
-      # OPEN (review-notes.md, questions for Ahmed): MinIO no longer publishes
-      # its images on Docker Hub, and quay.io refuses anonymous pulls, so this
-      # step fails until a replacement S3 image is chosen.
+      # runs as a plain container on the runner's network. The image is
+      # pgsty/minio, a maintained MinIO build that also ships mc (local and CI
+      # only; production uses Cloudflare R2).
       - name: Start MinIO with the test bucket
         run: |
           docker run -d --name minio -p 9000:9000 \
             -e MINIO_ROOT_USER=alshimyminio -e MINIO_ROOT_PASSWORD=alshimyminio \
-            quay.io/minio/minio:latest server /data
+            pgsty/minio:latest server /data
           for attempt in $(seq 1 30); do
             curl -fsS http://localhost:9000/minio/health/ready && break
             sleep 2
           done
-          docker run --rm --network host --entrypoint sh quay.io/minio/mc:latest -c \
+          docker exec minio sh -c \
             "mc alias set local http://127.0.0.1:9000 alshimyminio alshimyminio && mc mb -p local/alshimy-video && mc version enable local/alshimy-video"
       - name: Storage integration tests
         working-directory: backend

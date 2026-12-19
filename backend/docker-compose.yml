@@ -84,11 +84,11 @@ services:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
 
-  # OPEN (specs/001-foundation-shell/review-notes.md): MinIO no longer publishes
-  # its images on Docker Hub, and quay.io refuses anonymous pulls, so these two
-  # images may not pull until a replacement S3 image is chosen.
+  # Local S3 for development and CI only; production uses Cloudflare R2. MinIO
+  # no longer publishes images, so this is pgsty/minio, a maintained build of
+  # MinIO that also ships the mc client (Ahmed's choice, 2026-12-19).
   minio:
-    image: quay.io/minio/minio:latest
+    image: pgsty/minio:latest
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: alshimyminio
@@ -105,7 +105,7 @@ services:
       retries: 20
 
   minio-init:
-    image: quay.io/minio/mc:latest
+    image: pgsty/minio:latest
     depends_on:
       minio:
         condition: service_healthy
