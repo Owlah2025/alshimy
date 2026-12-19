@@ -37,6 +37,10 @@ const config: Config = {
         // Component tokens (globals.css).
         "button-outline": { DEFAULT: hsl("button-outline"), foreground: hsl("button-outline-foreground") },
         switch: { on: hsl("switch-on"), off: hsl("switch-off") },
+        heading: hsl("heading"),
+        "nav-muted": hsl("nav-muted"),
+        chevron: hsl("chevron"),
+        "on-navy": { muted: hsl("on-navy-muted"), border: hsl("on-navy-border") },
         badge: {
           ongoing: hsl("badge-ongoing"),
           "ongoing-foreground": hsl("badge-ongoing-foreground"),

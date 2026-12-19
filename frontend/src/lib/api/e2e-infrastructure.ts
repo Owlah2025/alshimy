@@ -40,7 +40,7 @@ export const RUN_STATE_FILE_PATH = `${E2E_TMP_DIR}/alshimy-e2e-run-state.json`;
 export const API_BINARY_PATH = `${E2E_TMP_DIR}/alshimy-playwright-api`;
 export const SEED_BINARY_PATH = `${E2E_TMP_DIR}/alshimy-e2e-seed`;
 
-// T8B: the staff-invitation journey is only real if the transactional email leaves the product
+// The verification-email journey is only real if the transactional email leaves the product
 // the way production sends it — outbox row, worker dispatcher, renderer, SMTP. That requires the
 // run to own a worker process as well as an API process, so it gets its own run-owned binary path
 // and the same ownership-verified termination the API already has.

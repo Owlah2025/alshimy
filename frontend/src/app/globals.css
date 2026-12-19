@@ -54,6 +54,16 @@
     /* The switch track (DESIGN_SYSTEM.md §8): green when on, grey when off. */
     --switch-on: 150 61% 30%;                  /* #1E7A4C */
     --switch-off: 216 16% 82%;                 /* #C9CFD8 */
+
+    /* Headings and the header name (Main, HomeDesktop artboards): navy-900 on light. */
+    --heading: 213 53% 16%;                    /* #13263D */
+    /* Secondary nav text in the desktop header (HomeDesktop artboard): ink-600. */
+    --nav-muted: 217 14% 36%;                  /* #4E5868 */
+    /* The list-row chevron in the menu (Menu artboard). */
+    --chevron: 214 12% 65%;                    /* #9AA3AF */
+    /* Text and hairlines on a navy band: footer, menu header, admin sidebar. */
+    --on-navy-muted: 214 27% 83%;              /* #C9D3E0 */
+    --on-navy-border: 216 37% 26%;             /* #2A3E5C */
   }
 
   .dark {
@@ -76,6 +86,14 @@
     /* Not drawn in dark: the switch keeps its light colours. */
     --switch-on: 150 61% 30%;                  /* #1E7A4C */
     --switch-off: 216 16% 82%;                 /* #C9CFD8 */
+
+    /* Not drawn in dark: headings take the foreground, secondary nav the muted foreground. */
+    --heading: 214 26% 95%;                    /* --foreground #EEF1F5 */
+    --nav-muted: 216 18% 73%;                  /* --muted-foreground #AEB8C7 */
+    --chevron: 216 18% 73%;
+    /* Navy bands stay navy in dark, so their text keeps its colours. */
+    --on-navy-muted: 214 27% 83%;              /* #C9D3E0 */
+    --on-navy-border: 216 37% 26%;             /* #2A3E5C */
   }
 
   .dark {

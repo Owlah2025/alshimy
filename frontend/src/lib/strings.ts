@@ -18,11 +18,77 @@ export const strings = {
     logoHomeAria: "الصفحة الرئيسية",
   },
   nav: {
-    primaryNavigation: "التنقل في الموقع",
+    primaryNavigation: "التنقل الرئيسي",
     home: "الرئيسية",
     series: "السلاسل",
     ask: "اسأل الشيخ",
     search: "بحث",
+  },
+  /** The public layout: Main, HomeDesktop, Menu and NavBar artboards. */
+  layout: {
+    menu: "القائمة",
+    closeMenu: "إغلاق القائمة",
+    searchAria: "البحث",
+    sections: "أقسام الموقع",
+    darkMode: "الوضع الداكن",
+    admin: "لوحة التحكم",
+    adminHint: "(للأدمن)",
+    account: "حسابي",
+    askSheikh: "اسأل الشيخ",
+    items: {
+      home: "الرئيسية",
+      series: "السلاسل العلمية",
+      lecturesLong: "المحاضرات والمواعظ والخطب",
+      lectures: "المحاضرات",
+      qa: "سؤال وجواب",
+      schedule: "جدول الدروس",
+      exams: "الاختبارات",
+      about: "عن الشيخ",
+      search: "البحث",
+    },
+    footer: {
+      site: "الموقع",
+      channels: "القنوات الرسمية",
+      youtube: "يوتيوب",
+      facebook: "فيسبوك",
+      telegram: "قناة تليجرام",
+      telegramBot: "بوت الأسئلة",
+    },
+  },
+  /** The admin layout: AdminSidebar artboard. */
+  admin: {
+    title: "لوحة التحكم",
+    viewSite: "عرض الموقع",
+    items: {
+      dashboard: "الرئيسية",
+      series: "السلاسل والدروس",
+      import: "استيراد من يوتيوب",
+      questions: "الأسئلة",
+      ijazah: "طلبات الإجازة",
+      exams: "الاختبارات",
+      grading: "تصحيح المقالي",
+      templates: "قوالب الشهادة والإجازة",
+      live: "البث والإعلانات",
+      settings: "الإعدادات",
+    },
+  },
+  /**
+   * The placeholder for a page whose feature is not built yet. The wording is not in the prototype;
+   * it is listed as a design decision in `specs/001-foundation-shell/review-notes.md`.
+   */
+  comingSoon: {
+    badge: "قريبًا",
+    body: "نجهّز هذه الصفحة الآن، وستكون متاحة قريبًا.",
+    home: "العودة إلى الرئيسية",
+    adminBody: "هذا القسم من لوحة التحكم قيد البناء، وسيُتاح في مرحلة قادمة.",
+    adminHome: "العودة إلى لوحة التحكم",
+  },
+  /** The page a signed-in account without admin rights sees on `/admin` (a design decision). */
+  notAllowed: {
+    title: "هذه الصفحة للأدمن فقط",
+    body: "حسابك لا يملك صلاحية الدخول إلى لوحة التحكم. لو كنت أدمن، سجّل الدخول بحساب الأدمن.",
+    home: "العودة إلى الرئيسية",
+    signIn: "تسجيل الدخول بحساب آخر",
   },
   form: {
     optional: "(اختياري)",

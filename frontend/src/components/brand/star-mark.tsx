@@ -3,13 +3,13 @@ import { cn } from "@/lib/utils";
 
 /**
  * The 8-point star of the header and the admin sidebar (Main and AdminSidebar artboards): two
- * overlapping 12×12 squares, one turned 45°, drawn as a 1.5px gold outline. 22px in the public
- * header, 24px in the admin sidebar.
+ * overlapping 12×12 squares, one turned 45°, drawn as a 1.5px gold outline. 22px in the mobile
+ * header, 24px in the admin sidebar, 26px in the desktop header.
  *
  * Decorative: the name beside it is the accessible text, so the mark is hidden from screen readers.
  * The gold is `sh.gold-500` through `currentColor`; pass a text colour class to change it.
  */
-export function StarMark({ size = 22, className }: { size?: 22 | 24; className?: string }) {
+export function StarMark({ size = 22, className }: { size?: 22 | 24 | 26; className?: string }) {
   return (
     <svg
       width={size}

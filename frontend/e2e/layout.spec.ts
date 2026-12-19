@@ -1,0 +1,144 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * US1 — the public layout (`contracts/ui-routes.md`; Main, Menu, NavBar and HomeDesktop artboards).
+ */
+
+const PHONE = { width: 390, height: 844 };
+const DESKTOP = { width: 1440, height: 900 };
+
+const comingSoonRoutes = ["/", "/series", "/lectures", "/ask", "/qa", "/search", "/schedule", "/about", "/exams", "/me"];
+
+async function activeBottomItem(page: Page): Promise<string | null> {
+  const active = page.getByTestId("bottom-nav").locator('[aria-current="page"]');
+  if ((await active.count()) === 0) return null;
+  return (await active.innerText()).trim();
+}
+
+test.describe("on a phone", () => {
+  test.use({ viewport: PHONE });
+
+  test("shows the mobile header and the bottom navigation with the right item active", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.getByTestId("site-header")).toBeVisible();
+    await expect(page.getByTestId("desktop-header")).toBeHidden();
+    await expect(page.getByTestId("bottom-nav")).toBeVisible();
+    expect(await activeBottomItem(page)).toBe("الرئيسية");
+
+    await page.goto("/series");
+    expect(await activeBottomItem(page)).toBe("السلاسل");
+    await page.goto("/lectures");
+    expect(await activeBottomItem(page)).toBe("السلاسل");
+    await page.goto("/qa");
+    expect(await activeBottomItem(page)).toBe("اسأل الشيخ");
+    await page.goto("/search");
+    expect(await activeBottomItem(page)).toBe("بحث");
+    await page.goto("/schedule");
+    expect(await activeBottomItem(page)).toBeNull();
+  });
+
+  test("hides the player slot while nothing plays", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("player-slot")).toBeHidden();
+  });
+
+  test("opens the menu from the button and closes it by button, Escape and an outside tap", async ({ page }) => {
+    await page.goto("/");
+    const trigger = page.getByTestId("menu-button");
+    const drawer = page.getByTestId("menu-drawer");
+
+    await trigger.click();
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole("navigation", { name: "أقسام الموقع" }).getByRole("link")).toHaveCount(8);
+    await expect(drawer.getByRole("switch", { name: "الوضع الداكن" })).toBeVisible();
+    await expect(drawer.getByRole("link", { name: /لوحة التحكم/ })).toBeVisible();
+    await expect(drawer.getByRole("link", { name: "حسابي" })).toBeVisible();
+    await expect(drawer.getByRole("link", { name: "اسأل الشيخ" })).toBeVisible();
+
+    await drawer.getByRole("button", { name: "إغلاق القائمة" }).click();
+    await expect(drawer).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await trigger.click();
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await trigger.click();
+    await expect(drawer).toBeVisible();
+    // The drawer opens from the right (RTL start side); a tap on the overlay to its left closes it.
+    await page.mouse.click(5, PHONE.height / 2);
+    await expect(drawer).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  test("keeps the theme the visitor picked across a reload", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/");
+    await page.getByTestId("menu-button").click();
+    const toggle = page.getByTestId("dark-mode-switch");
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    await toggle.click();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+
+    await page.reload();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+
+    await page.getByTestId("menu-button").click();
+    await page.getByTestId("dark-mode-switch").click();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+    await page.reload();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+  });
+});
+
+test.describe("on a desktop", () => {
+  test.use({ viewport: DESKTOP });
+
+  test("shows the desktop header with the active underline and no bottom navigation", async ({ page }) => {
+    await page.goto("/");
+    const header = page.getByTestId("desktop-header");
+    await expect(header).toBeVisible();
+    await expect(page.getByTestId("site-header")).toBeHidden();
+    await expect(page.getByTestId("bottom-nav")).toBeHidden();
+    await expect(header.getByRole("navigation").getByRole("link")).toHaveCount(6);
+    await expect(header.locator('[aria-current="page"]')).toHaveText("الرئيسية");
+
+    await page.goto("/qa");
+    await expect(page.getByTestId("desktop-header").locator('[aria-current="page"]')).toHaveText("سؤال وجواب");
+    await page.goto("/search");
+    await expect(page.getByTestId("desktop-header").locator('[aria-current="page"]')).toHaveCount(0);
+  });
+
+  test("puts the page in the 1200px container", async ({ page }) => {
+    await page.goto("/series");
+    const box = (await page.locator("#main > div").first().boundingBox())!;
+    expect(box.width).toBeLessThanOrEqual(1200);
+    expect(Math.abs(box.x + box.width / 2 - DESKTOP.width / 2)).toBeLessThanOrEqual(1);
+  });
+});
+
+test.describe("routes", () => {
+  test("/en and /en/x answer 404", async ({ page }) => {
+    for (const path of ["/en", "/en/x"]) {
+      const response = await page.goto(path);
+      expect(response?.status(), path).toBe(404);
+    }
+  });
+
+  test("every coming-soon page renders inside the layout", async ({ page }) => {
+    await page.setViewportSize(PHONE);
+    for (const path of comingSoonRoutes) {
+      const response = await page.goto(path);
+      expect(response?.status(), path).toBe(200);
+      await expect(page.getByTestId("coming-soon"), path).toBeVisible();
+      await expect(page.getByTestId("site-header"), path).toBeVisible();
+      await expect(page.getByTestId("site-footer"), path).toBeVisible();
+      await expect(page.locator("main#main"), path).toHaveCount(1);
+    }
+  });
+});
