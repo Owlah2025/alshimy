@@ -23,9 +23,9 @@ import (
 // Its own database, like the migration test, so a run can recreate the whole
 // schema without touching a developer's working data.
 const (
-	adminDSN   = "postgres://gradex:gradex@localhost:5432/postgres?sslmode=disable"
-	testDBName = "gradex_identity_test"
-	testDSN    = "postgres://gradex:gradex@localhost:5432/" + testDBName + "?sslmode=disable"
+	adminDSN   = "postgres://alshimy:alshimy@localhost:5432/postgres?sslmode=disable"
+	testDBName = "alshimy_identity_test"
+	testDSN    = "postgres://alshimy:alshimy@localhost:5432/" + testDBName + "?sslmode=disable"
 	sourceURL  = "file://../db/migrations"
 	opTimeout  = 60 * time.Second
 )

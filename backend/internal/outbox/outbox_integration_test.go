@@ -17,9 +17,9 @@ import (
 )
 
 const (
-	outboxAdminDSN = "postgres://gradex:gradex@localhost:5432/postgres?sslmode=disable"
-	outboxTestDB   = "gradex_outbox_test"
-	outboxTestDSN  = "postgres://gradex:gradex@localhost:5432/" + outboxTestDB + "?sslmode=disable"
+	outboxAdminDSN = "postgres://alshimy:alshimy@localhost:5432/postgres?sslmode=disable"
+	outboxTestDB   = "alshimy_outbox_test"
+	outboxTestDSN  = "postgres://alshimy:alshimy@localhost:5432/" + outboxTestDB + "?sslmode=disable"
 )
 
 func freshOutboxDatabase(t *testing.T) *pgxpool.Pool {

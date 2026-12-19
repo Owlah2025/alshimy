@@ -6,9 +6,9 @@ import (
 
 func TestValidateE2EDatabaseTarget_Success(t *testing.T) {
 	cfg := SafetyConfig{
-		AdminDSN:                "postgres://gradex:gradex@localhost:5432/postgres?sslmode=disable",
-		TargetDSN:               "postgres://gradex:gradex@localhost:5432/gradex_playwright_e2e_run12345?sslmode=disable",
-		AppDSN:                  "postgres://gradex:gradex@localhost:5432/gradex?sslmode=disable",
+		AdminDSN:                "postgres://alshimy:alshimy@localhost:5432/postgres?sslmode=disable",
+		TargetDSN:               "postgres://alshimy:alshimy@localhost:5432/gradex_playwright_e2e_run12345?sslmode=disable",
+		AppDSN:                  "postgres://alshimy:alshimy@localhost:5432/gradex?sslmode=disable",
 		ResetAcknowledgementEnv: "1",
 	}
 	if err := ValidateE2EDatabaseTarget(cfg); err != nil {
@@ -18,9 +18,9 @@ func TestValidateE2EDatabaseTarget_Success(t *testing.T) {
 
 func TestValidateE2EDatabaseTarget_RefusesMissingAcknowledgement(t *testing.T) {
 	cfg := SafetyConfig{
-		AdminDSN:                "postgres://gradex:gradex@localhost:5432/postgres?sslmode=disable",
-		TargetDSN:               "postgres://gradex:gradex@localhost:5432/gradex_playwright_e2e_run12345?sslmode=disable",
-		AppDSN:                  "postgres://gradex:gradex@localhost:5432/gradex?sslmode=disable",
+		AdminDSN:                "postgres://alshimy:alshimy@localhost:5432/postgres?sslmode=disable",
+		TargetDSN:               "postgres://alshimy:alshimy@localhost:5432/gradex_playwright_e2e_run12345?sslmode=disable",
+		AppDSN:                  "postgres://alshimy:alshimy@localhost:5432/gradex?sslmode=disable",
 		ResetAcknowledgementEnv: "",
 	}
 	if err := ValidateE2EDatabaseTarget(cfg); err == nil {
@@ -30,9 +30,9 @@ func TestValidateE2EDatabaseTarget_RefusesMissingAcknowledgement(t *testing.T) {
 
 func TestValidateE2EDatabaseTarget_RefusesProductionHostname(t *testing.T) {
 	cfg := SafetyConfig{
-		AdminDSN:                "postgres://gradex:gradex@db.production.example.com:5432/postgres?sslmode=disable",
-		TargetDSN:               "postgres://gradex:gradex@db.production.example.com:5432/gradex_playwright_e2e_run1?sslmode=disable",
-		AppDSN:                  "postgres://gradex:gradex@localhost:5432/gradex?sslmode=disable",
+		AdminDSN:                "postgres://alshimy:alshimy@db.production.example.com:5432/postgres?sslmode=disable",
+		TargetDSN:               "postgres://alshimy:alshimy@db.production.example.com:5432/gradex_playwright_e2e_run1?sslmode=disable",
+		AppDSN:                  "postgres://alshimy:alshimy@localhost:5432/gradex?sslmode=disable",
 		ResetAcknowledgementEnv: "1",
 	}
 	if err := ValidateE2EDatabaseTarget(cfg); err == nil {
@@ -43,9 +43,9 @@ func TestValidateE2EDatabaseTarget_RefusesProductionHostname(t *testing.T) {
 func TestValidateE2EDatabaseTarget_RefusesProtectedDatabaseName(t *testing.T) {
 	for _, protected := range []string{"postgres", "gradex", "gradex_dev", "gradex_production", "production"} {
 		cfg := SafetyConfig{
-			AdminDSN:                "postgres://gradex:gradex@localhost:5432/postgres?sslmode=disable",
-			TargetDSN:               "postgres://gradex:gradex@localhost:5432/" + protected + "?sslmode=disable",
-			AppDSN:                  "postgres://gradex:gradex@localhost:5432/gradex_other?sslmode=disable",
+			AdminDSN:                "postgres://alshimy:alshimy@localhost:5432/postgres?sslmode=disable",
+			TargetDSN:               "postgres://alshimy:alshimy@localhost:5432/" + protected + "?sslmode=disable",
+			AppDSN:                  "postgres://alshimy:alshimy@localhost:5432/gradex_other?sslmode=disable",
 			ResetAcknowledgementEnv: "1",
 		}
 		if err := ValidateE2EDatabaseTarget(cfg); err == nil {
@@ -56,9 +56,9 @@ func TestValidateE2EDatabaseTarget_RefusesProtectedDatabaseName(t *testing.T) {
 
 func TestValidateE2EDatabaseTarget_RefusesMatchingAppDSN(t *testing.T) {
 	cfg := SafetyConfig{
-		AdminDSN:                "postgres://gradex:gradex@localhost:5432/postgres?sslmode=disable",
-		TargetDSN:               "postgres://gradex:gradex@localhost:5432/gradex_playwright_e2e_run1?sslmode=disable",
-		AppDSN:                  "postgres://gradex:gradex@localhost:5432/gradex_playwright_e2e_run1?sslmode=disable",
+		AdminDSN:                "postgres://alshimy:alshimy@localhost:5432/postgres?sslmode=disable",
+		TargetDSN:               "postgres://alshimy:alshimy@localhost:5432/gradex_playwright_e2e_run1?sslmode=disable",
+		AppDSN:                  "postgres://alshimy:alshimy@localhost:5432/gradex_playwright_e2e_run1?sslmode=disable",
 		ResetAcknowledgementEnv: "1",
 	}
 	if err := ValidateE2EDatabaseTarget(cfg); err == nil {
@@ -68,9 +68,9 @@ func TestValidateE2EDatabaseTarget_RefusesMatchingAppDSN(t *testing.T) {
 
 func TestValidateE2EDatabaseTarget_RefusesUnsafePrefix(t *testing.T) {
 	cfg := SafetyConfig{
-		AdminDSN:                "postgres://gradex:gradex@localhost:5432/postgres?sslmode=disable",
-		TargetDSN:               "postgres://gradex:gradex@localhost:5432/my_custom_test_db?sslmode=disable",
-		AppDSN:                  "postgres://gradex:gradex@localhost:5432/gradex?sslmode=disable",
+		AdminDSN:                "postgres://alshimy:alshimy@localhost:5432/postgres?sslmode=disable",
+		TargetDSN:               "postgres://alshimy:alshimy@localhost:5432/my_custom_test_db?sslmode=disable",
+		AppDSN:                  "postgres://alshimy:alshimy@localhost:5432/gradex?sslmode=disable",
 		ResetAcknowledgementEnv: "1",
 	}
 	if err := ValidateE2EDatabaseTarget(cfg); err == nil {

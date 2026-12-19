@@ -45,37 +45,18 @@ type sessionHandlers struct {
 
 func (h *sessionHandlers) login(c *gin.Context) {
 	request := c.MustGet(strictJSONBodyContextKey).(*sessionLoginRequest)
-	// The device credential is resolved — and minted when this browser has none
-	// — before the password is checked, so the work done is identical whatever
-	// the outcome. The minted value is committed to the browser only after a
-	// successful login: every hidden login failure must stay byte-identical,
-	// and a Set-Cookie on the failure path would both break that and hand a
-	// device credential to a prober who proved nothing.
-	pendingDevice, err := pendingDeviceCredentialFor(c)
-	if err != nil {
-		writeProblem(c, problem.AuthenticationUnavailable())
-		return
-	}
-	device := deviceContextFrom(c, pendingDevice.digest)
 	grant, err := h.repository.Login(c.Request.Context(), identity.LoginRequest{
 		Email: request.Email, Password: config.NewSecret(request.Password),
-		RequestID:              requestid.FromContext(c.Request.Context()),
-		DeviceCredentialDigest: device.CredentialDigest,
-		UserAgent:              device.UserAgent,
-		SourceAddress:          device.SourceAddress,
+		RequestID: requestid.FromContext(c.Request.Context()),
 	})
 	if err != nil {
 		writeSessionError(c, err)
 		return
 	}
 
-	if grant.Session.Role == identity.RoleStudent && grant.Device != nil {
-		pendingDevice.commit(c)
-	}
 	clearAnonymousCookie(c)
-	_ = auth.WriteSessionResponseWithDevice(
-		c.Writer, http.StatusCreated, grant.Session, &grant.Credential,
-		grant.CSRFToken, grant.Device,
+	_ = auth.WriteSessionResponse(
+		c.Writer, http.StatusCreated, grant.Session, &grant.Credential, grant.CSRFToken,
 	)
 }
 
@@ -85,8 +66,8 @@ func (h *sessionHandlers) resolve(c *gin.Context) {
 		writeSessionError(c, err)
 		return
 	}
-	_ = auth.WriteSessionResponseWithDevice(
-		c.Writer, http.StatusOK, view.Session, nil, view.CSRFToken, nil,
+	_ = auth.WriteSessionResponse(
+		c.Writer, http.StatusOK, view.Session, nil, view.CSRFToken,
 	)
 }
 
@@ -199,8 +180,6 @@ func writeSessionError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, identity.ErrAuthenticationFailed):
 		writeProblem(c, problem.AuthenticationFailed())
-	case errors.Is(err, identity.ErrDeviceLimitInvariantViolation):
-		writeProblem(c, problem.DeviceLimitInvariantViolation())
 	case errors.Is(err, identity.ErrSessionReplaced):
 		writeProblem(c, problem.SessionReplaced())
 	case errors.Is(err, identity.ErrSessionReuseDetected):

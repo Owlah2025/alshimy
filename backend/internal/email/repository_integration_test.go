@@ -21,9 +21,9 @@ import (
 )
 
 const (
-	emailAdminDSN = "postgres://gradex:gradex@localhost:5432/postgres?sslmode=disable"
-	emailTestDB   = "gradex_email_test"
-	emailTestDSN  = "postgres://gradex:gradex@localhost:5432/" + emailTestDB + "?sslmode=disable"
+	emailAdminDSN = "postgres://alshimy:alshimy@localhost:5432/postgres?sslmode=disable"
+	emailTestDB   = "alshimy_email_test"
+	emailTestDSN  = "postgres://alshimy:alshimy@localhost:5432/" + emailTestDB + "?sslmode=disable"
 )
 
 func freshEmailDatabase(t *testing.T) *pgxpool.Pool {

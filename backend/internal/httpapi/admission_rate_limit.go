@@ -60,19 +60,6 @@ func verificationRequestIdentifier(c *gin.Context) string {
 	return rateLimitEmailIdentifier(request.Email)
 }
 
-// authenticatedPurchaseIdentifier budgets purchase requests per Account.
-//
-// The public route this replaces keyed on a claimed email address, which was
-// the best available identity when anyone could ask. Now that the caller is
-// authenticated, the Account is both stronger and cheaper: it cannot be varied
-// by spelling, and it is the thing the operational budget actually protects.
-func authenticatedPurchaseIdentifier(c *gin.Context) string {
-	if accountID := c.GetString(ctxUserIDKey); accountID != "" {
-		return accountID
-	}
-	return "unidentified-purchase-requester"
-}
-
 // passwordResetIdentifier keys the limiter on the normalized address, exactly
 // as the verification request does. Using the raw address would let case or
 // whitespace variants each buy a fresh budget against one Account.

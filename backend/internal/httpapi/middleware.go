@@ -13,12 +13,8 @@ import (
 )
 
 const (
-	ctxUserIDKey = "userID"
-	// ctxTrustedDeviceKey is the trusted device the calling session is bound
-	// to. Present only on routes that have already established device trust,
-	// and always resolved server-side from the session.
-	ctxTrustedDeviceKey = "trustedDeviceID"
-	ctxPrincipalKey     = "principal"
+	ctxUserIDKey    = "userID"
+	ctxPrincipalKey = "principal"
 )
 
 // requireCapability resolves the caller's Principal and applies the
@@ -72,13 +68,7 @@ func requireCapability(
 			return
 		}
 
-		// Device policy narrows the account-level decision rather than
-		// replacing it. Applying it here rather than route by route is what
-		// makes "a browser that has not completed device trust holds only the
-		// self-service capabilities" true everywhere at once, including on
-		// routes written before this feature existed. Instructor and Admin
-		// principals are returned unchanged by construction.
-		decision := identity.AuthorizeSessionDevice(principal, auth.DeviceTrustFromContext(c), capability)
+		decision := identity.Authorize(principal, capability)
 		if !decision.Allowed {
 			logger.AuthorizationDenied(logging.AuthorizationEvent{
 				RequestID:     requestid.FromContext(c.Request.Context()),
@@ -87,14 +77,7 @@ func requireCapability(
 				Capability:    string(capability),
 				DenyReason:    string(decision.Reason),
 			})
-			switch decision.Reason {
-			case identity.DenyDeviceTrustRequired:
-				writeProblem(c, problem.DeviceTrustRequired())
-			case identity.DenyDeviceAdoptionRequired:
-				writeProblem(c, problem.DeviceAdoptionRequired())
-			default:
-				writeProblem(c, problem.NotAuthorized())
-			}
+			writeProblem(c, problem.NotAuthorized())
 			return
 		}
 
@@ -113,9 +96,8 @@ func principalFrom(c *gin.Context) (identity.Principal, bool) {
 	return p, ok
 }
 
-// requireAuth resolves the caller's identity but does not check any
-// entitlement — used as the shared first step by both the instructor and
-// student middleware groups.
+// requireAuth resolves the caller's identity but does not decide any
+// capability; it is the shared first step of every protected route.
 //
 // The authenticator's error is not reported: it describes why authentication
 // failed, and §5 keeps hidden Account state out of public responses. The
@@ -128,7 +110,6 @@ func requireAuth(authenticator auth.Authenticator) gin.HandlerFunc {
 			return
 		}
 		c.Set(ctxUserIDKey, userID)
-		c.Set(ctxTrustedDeviceKey, auth.TrustedDeviceFromContext(c))
 		c.Next()
 	}
 }

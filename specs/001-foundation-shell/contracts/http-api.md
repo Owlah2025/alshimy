@@ -10,14 +10,12 @@ router rebuild, and a router test asserts that no other route is registered.
 | Path | Purpose |
 |---|---|
 | `/healthz`, `/readyz` | Liveness and readiness |
-| `/registration-policy-set` | Password and registration rules for the sign-up form |
 | `/student-registrations` | Sign up (always creates a `student`) |
 | `/email-verification-requests`, `/email-verification-codes`, `/email-verification-code-resends`, `/email-verifications` | Email verification by 6-digit code |
 | `/session`, `/session/bootstrap`, `/session-renewals`, `/session-revocations`, `/sessions` | Sign in, current session, renew, sign out, list and end sessions |
 | `/password-changes` | Change password (and the forced change after bootstrap) |
 | `/password-reset-requests`, `/password-resets` | Password reset |
-| `/me` | The signed-in account: id, email, display name, role |
-| `/media/assets/:id/completions` and the upload-intent endpoints the pipeline needs | Kept for spec 005; admin only |
+| `/media/uploads…`, `/media/assets…`, `/media/catalogue-loads…` | Upload intents, completions, status and retries the pipeline needs. Kept for spec 005; admin only |
 
 ## Added
 
@@ -31,3 +29,54 @@ Every other Gradex route: academic, authoring, bundles, catalog (public and admi
 devices (`/me/devices`), enrollments and access, instructors, learning, metrics, moderation,
 playback and media delivery, profile, reviews, roster, staff invitations, subjects, accounts admin
 (`/accounts/...`, rebuilt for the admins list in spec 002).
+
+## Frozen route list
+
+Frozen by the router rebuild (T014). `backend/internal/httpapi/router_routes_test.go` reads the
+block below and fails when the router registers any other route or misses one.
+
+Notes from the rebuild:
+
+- `/registration-policy-set` is gone. In Gradex it served the terms and privacy policy versions a
+  student had to accept (`policy_acceptances`); research R1 and data-model.md remove policy
+  acceptance, and the Auth artboard has no terms checkbox. Sign-up no longer sends
+  `policy_set_id`. Raised in review-notes.md.
+- Gradex had no plain `GET /me`. The signed-in account (role, display name, whether a password
+  change is required) comes from `GET /session`, which the frontend already uses.
+- `GET /admin/ping` shares the per-session `session-resolution` rate budget.
+
+<!-- routes:begin -->
+```
+GET /healthz
+GET /readyz
+GET /api/v1/session/bootstrap
+POST /api/v1/sessions
+GET /api/v1/session
+POST /api/v1/session-renewals
+DELETE /api/v1/session
+POST /api/v1/password-changes
+POST /api/v1/student-registrations
+POST /api/v1/email-verification-requests
+POST /api/v1/email-verification-codes
+POST /api/v1/email-verification-code-resends
+POST /api/v1/email-verifications
+POST /api/v1/password-reset-requests
+POST /api/v1/password-resets
+GET /api/v1/admin/ping
+POST /api/v1/media/uploads
+POST /api/v1/media/uploads/:id/completions
+POST /api/v1/media/uploads/multipart
+GET /api/v1/media/uploads/:id/multipart
+GET /api/v1/media/uploads/:id/multipart/verification
+GET /api/v1/media/uploads/multipart/requests/:requestID
+POST /api/v1/media/uploads/:id/multipart/parts/:partNumber
+POST /api/v1/media/uploads/:id/multipart/completions
+DELETE /api/v1/media/uploads/:id/multipart
+GET /api/v1/media/assets/:id
+POST /api/v1/media/assets/:id/retries
+POST /api/v1/media/assets/:id/retry-enhancements
+POST /api/v1/media/catalogue-loads
+POST /api/v1/media/catalogue-loads/:id/completions
+POST /api/v1/media/assets/:id/out-of-band-scan-evidence
+```
+<!-- routes:end -->

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -27,11 +26,10 @@ type admissionCommands interface {
 	RegisterStudent(context.Context, identity.StudentRegistration) (identity.VerificationChallenge, error)
 	RequestEmailVerification(context.Context, identity.VerificationRequest) (identity.VerificationChallenge, error)
 	ResendEmailVerificationOTP(ctx context.Context, challengeID, requestID string) (identity.VerificationChallenge, error)
-	VerifyEmailOTP(ctx context.Context, challengeID, code, requestID string, device identity.DeviceContext) (identity.SessionGrant, error)
+	VerifyEmailOTP(ctx context.Context, challengeID, code, requestID string) (identity.SessionGrant, error)
 	// VerifyEmail consumes a pre-OTP emailed link. It stays on this interface
-	// for the length of the legacy window: Gradex is live, and links already in
-	// Student mailboxes when the code flow shipped must keep working until they
-	// expire on their own.
+	// because links issued before the code flow keep working until they expire
+	// on their own.
 	VerifyEmail(context.Context, string, string) error
 }
 
@@ -51,7 +49,6 @@ type recoveryCommands interface {
 type identityHandlers struct {
 	service  admissionCommands
 	recovery recoveryCommands
-	policies identity.PolicySetResolver
 }
 
 type studentRegistrationRequest struct {
@@ -59,7 +56,6 @@ type studentRegistrationRequest struct {
 	Email       string `json:"email" binding:"required"`
 	Password    string `json:"password" binding:"required"`
 	Locale      string `json:"locale" binding:"required"`
-	PolicySetID string `json:"policy_set_id" binding:"required"`
 }
 
 type verificationRequestBody struct {
@@ -86,57 +82,6 @@ type passwordResetRequestBody struct {
 type passwordResetCompletionBody struct {
 	Token    string `json:"token" binding:"required"`
 	Password string `json:"password" binding:"required"`
-}
-
-func (h *identityHandlers) currentPolicySet(c *gin.Context) {
-	locale, ok := requestedLocale(c.GetHeader("Accept-Language"))
-	if !ok {
-		writeProblem(c, problem.NotAcceptable())
-		return
-	}
-	set, err := h.policies.Current(c.Request.Context(), locale)
-	if err != nil {
-		c.Header("Cache-Control", "no-store")
-		setAdmissionFailureStage(c, admissionFailureStageDomain)
-		writeProblem(c, problem.RegistrationUnavailable())
-		return
-	}
-	c.Header("Cache-Control", "no-store")
-	c.Header("Content-Language", string(locale))
-	c.Header("Vary", "Accept-Language")
-	c.JSON(http.StatusOK, policySetResponse(set))
-}
-
-func policySetResponse(set identity.RegistrationPolicySet) gin.H {
-	policies := make([]gin.H, 0, len(set.Policies))
-	for _, policy := range set.Policies {
-		policies = append(policies, gin.H{
-			"kind": policy.Kind, "version": policy.Version,
-			"label": policy.Label, "url": policy.URL,
-		})
-	}
-	return gin.H{
-		"id": set.ID, "version": set.Version,
-		"effective_date": set.EffectiveDate, "minimum_age": set.MinimumAge,
-		"primary_locale": set.PrimaryLocale, "locale": set.Locale,
-		"policies": policies,
-	}
-}
-
-func requestedLocale(header string) (identity.Locale, bool) {
-	if strings.TrimSpace(header) == "" {
-		return identity.LocaleArabic, true
-	}
-	for _, preference := range strings.Split(header, ",") {
-		tag := strings.ToLower(strings.TrimSpace(strings.SplitN(preference, ";", 2)[0]))
-		switch {
-		case tag == "ar" || strings.HasPrefix(tag, "ar-"):
-			return identity.LocaleArabic, true
-		case tag == "en" || strings.HasPrefix(tag, "en-"):
-			return identity.LocaleEnglish, true
-		}
-	}
-	return "", false
 }
 
 // verificationContext is the non-secret half of a challenge, shaped for the
@@ -166,7 +111,6 @@ func (h *identityHandlers) registerStudent(
 		Email:       request.Email,
 		Password:    config.NewSecret(request.Password),
 		Locale:      identity.Locale(request.Locale),
-		PolicySetID: request.PolicySetID,
 		RequestID:   requestid.FromContext(c.Request.Context()),
 	})
 	if err != nil {
@@ -245,29 +189,19 @@ func (h *identityHandlers) consumeVerificationCode(
 	c *gin.Context,
 	request *verificationCodeBody,
 ) {
-	// The browser that proves the code becomes this Student's first trusted
-	// device, so it needs a device credential before the transaction runs.
-	pendingDevice, err := pendingDeviceCredentialFor(c)
-	if err != nil {
-		writeProblem(c, problem.RegistrationUnavailable())
-		return
-	}
 	grant, err := h.service.VerifyEmailOTP(
 		c.Request.Context(),
 		request.ChallengeID,
 		request.Code,
 		requestid.FromContext(c.Request.Context()),
-		deviceContextFrom(c, pendingDevice.digest),
 	)
 	if err != nil {
 		h.writeAdmissionError(c, err)
 		return
 	}
-	pendingDevice.commit(c)
 	clearAnonymousCookie(c)
-	_ = auth.WriteSessionResponseWithDevice(
-		c.Writer, http.StatusCreated, grant.Session, &grant.Credential,
-		grant.CSRFToken, grant.Device,
+	_ = auth.WriteSessionResponse(
+		c.Writer, http.StatusCreated, grant.Session, &grant.Credential, grant.CSRFToken,
 	)
 }
 
@@ -406,8 +340,6 @@ func admissionValidationProblem(err error) problem.Problem {
 		field = "locale"
 	case errors.Is(err, identity.ErrPasswordPolicy):
 		field = "password"
-	case errors.Is(err, identity.ErrPolicySetStale):
-		field = "policy_set_id"
 	}
 	return problem.ValidationFailed().WithViolations(problem.Violation{
 		Code: "INVALID_VALUE", Detail: "This field is invalid.",
@@ -419,6 +351,5 @@ func isAdmissionValidation(err error) bool {
 	return errors.Is(err, identity.ErrInvalidDisplayName) ||
 		errors.Is(err, identity.ErrInvalidEmail) ||
 		errors.Is(err, identity.ErrInvalidLocale) ||
-		errors.Is(err, identity.ErrPasswordPolicy) ||
-		errors.Is(err, identity.ErrPolicySetStale)
+		errors.Is(err, identity.ErrPasswordPolicy)
 }
