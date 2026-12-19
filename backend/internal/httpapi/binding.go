@@ -13,7 +13,7 @@ import (
 	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
 
-	"github.com/Owlah2025/gradex/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
 )
 
 const strictJSONBodyContextKey = "strictJSONBody"

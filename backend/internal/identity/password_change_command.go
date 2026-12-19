@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
 // PasswordChangeCommand is one cookie-authenticated password change.

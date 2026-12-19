@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Owlah2025/gradex/backend/internal/storage"
+	"github.com/Owlah2025/alshimy/backend/internal/storage"
 )
 
 // copyProviderUnavailable makes the in-memory provider fail copies the way

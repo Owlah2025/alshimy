@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 )
 
 type EventPhase string

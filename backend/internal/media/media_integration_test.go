@@ -23,9 +23,9 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/db"
-	"github.com/Owlah2025/gradex/backend/internal/outbox"
-	"github.com/Owlah2025/gradex/backend/internal/queue"
+	"github.com/Owlah2025/alshimy/backend/internal/db"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/queue"
 )
 
 const (

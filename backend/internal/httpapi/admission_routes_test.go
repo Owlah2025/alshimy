@@ -13,7 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Owlah2025/gradex/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 )
 
 type admissionRateStore struct {

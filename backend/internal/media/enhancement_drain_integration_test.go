@@ -9,8 +9,8 @@ import (
 
 	"github.com/hibiken/asynq"
 
-	"github.com/Owlah2025/gradex/backend/internal/db"
-	"github.com/Owlah2025/gradex/backend/internal/queue"
+	"github.com/Owlah2025/alshimy/backend/internal/db"
+	"github.com/Owlah2025/alshimy/backend/internal/queue"
 )
 
 const drainRedisAddr = "localhost:6379"

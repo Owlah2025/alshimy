@@ -18,15 +18,15 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/auth"
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/db"
-	"github.com/Owlah2025/gradex/backend/internal/health"
-	"github.com/Owlah2025/gradex/backend/internal/httpapi"
-	"github.com/Owlah2025/gradex/backend/internal/identity"
-	"github.com/Owlah2025/gradex/backend/internal/logging"
-	"github.com/Owlah2025/gradex/backend/internal/queue"
-	"github.com/Owlah2025/gradex/backend/internal/storage"
+	"github.com/Owlah2025/alshimy/backend/internal/auth"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/db"
+	"github.com/Owlah2025/alshimy/backend/internal/health"
+	"github.com/Owlah2025/alshimy/backend/internal/httpapi"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/logging"
+	"github.com/Owlah2025/alshimy/backend/internal/queue"
+	"github.com/Owlah2025/alshimy/backend/internal/storage"
 )
 
 const (

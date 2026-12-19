@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
-	"github.com/Owlah2025/gradex/backend/internal/logging"
-	"github.com/Owlah2025/gradex/backend/internal/media"
+	"github.com/Owlah2025/alshimy/backend/internal/logging"
+	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"time"
 )

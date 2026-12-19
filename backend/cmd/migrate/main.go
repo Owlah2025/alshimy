@@ -27,8 +27,8 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/db"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/db"
 )
 
 // migrationsSource is relative to the backend module root, which is where

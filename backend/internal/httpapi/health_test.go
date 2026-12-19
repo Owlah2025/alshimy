@@ -12,9 +12,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/health"
-	"github.com/Owlah2025/gradex/backend/internal/logging"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/health"
+	"github.com/Owlah2025/alshimy/backend/internal/logging"
 )
 
 // connectionDetails stands for everything a dependency error carries that a

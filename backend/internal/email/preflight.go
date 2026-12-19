@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
 const resendDomainsEndpoint = "https://api.resend.com/domains"

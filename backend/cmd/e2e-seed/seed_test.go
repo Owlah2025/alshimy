@@ -24,9 +24,9 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/db/e2esafety"
-	"github.com/Owlah2025/gradex/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/db/e2esafety"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
 )
 
 const (

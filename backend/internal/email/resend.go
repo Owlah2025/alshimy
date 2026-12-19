@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
 const resendEndpoint = "https://api.resend.com/emails"

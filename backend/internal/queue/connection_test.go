@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
 func loadRedisSettings(

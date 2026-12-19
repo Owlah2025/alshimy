@@ -5,9 +5,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/auth"
-	"github.com/Owlah2025/gradex/backend/internal/identity"
-	"github.com/Owlah2025/gradex/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/auth"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 )
 
 var requiredSessionPolicyEndpoints = [...]string{

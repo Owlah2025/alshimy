@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Owlah2025/gradex/backend/internal/email"
+	"github.com/Owlah2025/alshimy/backend/internal/email"
 )
 
 func TestPreviewRequiresDevelopment(t *testing.T) {

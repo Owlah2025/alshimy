@@ -30,8 +30,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	transactionalemail "github.com/Owlah2025/gradex/backend/internal/email"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
 )
 
 const commandTimeout = 30 * time.Second

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
 )
 
 func productionAdmissionConfig(t *testing.T) *config.Config {

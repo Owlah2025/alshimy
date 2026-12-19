@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Owlah2025/gradex/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
 )
 
 // FakeAuthenticator trusts a plain header instead of validating a real JWT.

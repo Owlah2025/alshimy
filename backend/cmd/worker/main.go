@@ -11,14 +11,14 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/db"
-	transactionalemail "github.com/Owlah2025/gradex/backend/internal/email"
-	"github.com/Owlah2025/gradex/backend/internal/logging"
-	"github.com/Owlah2025/gradex/backend/internal/media"
-	"github.com/Owlah2025/gradex/backend/internal/outbox"
-	"github.com/Owlah2025/gradex/backend/internal/queue"
-	"github.com/Owlah2025/gradex/backend/internal/storage"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/db"
+	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
+	"github.com/Owlah2025/alshimy/backend/internal/logging"
+	"github.com/Owlah2025/alshimy/backend/internal/media"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/queue"
+	"github.com/Owlah2025/alshimy/backend/internal/storage"
 )
 
 func main() {

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
 func testPepper(t *testing.T, fill byte) EmailOTPPepper {

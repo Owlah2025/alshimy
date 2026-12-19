@@ -4,7 +4,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 )
 
 var requiredStudentAdmissionPolicyEndpoints = [...]string{

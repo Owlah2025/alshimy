@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
 // Session credential sizing. 32 bytes of CSPRNG output is the security floor

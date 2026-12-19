@@ -1,4 +1,4 @@
-module github.com/Owlah2025/gradex/backend
+module github.com/Owlah2025/alshimy/backend
 
 go 1.26.5
 

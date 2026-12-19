@@ -12,8 +12,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	transactionalemail "github.com/Owlah2025/gradex/backend/internal/email"
-	"github.com/Owlah2025/gradex/backend/internal/outbox"
+	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 )
 
 func transactionalEmailHarness(

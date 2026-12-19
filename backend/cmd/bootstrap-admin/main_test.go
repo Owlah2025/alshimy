@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
 )
 
 // Bootstrap close condition 2, argv half: "the plaintext bootstrap password is

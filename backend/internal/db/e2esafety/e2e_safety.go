@@ -10,13 +10,13 @@ import (
 
 // Protected database names that must never be targeted for reset.
 var protectedDatabaseNames = map[string]bool{
-	"postgres":          true,
+	"postgres":           true,
 	"alshimy":            true,
 	"alshimy_dev":        true,
 	"alshimy_production": true,
-	"production":        true,
-	"master":            true,
-	"main":              true,
+	"production":         true,
+	"master":             true,
+	"main":               true,
 }
 
 // Accepted local/test hostnames for E2E execution.

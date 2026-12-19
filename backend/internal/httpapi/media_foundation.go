@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Owlah2025/gradex/backend/internal/media"
+	"github.com/Owlah2025/alshimy/backend/internal/media"
 )
 
 // MediaFoundation is the media byte-pipeline boundary exposed to HTTP: upload

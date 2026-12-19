@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Owlah2025/gradex/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
 )
 
 func (s *anonymousSecurity) requireAdmission() gin.HandlerFunc {

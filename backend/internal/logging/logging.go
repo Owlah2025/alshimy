@@ -23,7 +23,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	transactionalemail "github.com/Owlah2025/gradex/backend/internal/email"
+	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
 )
 
 // maxFieldLength bounds any single string field. Oversized values are

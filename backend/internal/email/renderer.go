@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 )
 
 // The only transactional messages the site sends (BR-T1): the sign-up

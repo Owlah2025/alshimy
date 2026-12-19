@@ -6,7 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
 // The opaque-credential primitive shared by every unguessable first-party

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	transactionalemail "github.com/Owlah2025/gradex/backend/internal/email"
+	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
 )
 
 func decode(t *testing.T, line string) map[string]any {

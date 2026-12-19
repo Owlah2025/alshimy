@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
 // The preflight is the only place Gradex asks the provider whether the sending
