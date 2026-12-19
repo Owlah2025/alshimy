@@ -27,7 +27,8 @@ Integration suites on `main` at `9c6c5ad`, against local PostgreSQL 16 and Redis
 
 - **Browsers.** Browser downloads are switched off in the sandbox, so Playwright (the e2e, a11y and
   layout suites), the screenshots and Lighthouse ran only in CI on the pull request. Their results are
-  below and in the CI run.
+  below and in the CI run. The sandbox also cannot download CI artifacts, so the screenshots are in
+  the run's `screenshots-<sha>` artifact and not committed to the repository.
 - **MinIO.** Settled by Ahmed (question 1): local development and CI use `pgsty/minio`. The three
   real-S3 tests in `internal/storage` now pass locally against it, like every other integration package.
 - **Docker image builds** run in CI (Images job).
@@ -192,7 +193,18 @@ Cumulative layout shift was 0 and total blocking time low; largest contentful pa
 4.8 s) cost the points, and the Amiri heading is the page's largest text.
 
 **After the font change** (question 12: Amiri 700, Plex 400/500/600, Arabic only, 4 preloaded files):
-Waiting for the CI run on this commit; the scores go here once it runs.
+[CI run](https://github.com/Owlah2025/alshimy/actions/runs/50490655338) on `daafbcd`, Lighthouse job run twice:
+
+| Page | Performance (run 1) | Performance (run 2) | Accessibility |
+|---|---|---|---|
+| `/` | 89 | 93 | 100 |
+| `/admin` | 92 | 92 | 100 |
+
+Largest contentful paint fell from about 4.6–4.8 s to 3.2–3.6 s; layout shift is still 0. `/admin`
+meets the target in both runs and `/` in the second; the first run of `/` was one point under, which
+is within Lighthouse's usual run-to-run spread on a shared CI machine. What is left on `/` is the one
+global stylesheet (9 KB compressed), which Lighthouse counts as render-blocking (about 760 ms
+estimated under simulated slow 4G). I left it as it is.
 
 ## Quickstart results (T071)
 
