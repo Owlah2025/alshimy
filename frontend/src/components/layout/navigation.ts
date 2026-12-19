@@ -6,7 +6,6 @@ import {
   Download,
   FileText,
   House,
-  Landmark,
   MessageCircleQuestion,
   Mic,
   PenLine,
@@ -16,13 +15,15 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { strings } from "../../lib/strings";
+import { MosqueIcon } from "../brand/mosque-icon";
 
 /**
  * Every navigation list of the site, in the prototype's order, with its route and icon. The menu,
  * the desktop header, the bottom navigation and the admin sidebar read these lists, so a route is
  * named in one place (`contracts/ui-routes.md`).
  */
-export type NavItem = { id: string; label: string; href: string; icon: LucideIcon };
+export type NavIcon = LucideIcon | typeof MosqueIcon;
+export type NavItem = { id: string; label: string; href: string; icon: NavIcon };
 
 const items = strings.layout.items;
 
@@ -34,8 +35,8 @@ export const menuItems: NavItem[] = [
   { id: "qa", label: items.qa, href: "/qa", icon: MessageCircleQuestion },
   { id: "schedule", label: items.schedule, href: "/schedule", icon: CalendarDays },
   { id: "exams", label: items.exams, href: "/exams", icon: ClipboardCheck },
-  // The prototype draws a small mosque; lucide-react 0.417 has none, so the nearest building.
-  { id: "about", label: items.about, href: "/about", icon: Landmark },
+  // The prototype's own mosque: lucide-react 0.417 has none.
+  { id: "about", label: items.about, href: "/about", icon: MosqueIcon },
   { id: "search", label: items.search, href: "/search", icon: Search },
 ];
 

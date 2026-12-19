@@ -20,6 +20,7 @@ import {
   Share2,
   type LucideIcon,
 } from "lucide-react";
+import { MosqueIcon } from "@/components/brand/mosque-icon";
 import { styleguideEnabled } from "@/lib/styleguide";
 import { siteConfig } from "@/config/site";
 import { cn } from "@/lib/utils";
@@ -98,24 +99,6 @@ const spaces = [
   { label: "32", className: "size-8" },
   { label: "48", className: "size-12" },
 ];
-
-/** The prototype's small mosque: lucide-react 0.417 has none (DESIGN_SYSTEM.md §6). */
-function MosqueIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M2 21h20M4 21V9M3 9h2M4 9V6M8 21v-6a4 4 0 0 1 8 0v6M12 11V8M20 21V9M19 9h2M20 9V6" />
-    </svg>
-  );
-}
 
 const icons: { name: string; Icon: LucideIcon | typeof MosqueIcon }[] = [
   { name: "house", Icon: House },
