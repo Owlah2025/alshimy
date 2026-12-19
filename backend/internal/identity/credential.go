@@ -45,7 +45,7 @@ type credentialPreparation struct {
 // file sits inside this function. Adding a plaintext read anywhere else fails
 // CI.
 //
-// gradex:plaintext-boundary
+// alshimy:plaintext-boundary
 func prepareCredential(
 	ctx context.Context,
 	preparation credentialPreparation,

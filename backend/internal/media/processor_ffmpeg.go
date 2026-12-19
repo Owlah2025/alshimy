@@ -203,7 +203,7 @@ func (p *FFmpegProcessor) transcodeProgressive(ctx context.Context, object Objec
 	if err != nil {
 		return TranscodeResult{}, err
 	}
-	outDir, err := os.MkdirTemp("", "gradex-media-hls-*")
+	outDir, err := os.MkdirTemp("", "alshimy-media-hls-*")
 	if err != nil {
 		return TranscodeResult{}, fmt.Errorf("creating HLS scratch directory: %w", err)
 	}

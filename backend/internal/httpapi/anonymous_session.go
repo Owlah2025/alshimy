@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	anonymousCookieName = "__Host-gradex_anon"
+	anonymousCookieName = "__Host-alshimy_anon"
 	csrfHeaderName      = "X-CSRF-Token"
 
 	anonymousStateVersion byte = 1
@@ -142,14 +142,14 @@ func (s *anonymousSecurity) encodeCookie(payload []byte) string {
 
 func (s *anonymousSecurity) cookieMAC(payload []byte) []byte {
 	mac := hmac.New(sha256.New, s.cookieKey)
-	_, _ = mac.Write([]byte("gradex-anonymous-cookie-v1\x00"))
+	_, _ = mac.Write([]byte("alshimy-anonymous-cookie-v1\x00"))
 	_, _ = mac.Write(payload)
 	return mac.Sum(nil)
 }
 
 func (s *anonymousSecurity) csrfToken(payload []byte) string {
 	mac := hmac.New(sha256.New, s.csrfKey)
-	_, _ = mac.Write([]byte("gradex-anonymous-csrf-v1\x00"))
+	_, _ = mac.Write([]byte("alshimy-anonymous-csrf-v1\x00"))
 	_, _ = mac.Write(payload)
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }

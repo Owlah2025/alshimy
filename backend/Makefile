@@ -1,7 +1,7 @@
 -include .env
 export
 
-.PHONY: up down migrate-up migrate-down migrate-version run-api run-worker test test-integration seed smoke build fmt ci
+.PHONY: up down migrate-up migrate-down migrate-version run-api run-worker test test-integration build fmt ci
 
 up:
 	docker compose up -d
@@ -49,9 +49,3 @@ test:
 
 test-integration:
 	go test -tags=integration ./...
-
-seed:
-	docker compose exec -T postgres psql -U gradex -d gradex < scripts/seed.sql
-
-smoke:
-	./scripts/smoke_test.sh

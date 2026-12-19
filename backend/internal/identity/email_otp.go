@@ -39,7 +39,7 @@ const (
 
 	// emailOTPDomain separates this HMAC input space from every other use of
 	// the same pepper. A value derived here can never validate elsewhere.
-	emailOTPDomain = "gradex-student-email-verification-otp-v1"
+	emailOTPDomain = "alshimy-student-email-verification-otp-v1"
 
 	// EmailOTPMaxAttempts is the per-challenge guessing budget. Exhausting it
 	// makes the challenge terminal: the Student must request a new code, which

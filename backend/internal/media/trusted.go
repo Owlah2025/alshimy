@@ -73,7 +73,7 @@ const TrustedValidationProfile = "TRUSTED-ADMIN-UPLOAD-V1"
 // trustedValidatorIdentity names what performed the validation. It is
 // deliberately not a scanner name: no malware inspection took place, and
 // nothing downstream may read this as a scanner identity.
-const trustedValidatorIdentity = "gradex-media-exact-version-validator"
+const trustedValidatorIdentity = "alshimy-media-exact-version-validator"
 
 // applyTrustedValidation records the trusted-upload evidence for one exact object
 // version and moves the Asset Version onto the trusted path.

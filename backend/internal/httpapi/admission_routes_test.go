@@ -60,7 +60,7 @@ func mountedAdmissionRouterWithObserver(
 	endpointPolicies[bootstrapPolicy.Endpoint] = bootstrapPolicy
 
 	foundation, err := NewAdmissionFoundation(AdmissionFoundationOptions{
-		PublicOrigin:        "https://gradex.example",
+		PublicOrigin:        "https://alshimy.example",
 		CookieSigningKey:    bytes.Repeat([]byte("a"), 32),
 		CSRFKey:             bytes.Repeat([]byte("b"), 32),
 		AnonymousSessionTTL: time.Hour,
@@ -120,7 +120,7 @@ func admittedRegistrationRequest(
 		http.MethodPost, "/api/v1/student-registrations", strings.NewReader(body),
 	)
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Origin", "https://gradex.example")
+	request.Header.Set("Origin", "https://alshimy.example")
 	request.Header.Set(csrfHeaderName, csrf)
 	request.AddCookie(cookie)
 	return request

@@ -1,4 +1,4 @@
-// Package db wraps the Postgres connection pool used across Gradex's backend.
+// Package db wraps the Postgres connection pool used across Alshimy's backend.
 package db
 
 import (

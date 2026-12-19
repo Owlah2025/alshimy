@@ -98,7 +98,7 @@ func (i *SendingDomainInspector) Inspect(ctx context.Context, fromAddress string
 	}
 	request.Header.Set("Authorization", "Bearer "+i.apiKey.Expose())
 	request.Header.Set("Accept", "application/json")
-	request.Header.Set("User-Agent", "gradex-transactional-email/1")
+	request.Header.Set("User-Agent", "alshimy-transactional-email/1")
 
 	response, err := i.client.Do(request)
 	if err != nil {

@@ -69,7 +69,7 @@ func TestRendererCoversEveryTemplateInArabic(t *testing.T) {
 			lower := strings.ToLower(message.HTML + message.Text)
 			// `resend.dev` and `mailpit` would mean a production message built
 			// from a sandbox sender or a local capture host.
-			for _, forbidden := range []string{"tracking pixel", "unsubscribe", "utm_", "debug", "localhost", "resend.dev", "mailpit", "127.0.0.1", "gradex"} {
+			for _, forbidden := range []string{"tracking pixel", "unsubscribe", "utm_", "debug", "localhost", "resend.dev", "mailpit", "127.0.0.1"} {
 				if strings.Contains(lower, forbidden) {
 					t.Errorf("content contains forbidden %q", forbidden)
 				}

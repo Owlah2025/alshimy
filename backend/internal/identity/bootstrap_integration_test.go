@@ -83,7 +83,7 @@ func connect(t *testing.T) (*pgx.Conn, context.Context) {
 func request(operationID string) BootstrapRequest {
 	return BootstrapRequest{
 		OperationID:         operationID,
-		Email:               "Admin@Gradex.Example",
+		Email:               "Admin@Alshimy.Example",
 		DisplayName:         "Platform Administrator",
 		Password:            config.NewSecret("correct-horse-battery-staple-7"),
 		DeploymentPrincipal: "deploy@ci",
@@ -113,7 +113,7 @@ func TestBootstrapCreatesTheAdministrator(t *testing.T) {
 
 	// The correspondence form is preserved while the separate normalized value
 	// remains the uniqueness key (S1B1 admission prerequisite).
-	if result.Email != "Admin@Gradex.Example" {
+	if result.Email != "Admin@Alshimy.Example" {
 		t.Fatalf("correspondence email was not preserved: %q", result.Email)
 	}
 
@@ -129,7 +129,7 @@ func TestBootstrapCreatesTheAdministrator(t *testing.T) {
 	).Scan(&role, &status, &credentialState, &normalizedEmail, &email, &verifiedAt); err != nil {
 		t.Fatalf("reading the created Account: %v", err)
 	}
-	if normalizedEmail != "admin@gradex.example" || email != "Admin@Gradex.Example" {
+	if normalizedEmail != "admin@alshimy.example" || email != "Admin@Alshimy.Example" {
 		t.Fatalf("email forms = normalized %q/correspondence %q", normalizedEmail, email)
 	}
 
@@ -189,7 +189,7 @@ func TestBootstrapCannotCompleteTwice(t *testing.T) {
 
 	t.Run("same operation ID with changed semantics fails closed", func(t *testing.T) {
 		tests := map[string]func(*BootstrapRequest){
-			"correspondence email": func(r *BootstrapRequest) { r.Email = "admin@gradex.example" },
+			"correspondence email": func(r *BootstrapRequest) { r.Email = "admin@alshimy.example" },
 			"display name":         func(r *BootstrapRequest) { r.DisplayName = "Another Administrator" },
 			"principal":            func(r *BootstrapRequest) { r.DeploymentPrincipal = "other-deploy@ci" },
 			"password":             func(r *BootstrapRequest) { r.Password = config.NewSecret("a-different-secure-passphrase-8") },
@@ -415,7 +415,7 @@ func TestBootstrapRefusesWhenAnAdminAlreadyExists(t *testing.T) {
 
 	if _, err := conn.Exec(ctx,
 		`INSERT INTO accounts (normalized_email, email, role, status, display_name)
-		 VALUES ('prior@gradex.example', 'prior@gradex.example', 'ADMIN', 'ACTIVE', 'Prior Admin')`,
+		 VALUES ('prior@alshimy.example', 'prior@alshimy.example', 'ADMIN', 'ACTIVE', 'Prior Admin')`,
 	); err != nil {
 		t.Fatalf("inserting the pre-existing Admin: %v", err)
 	}
@@ -450,8 +450,8 @@ func TestBootstrapRejectsMalformedInput(t *testing.T) {
 		"empty email":              func(r *BootstrapRequest) { r.Email = "" },
 		"email without at":         func(r *BootstrapRequest) { r.Email = "not-an-address" },
 		"email without dot":        func(r *BootstrapRequest) { r.Email = "admin@localhost" },
-		"email with inner space":   func(r *BootstrapRequest) { r.Email = "ad min@gradex.example" },
-		"email with inner newline": func(r *BootstrapRequest) { r.Email = "admin\n@gradex.example" },
+		"email with inner space":   func(r *BootstrapRequest) { r.Email = "ad min@alshimy.example" },
+		"email with inner newline": func(r *BootstrapRequest) { r.Email = "admin\n@alshimy.example" },
 		"empty display name":       func(r *BootstrapRequest) { r.DisplayName = " " },
 		"missing principal":        func(r *BootstrapRequest) { r.DeploymentPrincipal = "" },
 	}

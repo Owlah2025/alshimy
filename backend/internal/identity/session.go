@@ -18,7 +18,7 @@ import (
 // The generation and digest live in opaque.go.
 const sessionCredentialBytes = OpaqueCredentialBytes
 
-const sessionCSRFDomain = "gradex-session-csrf-v1"
+const sessionCSRFDomain = "alshimy-session-csrf-v1"
 
 // SessionState mirrors the session_state enum.
 type SessionState string

@@ -1088,6 +1088,25 @@ func (c *Config) validate(p *parser) {
 	if c.authFakeMode {
 		p.errf("AUTH_FAKE_MODE must be false when APP_ENV=production")
 	}
+	// The .env.example placeholders are a real deployment hazard: each is a
+	// valid non-empty string, so an emptiness check alone would accept it.
+	for _, secret := range []struct {
+		name  string
+		value Secret
+	}{
+		{"SESSION_CSRF_KEY", c.sessions.csrfKey},
+		{"ANONYMOUS_COOKIE_SIGNING_KEY", c.admission.anonymousCookieSigningKey},
+		{"ANONYMOUS_CSRF_KEY", c.admission.anonymousCSRFKey},
+		{"ADMISSION_LIMITER_HMAC_KEY", c.admission.limiterHMACKey},
+		{"OUTBOX_PROTECTED_PAYLOAD_KEY", c.admission.protectedPayloadKey},
+		{"IDENTITY_OTP_PEPPER", c.admission.emailOTPPepper},
+		{"S3_ACCESS_KEY", c.s3AccessKey},
+		{"S3_SECRET_KEY", c.s3SecretKey},
+	} {
+		if strings.HasPrefix(secret.value.Expose(), "changeme") {
+			p.errf("%s is still the example placeholder", secret.name)
+		}
+	}
 }
 
 // retiredKeys maps settings this package used to read to their replacements.

@@ -31,7 +31,7 @@ func TestClientSeparatesInternalOperationsFromBrowserPresigning(t *testing.T) {
 
 	client, err := New(context.Background(), Options{
 		Endpoint:        internal.URL,
-		PresignEndpoint: "https://storage.gradex.example",
+		PresignEndpoint: "https://storage.alshimy.example",
 		AccessKey:       "access",
 		SecretKey:       "secret",
 		Bucket:          "private-media",
@@ -65,8 +65,8 @@ func TestClientSeparatesInternalOperationsFromBrowserPresigning(t *testing.T) {
 		t.Fatalf("internal requests = %v, want %v", gotRequests, wantRequests)
 	}
 
-	assertPresignedOrigin(t, client, http.MethodPut, "https", "storage.gradex.example")
-	assertPresignedOrigin(t, client, http.MethodGet, "https", "storage.gradex.example")
+	assertPresignedOrigin(t, client, http.MethodPut, "https", "storage.alshimy.example")
+	assertPresignedOrigin(t, client, http.MethodGet, "https", "storage.alshimy.example")
 }
 
 func TestPresigningDefaultsToTheInternalEndpoint(t *testing.T) {
@@ -138,7 +138,7 @@ func TestAbsolutePresignValidationRejectsEffectiveExpiryAfterRequestedBound(t *t
 func newAbsoluteExpiryTestClient(t *testing.T) *Client {
 	t.Helper()
 	client, err := New(context.Background(), Options{
-		Endpoint: "https://storage.gradex.example", AccessKey: "access", SecretKey: "secret",
+		Endpoint: "https://storage.alshimy.example", AccessKey: "access", SecretKey: "secret",
 		Bucket: "private-media", Region: "us-east-1", UsePathStyle: true,
 	})
 	if err != nil {
@@ -156,7 +156,7 @@ func testSigV4URL(signedAt time.Time, expiry time.Duration) string {
 
 func TestDownloadPresigningUsesASafeAttachmentFilename(t *testing.T) {
 	client, err := New(context.Background(), Options{
-		Endpoint: "https://storage.gradex.example", AccessKey: "access", SecretKey: "secret",
+		Endpoint: "https://storage.alshimy.example", AccessKey: "access", SecretKey: "secret",
 		Bucket: "private-media", Region: "us-east-1", UsePathStyle: true,
 	})
 	if err != nil {

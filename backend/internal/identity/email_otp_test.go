@@ -175,13 +175,13 @@ func TestMaskEmailShowsEnoughToRecogniseAndNotEnoughToRead(t *testing.T) {
 		// Case is normalized away: two spellings of one address must mask
 		// identically, or the mask echoes the caller's own input back as a
 		// distinguishing feature.
-		"Ahmed@Example.com":   "ah***@e***.com",
-		"ahmed@example.com":   "ah***@e***.com",
-		"a@example.com":       "a***@e***.com",
-		"student@gradex.test": "st***@g***.test",
-		"not-an-address":      "***",
-		"@example.com":        "***",
-		"user@localhost":      "us***@***",
+		"Ahmed@Example.com":    "ah***@e***.com",
+		"ahmed@example.com":    "ah***@e***.com",
+		"a@example.com":        "a***@e***.com",
+		"student@alshimy.test": "st***@a***.test",
+		"not-an-address":       "***",
+		"@example.com":         "***",
+		"user@localhost":       "us***@***",
 	}
 	for input, want := range cases {
 		if got := MaskEmail(input); got != want {

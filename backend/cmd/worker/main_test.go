@@ -15,7 +15,7 @@ func workerConfig(t *testing.T, emailEnabled bool, emailProvider string) *config
 	values := map[string]string{
 		"APP_ENV": "development", "SERVICE_ROLE": "worker", "REDIS_ADDR": "localhost:6379",
 		"PUBLIC_ORIGIN": "http://localhost:3000",
-		"S3_ENDPOINT":   "http://localhost:9000", "S3_BUCKET": "gradex-test",
+		"S3_ENDPOINT":   "http://localhost:9000", "S3_BUCKET": "alshimy-test",
 		"EMAIL_PROVIDER": emailProvider, "OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION": "test-v1",
 	}
 	if emailProvider == string(config.EmailProviderMailpit) {

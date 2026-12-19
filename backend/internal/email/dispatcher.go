@@ -91,7 +91,7 @@ func (d *Dispatcher) dispatchClaim(ctx context.Context, claim Claim) error {
 	if failure != nil {
 		return d.fail(ctx, claim, failure)
 	}
-	result, err := d.sender.Send(ctx, message, "gradex/"+claim.Event.ID)
+	result, err := d.sender.Send(ctx, message, "alshimy/"+claim.Event.ID)
 	if err != nil {
 		failure, ok := AsSendFailure(err)
 		if !ok {

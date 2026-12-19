@@ -20,8 +20,8 @@ import (
 // connectionDetails stands for everything a dependency error carries that a
 // probe response must not: DSNs, hosts, ports, database names, SQL text,
 // migration paths, and credentials.
-const connectionDetails = `failed to connect to host=db.internal port=5432 database=gradex ` +
-	`user=gradex password=hunter2: pq: relation "schema_migrations" does not exist ` +
+const connectionDetails = `failed to connect to host=db.internal port=5432 database=alshimy ` +
+	`user=alshimy password=hunter2: pq: relation "schema_migrations" does not exist ` +
 	`(file:///app/internal/db/migrations/0001_init.up.sql)`
 
 func failing(err error) health.ProbeFunc {
@@ -38,7 +38,7 @@ func probeRouter(t *testing.T, reporter *health.Reporter) (*gin.Engine, *syncBuf
 
 	cfg, err := config.LoadFrom(config.MapLookup(map[string]string{
 		"APP_ENV": "development", "REDIS_ADDR": "localhost:6379",
-		"S3_ENDPOINT": "http://localhost:9000", "S3_BUCKET": "gradex-test",
+		"S3_ENDPOINT": "http://localhost:9000", "S3_BUCKET": "alshimy-test",
 	}), config.MapSecretResolver{
 		"DATABASE_URL": "postgres://x", "S3_ACCESS_KEY": "a",
 		"S3_SECRET_KEY": "b",
@@ -48,7 +48,7 @@ func probeRouter(t *testing.T, reporter *health.Reporter) (*gin.Engine, *syncBuf
 	}
 
 	buf := &syncBuffer{}
-	logger := logging.New(buf, "gradex-api-test", "development", logging.LevelFromString("debug"))
+	logger := logging.New(buf, "alshimy-api-test", "development", logging.LevelFromString("debug"))
 
 	r, err := newEngine(cfg, logger)
 	if err != nil {
@@ -216,7 +216,7 @@ func TestProbeResponsesLeakNoConnectionDetails(t *testing.T) {
 
 	body := rec.Body.String()
 	for _, leaked := range []string{
-		"db.internal", "5432", "gradex", "hunter2", "password",
+		"db.internal", "5432", "alshimy", "hunter2", "password",
 		"schema_migrations", "pq:", "0001_init.up.sql", "file://",
 	} {
 		if strings.Contains(body, leaked) {

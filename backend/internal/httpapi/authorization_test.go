@@ -594,7 +594,7 @@ func TestRouterRefusesToBuildWithoutAPrincipalResolver(t *testing.T) {
 		t.Fatalf("config: %v", err)
 	}
 
-	logger := logging.New(&syncBuffer{}, "gradex-api-test", "development", logging.LevelFromString("info"))
+	logger := logging.New(&syncBuffer{}, "alshimy-api-test", "development", logging.LevelFromString("info"))
 	reporter := health.New(time.Second)
 
 	if _, err := NewRouter(cfg, logger, reporter, fakeAuth{}, nil); err == nil {

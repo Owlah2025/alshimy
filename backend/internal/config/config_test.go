@@ -224,7 +224,7 @@ func TestRedisSecurityBoundary(t *testing.T) {
 	t.Run("ACL username requires password", func(t *testing.T) {
 		wantErrContaining(t, func(settings map[string]string, secrets MapSecretResolver) {
 			settings["APP_ENV"] = "development"
-			secrets["REDIS_USERNAME"] = "gradex-acl"
+			secrets["REDIS_USERNAME"] = "alshimy-acl"
 			delete(secrets, "REDIS_PASSWORD")
 		}, "REDIS_PASSWORD is required when REDIS_USERNAME is configured")
 	})
@@ -239,7 +239,7 @@ func TestRedisSecurityBoundary(t *testing.T) {
 
 	t.Run("credentials in address are refused", func(t *testing.T) {
 		wantErrContaining(t, func(settings map[string]string, _ MapSecretResolver) {
-			settings["REDIS_ADDR"] = "rediss://gradex:secret@redis.internal:6379"
+			settings["REDIS_ADDR"] = "rediss://alshimy:secret@redis.internal:6379"
 		}, "credential-free host:port")
 	})
 
@@ -425,6 +425,16 @@ func TestAuthFakeModeRefusedInProduction(t *testing.T) {
 
 // Gated providers fail closed at the smallest safe scope: the process starts,
 // the gated surface does not, and the reason is retrievable.
+func TestProductionRefusesExamplePlaceholderSecrets(t *testing.T) {
+	for _, name := range []string{"SESSION_CSRF_KEY", "ANONYMOUS_COOKIE_SIGNING_KEY", "S3_SECRET_KEY"} {
+		t.Run(name, func(t *testing.T) {
+			wantErrContaining(t, func(_ map[string]string, sec MapSecretResolver) {
+				sec[name] = "changeme-" + strings.Repeat("x", 40)
+			}, name+" is still the example placeholder")
+		})
+	}
+}
+
 func TestDisabledGatedProviders(t *testing.T) {
 	t.Run("production email enabled without credentials blocks startup", func(t *testing.T) {
 		wantErrContaining(t, func(s map[string]string, _ MapSecretResolver) {
@@ -437,9 +447,9 @@ func TestTransactionalEmailConfiguration(t *testing.T) {
 	configureResend := func(s map[string]string, sec MapSecretResolver) {
 		s["EMAIL_ENABLED"] = "true"
 		s["EMAIL_PROVIDER"] = "resend"
-		s["EMAIL_FROM_ADDRESS"] = "notifications@gradex.kw"
-		s["EMAIL_FROM_NAME"] = "Gradex"
-		s["EMAIL_REPLY_TO"] = "support@gradex.kw"
+		s["EMAIL_FROM_ADDRESS"] = "notifications@alshimy.kw"
+		s["EMAIL_FROM_NAME"] = "Alshimy"
+		s["EMAIL_REPLY_TO"] = "support@alshimy.kw"
 		s["OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION"] = "email-v1"
 		sec["EMAIL_API_KEY"] = "resend-key-canary"
 		sec["OUTBOX_PROTECTED_PAYLOAD_KEY"] = strings.Repeat("e", 32)
@@ -459,7 +469,7 @@ func TestTransactionalEmailConfiguration(t *testing.T) {
 		if !cfg.Email().Enabled() || cfg.Email().Provider() != EmailProviderResend {
 			t.Fatalf("email settings = enabled %t provider %q reason %q", cfg.Email().Enabled(), cfg.Email().Provider(), cfg.Email().Reason())
 		}
-		if cfg.Email().FromAddress() != "notifications@gradex.kw" || cfg.Email().FromName() != "Gradex" || cfg.Email().ReplyTo() != "support@gradex.kw" {
+		if cfg.Email().FromAddress() != "notifications@alshimy.kw" || cfg.Email().FromName() != "Alshimy" || cfg.Email().ReplyTo() != "support@alshimy.kw" {
 			t.Fatalf("unexpected sender settings: address %q name %q reply-to %q", cfg.Email().FromAddress(), cfg.Email().FromName(), cfg.Email().ReplyTo())
 		}
 		if cfg.Email().APIKey().Expose() != "resend-key-canary" || cfg.Email().Timeout() != 10*time.Second {
@@ -476,7 +486,7 @@ func TestTransactionalEmailConfiguration(t *testing.T) {
 
 	// A provider sandbox sender delivers, which is why it has to be refused
 	// rather than merely discouraged: production mail would leave under the
-	// provider's identity instead of the Gradex sending domain LG-018 requires.
+	// provider's identity instead of the Alshimy sending domain LG-018 requires.
 	t.Run("production rejects a provider sandbox sender", func(t *testing.T) {
 		for _, sender := range []string{"onboarding@resend.dev", "no-reply@mail.resend.dev", "no-reply@RESEND.DEV"} {
 			wantErrContaining(t, func(s map[string]string, sec MapSecretResolver) {
@@ -501,7 +511,7 @@ func TestTransactionalEmailConfiguration(t *testing.T) {
 	t.Run("production requires an HTTPS public origin for links", func(t *testing.T) {
 		wantErrContaining(t, func(s map[string]string, sec MapSecretResolver) {
 			configureResend(s, sec)
-			s["PUBLIC_ORIGIN"] = "http://gradex.kw"
+			s["PUBLIC_ORIGIN"] = "http://alshimy.kw"
 		}, "HTTPS PUBLIC_ORIGIN")
 	})
 

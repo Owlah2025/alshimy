@@ -1,4 +1,4 @@
-// Package email delivers Gradex's fixed transactional messages without
+// Package email delivers Alshimy's fixed transactional messages without
 // exposing provider concepts to identity, access, or other domain modules.
 package email
 
@@ -48,7 +48,7 @@ type Message struct {
 	HighPriority bool
 }
 
-// priorityHeaders are the only extra headers Gradex ever sends. A fixed set
+// priorityHeaders are the only extra headers Alshimy ever sends. A fixed set
 // rather than a free-form map, so no caller can inject an arbitrary header.
 func priorityHeaders(message Message) map[string]string {
 	if !message.HighPriority {

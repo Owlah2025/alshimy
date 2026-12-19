@@ -7,19 +7,19 @@ import (
 
 func TestNormalizeEmailAccepts(t *testing.T) {
 	tests := map[string]string{
-		"lowercases":                   "Admin@Gradex.Example",
-		"trims surrounding space":      "  admin@gradex.example  ",
-		"trims a trailing newline":     "admin@gradex.example\n",
-		"keeps a plus tag":             "admin+launch@gradex.example",
-		"keeps dots in the local part": "first.last@gradex.example",
+		"lowercases":                   "Admin@Alshimy.Example",
+		"trims surrounding space":      "  admin@alshimy.example  ",
+		"trims a trailing newline":     "admin@alshimy.example\n",
+		"keeps a plus tag":             "admin+launch@alshimy.example",
+		"keeps dots in the local part": "first.last@alshimy.example",
 	}
 
 	want := map[string]string{
-		"lowercases":                   "admin@gradex.example",
-		"trims surrounding space":      "admin@gradex.example",
-		"trims a trailing newline":     "admin@gradex.example",
-		"keeps a plus tag":             "admin+launch@gradex.example",
-		"keeps dots in the local part": "first.last@gradex.example",
+		"lowercases":                   "admin@alshimy.example",
+		"trims surrounding space":      "admin@alshimy.example",
+		"trims a trailing newline":     "admin@alshimy.example",
+		"keeps a plus tag":             "admin+launch@alshimy.example",
+		"keeps dots in the local part": "first.last@alshimy.example",
 	}
 
 	for name, input := range tests {
@@ -42,12 +42,12 @@ func TestNormalizeEmailRejects(t *testing.T) {
 		"empty":              "",
 		"only whitespace":    "   ",
 		"no at sign":         "not-an-address",
-		"nothing before at":  "@gradex.example",
+		"nothing before at":  "@alshimy.example",
 		"nothing after at":   "admin@",
 		"domain without dot": "admin@localhost",
-		"inner space":        "ad min@gradex.example",
-		"inner newline":      "admin\n@gradex.example",
-		"inner tab":          "admin\t@gradex.example",
+		"inner space":        "ad min@alshimy.example",
+		"inner newline":      "admin\n@alshimy.example",
+		"inner tab":          "admin\t@alshimy.example",
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := NormalizeEmail(input); !errors.Is(err, ErrInvalidEmail) {
@@ -60,11 +60,11 @@ func TestNormalizeEmailRejects(t *testing.T) {
 // Two addresses differing only by case must normalize to the same value, which
 // is what makes the accounts_normalized_email_key unique constraint meaningful.
 func TestNormalizeEmailCollapsesCaseVariants(t *testing.T) {
-	first, err := NormalizeEmail("Admin@Gradex.Example")
+	first, err := NormalizeEmail("Admin@Alshimy.Example")
 	if err != nil {
 		t.Fatalf("normalizing: %v", err)
 	}
-	second, err := NormalizeEmail("aDmIn@gRaDeX.eXaMpLe")
+	second, err := NormalizeEmail("aDmIn@aLsHiMy.eXaMpLe")
 	if err != nil {
 		t.Fatalf("normalizing: %v", err)
 	}

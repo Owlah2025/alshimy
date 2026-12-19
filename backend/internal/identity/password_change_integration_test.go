@@ -782,7 +782,7 @@ func TestForeignSessionCannotPrepareAChange(t *testing.T) {
 	var otherID string
 	if err := conn.QueryRow(ctx,
 		`INSERT INTO accounts (normalized_email, email, role, status, display_name)
-		 VALUES ('other@gradex.example', 'other@gradex.example', 'STUDENT', 'ACTIVE', 'Other')
+		 VALUES ('other@alshimy.example', 'other@alshimy.example', 'STUDENT', 'ACTIVE', 'Other')
 		 RETURNING id::text`).Scan(&otherID); err != nil {
 		t.Fatalf("creating the other Account: %v", err)
 	}

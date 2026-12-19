@@ -96,7 +96,7 @@ func emailTestComponents(t *testing.T, pool *pgxpool.Pool) (*Repository, *outbox
 	if err != nil {
 		t.Fatal(err)
 	}
-	renderer, err := NewRenderer(RendererOptions{PublicOrigin: "https://gradex.example", FromAddress: "notify@gradex.example", FromName: "Gradex"})
+	renderer, err := NewRenderer(RendererOptions{PublicOrigin: "https://alshimy.example", FromAddress: "notify@alshimy.example", FromName: "Alshimy"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestDispatcherAcceptsDurableIntentOnce(t *testing.T) {
 	if count, err := dispatcher.DispatchPending(context.Background(), 10); err != nil || count != 0 {
 		t.Fatalf("second dispatch = (%d, %v), want (0, nil)", count, err)
 	}
-	if messages := sender.Messages(); len(messages) != 1 || messages[0].IdempotencyKey != "gradex/"+eventID {
+	if messages := sender.Messages(); len(messages) != 1 || messages[0].IdempotencyKey != "alshimy/"+eventID {
 		t.Fatalf("captured deliveries = %d or unstable idempotency key", len(messages))
 	}
 	var status string
@@ -376,7 +376,7 @@ func TestDiscoveryIgnoresPreActivationHistory(t *testing.T) {
 	if !deliveryExists(t, pool, fresh) {
 		t.Fatal("post-activation intent was not enqueued")
 	}
-	if messages := sender.Messages(); len(messages) != 1 || messages[0].IdempotencyKey != "gradex/"+fresh {
+	if messages := sender.Messages(); len(messages) != 1 || messages[0].IdempotencyKey != "alshimy/"+fresh {
 		t.Fatalf("post-activation delivery did not reach the provider: %d messages", len(messages))
 	}
 

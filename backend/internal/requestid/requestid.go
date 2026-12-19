@@ -1,7 +1,7 @@
 // Package requestid creates and carries the correlation identifier for one
 // HTTP attempt.
 //
-// Design §2.1 is specific about the trust model: Gradex creates a fresh opaque
+// Design §2.1 is specific about the trust model: Alshimy creates a fresh opaque
 // value for every attempt, it carries no Account, email, token, or business
 // meaning, and a client-supplied value is untrusted. A client value is
 // therefore never adopted as the identifier — at most it is sanitized and kept
@@ -14,7 +14,7 @@ import (
 	"encoding/hex"
 )
 
-// HeaderName is both the response header Gradex sets and the request header a
+// HeaderName is both the response header Alshimy sets and the request header a
 // client may use to offer a parent correlation value.
 const HeaderName = "X-Request-ID"
 

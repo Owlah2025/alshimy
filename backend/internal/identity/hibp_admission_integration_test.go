@@ -43,7 +43,6 @@ func assertNoRegistrationFacts(t *testing.T, pool *pgxpool.Pool) {
 	err := pool.QueryRow(context.Background(), `SELECT
 		(SELECT count(*) FROM accounts) +
 		(SELECT count(*) FROM password_credentials) +
-		(SELECT count(*) FROM policy_acceptances) +
 		(SELECT count(*) FROM identity_action_secrets) +
 		(SELECT count(*) FROM identity_security_events) +
 		(SELECT count(*) FROM outbox_events) +

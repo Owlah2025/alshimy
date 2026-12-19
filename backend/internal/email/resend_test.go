@@ -13,7 +13,7 @@ import (
 )
 
 func validTestMessage() Message {
-	return Message{From: "Gradex <notify@gradex.example>", Recipient: "student@example.com", ReplyTo: "support@gradex.example", Subject: "Subject", Text: "Plain body", HTML: "<p>HTML body</p>"}
+	return Message{From: "Alshimy <notify@alshimy.example>", Recipient: "student@example.com", ReplyTo: "support@alshimy.example", Subject: "Subject", Text: "Plain body", HTML: "<p>HTML body</p>"}
 }
 
 func TestResendSenderUsesOfficialSendContractAndStableIdempotency(t *testing.T) {
@@ -27,10 +27,10 @@ func TestResendSenderUsesOfficialSendContractAndStableIdempotency(t *testing.T) 
 		if got := r.Header.Get("Authorization"); got != "Bearer "+apiCanary {
 			t.Error("authorization header mismatch")
 		}
-		if got := r.Header.Get("Idempotency-Key"); got != "gradex/11111111-1111-4111-8111-111111111111" {
+		if got := r.Header.Get("Idempotency-Key"); got != "alshimy/11111111-1111-4111-8111-111111111111" {
 			t.Errorf("idempotency=%q", got)
 		}
-		if r.Header.Get("User-Agent") != "gradex-transactional-email/1" {
+		if r.Header.Get("User-Agent") != "alshimy-transactional-email/1" {
 			t.Error("missing safe user agent")
 		}
 		var body map[string]any
@@ -50,7 +50,7 @@ func TestResendSenderUsesOfficialSendContractAndStableIdempotency(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := sender.Send(t.Context(), validTestMessage(), "gradex/11111111-1111-4111-8111-111111111111")
+	result, err := sender.Send(t.Context(), validTestMessage(), "alshimy/11111111-1111-4111-8111-111111111111")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestResendSenderClassifiesOnlySafeErrors(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = sender.Send(t.Context(), validTestMessage(), "gradex/event")
+			_, err = sender.Send(t.Context(), validTestMessage(), "alshimy/event")
 			failure, ok := AsSendFailure(err)
 			if !ok {
 				t.Fatalf("error=%T %v", err, err)
@@ -109,7 +109,7 @@ func TestResendSenderTimeoutAndMalformedSuccess(t *testing.T) {
 		}))
 		defer server.Close()
 		sender, _ := NewResendSender(ResendOptions{APIKey: config.NewSecret("key"), Timeout: 5 * time.Millisecond, HTTPClient: server.Client(), Endpoint: server.URL})
-		_, err := sender.Send(t.Context(), validTestMessage(), "gradex/event")
+		_, err := sender.Send(t.Context(), validTestMessage(), "alshimy/event")
 		failure, ok := AsSendFailure(err)
 		if !ok || !failure.Transient() || failure.Class != "timeout" {
 			t.Fatalf("failure=%+v err=%v", failure, err)
@@ -119,7 +119,7 @@ func TestResendSenderTimeoutAndMalformedSuccess(t *testing.T) {
 		server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"unexpected":true}`)) }))
 		defer server.Close()
 		sender, _ := NewResendSender(ResendOptions{APIKey: config.NewSecret("key"), Timeout: time.Second, HTTPClient: server.Client(), Endpoint: server.URL})
-		_, err := sender.Send(t.Context(), validTestMessage(), "gradex/event")
+		_, err := sender.Send(t.Context(), validTestMessage(), "alshimy/event")
 		failure, ok := AsSendFailure(err)
 		if !ok || failure.Transient() || failure.Class != "malformed_response" {
 			t.Fatalf("failure=%+v err=%v", failure, err)
@@ -134,7 +134,7 @@ func TestResendSenderRejectsHeaderInjectionBeforeNetwork(t *testing.T) {
 	}
 	message := validTestMessage()
 	message.Recipient = "student@example.com\nBcc: attacker@example.com"
-	_, err = sender.Send(t.Context(), message, "gradex/event")
+	_, err = sender.Send(t.Context(), message, "alshimy/event")
 	failure, ok := AsSendFailure(err)
 	if !ok || failure.Kind != FailurePermanent || failure.Class != "invalid_message" {
 		t.Fatalf("header injection failure = %#v", err)
@@ -163,7 +163,7 @@ func TestResendSenderRefusesRedirect(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := sender.Send(t.Context(), validTestMessage(), "gradex/11111111-1111-4111-8111-111111111111")
+	result, err := sender.Send(t.Context(), validTestMessage(), "alshimy/11111111-1111-4111-8111-111111111111")
 	if err == nil {
 		t.Fatalf("redirect was accepted as delivery: %+v", result)
 	}

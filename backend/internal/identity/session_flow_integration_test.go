@@ -21,7 +21,7 @@ func sessionTestSettings(t *testing.T) config.SessionSettings {
 	t.Helper()
 	cfg, err := config.LoadFrom(config.MapLookup(map[string]string{
 		"APP_ENV": "development", "REDIS_ADDR": "localhost:6379",
-		"S3_ENDPOINT": "http://localhost:9000", "S3_BUCKET": "gradex-test",
+		"S3_ENDPOINT": "http://localhost:9000", "S3_BUCKET": "alshimy-test",
 	}), config.MapSecretResolver{
 		"DATABASE_URL": "postgres://x", "S3_ACCESS_KEY": "a",
 		"S3_SECRET_KEY": "b",

@@ -408,7 +408,7 @@ func (c *Client) DownloadToFileVersion(ctx context.Context, key, objectVersion s
 	}
 	defer out.Body.Close()
 
-	f, err := os.CreateTemp("", "gradex-download-*")
+	f, err := os.CreateTemp("", "alshimy-download-*")
 	if err != nil {
 		return "", nil, fmt.Errorf("creating temp file for %q: %w", key, err)
 	}

@@ -807,7 +807,7 @@ func TestBootstrapAdminRecoveryRotatesWithoutGrantingAccess(t *testing.T) {
 	now := time.Now().UTC()
 	service := recoveryService(t, pool, now, 0x98)
 	if err := service.RequestPasswordReset(ctx, PasswordResetRequest{
-		Email: "Admin@Gradex.Example", RequestID: "request-admin-reset-1",
+		Email: "Admin@Alshimy.Example", RequestID: "request-admin-reset-1",
 	}); err != nil {
 		t.Fatalf("requesting Admin reset: %v", err)
 	}

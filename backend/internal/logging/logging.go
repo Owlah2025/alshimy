@@ -1,4 +1,4 @@
-// Package logging emits Gradex's structured operational telemetry.
+// Package logging emits Alshimy's structured operational telemetry.
 //
 // The field set is a closed allowlist, not a convenience wrapper over slog.
 // Design §10.2 forbids telemetry from carrying request or response bodies, raw
@@ -517,7 +517,7 @@ func isControl(r rune) bool { return r < 0x20 || r == 0x7f }
 //
 // Cutting mid-rune emits invalid UTF-8, which the JSON encoder replaces with
 // U+FFFD — so a truncated Arabic route, error code, or stack frame would end in
-// replacement characters rather than readable text. Gradex is Arabic-default,
+// replacement characters rather than readable text. Alshimy is Arabic-default,
 // so multi-byte content in a log field is the normal case, not an edge case.
 func truncate(s string, max int) string {
 	if len(s) <= max {
@@ -569,5 +569,5 @@ func (w *safeWriter) notifyOnce() {
 		return
 	}
 	w.notified = true
-	fmt.Fprintln(os.Stderr, "gradex: structured log sink is failing; telemetry for this process is degraded")
+	fmt.Fprintln(os.Stderr, "alshimy: structured log sink is failing; telemetry for this process is degraded")
 }

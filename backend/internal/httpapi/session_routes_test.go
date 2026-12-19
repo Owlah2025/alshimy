@@ -125,7 +125,7 @@ func mountedSessionRouterWithPolicies(
 		t.Fatalf("constructing limiter: %v", err)
 	}
 	foundation, err := NewSessionFoundation(SessionFoundationOptions{
-		PublicOrigin:        "https://gradex.example",
+		PublicOrigin:        "https://alshimy.example",
 		CookieSigningKey:    bytes.Repeat([]byte("a"), 32),
 		AnonymousCSRFKey:    bytes.Repeat([]byte("b"), 32),
 		AnonymousSessionTTL: time.Hour,
@@ -146,7 +146,7 @@ func mountedSessionRouterWithPolicies(
 			AccountID: "user-1", Role: identity.RoleStudent,
 			Status: identity.StatusActive, CredentialState: identity.CredentialActive,
 		}},
-		logging.New(&syncBuffer{}, "gradex-api-test", "development", logging.LevelFromString("info")),
+		logging.New(&syncBuffer{}, "alshimy-api-test", "development", logging.LevelFromString("info")),
 	)
 	return router
 }
@@ -163,7 +163,7 @@ func admittedLoginRequest(
 		strings.NewReader(`{"email":"student@example.com","password":"correct password"}`),
 	)
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Origin", "https://gradex.example")
+	request.Header.Set("Origin", "https://alshimy.example")
 	request.Header.Set(csrfHeaderName, csrf)
 	request.AddCookie(cookie)
 	return request
@@ -248,7 +248,7 @@ func TestSessionMutationRejectsOriginAndCSRFFailureBeforeRepository(t *testing.T
 	}
 
 	request = httptest.NewRequest(http.MethodPost, "/api/v1/session-renewals", nil)
-	request.Header.Set("Origin", "https://gradex.example")
+	request.Header.Set("Origin", "https://alshimy.example")
 	request.Header.Set(csrfHeaderName, "malformed")
 	request.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: credential.Expose()})
 	response = httptest.NewRecorder()
@@ -340,7 +340,7 @@ func passwordChangeHTTPRequest(
 		http.MethodPost, "/api/v1/password-changes", strings.NewReader(body),
 	)
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Origin", "https://gradex.example")
+	request.Header.Set("Origin", "https://alshimy.example")
 	request.Header.Set(csrfHeaderName, csrf.Expose())
 	request.AddCookie(&http.Cookie{
 		Name: auth.SessionCookieName, Value: credential.Expose(),
@@ -585,7 +585,7 @@ func authenticatedMutationRequest(
 	csrf config.Secret,
 ) *http.Request {
 	request := httptest.NewRequest(method, path, nil)
-	request.Header.Set("Origin", "https://gradex.example")
+	request.Header.Set("Origin", "https://alshimy.example")
 	request.Header.Set(csrfHeaderName, csrf.Expose())
 	request.AddCookie(&http.Cookie{
 		Name: auth.SessionCookieName, Value: credential.Expose(),

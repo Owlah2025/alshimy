@@ -14,7 +14,7 @@ import (
 func newTestAnonymousSecurity(t *testing.T) *anonymousSecurity {
 	t.Helper()
 	security, err := newAnonymousSecurity(
-		"https://gradex.example",
+		"https://alshimy.example",
 		[]byte(strings.Repeat("a", 32)),
 		[]byte(strings.Repeat("b", 32)),
 		30*time.Minute,
@@ -102,25 +102,25 @@ func TestAdmissionSecurityRequiresExactOriginAndBoundCSRF(t *testing.T) {
 		want    int
 	}{
 		"exact origin": {
-			origin: "https://gradex.example", csrf: body.CSRFToken, cookie: cookie, want: http.StatusNoContent,
+			origin: "https://alshimy.example", csrf: body.CSRFToken, cookie: cookie, want: http.StatusNoContent,
 		},
 		"HTTPS referer fallback": {
-			referer: "https://gradex.example/register?from=home", csrf: body.CSRFToken, cookie: cookie, want: http.StatusNoContent,
+			referer: "https://alshimy.example/register?from=home", csrf: body.CSRFToken, cookie: cookie, want: http.StatusNoContent,
 		},
 		"sibling origin": {
-			origin: "https://evil.gradex.example", csrf: body.CSRFToken, cookie: cookie, want: http.StatusForbidden,
+			origin: "https://evil.alshimy.example", csrf: body.CSRFToken, cookie: cookie, want: http.StatusForbidden,
 		},
 		"origin with trusted referer still fails": {
-			origin: "https://evil.example", referer: "https://gradex.example/register", csrf: body.CSRFToken, cookie: cookie, want: http.StatusForbidden,
+			origin: "https://evil.example", referer: "https://alshimy.example/register", csrf: body.CSRFToken, cookie: cookie, want: http.StatusForbidden,
 		},
 		"missing browser origin": {
 			csrf: body.CSRFToken, cookie: cookie, want: http.StatusForbidden,
 		},
 		"missing cookie": {
-			origin: "https://gradex.example", csrf: body.CSRFToken, want: http.StatusForbidden,
+			origin: "https://alshimy.example", csrf: body.CSRFToken, want: http.StatusForbidden,
 		},
 		"wrong CSRF": {
-			origin: "https://gradex.example", csrf: "wrong", cookie: cookie, want: http.StatusForbidden,
+			origin: "https://alshimy.example", csrf: "wrong", cookie: cookie, want: http.StatusForbidden,
 		},
 	}
 

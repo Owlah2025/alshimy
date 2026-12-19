@@ -14,9 +14,9 @@ import (
 // ContentType is the media type every error response carries.
 const ContentType = "application/problem+json"
 
-// typeBase prefixes the Gradex-controlled absolute `type` URIs that are the
+// typeBase prefixes the Alshimy-controlled absolute `type` URIs that are the
 // canonical machine identifier for a problem.
-const typeBase = "https://api.gradex.com/problems/"
+const typeBase = "https://api.alshimy.com/problems/"
 
 // Location values for a validation violation that is not in the body.
 const (
@@ -335,7 +335,7 @@ func Internal(requestID string) Problem {
 func (p Problem) WithRequestID(id string) Problem {
 	p.RequestID = id
 	if id != "" {
-		p.Instance = "urn:gradex:problem:" + id
+		p.Instance = "urn:alshimy:problem:" + id
 	}
 	return p
 }
@@ -366,11 +366,11 @@ func Write(w http.ResponseWriter, p Problem) error {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 
 	// §2.3 requires the fixed first-party challenge on every browser-facing
-	// 401. GradexSession is an opaque-session challenge, not Basic or Bearer,
+	// 401. AlshimySession is an opaque-session challenge, not Basic or Bearer,
 	// so it does not prompt the browser for native credentials. The challenge
 	// never varies by hidden Account state.
 	if p.Status == http.StatusUnauthorized {
-		w.Header().Set("WWW-Authenticate", `GradexSession realm="gradex-web"`)
+		w.Header().Set("WWW-Authenticate", `AlshimySession realm="alshimy-web"`)
 	}
 
 	w.WriteHeader(p.Status)

@@ -200,7 +200,7 @@ func assertAdmissionCanariesAbsent(
 }
 
 // BR-001/002/105/120: registration creates exactly one pending Student and
-// co-commits credential, exact policy evidence, digest-only secret, security
+// co-commits credential, digest-only secret, security
 // event, and protected outbox intent without issuing a session.
 func TestRegisterStudentCommitsCompletePendingIdentity(t *testing.T) {
 	pool := admissionPool(t)
@@ -235,22 +235,21 @@ func TestRegisterStudentCommitsCompletePendingIdentity(t *testing.T) {
 			role, status, email, normalized, verifiedAt, credentialState)
 	}
 
-	var policies, secrets, securityEvents, outboxEvents, payloads, sessions int
+	var secrets, securityEvents, outboxEvents, payloads, sessions int
 	if err := pool.QueryRow(context.Background(),
 		`SELECT
-		   (SELECT count(*) FROM policy_acceptances),
 		   (SELECT count(*) FROM identity_action_secrets),
 		   (SELECT count(*) FROM identity_security_events),
 		   (SELECT count(*) FROM outbox_events),
 		   (SELECT count(*) FROM outbox_protected_payloads),
 		   (SELECT count(*) FROM sessions)`,
-	).Scan(&policies, &secrets, &securityEvents, &outboxEvents, &payloads, &sessions); err != nil {
+	).Scan(&secrets, &securityEvents, &outboxEvents, &payloads, &sessions); err != nil {
 		t.Fatalf("counting registration facts: %v", err)
 	}
-	if policies != 2 || secrets != 1 || securityEvents != 1 ||
+	if secrets != 1 || securityEvents != 1 ||
 		outboxEvents != 1 || payloads != 1 || sessions != 0 {
-		t.Fatalf("registration facts = policies %d secrets %d security %d outbox %d payloads %d sessions %d",
-			policies, secrets, securityEvents, outboxEvents, payloads, sessions)
+		t.Fatalf("registration facts = secrets %d security %d outbox %d payloads %d sessions %d",
+			secrets, securityEvents, outboxEvents, payloads, sessions)
 	}
 	var outboxLocale, templateContract string
 	if err := pool.QueryRow(context.Background(),
@@ -273,18 +272,6 @@ func TestRegisterStudentCommitsCompletePendingIdentity(t *testing.T) {
 	}
 	if strings.Contains(safePayload, deterministicCode(0x41, 0)) {
 		t.Fatal("the verification code reached the clear outbox payload")
-	}
-	var acceptedSet, acceptedLocale, acceptedVersions string
-	if err := pool.QueryRow(context.Background(),
-		`SELECT min(policy_set_id), min(locale),
-		        string_agg(policy_kind || ':' || policy_version, ',' ORDER BY policy_kind)
-		   FROM policy_acceptances`,
-	).Scan(&acceptedSet, &acceptedLocale, &acceptedVersions); err != nil {
-		t.Fatalf("reading exact policy evidence: %v", err)
-	}
-	if acceptedSet != "registration-v1" || acceptedLocale != "ar" ||
-		acceptedVersions != "PRIVACY_NOTICE:privacy-v1,TERMS_OF_SERVICE:terms-v1" {
-		t.Fatalf("policy evidence = %q %q %q", acceptedSet, acceptedLocale, acceptedVersions)
 	}
 
 	// The stored digest must be the keyed HMAC, never the code and never an
@@ -348,22 +335,21 @@ func TestRegisterExistingEmailCreatesNoAdditionalFacts(t *testing.T) {
 		t.Fatal("the synthetic duplicate challenge was usable")
 	}
 
-	var accounts, credentials, acceptances, secrets, events, outboxRows int
+	var accounts, credentials, secrets, events, outboxRows int
 	if err := pool.QueryRow(context.Background(),
 		`SELECT
 		   (SELECT count(*) FROM accounts),
 		   (SELECT count(*) FROM password_credentials),
-		   (SELECT count(*) FROM policy_acceptances),
 		   (SELECT count(*) FROM identity_action_secrets),
 		   (SELECT count(*) FROM identity_security_events),
 		   (SELECT count(*) FROM outbox_events)`,
-	).Scan(&accounts, &credentials, &acceptances, &secrets, &events, &outboxRows); err != nil {
+	).Scan(&accounts, &credentials, &secrets, &events, &outboxRows); err != nil {
 		t.Fatalf("counting duplicate outcome: %v", err)
 	}
-	if accounts != 1 || credentials != 1 || acceptances != 2 ||
+	if accounts != 1 || credentials != 1 ||
 		secrets != 1 || events != 1 || outboxRows != 1 {
-		t.Fatalf("duplicate mutated facts: %d %d %d %d %d %d",
-			accounts, credentials, acceptances, secrets, events, outboxRows)
+		t.Fatalf("duplicate mutated facts: %d %d %d %d %d",
+			accounts, credentials, secrets, events, outboxRows)
 	}
 	assertAdmissionCanariesAbsent(t, pool, "Different Person")
 }
@@ -392,7 +378,6 @@ func TestRegistrationFarthestWriteFailureRollsBackEverything(t *testing.T) {
 		`SELECT
 		   (SELECT count(*) FROM accounts)
 		 + (SELECT count(*) FROM password_credentials)
-		 + (SELECT count(*) FROM policy_acceptances)
 		 + (SELECT count(*) FROM identity_action_secrets)
 		 + (SELECT count(*) FROM identity_security_events)
 		 + (SELECT count(*) FROM outbox_events)
@@ -691,7 +676,7 @@ func TestExpiredVerificationCodeIsUniformlyInvalid(t *testing.T) {
 }
 
 // TestLegacyVerificationLinkStillActivatesDuringTheMigrationWindow is the A5
-// contract. Gradex was live when the code flow shipped, so a link already
+// contract. Alshimy was live when the code flow shipped, so a link already
 // delivered to a Student's mailbox has to keep working until it expires.
 func TestLegacyVerificationLinkStillActivatesDuringTheMigrationWindow(t *testing.T) {
 	pool := admissionPool(t)

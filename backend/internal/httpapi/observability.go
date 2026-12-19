@@ -82,7 +82,7 @@ func writeAnonymousProblem(c *gin.Context, p problem.Problem) {
 //
 // The identifier is always freshly generated. A client-supplied X-Request-ID
 // is untrusted input (§2.1): it is sanitized and kept only as a parent
-// correlation hint, and can never become the value Gradex reports.
+// correlation hint, and can never become the value Alshimy reports.
 //
 // The response header is set before the chain runs, so the identifier reaches
 // the client even when a handler commits the response itself or panics partway

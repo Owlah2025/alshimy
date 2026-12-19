@@ -15,7 +15,7 @@ import (
 const (
 	// SessionCookieName is host-prefixed so browsers enforce Secure, Path=/,
 	// and the absence of a Domain attribute when the server sets it.
-	SessionCookieName = "__Host-gradex_session"
+	SessionCookieName = "__Host-alshimy_session"
 
 	sessionCredentialBytes = 32
 )

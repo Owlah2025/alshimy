@@ -7,11 +7,11 @@
 // configuration boundary already answers at startup. Whether the provider
 // considers that sending domain *verified* — DNS present, DKIM signing, SPF
 // aligned — is a question only the provider can answer, and getting it wrong
-// means mail is accepted by Gradex and then silently refused or spam-filed.
+// means mail is accepted by Alshimy and then silently refused or spam-filed.
 //
 // This command answers both, sends no mail, mutates nothing, and prints no
 // secret. It is a release gate check, not a runtime dependency: the API and
-// worker never call it, so a provider outage cannot stop Gradex from starting.
+// worker never call it, so a provider outage cannot stop Alshimy from starting.
 //
 // Usage:
 //
@@ -142,6 +142,6 @@ func run(args []string, stdout io.Writer) error {
 		return fmt.Errorf("the sending domain is %q, not verified; complete the DNS records Resend generated", status.Status)
 	}
 
-	fmt.Fprintln(stdout, "result: LAUNCH READY — provider reports the Gradex sending domain verified")
+	fmt.Fprintln(stdout, "result: LAUNCH READY — provider reports the Alshimy sending domain verified")
 	return nil
 }

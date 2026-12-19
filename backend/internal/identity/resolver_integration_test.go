@@ -158,7 +158,7 @@ func TestAccountWithoutCredentialResolvesRestricted(t *testing.T) {
 	var accountID string
 	if err := conn.QueryRow(ctx,
 		`INSERT INTO accounts (normalized_email, email, role, status, display_name)
-		 VALUES ('nocred@gradex.example', 'nocred@gradex.example', 'ADMIN', 'ACTIVE', 'No Credential')
+		 VALUES ('nocred@alshimy.example', 'nocred@alshimy.example', 'ADMIN', 'ACTIVE', 'No Credential')
 		 RETURNING id::text`,
 	).Scan(&accountID); err != nil {
 		t.Fatalf("inserting: %v", err)

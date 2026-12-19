@@ -83,21 +83,21 @@ func assertProblemEnvelope(t *testing.T, rec *httptest.ResponseRecorder) problem
 		t.Errorf("problem is missing type/code/title: %+v", p)
 	}
 	wantCode := strings.ToUpper(strings.ReplaceAll(
-		strings.TrimPrefix(p.Type, "https://api.gradex.com/problems/"), "-", "_"))
+		strings.TrimPrefix(p.Type, "https://api.alshimy.com/problems/"), "-", "_"))
 	if p.Code != wantCode {
 		t.Errorf("code %q contradicts type %q", p.Code, p.Type)
 	}
 	if header := rec.Header().Get(requestid.HeaderName); p.RequestID != header {
 		t.Errorf("body request_id %q != X-Request-ID %q", p.RequestID, header)
 	}
-	if p.Instance == "" || !strings.HasPrefix(p.Instance, "urn:gradex:problem:") {
+	if p.Instance == "" || !strings.HasPrefix(p.Instance, "urn:alshimy:problem:") {
 		t.Errorf("instance %q is not an opaque URN", p.Instance)
 	}
 	if strings.Contains(p.Instance, "/api/") {
 		t.Errorf("instance %q leaks a resource path", p.Instance)
 	}
 	for _, forbidden := range []string{
-		"gradex-video/raw", "/var/lib/gradex/tmp", "video:transcode",
+		"alshimy-video/raw", "/var/lib/alshimy/tmp", "video:transcode",
 		"videos_lesson_id_key", "AccessDenied: signature mismatch",
 		"eyJhbGciOiJIUzI1NiJ9.signed-playback-token",
 	} {

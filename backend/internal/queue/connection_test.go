@@ -19,18 +19,18 @@ func loadRedisSettings(
 ) config.RedisSettings {
 	t.Helper()
 	settings := map[string]string{
-		"APP_ENV": "production", "PUBLIC_ORIGIN": "https://gradex.example",
-		"CORS_ALLOWED_ORIGINS": "https://gradex.example", "CORS_ALLOW_CREDENTIALS": "true",
+		"APP_ENV": "production", "PUBLIC_ORIGIN": "https://alshimy.example",
+		"CORS_ALLOWED_ORIGINS": "https://alshimy.example", "CORS_ALLOW_CREDENTIALS": "true",
 		"SALES_WHATSAPP_NUMBER": "15550000000",
 		"REDIS_ADDR":            "redis.internal:6379", "REDIS_TLS_ENABLED": "true",
-		"S3_ENDPOINT": "https://storage.example", "S3_BUCKET": "gradex-media",
-		"LEGAL_IDENTITY_MODE": "public", "LEGAL_OPERATOR_NAME": "Gradex Courses",
+		"S3_ENDPOINT": "https://storage.example", "S3_BUCKET": "alshimy-media",
+		"LEGAL_IDENTITY_MODE": "public", "LEGAL_OPERATOR_NAME": "Alshimy Courses",
 		"LEGAL_REGISTRATION_NUMBER": "KWT-REAL-123", "LEGAL_REGISTERED_ADDRESS": "Kuwait City, Kuwait",
-		"PRIVACY_EMAIL": "privacy@gradex.example", "SUPPORT_EMAIL": "support@gradex.example",
-		"SECURITY_EMAIL": "security@gradex.example",
+		"PRIVACY_EMAIL": "privacy@alshimy.example", "SUPPORT_EMAIL": "support@alshimy.example",
+		"SECURITY_EMAIL": "security@alshimy.example",
 	}
 	secrets := config.MapSecretResolver{
-		"DATABASE_URL": "postgres://gradex:pw@db:5432/gradex", "REDIS_PASSWORD": "redis-password-canary",
+		"DATABASE_URL": "postgres://alshimy:pw@db:5432/alshimy", "REDIS_PASSWORD": "redis-password-canary",
 		"S3_ACCESS_KEY": "access", "S3_SECRET_KEY": "secret",
 		"SESSION_CSRF_KEY": strings.Repeat("s", 32), "ANONYMOUS_COOKIE_SIGNING_KEY": strings.Repeat("a", 32),
 		"ANONYMOUS_CSRF_KEY": strings.Repeat("b", 32), "ADMISSION_LIMITER_HMAC_KEY": strings.Repeat("c", 32),
@@ -74,13 +74,13 @@ func TestACLAuthenticationAndVerifiedTLSReachBothRedisLibraries(t *testing.T) {
 	settings := loadRedisSettings(t, func(values map[string]string, secrets config.MapSecretResolver) {
 		values["REDIS_TLS_SERVER_NAME"] = "redis.provider.example"
 		values["REDIS_TLS_CA_CERT_FILE"] = caFile
-		secrets["REDIS_USERNAME"] = "gradex-acl"
+		secrets["REDIS_USERNAME"] = "alshimy-acl"
 	})
 	connection, err := NewConnection(settings)
 	if err != nil {
 		t.Fatalf("building ACL Redis connection: %v", err)
 	}
-	assertCompatibleOptions(t, connection, "gradex-acl", "redis-password-canary")
+	assertCompatibleOptions(t, connection, "alshimy-acl", "redis-password-canary")
 	options := connection.redisOptions()
 	if options.TLSConfig == nil {
 		t.Fatal("Redis TLS configuration is absent")

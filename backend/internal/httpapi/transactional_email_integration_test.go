@@ -32,9 +32,9 @@ func transactionalEmailHarness(
 		t.Fatalf("constructing transactional email repository: %v", err)
 	}
 	renderer, err := transactionalemail.NewRenderer(transactionalemail.RendererOptions{
-		PublicOrigin: "https://gradex.example",
-		FromAddress:  "notify@gradex.example",
-		FromName:     "Gradex",
+		PublicOrigin: "https://alshimy.example",
+		FromAddress:  "notify@alshimy.example",
+		FromName:     "Alshimy",
 	})
 	if err != nil {
 		t.Fatalf("constructing transactional email renderer: %v", err)

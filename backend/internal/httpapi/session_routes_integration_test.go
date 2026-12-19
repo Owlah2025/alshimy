@@ -69,7 +69,7 @@ func realSessionRouterWithScreening(
 		t.Fatalf("constructing limiter: %v", err)
 	}
 	foundation, err := NewSessionFoundation(SessionFoundationOptions{
-		PublicOrigin:        "https://gradex.example",
+		PublicOrigin:        "https://alshimy.example",
 		CookieSigningKey:    bytes.Repeat([]byte("a"), 32),
 		AnonymousCSRFKey:    bytes.Repeat([]byte("b"), 32),
 		AnonymousSessionTTL: time.Hour,
@@ -90,7 +90,7 @@ func realSessionRouterWithScreening(
 	mountSessionRoutes(
 		router.Group("/api/v1"), foundation,
 		foundation.authenticator, identity.NewDBPrincipalResolver(pool),
-		logging.New(io.Discard, "gradex-api-test", "development", logging.LevelFromString("info")),
+		logging.New(io.Discard, "alshimy-api-test", "development", logging.LevelFromString("info")),
 	)
 	return router
 }
@@ -151,7 +151,7 @@ func postSessionLogin(
 		strings.NewReader(`{"email":`+quotedJSON(email)+`,"password":`+quotedJSON(password)+`}`),
 	)
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Origin", "https://gradex.example")
+	request.Header.Set("Origin", "https://alshimy.example")
 	request.Header.Set(csrfHeaderName, csrf)
 	request.AddCookie(cookie)
 	response := httptest.NewRecorder()
@@ -202,7 +202,7 @@ func TestSessionHiddenLoginStatesHaveEquivalentHTTPContract(t *testing.T) {
 		if response.status != http.StatusUnauthorized ||
 			response.contentType != problem.ContentType ||
 			response.cacheControl != "no-store" ||
-			response.challenge != `GradexSession realm="gradex-web"` ||
+			response.challenge != `AlshimySession realm="alshimy-web"` ||
 			len(response.setCookie) != 0 {
 			t.Fatalf("hidden response %d differs: %+v", i, response)
 		}
@@ -411,7 +411,7 @@ func postPasswordChange(
 		http.MethodPost, "/api/v1/password-changes", strings.NewReader(body),
 	)
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Origin", "https://gradex.example")
+	request.Header.Set("Origin", "https://alshimy.example")
 	request.Header.Set(csrfHeaderName, csrf)
 	request.AddCookie(cookie)
 	return serveSessionRequest(router, request)
@@ -720,7 +720,7 @@ func sessionRequest(
 	request := httptest.NewRequest(method, path, nil)
 	request.AddCookie(cookie)
 	if method != http.MethodGet {
-		request.Header.Set("Origin", "https://gradex.example")
+		request.Header.Set("Origin", "https://alshimy.example")
 		request.Header.Set(csrfHeaderName, csrf)
 	}
 	return request

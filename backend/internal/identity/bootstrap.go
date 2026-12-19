@@ -30,7 +30,7 @@ import (
 //
 // The value is arbitrary but must never collide with another advisory lock in
 // this application; it is registered here as the only Identity lock.
-const bootstrapLockKey int64 = 0x6772616465785f31 // "gradex_1"
+const bootstrapLockKey int64 = 0x6772616465785f31 // "alshimy_1"
 
 // Errors a caller may reasonably act on. Anything else is infrastructure.
 var (
