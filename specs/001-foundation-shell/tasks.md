@@ -52,32 +52,32 @@ security test. Commit after each task or small group, Conventional Commits.
 - [x] T015 Add `backend/internal/httpapi/router_routes_test.go` asserting the registered routes equal the frozen list in contracts/http-api.md
 - [x] T016 [P] Adapt `backend/cmd/e2e-seed/` to seed one admin and one student only; keep `api`, `worker`, `migrate`, `migrate-to-version`, `bootstrap-admin`, `email-preview`, `email-preflight`, `enhancement-drain`, `storage-fixture` compiling
 - [x] T017 Rename the Go module to `github.com/Owlah2025/alshimy/backend` in `backend/go.mod` and every import; run `gofmt`; `go build ./... && go vet ./... && go vet -tags=integration ./... && go test -race ./...` green
-- [ ] T018 Rename product names outside `docs/history/`: `backend/docker-compose.yml` (project, containers, images), cookie names in `httpapi`, email sender, `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/package.json` name, `GRADEX_E2E_TMP_DIR` → `ALSHIMY_E2E_TMP_DIR`, comments citing Gradex specs (`identity/password.go`, `httpapi/router.go`, `httpapi/staff_contract_test.go` if kept)
+- [x] T018 Rename product names outside `docs/history/`: `backend/docker-compose.yml` (project, containers, images), cookie names in `httpapi`, email sender, `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/package.json` name, `GRADEX_E2E_TMP_DIR` → `ALSHIMY_E2E_TMP_DIR`, comments citing Gradex specs (`identity/password.go`, `httpapi/router.go`, `httpapi/staff_contract_test.go` if kept)
 
 ### Frontend subtraction (research R5–R6)
 
-- [ ] T019 Delete routes `frontend/src/app/{[locale],ar,en,instructor,staff}/` and `opengraph-image.tsx`; move `(auth)` pages to `frontend/src/app/(auth)/auth/{login,signup,reset,verify-email,password-change}/` keeping their forms working (contracts/ui-routes.md)
-- [ ] T020 Delete `frontend/src/components/{academic,access,account,admin,brand,catalog,contact,instructor,landing,learning,legal,sections,staff,v3}/`, `components/common/language-toggle.tsx`, `config/{hero-media,university-logos}.ts`, `lib/{academic,contact,legal,navigation,i18n}/`, `scripts/generate-legal-content.mjs`; replace `i18n` uses with `frontend/src/lib/strings.ts` (Arabic strings for the kept auth forms and the new layouts)
-- [ ] T021 [P] Strip `frontend/src/components/media/protected-hls-player.tsx` to an unprotected `hls-player.tsx` (no tokens, no watermark, no download blocking — `BR-C6`); keep `hls-engine.ts`
-- [ ] T022 Update `frontend/package.json`: remove `@dnd-kit/*`, `libphonenumber-js`, `@noble/hashes` (if unused), the `legal:*`, `test:s2-ui`, playback/media-authoring/S3 e2e scripts; `test` without `legal:check`; add `screenshots`; delete `playwright.{playback-recovery,media-authoring,s3-performance}.config.ts`
-- [ ] T023 Delete every `frontend/e2e/*` suite and helper except `global-setup.ts`, `global-teardown.ts`, `mailpit.ts`, `session/`, `auth-password-and-recovery.spec.ts`, `s13-mandatory-password-change.spec.ts`; adapt the kept ones to the `/auth/...` paths
-- [ ] T024 Make `frontend/src/app/layout.tsx` Arabic only: `<html lang="ar" dir="rtl">`, no locale logic, metadata from `src/config/site.ts`; add `frontend/src/app/en/[[...slug]]/page.tsx` that calls `notFound()` (FR-005)
-- [ ] T025 [P] Rewrite `frontend/src/config/site.ts` as the single site configuration source (data-model.md keys, `SITE_*` env with defaults); components read names and links only from it (`BR-G7`)
+- [x] T019 Delete routes `frontend/src/app/{[locale],ar,en,instructor,staff}/` and `opengraph-image.tsx`; move `(auth)` pages to `frontend/src/app/(auth)/auth/{login,signup,reset,verify-email,password-change}/` keeping their forms working (contracts/ui-routes.md)
+- [x] T020 Delete `frontend/src/components/{academic,access,account,admin,brand,catalog,contact,instructor,landing,learning,legal,sections,staff,v3}/`, `components/common/language-toggle.tsx`, `config/{hero-media,university-logos}.ts`, `lib/{academic,contact,legal,navigation,i18n}/`, `scripts/generate-legal-content.mjs`; replace `i18n` uses with `frontend/src/lib/strings.ts` (Arabic strings for the kept auth forms and the new layouts)
+- [x] T021 [P] Strip `frontend/src/components/media/protected-hls-player.tsx` to an unprotected `hls-player.tsx` (no tokens, no watermark, no download blocking — `BR-C6`); keep `hls-engine.ts`
+- [x] T022 Update `frontend/package.json`: remove `@dnd-kit/*`, `libphonenumber-js`, `@noble/hashes` (if unused), the `legal:*`, `test:s2-ui`, playback/media-authoring/S3 e2e scripts; `test` without `legal:check`; add `screenshots`; delete `playwright.{playback-recovery,media-authoring,s3-performance}.config.ts`
+- [x] T023 Delete every `frontend/e2e/*` suite and helper except `global-setup.ts`, `global-teardown.ts`, `mailpit.ts`, `session/`, `auth-password-and-recovery.spec.ts`, `s13-mandatory-password-change.spec.ts`; adapt the kept ones to the `/auth/...` paths
+- [x] T024 Make `frontend/src/app/layout.tsx` Arabic only: `<html lang="ar" dir="rtl">`, no locale logic, metadata from `src/config/site.ts`; add `frontend/src/app/en/[[...slug]]/page.tsx` that calls `notFound()` (FR-005)
+- [x] T025 [P] Rewrite `frontend/src/config/site.ts` as the single site configuration source (data-model.md keys, `SITE_*` env with defaults); components read names and links only from it (`BR-G7`)
 
 ### Design foundation (DESIGN_SYSTEM.md §2–§6; artboard Tokens)
 
-- [ ] T026 Replace the `gx.*` ramp with the `sh.*` ramp, radii 6/8/12/20/pill, font families `display`/`body`, and motion durations in `frontend/tailwind.config.ts` (§2.1, §4)
-- [ ] T027 Replace the token block in `frontend/src/app/globals.css` with the `:root` and `.dark` HSL variables of `DESIGN_SYSTEM.md` §2.2, exactly; add `.bg-pattern` (navy + `/pattern-gold-soft.svg`, 56 px) and copy `design/assets/pattern-gold-soft.svg` to `frontend/public/` (§5)
-- [ ] T028 Load Amiri (400, 700) and IBM Plex Sans Arabic (400, 500, 600, 700) with `next/font/google` (`subsets: ['arabic','latin']`, `display: 'swap'`) in `frontend/src/app/layout.tsx`; remove Alexandria and IBM Plex Mono (§3, research R9)
-- [ ] T029 [P] Configure `next-themes` in `frontend/src/components/providers.tsx`: `attribute="class"`, `defaultTheme="system"`, `storageKey="alshimy-theme"`, `disableTransitionOnChange` (FR-010)
-- [ ] T030 [P] Restyle `frontend/src/components/ui/button.tsx` with variants primary, gold, secondary, ghost, destructive and sizes per the Tokens artboard (components section)
-- [ ] T031 [P] Restyle `frontend/src/components/ui/{badge,tag}.tsx` for status, live and علم badges per the Tokens artboard
-- [ ] T032 [P] Restyle `frontend/src/components/ui/{input,textarea,select,field,password-input}.tsx` per the Tokens artboard (field) and the Ask artboard (labels, hints)
-- [ ] T033 [P] Restyle `frontend/src/components/ui/tabs.tsx` and add `frontend/src/components/ui/segmented.tsx` per the Series and Lesson artboards (tabs, segmented control)
-- [ ] T034 [P] Add `frontend/src/components/ui/switch.tsx` (`role="switch"`, 50×30, on-colour from a success token added to globals.css for the prototype's `#1E7A4C`, RTL knob) per DESIGN_SYSTEM.md §8 conventions and the Menu artboard
-- [ ] T035 [P] Restyle `frontend/src/components/ui/card.tsx` and add `frontend/src/components/ui/chip.tsx` per the Series artboard (cards, علم chips)
-- [ ] T036 [P] Add `frontend/src/components/brand/star-mark.tsx` (the 8-point star of the header, gold stroke) per the Main and AdminSidebar artboards
-- [ ] T037 Adapt `frontend/src/components/ui/design-tokens.test.ts` to fail on any hex colour literal in `frontend/src/components/**` (constitution II)
+- [x] T026 Replace the `gx.*` ramp with the `sh.*` ramp, radii 6/8/12/20/pill, font families `display`/`body`, and motion durations in `frontend/tailwind.config.ts` (§2.1, §4)
+- [x] T027 Replace the token block in `frontend/src/app/globals.css` with the `:root` and `.dark` HSL variables of `DESIGN_SYSTEM.md` §2.2, exactly; add `.bg-pattern` (navy + `/pattern-gold-soft.svg`, 56 px) and copy `design/assets/pattern-gold-soft.svg` to `frontend/public/` (§5)
+- [x] T028 Load Amiri (400, 700) and IBM Plex Sans Arabic (400, 500, 600, 700) with `next/font/google` (`subsets: ['arabic','latin']`, `display: 'swap'`) in `frontend/src/app/layout.tsx`; remove Alexandria and IBM Plex Mono (§3, research R9)
+- [x] T029 [P] Configure `next-themes` in `frontend/src/components/providers.tsx`: `attribute="class"`, `defaultTheme="system"`, `storageKey="alshimy-theme"`, `disableTransitionOnChange` (FR-010)
+- [x] T030 [P] Restyle `frontend/src/components/ui/button.tsx` with variants primary, gold, secondary, ghost, destructive and sizes per the Tokens artboard (components section)
+- [x] T031 [P] Restyle `frontend/src/components/ui/{badge,tag}.tsx` for status, live and علم badges per the Tokens artboard
+- [x] T032 [P] Restyle `frontend/src/components/ui/{input,textarea,select,field,password-input}.tsx` per the Tokens artboard (field) and the Ask artboard (labels, hints)
+- [x] T033 [P] Restyle `frontend/src/components/ui/tabs.tsx` and add `frontend/src/components/ui/segmented.tsx` per the Series and Lesson artboards (tabs, segmented control)
+- [x] T034 [P] Add `frontend/src/components/ui/switch.tsx` (`role="switch"`, 50×30, on-colour from a success token added to globals.css for the prototype's `#1E7A4C`, RTL knob) per DESIGN_SYSTEM.md §8 conventions and the Menu artboard
+- [x] T035 [P] Restyle `frontend/src/components/ui/card.tsx` and add `frontend/src/components/ui/chip.tsx` per the Series artboard (cards, علم chips)
+- [x] T036 [P] Add `frontend/src/components/brand/star-mark.tsx` (the 8-point star of the header, gold stroke) per the Main and AdminSidebar artboards
+- [x] T037 Adapt `frontend/src/components/ui/design-tokens.test.ts` to fail on any hex colour literal in `frontend/src/components/**` (constitution II)
 
 **Checkpoint**: backend and frontend build and test green; nothing of Gradex's products remains.
 
