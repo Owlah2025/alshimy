@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openForPicture, pictureName } from "./open-page";
+import { openForPicture, opensMenu, pictureName } from "./open-page";
 
 /**
  * T072 — the accepted layouts as committed visual baselines (constitution II).
@@ -13,13 +13,17 @@ import { openForPicture, pictureName } from "./open-page";
  * pictures that CI commits under `specs/<feature>/screenshots/` and copy them over the baselines,
  * in a commit of their own, once Ahmed has accepted them.
  *
+ * `/#menu` is the home page with the menu open (Menu artboard), accepted by Ahmed on 2026-12-19; the
+ * menu button exists below 1024 px only, so it has baselines at 390 px alone.
+ *
  * `/styleguide` is not a baseline: it is a development page, and its phone width was left for
  * later.
  */
-const LAYOUT_PAGES = ["/", "/series", "/admin", "/admin/settings", "/auth/login"];
+const LAYOUT_PAGES = ["/", "/#menu", "/series", "/admin", "/admin/settings", "/auth/login"];
 
 for (const route of LAYOUT_PAGES) {
   test(`layout of ${route} matches its baseline`, async ({ context }, testInfo) => {
+    test.skip(opensMenu(route) && testInfo.project.use.viewport!.width >= 1024, "the menu opens below 1024 px only");
     const page = await openForPicture(context, route);
     await expect(page).toHaveScreenshot(pictureName(route, testInfo), {
       fullPage: false,

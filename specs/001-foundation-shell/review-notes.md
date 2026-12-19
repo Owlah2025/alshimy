@@ -42,7 +42,8 @@ whenever they change (Ahmed, 2026-12-19), so each link below opens the pictures 
 latest photographed commit.
 
 **Baselines (T072).** The accepted pictures of the five layout pages (`/`, `/series`, `/admin`,
-`/admin/settings`, `/auth/login`), 20 in all, are committed in `frontend/e2e/visual/baselines/`.
+`/admin/settings`, `/auth/login`) and of the open menu at 390 px (`/#menu`), 22 in all, are
+committed in `frontend/e2e/visual/baselines/`.
 The Screenshots job now checks every layout page against them with `toHaveScreenshot`
 (`e2e/visual/baselines.spec.ts`) and fails on any changed pixel. The styleguide has no baseline
 (see below).
@@ -50,7 +51,7 @@ The Screenshots job now checks every layout page against them with `toHaveScreen
 | Our pictures | Artboard | What to compare |
 |---|---|---|
 | [home-390-light](screenshots/home-390-light.png), [home-390-dark](screenshots/home-390-dark.png) | [Main.png](../../design/screens/Main.png), [NavBar.png](../../design/screens/NavBar.png) | Header (menu button, star, «الشيخ الشيمي», search), footer, bottom navigation with الرئيسية active. The page body is the coming-soon card (decision 1). |
-| [home-menu-390-light](screenshots/home-menu-390-light.png), [home-menu-390-dark](screenshots/home-menu-390-dark.png) | [Menu.png](../../design/screens/Menu.png) | The open menu (`/#menu`), added after the review on PR #1: header, the eight sections with the admin entry, the dark-mode switch, حسابي and اسأل الشيخ. Photographed at 390 px only, because the menu button exists below 1024 px. **Waiting for Ahmed's acceptance; not a baseline yet.** |
+| [home-menu-390-light](screenshots/home-menu-390-light.png), [home-menu-390-dark](screenshots/home-menu-390-dark.png) | [Menu.png](../../design/screens/Menu.png) | The open menu (`/#menu`), added after the review on PR #1: header, the eight sections with the admin entry, the dark-mode switch, حسابي and اسأل الشيخ. Photographed at 390 px only, because the menu button exists below 1024 px. Accepted by Ahmed on 2026-12-19 and committed as a baseline. |
 | [home-1440-light](screenshots/home-1440-light.png), [home-1440-dark](screenshots/home-1440-dark.png) | [HomeDesktop.png](../../design/screens/HomeDesktop.png) | Desktop header (star, full name, six links with the gold underline on الرئيسية, search, حسابي, اسأل الشيخ) and the three-column footer. |
 | [series-390-light](screenshots/series-390-light.png), [series-390-dark](screenshots/series-390-dark.png), [series-1440-light](screenshots/series-1440-light.png), [series-1440-dark](screenshots/series-1440-dark.png) | [Main.png](../../design/screens/Main.png), [HomeDesktop.png](../../design/screens/HomeDesktop.png) | السلاسل active in the bottom navigation, السلاسل العلمية underlined on desktop. |
 | [admin-1440-light](screenshots/admin-1440-light.png), [admin-1440-dark](screenshots/admin-1440-dark.png), [admin-390-light](screenshots/admin-390-light.png), [admin-390-dark](screenshots/admin-390-dark.png), [admin-settings-1440-light](screenshots/admin-settings-1440-light.png), [admin-settings-1440-dark](screenshots/admin-settings-1440-dark.png), [admin-settings-390-light](screenshots/admin-settings-390-light.png), [admin-settings-390-dark](screenshots/admin-settings-390-dark.png) | [AdminSidebar.png](../../design/screens/AdminSidebar.png) | Navy sidebar, star, «الشيخ الشيمي», «لوحة التحكم», the ten sections, «عرض الموقع»; at 390 px the sidebar stacks above the content. |
