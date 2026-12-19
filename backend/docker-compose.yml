@@ -84,6 +84,9 @@ services:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
 
+  # OPEN (specs/001-foundation-shell/review-notes.md): MinIO no longer publishes
+  # its images on Docker Hub, and quay.io refuses anonymous pulls, so these two
+  # images may not pull until a replacement S3 image is chosen.
   minio:
     image: quay.io/minio/minio:latest
     command: server /data --console-address ":9001"
