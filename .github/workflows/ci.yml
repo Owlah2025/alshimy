@@ -11,8 +11,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Read-only. No job writes to the repository, and no job needs a production
-# credential: every value below is a disposable CI fixture.
+# Read-only, except the Screenshots job, which may commit its pictures to a pull request's own
+# branch (see that job). No job needs a production credential: every value below is a disposable
+# CI fixture.
 permissions:
   contents: read
 
@@ -330,6 +331,11 @@ jobs:
     name: Screenshots
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # Write access for this job only, so it can commit the review pictures to the pull request's
+    # branch (last step). The token is handed to that step alone; checkout keeps no credential, so
+    # the code the job builds and runs never sees it.
+    permissions:
+      contents: write
     services:
       postgres:
         image: postgres:16
@@ -360,6 +366,8 @@ jobs:
           - 8025:8025
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: ${{ env.GO_VERSION_FILE }}
@@ -413,6 +421,50 @@ jobs:
           name: screenshots-${{ github.sha }}
           path: ${{ runner.temp }}/shots-1
           retention-days: 30
+      # Publish the pictures in the pull request itself, under specs/<feature>/screenshots/, where
+      # <feature> is the branch name (001-foundation-shell). Only for a pull request from this
+      # repository (a fork's token cannot write), only when the pictures are byte-identical across
+      # the two runs (the steps above), only while the branch still points at the commit that was
+      # photographed, and only when a picture changed. A push made with GITHUB_TOKEN starts no new
+      # workflow run, so this cannot loop.
+      - name: Commit the pictures to the pull request branch
+        if: >-
+          success() && github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [ ! -d "specs/$HEAD_REF" ]; then
+            echo "No specs/$HEAD_REF folder, so there is no feature to publish the pictures for."
+            exit 0
+          fi
+          shots="$(find "$RUNNER_TEMP/shots-1" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          work="$RUNNER_TEMP/branch"
+          git init -q "$work"
+          git -C "$work" fetch -q --depth=1 "$remote" "refs/heads/$HEAD_REF"
+          if [ "$(git -C "$work" rev-parse FETCH_HEAD)" != "$HEAD_SHA" ]; then
+            echo "The branch moved on since $HEAD_SHA; the newer commit's run publishes its own pictures."
+            exit 0
+          fi
+          git -C "$work" checkout -q FETCH_HEAD
+          target="$work/specs/$HEAD_REF/screenshots"
+          rm -rf "$target"
+          mkdir -p "$target"
+          cp "$shots"/*.png "$target"/
+          git -C "$work" add -A "specs/$HEAD_REF/screenshots"
+          if git -C "$work" diff --cached --quiet; then
+            echo "The pictures are unchanged; nothing to commit."
+            exit 0
+          fi
+          git -C "$work" -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "chore(screenshots): review pictures for ${HEAD_SHA:0:7}"
+          git -C "$work" push -q "$remote" "HEAD:refs/heads/$HEAD_REF"
+          echo "Committed $(ls "$target" | wc -l) pictures to $HEAD_REF."
 
   lighthouse:
     name: Lighthouse
