@@ -200,6 +200,11 @@ Pages: the mobile screens are on «الشاشات», tokens and components on «
 
 Shared conventions settled while drawing:
 - Switch: 50×30, on `#1E7A4C`, off `#C9CFD8`, white 24px knob; in RTL the knob sits on the left when on.
+  Built as `components/ui/switch.tsx` with these values (001). The Menu artboard draws its dark-mode
+  switch smaller (46×28) with a navy track; the menu uses the component above, and the difference is
+  listed for Ahmed in `specs/001-foundation-shell/review-notes.md`.
+- Segmented control: built as `components/ui/segmented.tsx` on the `--secondary` track with a white
+  thumb, as above (001).
 - Score picker for essay grading: a row of 40×40 buttons 0…max (`role=radio`); selected = navy fill.
 - Award serials: `ALS-IJ-YYYY-NNNNNN` (ijazah), `ALS-CE-YYYY-NNNNNN` (certificate); the QR opens `/verify/{serial}`.
 - Admin desktop layout: navy sidebar `flex: 1 1 248px`, content `flex: 999 1 560px`, so the sidebar stacks above the content on narrow screens.
