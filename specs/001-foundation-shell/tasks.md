@@ -142,15 +142,15 @@ security test. Commit after each task or small group, Conventional Commits.
 
 ### Tests for User Story 3
 
-- [ ] T056 [P] [US3] Add `scripts/product-guard.sh`: fails if `rg -i gradex` matches outside `docs/history/` and the README note, or if the removed-capability words of quickstart.md §4 match application code
+- [x] T056 [P] [US3] Add `scripts/product-guard.sh`: fails if `rg -i gradex` matches outside `docs/history/` and the README note, or if the removed-capability words of quickstart.md §4 match application code
 
 ### Implementation for User Story 3
 
-- [ ] T057 [US3] Add `api`, `worker` and `web` services to `backend/docker-compose.yml` (build from the two Dockerfiles, depend on healthy postgres/redis/minio/mailpit, run migrations on start)
-- [ ] T058 [P] [US3] Write `backend/.env.example` with development-only values and comments; confirm `.gitignore` covers `.env`
-- [ ] T059 [P] [US3] Write `docs/LOCAL_DEVELOPMENT.md` (start the stack, create the first admin, run checks) and link it from `README.md` (SC-003)
-- [ ] T060 [P] [US3] Delete `scripts/{agy-review.sh,s5-convergence-gate.sh,student-preview.sh,review-containment-check.sh,applied-migrations.sha256}` and `tools/catalog-curation/`; point `scripts/docs-guard.sh` at `docs/product/`; keep `scripts/expose-guard.sh` working
-- [ ] T061 [US3] Update `.github/workflows/ci.yml`: backend job unchanged in shape; frontend job runs lint, typecheck, `npm test`, the kept e2e suites, `layout`, `admin-access`, `a11y`; add a `guards` job running `scripts/product-guard.sh` and `scripts/docs-guard.sh`
+- [x] T057 [US3] Add `api`, `worker` and `web` services to `backend/docker-compose.yml` (build from the two Dockerfiles, depend on healthy postgres/redis/minio/mailpit, run migrations on start)
+- [x] T058 [P] [US3] Write `backend/.env.example` with development-only values and comments; confirm `.gitignore` covers `.env`
+- [x] T059 [P] [US3] Write `docs/LOCAL_DEVELOPMENT.md` (start the stack, create the first admin, run checks) and link it from `README.md` (SC-003)
+- [x] T060 [P] [US3] Delete `scripts/{agy-review.sh,s5-convergence-gate.sh,student-preview.sh,review-containment-check.sh,applied-migrations.sha256}` and `tools/catalog-curation/`; point `scripts/docs-guard.sh` at `docs/product/`; keep `scripts/expose-guard.sh` working
+- [x] T061 [US3] Update `.github/workflows/ci.yml`: backend job unchanged in shape; frontend job runs lint, typecheck, `npm test`, the kept e2e suites, `layout`, `admin-access`, `a11y`; add a `guards` job running `scripts/product-guard.sh` and `scripts/docs-guard.sh`
 
 **Checkpoint**: CI green on the branch.
 
@@ -164,14 +164,14 @@ security test. Commit after each task or small group, Conventional Commits.
 
 ### Tests for User Story 4
 
-- [ ] T062 [P] [US4] Add a test in `frontend/e2e/layout.spec.ts` (or `styleguide.spec.ts`) that `/styleguide` renders in development and returns 404 when `APP_ENV=production`
+- [x] T062 [P] [US4] Add a test in `frontend/e2e/layout.spec.ts` (or `styleguide.spec.ts`) that `/styleguide` renders in development and returns 404 when `APP_ENV=production`
 
 ### Implementation for User Story 4
 
-- [ ] T063 [US4] Build `frontend/src/app/styleguide/page.tsx` reproducing the Tokens artboard sections in order: hero, light colours, dark colours with the dark preview card, the Gradex → alshimy mapping table, type scale, radii and spacing, icons, components, rules; production guard with `notFound()`
-- [ ] T064 [US4] Add the Playwright `visual` projects to `frontend/playwright.config.ts` (390×844 and 1440×900 × light and dark, `reducedMotion: 'reduce'`, fixed clock 2026-12-18T09:00:00+02:00, `document.fonts.ready`, animations and caret off)
-- [ ] T065 [US4] Add `frontend/e2e/visual/screenshots.spec.ts` and the `npm run screenshots -- <paths…>` script writing `frontend/screenshots/<branch>/<page>-<width>-<theme>.png` (git-ignored)
-- [ ] T066 [US4] Add a CI step that runs the screenshot command twice and fails if any hash differs (SC-006)
+- [x] T063 [US4] Build `frontend/src/app/styleguide/page.tsx` reproducing the Tokens artboard sections in order: hero, light colours, dark colours with the dark preview card, the Gradex → alshimy mapping table, type scale, radii and spacing, icons, components, rules; production guard with `notFound()`
+- [x] T064 [US4] Add the Playwright `visual` projects to `frontend/playwright.config.ts` (390×844 and 1440×900 × light and dark, `reducedMotion: 'reduce'`, fixed clock 2026-12-18T09:00:00+02:00, `document.fonts.ready`, animations and caret off)
+- [x] T065 [US4] Add `frontend/e2e/visual/screenshots.spec.ts` and the `npm run screenshots -- <paths…>` script writing `frontend/screenshots/<branch>/<page>-<width>-<theme>.png` (git-ignored)
+- [x] T066 [US4] Add a CI step that runs the screenshot command twice and fails if any hash differs (SC-006)
 
 ---
 
