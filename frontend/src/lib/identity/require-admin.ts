@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { passwordChangePath, withReturnTo } from "./return-to";
 import { signInPath } from "./surface-access";
-import { outcomeOfPing } from "./admin-gate";
+import { carriesSession, outcomeOfPing } from "./admin-gate";
 
 /** The request header `src/middleware.ts` sets to the path being rendered. */
 export const pathnameHeader = "x-alshimy-pathname";
@@ -54,14 +54,16 @@ async function owesPasswordChange(cookieHeader: string): Promise<boolean> {
  *   page;
  * - anything else, or no answer: an error, so the area fails closed.
  *
+ * A visitor with no session cookie is sent to sign in without asking, since the API could only
+ * answer 401 (see `carriesSession`).
+ *
  * The API stays the authorization boundary; this only decides what the browser is shown.
  */
 export async function requireAdmin(): Promise<void> {
   const requested = (await headers()).get(pathnameHeader) ?? "/admin";
-  const cookieHeader = (await cookies())
-    .getAll()
-    .map((cookie) => `${cookie.name}=${cookie.value}`)
-    .join("; ");
+  const jar = (await cookies()).getAll();
+  if (!carriesSession(jar.map((cookie) => cookie.name))) redirect(withReturnTo(signInPath, requested));
+  const cookieHeader = jar.map((cookie) => `${cookie.name}=${cookie.value}`).join("; ");
 
   let status: number;
   try {

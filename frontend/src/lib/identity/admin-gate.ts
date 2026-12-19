@@ -16,3 +16,16 @@ export function outcomeOfPing(status: number): AdminGateOutcome {
   if (status === 403) return { kind: "forbidden" };
   return { kind: "fault", status };
 }
+
+/** The session cookie the API sets (`auth.SessionCookieName` in the backend). */
+export const sessionCookieName = "__Host-alshimy_session";
+
+/**
+ * Whether the visitor carries a session at all. Without the session cookie the API can only answer
+ * 401, so the gate sends the visitor to sign in without asking. This is a refusal only: anything
+ * that carries a session is still decided by the API. It also keeps signed-out visitors, who all
+ * share one rate budget on the API, from spending it and getting an error in place of sign-in.
+ */
+export function carriesSession(cookieNames: readonly string[]): boolean {
+  return cookieNames.includes(sessionCookieName);
+}
