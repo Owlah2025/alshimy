@@ -34,7 +34,26 @@ Integration suites on `main` at `9c6c5ad`, against local PostgreSQL 16 and Redis
 
 ## Screenshots (T068)
 
-SCREENSHOTS_PLACEHOLDER
+Taken by CI (Screenshots job) with `npm run screenshots -- / /series /admin /admin/settings
+/styleguide /auth/login`: 24 pictures, `<page>-<width>-<theme>.png`, at 390×844 and 1440×900 in light
+and dark. They are the `screenshots-<sha>` artifact of [the CI run](https://github.com/Owlah2025/alshimy/actions/runs/50470522849); open them from there.
+The builder's sandbox cannot download CI artifacts, so the side-by-side below pairs each picture
+with its artboard by name, and the comparison was made against the artboard sources
+(`design/prototype/*.dc.html`) while building. Please look at the pictures themselves when you
+review; T072 commits them as baselines once you accept them.
+
+| Our pictures | Artboard | What to compare |
+|---|---|---|
+| `home-390-light.png`, `home-390-dark.png` | [Main.png](../../design/screens/Main.png), [NavBar.png](../../design/screens/NavBar.png) | Header (menu button, star, «الشيخ الشيمي», search), footer, bottom navigation with الرئيسية active. The page body is the coming-soon card (decision 1). |
+| (menu open: not photographed) | [Menu.png](../../design/screens/Menu.png) | The menu is checked by `layout.spec.ts` (8 sections, switch, admin entry, the two buttons, focus). It is not one of the photographed pages; I can add a menu-open picture if you want one. |
+| `home-1440-light.png`, `home-1440-dark.png` | [HomeDesktop.png](../../design/screens/HomeDesktop.png) | Desktop header (star, full name, six links with the gold underline on الرئيسية, search, حسابي, اسأل الشيخ) and the three-column footer. |
+| `series-390-*.png`, `series-1440-*.png` | [Main.png](../../design/screens/Main.png), [HomeDesktop.png](../../design/screens/HomeDesktop.png) | السلاسل active in the bottom navigation, السلاسل العلمية underlined on desktop. |
+| `admin-1440-*.png`, `admin-settings-1440-*.png`, and the 390 px pictures | [AdminSidebar.png](../../design/screens/AdminSidebar.png) | Navy sidebar, star, «الشيخ الشيمي», «لوحة التحكم», the ten sections, «عرض الموقع»; at 390 px the sidebar stacks above the content. |
+| `styleguide-*.png` | [Tokens-1.png](../../design/screens/Tokens-1.png), [Tokens-2.png](../../design/screens/Tokens-2.png), [Tokens-3.png](../../design/screens/Tokens-3.png) | Every section of the Tokens artboard, painted from the tokens. |
+| `auth-login-*.png` | none | Kept Gradex sign-in, re-tokened only; its redesign to the Auth artboard is spec 007. |
+
+Determinism (SC-006): CI takes all 24 pictures twice and compares the SHA-256 of each; the two runs
+were byte-identical.
 
 ## Differences from the prototype
 
@@ -119,6 +138,9 @@ how the build differs from a picture on purpose, or a choice the prototype does 
     `-tags=integration`. Should I correct quickstart.md?
 11. **Lighthouse runs through `npx lighthouse@12`** in CI only, so it is not a project dependency.
     Acceptable under "no new dependencies"?
+12. **Lighthouse performance is 81–83, under the 90 target**, likely because of the font files
+    T028 asks for (see the Lighthouse section). Shall I load fewer weights or subsets, or stop
+    preloading the body weights, in a follow-up?
 
 ## Changes a reviewer should look at closely
 
@@ -138,13 +160,37 @@ how the build differs from a picture on purpose, or a choice the prototype does 
 
 ## Lighthouse, mobile (T069)
 
-LIGHTHOUSE_PLACEHOLDER
+Run by CI (Lighthouse job) on a production build (`next build` + `next start`), Lighthouse 12,
+mobile form factor with its default simulated slow 4G. `/admin` was measured signed in as the seeded
+admin. Reports: the `lighthouse-<sha>` artifact of [the CI run](https://github.com/Owlah2025/alshimy/actions/runs/50470522849).
+
+| Page | Performance | Accessibility |
+|---|---|---|
+| `/` | 83 | 100 |
+| `/admin` | 81 | 100 |
+
+Accessibility meets the target; performance does not (target 90). Cumulative layout shift is 0 and
+total blocking time is low; what costs the points is largest contentful paint at about 4.6 s (`/`)
+and 4.8 s (`/admin`) under the simulated slow network. The likely cause is the web fonts: `next/font`
+preloads every file of the two families T028 asks for (Amiri 400/700 and IBM Plex Sans Arabic
+400/500/600/700, Arabic and Latin subsets each), and the Amiri heading is the page's largest text.
+I did not change the font set, because T028 fixes it. Loading fewer weights or subsets, or not
+preloading the body weights, should bring performance over 90; that is a choice for Ahmed.
 
 ## Quickstart results (T071)
 
 Run in the builder's sandbox on 2026-12-19 unless marked CI.
 
-QUICKSTART_PLACEHOLDER
+| Step | Result |
+|---|---|
+| 1. Start the stack | **Not run here, and blocked as written.** The sandbox cannot run image builds that download inside containers; CI's Images job builds both images and validates the compose file (pass). The stack itself cannot start until question 1 is settled: the MinIO image does not pull. |
+| 2. Create the first admin | **Command differs.** `bootstrap-admin` is not in the API image and takes the password from `BOOTSTRAP_ADMIN_PASSWORD`, so the step as written fails (question 10). The working command is in docs/LOCAL_DEVELOPMENT.md. The flow itself (sign in, forced change, land on `/admin`) passes in CI (`s13-mandatory-password-change.spec.ts`). |
+| 3. Check the schema | As written it runs no test (missing `-tags=integration`). With the tag: `TestBaselineTables` and `TestBaselineVersionIsTheWholeSupportedRange` pass. |
+| 4. Gradex is gone | The two `rg` commands as written still match 17 documents that name Gradex on purpose, `bundler` in `tsconfig.json`, and the guard's own word list (question 2). `scripts/product-guard.sh`: **ok** (also in CI). |
+| 5. Layouts | CI: 24 pictures (6 pages × 4 cells), taken twice; the two runs are **byte-identical** (SC-006). |
+| 6. Permissions | CI: `admin-access.spec.ts` passes: signed out → sign-in with `returnTo`, student → not-allowed, admin → sidebar and every section. Backend `admin_ping_test.go`: 204 / 403 / 401. |
+| 7. Accessibility and English routes | CI: `a11y.spec.ts` passes (no axe WCAG 2.2 AA violation on `/`, `/series`, `/auth/login` and `/admin`, light and dark, 390 and 1440 px; skip link; 44 px targets). `layout.spec.ts`: `/en` and `/en/x` answer 404, the menu traps and returns focus. All 33 tests of the end-to-end job pass. |
+| 8. Full checks | Local: `gofmt -l` clean, `go vet` (both tag sets) clean, `go test -race ./...` pass; `npm run lint`, `npm run typecheck` clean, `npm test` 143 pass. Backend integration: every package passes locally and in CI except `internal/storage` (MinIO, question 1). |
 
 ## Deleted tests (T070)
 
