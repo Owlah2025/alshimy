@@ -1,65 +1,50 @@
-# Gradex Frontend
+# alshimy.com frontend
 
-The current Next.js application implements the public landing-page slice and shared visual
-components. It is not yet the complete MVP screen inventory.
+The Next.js web app of alshimy.com, the website of Sheikh Ahmed bin Ali Al-Shimi. It is Arabic
+only, right to left, with light and dark themes.
 
-Product behavior is governed by [`../docs/PRD.md`](../docs/PRD.md), and landing behavior by
-[`../docs/design/landing-page/LANDING_SPEC.md`](../docs/design/landing-page/LANDING_SPEC.md).
+What the site does is decided by [`../docs/product/`](../docs/product/); how it looks is decided by
+the approved prototype in [`../design/`](../design/README.md) and the tokens in
+[`../docs/product/DESIGN_SYSTEM.md`](../docs/product/DESIGN_SYSTEM.md).
 
-## Verified Stack
+## Stack
 
-- Next.js 14 App Router and React 18
-- TypeScript with `strict: true`
-- Tailwind CSS and Radix/shadcn-style primitives
-- `next-themes` and Lucide icons
-- Typed English/Arabic locale provider with RTL support
+- Next.js 15 App Router and React 18, TypeScript with `strict: true`
+- Tailwind CSS with the `sh.*` ramp and the semantic HSL tokens, Radix primitives
+- `next-themes` and Lucide icons (stroke 1.75)
+- Amiri (headings) and IBM Plex Sans Arabic (everything else), served by `next/font`
 
 ## Commands
 
 From `frontend/`:
 
 ```bash
-npm install
+npm ci
 npm run dev
-npm run build
-npm run typecheck
 npm run lint
+npm run typecheck
+npm test          # unit tests (Node test runner)
+npm run build
+npm run test:e2e  # Playwright; needs the local stack (Postgres, Redis, Mailpit, MinIO) and Go
 ```
 
-These commands map directly to `package.json`. `npm run dev` uses Next.js's default local address,
-normally `http://localhost:3000` when the port is available. The Google fonts loaded through
-`next/font` may require network access during a production build.
+## Configuration
+
+- `ALSHIMY_API_ORIGIN`: where `/api/*` is proxied in development and the API the container talks to.
+- `SITE_*` (`SITE_NAME`, `SITE_SHEIKH_NAME`, `SITE_SHEIKH_SHORT_NAME`, `SITE_MOSQUE_LINE`,
+  `SITE_URL`, `SITE_YOUTUBE_URL`, `SITE_FACEBOOK_URL`, `SITE_TELEGRAM_URL`,
+  `SITE_TELEGRAM_BOT_URL`): the site identity, read only through `src/config/site.ts` and inlined at
+  build time. Unset values keep their defaults; an empty channel URL hides that link.
 
 ## Structure
 
 ```text
 src/
-├── app/          # application shell, landing composition, metadata, and global CSS
-├── components/   # brand, common, course, layout, landing-section, and UI components
-├── config/       # site metadata/configuration
-├── data/         # development seed content used by the landing slice
-└── lib/          # types, helpers, and English/Arabic locale support
+├── app/          # routes: (auth)/auth/..., the Arabic-only root layout, metadata, global CSS
+├── components/   # ui (restyled primitives), auth, common, layout, media (HLS player), brand
+├── config/       # site.ts, the single source of the site identity
+└── lib/          # strings.ts (all interface copy), API client, identity, formatters
 ```
 
-Use semantic theme tokens and existing components before adding a new visual pattern. The active
-design reference is [`../docs/design-system/README.md`](../docs/design-system/README.md).
-
-## Accessibility Boundary
-
-The platform-owned interface targets WCAG 2.2 AA, including semantic structure, keyboard operation,
-visible focus, reduced-motion handling, and AA contrast. Do not turn this into a claim that the
-complete learning product currently conforms: captions/transcripts are outside the MVP and hosted
-checkout is not fully controlled by Gradex.
-
-## Known Product Drift
-
-- `src/lib/i18n/config.ts` currently defaults to English; the approved requirement is Arabic as the
-  initial default with a persistent language choice.
-- `src/app/page.tsx` currently renders placeholder Testimonials. They must be removed or hidden
-  unless real testimonials and publication consent exist.
-- Course and Instructor data are development seed content and must not be represented as verified
-  public catalog/identity data;
-- linked auth, catalog, and dashboard routes are not yet implemented.
-
-Treat these as implementation follow-ups. Do not change the approved documentation to match the
-temporary landing implementation.
+Use the design tokens and the existing components; raw hex colours are not allowed under
+`src/components` (a unit test enforces it).

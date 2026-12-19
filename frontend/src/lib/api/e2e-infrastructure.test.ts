@@ -12,7 +12,7 @@ import {
   RunState,
 } from "./e2e-infrastructure.js";
 
-const testDir = (process.env.GRADEX_E2E_TMP_DIR || "/tmp") + "/gradex-e2e-infra-test-" + Date.now();
+const testDir = (process.env.ALSHIMY_E2E_TMP_DIR || "/tmp") + "/alshimy-e2e-infra-test-" + Date.now();
 if (!fs.existsSync(testDir)) {
   fs.mkdirSync(testDir, { recursive: true });
 }
@@ -88,7 +88,7 @@ test("e2e-infrastructure: state file secrecy audit", () => {
     apiListenAddr: "127.0.0.1:8085",
     frontendPort: 41234,
     processStartTime: new Date().toISOString(),
-    dbName: "gradex_playwright_e2e_123",
+    dbName: "alshimy_playwright_e2e_123",
     lockOwner: "clean_123",
     startedAt: new Date().toISOString(),
   };

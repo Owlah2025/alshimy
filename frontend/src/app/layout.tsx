@@ -1,122 +1,71 @@
 import type { Metadata, Viewport } from "next";
-import { Alexandria, IBM_Plex_Sans_Arabic, IBM_Plex_Mono } from "next/font/google";
+import { Amiri, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { SkipLink } from "@/components/common/skip-link";
 import { siteConfig } from "@/config/site";
-import { defaultLocale, localeDir } from "@/lib/i18n/config";
 import "./globals.css";
-import { SIDEBAR_PIN_BOOTSTRAP } from "@/components/layout/sidebar-model";
 
-const display = Alexandria({
-  subsets: ["latin", "arabic"],
-  weight: ["400", "500", "600", "700", "800"],
+/**
+ * The two families of `DESIGN_SYSTEM.md` §3 (research R9). `next/font` downloads them at build time
+ * and serves them from the site, so visitors make no request to Google. Each exposes a CSS variable
+ * that Tailwind's `font-display` and `font-body` read.
+ */
+const display = Amiri({
+  subsets: ["arabic", "latin"],
+  weight: ["400", "700"],
   variable: "--font-display",
   display: "swap",
 });
 
 const body = IBM_Plex_Sans_Arabic({
-  subsets: ["latin", "arabic"],
+  subsets: ["arabic", "latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-body",
-  display: "swap",
-});
-
-const mono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-mono",
   display: "swap",
 });
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
   title: {
-    default: `${siteConfig.name} — Graduate with excellence`,
+    default: siteConfig.name,
     template: `%s · ${siteConfig.name}`,
   },
-  description: siteConfig.description,
+  description: `${siteConfig.sheikhName} — ${siteConfig.mosqueLine}`,
   applicationName: siteConfig.name,
-  keywords: [...siteConfig.keywords],
-  authors: [{ name: siteConfig.name }],
+  authors: [{ name: siteConfig.sheikhName }],
   creator: siteConfig.name,
-  alternates: {
-    canonical: "/",
-    languages: { en: "/", ar: "/" },
-  },
+  alternates: { canonical: "/" },
   openGraph: {
     type: "website",
-    locale: siteConfig.locale,
+    locale: "ar_AR",
     url: siteConfig.url,
     siteName: siteConfig.name,
-    title: `${siteConfig.name} — Graduate with excellence`,
-    description: siteConfig.description,
+    title: siteConfig.name,
+    description: `${siteConfig.sheikhName} — ${siteConfig.mosqueLine}`,
   },
-  twitter: {
-    card: "summary_large_image",
-    title: `${siteConfig.name} — Graduate with excellence`,
-    description: siteConfig.description,
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: { index: true, follow: true, "max-image-preview": "large" },
-  },
+  robots: { index: true, follow: true },
 };
 
+/** The browser chrome colour: the `--background` token of each theme (`DESIGN_SYSTEM.md` §2.2). */
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8fafc" },
-    { media: "(prefers-color-scheme: dark)", color: "#0d1b2a" },
+    { media: "(prefers-color-scheme: light)", color: "#F6F4EF" },
+    { media: "(prefers-color-scheme: dark)", color: "#0E1726" },
   ],
 };
 
 /**
- * The root document.
- *
- * # WHY THIS DOES NOT READ THE LOCALE COOKIE
- *
- * It did, briefly, so that `<html lang>` and the first-rendered dictionary
- * could be correct on the very first byte for the routes that carry no locale
- * segment. Calling `cookies()` here makes the root layout dynamic, and a
- * dynamic *root* layout is not a local cost: every client navigation in the
- * product then has to re-render and re-serialize this layout on the server,
- * because the router can no longer treat the shell as unchanged and start from
- * the segment that actually differs.
- *
- * Measured on the Admin review workspace, one soft navigation went from ~2.0s
- * to ~4.3s. That is a regression for every reader on every navigation, paid to
- * remove one frame of wrong language on four unprefixed screens.
- *
- * So the shell is static again, and the language is resolved where it is
- * genuinely known:
- *
- *   - `/[locale]/…` — the URL names it. `LocaleProvider` reads it with
- *     `usePathname`, which is correct during server rendering too, so the
- *     catalogue, the learning surfaces and the workspaces render the right
- *     dictionary on the first byte with no cookie and no dynamic rendering.
- *     These are the routes the reported defect was actually about.
- *
- *   - everywhere else — `/`, the admission screens, `/staff` — the stored
- *     preference is applied as the provider mounts, and `<html lang>`/`dir`
- *     follow it. One corrected frame on those four screens is the accepted
- *     cost; a slower product on every screen was not.
+ * The root document. The site is Arabic only (`BR-G1`): every page is `lang="ar"` and
+ * `dir="rtl"`, there is no locale segment and no language switch.
  */
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
-      lang={defaultLocale}
-      dir={localeDir[defaultLocale]}
+      lang="ar"
+      dir="rtl"
       suppressHydrationWarning
-      className={`${display.variable} ${body.variable} ${mono.variable}`}
+      className={`${display.variable} ${body.variable}`}
     >
-      <head>
-        {/* The pinned sidebar is drawn pinned on the first frame; see SIDEBAR_PIN_BOOTSTRAP. */}
-        <script dangerouslySetInnerHTML={{ __html: SIDEBAR_PIN_BOOTSTRAP }} />
-      </head>
       <body>
         <Providers>
           <SkipLink />

@@ -2,6 +2,9 @@ import { isProblem, ProblemError } from "./problem";
 
 const apiBase = "/api/v1";
 
+/** The site is Arabic only, so every request asks for Arabic problem details. */
+const language = "ar";
+
 let anonymousCSRFToken: string | null = null;
 let bootstrapRequest: Promise<string> | null = null;
 
@@ -31,10 +34,7 @@ function invalidateAnonymousBrowser(): void {
   bootstrapRequest = null;
 }
 
-export async function getJSON<T>(
-  path: string,
-  language: "ar" | "en",
-): Promise<T> {
+export async function getJSON<T>(path: string): Promise<T> {
   await ensureAnonymousBrowser();
   const response = await fetch(`${apiBase}${path}`, {
     method: "GET",
@@ -48,11 +48,7 @@ export async function getJSON<T>(
   return readJSONResponse<T>(response);
 }
 
-export async function postJSON<T>(
-  path: string,
-  body: unknown,
-  language: "ar" | "en",
-): Promise<T> {
+export async function postJSON<T>(path: string, body: unknown): Promise<T> {
   let csrf = await ensureAnonymousBrowser();
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const response = await fetch(`${apiBase}${path}`, {
@@ -93,7 +89,6 @@ export async function postJSON<T>(
 export async function authenticatedRequest<T>(
   path: string,
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
-  language: "ar" | "en",
   csrf?: string,
   body?: unknown,
   /** Aborts the request; a resumable upload passes its stop signal so no run waits on the network. */
@@ -118,25 +113,6 @@ export async function authenticatedRequest<T>(
 
   if (response.status === 204) return null;
   return readJSONResponse<T>(response);
-}
-
-export async function authenticatedDownload(
-  path: string,
-  language: "ar" | "en",
-): Promise<Blob> {
-  const response = await fetch(`${apiBase}${path}`, {
-    method: "GET",
-    credentials: "same-origin",
-    cache: "no-store",
-    headers: {
-      Accept: "text/csv, application/problem+json",
-      "Accept-Language": language,
-    },
-  });
-  if (!response.ok) {
-    await readJSONResponse<never>(response);
-  }
-  return response.blob();
 }
 
 export async function readJSONResponse<T>(response: Response): Promise<T> {

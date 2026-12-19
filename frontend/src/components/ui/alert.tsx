@@ -24,13 +24,14 @@ export function Alert({
       className={cn(
         "flex gap-3 rounded-lg border p-4 text-sm",
         tone === "error" && "border-destructive/25 bg-destructive/5",
-        tone === "success" && "border-gx-success/25 bg-gx-success-soft text-gx-navy",
-        tone === "info" && "border-gx-blue-200 bg-gx-blue-50 text-gx-navy",
+        tone === "success" &&
+          "border-sh-success/25 bg-sh-success-soft text-sh-navy-900 dark:bg-sh-success/15 dark:text-foreground",
+        tone === "info" && "border-border bg-sh-navy-50 text-sh-navy-900 dark:bg-secondary dark:text-foreground",
       )}
     >
-      <Icon className="mt-0.5 size-5 shrink-0" aria-hidden />
+      <Icon className="mt-0.5 size-5 shrink-0" strokeWidth={1.75} aria-hidden />
       <div>
-        <p className="font-display font-bold">{title}</p>
+        <p className="font-semibold">{title}</p>
         {children ? <div className="mt-1 leading-6">{children}</div> : null}
       </div>
     </div>

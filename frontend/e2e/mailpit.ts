@@ -1,16 +1,16 @@
 /**
  * Reads the transactional mail the product actually sent.
  *
- * The staff invitation link is a credential the recipient only ever receives by email. A test that
- * reads the token out of PostgreSQL and builds its own URL proves the row exists; it does not prove
- * a person who was invited can act on the invitation. So the browser journey consumes the link the
- * same way the invitee does — from the message Mailpit received over SMTP from the worker.
+ * A verification code or a reset link is a credential the recipient only ever receives by email.
+ * A test that reads the token out of PostgreSQL and builds its own URL proves the row exists; it
+ * does not prove the person can act on it. So the browser journey consumes the message the same way
+ * the recipient does — from the message Mailpit received over SMTP from the worker.
  *
  * The token is held in process memory and returned to the caller. It is never logged, never written
  * to a file, and never placed in a test title or an assertion message.
  */
 
-const MAILPIT_BASE = process.env.GRADEX_E2E_MAILPIT_API || "http://127.0.0.1:8025";
+const MAILPIT_BASE = process.env.ALSHIMY_E2E_MAILPIT_API || "http://127.0.0.1:8025";
 
 type MailpitSummary = {
   ID: string;
@@ -74,7 +74,7 @@ export async function waitForMessageTo(
  * when an address receives exactly one message in its lifetime. Mailpit is a
  * shared development instance and is not reset between runs, so an address that
  * receives more than one kind of message over time — a verification code today,
- * a Course invitation an hour ago — needs the caller to say which one it means.
+ * a reset link an hour ago — needs the caller to say which one it means.
  * Taking the wrong one produces a failure that looks like the product not
  * sending anything.
  */
@@ -128,7 +128,7 @@ export async function messageCountFor(recipient: string): Promise<number> {
 /**
  * Extracts the user-visible action link for `pathname` from a delivered message.
  *
- * The returned string carries the one-time invitation secret in its fragment, exactly as the
+ * The returned string carries the one-time secret in its fragment, exactly as the
  * recipient's mail client would hand it to their browser. Callers must keep it in memory only.
  */
 export function actionLinkFor(message: MailpitMessage, pathname: string): string {

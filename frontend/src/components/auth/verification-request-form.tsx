@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { requestEmailVerification } from "@/lib/api/identity";
 import { ProblemError } from "@/lib/api/problem";
 import { validEmail } from "@/lib/identity/validation";
-import { useLocale } from "@/lib/i18n/locale-provider";
+import { strings } from "@/lib/strings";
 import { withReturnTo } from "@/lib/identity/return-to";
 import {
   challengeParameter,
@@ -17,7 +17,6 @@ import {
 } from "@/lib/identity/verification-challenge";
 
 export function VerificationRequestForm() {
-  const { locale, t } = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = React.useState("");
@@ -31,13 +30,13 @@ export function VerificationRequestForm() {
     setError(null);
     setAccepted(false);
     if (!validEmail(email)) {
-      setError(t.auth.register.invalidEmail);
+      setError(strings.auth.register.invalidEmail);
       emailRef.current?.focus();
       return;
     }
     setSubmitting(true);
     try {
-      const accepted = await requestEmailVerification(email, locale);
+      const accepted = await requestEmailVerification(email);
       setEmail("");
       setAccepted(true);
       // The response carries a challenge whether or not the address was
@@ -45,7 +44,7 @@ export function VerificationRequestForm() {
       // account exists. Continuing to the code screen is therefore the same
       // navigation in both cases; an ineligible address simply never matches.
       rememberChallenge(accepted.verification);
-      const step = withReturnTo("/verify-email", searchParams.get("returnTo"));
+      const step = withReturnTo("/auth/verify-email", searchParams.get("returnTo"));
       const separator = step.includes("?") ? "&" : "?";
       router.push(
         `${step}${separator}${challengeParameter}=${encodeURIComponent(
@@ -54,7 +53,7 @@ export function VerificationRequestForm() {
       );
     } catch (caught) {
       if (caught instanceof ProblemError && caught.problem.code === "RATE_LIMITED") {
-        setError(t.auth.verify.limited);
+        setError(strings.auth.verify.limited);
       } else if (
         caught instanceof ProblemError &&
         [
@@ -62,9 +61,9 @@ export function VerificationRequestForm() {
           "TRANSACTIONAL_DELIVERY_UNAVAILABLE",
         ].includes(caught.problem.code)
       ) {
-        setError(t.auth.verify.unavailable);
+        setError(strings.auth.verify.unavailable);
       } else {
-        setError(t.auth.register.failed);
+        setError(strings.auth.register.failed);
       }
     } finally {
       setSubmitting(false);
@@ -74,12 +73,12 @@ export function VerificationRequestForm() {
   return (
     <form className="space-y-5" onSubmit={submit} noValidate>
       {accepted ? (
-        <Alert tone="success" title={t.auth.verify.acceptedTitle}>
-          {t.auth.verify.acceptedBody}
+        <Alert tone="success" title={strings.auth.verify.acceptedTitle}>
+          {strings.auth.verify.acceptedBody}
         </Alert>
       ) : null}
       {error ? <Alert tone="error" title={error} /> : null}
-      <Field label={t.auth.verify.email} htmlFor="verification-email">
+      <Field label={strings.auth.verify.email} htmlFor="verification-email">
         <Input
           id="verification-email"
           ref={emailRef}
@@ -92,7 +91,7 @@ export function VerificationRequestForm() {
         />
       </Field>
       <Button type="submit" className="w-full" size="lg" disabled={submitting}>
-        {submitting ? t.auth.verify.sending : t.auth.verify.send}
+        {submitting ? strings.auth.verify.sending : strings.auth.verify.send}
       </Button>
     </form>
   );

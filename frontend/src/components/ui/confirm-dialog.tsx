@@ -82,7 +82,7 @@ export function ConfirmDialog({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-gx-navy/45 backdrop-blur-sm data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-sh-navy-900/45 backdrop-blur-sm data-[state=closed]:animate-out data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
         <DialogPrimitive.Content
           aria-labelledby={titleID}
           aria-describedby={bodyID}
@@ -115,13 +115,13 @@ export function ConfirmDialog({
           <div className="mt-6 flex flex-wrap justify-end gap-2">
             {/* Cancel is first in the DOM so it takes initial focus. */}
             <DialogPrimitive.Close asChild>
-              <Button type="button" variant="outline" size="sm" data-testid="confirm-cancel">
+              <Button type="button" variant="secondary" size="sm" data-testid="confirm-cancel">
                 {cancelLabel}
               </Button>
             </DialogPrimitive.Close>
             <Button
               type="button"
-              variant={tone === "destructive" ? "destructive" : "default"}
+              variant={tone === "destructive" ? "destructive" : "primary"}
               size="sm"
               disabled={busy || confirmDisabled}
               onClick={onConfirm}

@@ -1,11 +1,22 @@
 import * as React from "react";
+import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
+/**
+ * A labelled form control (Ask artboard): the label in IBM Plex Sans Arabic 14/600, 6px above the
+ * control; a required field marks its label with a destructive «*», an optional one with
+ * «(اختياري)» in the muted colour; the hint or the error sits under the control.
+ *
+ * The «*» is decoration: the control itself carries `required`/`aria-required`, which is what a
+ * screen reader announces.
+ */
 export function Field({
   label,
   htmlFor,
   hint,
   error,
+  required = false,
+  optional = false,
   children,
   className,
 }: {
@@ -13,15 +24,28 @@ export function Field({
   htmlFor: string;
   hint?: string;
   error?: string;
+  /** Marks the label with «*». */
+  required?: boolean;
+  /** Marks the label with «(اختياري)». */
+  optional?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
   const hintID = `${htmlFor}-hint`;
   const errorID = `${htmlFor}-error`;
   return (
-    <div className={cn("space-y-2", className)}>
-      <label htmlFor={htmlFor} className="block font-display text-sm font-bold">
+    <div className={cn("flex flex-col gap-1.5", className)}>
+      <label htmlFor={htmlFor} className="font-body text-sm font-semibold text-foreground">
         {label}
+        {required ? (
+          <span aria-hidden className="text-destructive">
+            {" "}
+            *
+          </span>
+        ) : null}
+        {optional ? (
+          <span className="font-normal text-muted-foreground"> {strings.form.optional}</span>
+        ) : null}
       </label>
       {children}
       {error ? (
@@ -29,7 +53,7 @@ export function Field({
           {error}
         </p>
       ) : hint ? (
-        <p id={hintID} className="text-sm text-muted-foreground">
+        <p id={hintID} className="text-[13px] leading-[1.6] text-muted-foreground">
           {hint}
         </p>
       ) : null}

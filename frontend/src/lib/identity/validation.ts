@@ -63,21 +63,9 @@ export function validEmail(value: string) {
  * crossed two credential purposes on its own, which is not a boundary to leave
  * to the server.
  */
-export type FragmentTokenPurpose =
-  | "EMAIL_VERIFICATION"
-  | "PASSWORD_RESET"
-  | "STAFF_INVITATION"
-  | "COURSE_ACCESS_INVITATION";
+export type FragmentTokenPurpose = "EMAIL_VERIFICATION" | "PASSWORD_RESET";
 
 type FragmentCapture = { token: string | null; spent: boolean };
-
-type CourseAccessInvitationContext = { invitationId: string; token: string };
-
-// This is deliberately session-scoped rather than a query parameter, cookie,
-// or persistent local storage. A Student who must register, verify, and sign
-// in navigates through several pages; module memory cannot survive those page
-// loads, but the fragment bearer must never be placed into a URL.
-const courseAccessInvitationContextKey = "gradex.course-access-invitation.v1";
 
 /**
  * Per-purpose capture slots for this document.
@@ -140,47 +128,6 @@ export function releaseFragmentToken(purpose: FragmentTokenPurpose) {
   if (!capture) return;
   capture.token = null;
   capture.spent = true;
-}
-
-export function retainCourseAccessInvitationContext(
-  invitationId: string,
-  token: string,
-) {
-  if (!invitationId || !token) return;
-  window.sessionStorage.setItem(
-    courseAccessInvitationContextKey,
-    JSON.stringify({
-      invitationId,
-      token,
-    } satisfies CourseAccessInvitationContext),
-  );
-}
-
-export function restoreCourseAccessInvitationContext(invitationId: string) {
-  const serialized = window.sessionStorage.getItem(
-    courseAccessInvitationContextKey,
-  );
-  if (!serialized) return null;
-  try {
-    const context = JSON.parse(
-      serialized,
-    ) as Partial<CourseAccessInvitationContext>;
-    if (
-      context.invitationId === invitationId &&
-      typeof context.token === "string" &&
-      context.token.length > 0
-    ) {
-      return context.token;
-    }
-  } catch {
-    // A malformed browser-local value is not invitation authority.
-  }
-  window.sessionStorage.removeItem(courseAccessInvitationContextKey);
-  return null;
-}
-
-export function releaseCourseAccessInvitationContext() {
-  window.sessionStorage.removeItem(courseAccessInvitationContextKey);
 }
 
 /**

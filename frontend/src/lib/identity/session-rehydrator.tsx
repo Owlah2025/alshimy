@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { getSession } from "@/lib/api/identity";
-import { useLocale } from "@/lib/i18n/locale-provider";
 import { clearSession, setSession } from "./session";
 
 /**
@@ -19,11 +18,9 @@ import { clearSession, setSession } from "./session";
  * credential, and surfacing it would turn a normal guest visit into an error.
  */
 export function SessionRehydrator() {
-  const { locale } = useLocale();
-
   React.useEffect(() => {
     let active = true;
-    getSession(locale)
+    getSession()
       .then((session) => {
         if (active) setSession(session);
       })
@@ -33,9 +30,7 @@ export function SessionRehydrator() {
     return () => {
       active = false;
     };
-    // Runs once per load. The locale only changes response copy, and re-running
-    // on a language toggle would issue a pointless second resolve.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Runs once per load.
   }, []);
 
   return null;

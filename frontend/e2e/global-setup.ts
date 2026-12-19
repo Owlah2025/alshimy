@@ -63,7 +63,7 @@ export default async function globalSetup(config?: { workers?: number }) {
   assertSingleWorker(config ?? {});
 
   const runId = (Date.now().toString(36) + Math.random().toString(36).substring(2, 10)).toLowerCase().replace(/[^a-z0-9]/g, "").substring(0, 16);
-  const dbName = `gradex_playwright_e2e_${runId}`;
+  const dbName = `alshimy_playwright_e2e_${runId}`;
 
   let dbCreated = false;
   let apiProcess: any = null;
@@ -95,8 +95,8 @@ export default async function globalSetup(config?: { workers?: number }) {
     console.log("[E2E Setup] Compiling E2E seeder binary to external output path...");
     execSync(`go test -c -o ${SEED_BINARY_PATH} ./cmd/e2e-seed`, { cwd: backendDir, stdio: "inherit" });
 
-    const adminDSN = "postgres://gradex:gradex@localhost:5432/postgres?sslmode=disable";
-    const targetDSN = `postgres://gradex:gradex@localhost:5432/${dbName}?sslmode=disable`;
+    const adminDSN = "postgres://alshimy:alshimy@localhost:5432/postgres?sslmode=disable";
+    const targetDSN = `postgres://alshimy:alshimy@localhost:5432/${dbName}?sslmode=disable`;
 
     // Marked before the seeder runs, not after. The seeder creates the database itself, so a
     // seeder that fails part-way still leaves one behind; flagging it only on success leaked a
@@ -108,16 +108,16 @@ export default async function globalSetup(config?: { workers?: number }) {
       stdio: "inherit",
       env: {
         ...process.env,
-        GRADEX_E2E_ADMIN_DB_URL: adminDSN,
-        GRADEX_E2E_TARGET_DB_NAME: dbName,
-        GRADEX_E2E_TARGET_DB_URL: targetDSN,
-        GRADEX_E2E_ALLOW_DATABASE_RESET: "1",
-        DATABASE_URL: "postgres://gradex:gradex@localhost:5432/gradex?sslmode=disable",
+        ALSHIMY_E2E_ADMIN_DB_URL: adminDSN,
+        ALSHIMY_E2E_TARGET_DB_NAME: dbName,
+        ALSHIMY_E2E_TARGET_DB_URL: targetDSN,
+        ALSHIMY_E2E_ALLOW_DATABASE_RESET: "1",
+        DATABASE_URL: "postgres://alshimy:alshimy@localhost:5432/alshimy?sslmode=disable",
       },
     });
 
     console.log("[E2E Setup] Starting local media server for HLS test fixture...");
-    const mediaServer = await startLocalMediaServer({ segmentFailureFile: process.env.GRADEX_E2E_SEGMENT_FAILURE_FILE });
+    const mediaServer = await startLocalMediaServer({ segmentFailureFile: process.env.ALSHIMY_E2E_SEGMENT_FAILURE_FILE });
     console.log(`[E2E Setup] Local media server running at ${mediaServer.origin}`);
 
     console.log(`[E2E Setup] Starting Go API server on port ${port}...`);
@@ -129,19 +129,10 @@ export default async function globalSetup(config?: { workers?: number }) {
       SERVICE_ROLE: "api",
       REDIS_ADDR: "localhost:6379",
       S3_ENDPOINT: mediaServer.origin,
-      S3_BUCKET: "gradex-test",
-      S3_ACCESS_KEY: "gradexminio",
-      S3_SECRET_KEY: "gradexminio",
+      S3_BUCKET: "alshimy-test",
+      S3_ACCESS_KEY: "alshimyminio",
+      S3_SECRET_KEY: "alshimyminio",
       AUTH_FAKE_MODE: "false",
-      // Protected-playback concurrency, compressed so a browser journey can
-      // watch a lease lapse instead of waiting out the production window.
-      //
-      // Only the *timings* move. The device limit, the replacement cooldown,
-      // the atomic acquisition, and every refusal stay exactly as production
-      // configures them — a suite that relaxed those would be asserting a
-      // different policy from the one that ships.
-      STUDENT_PLAYBACK_LEASE_TTL: "10s",
-      STUDENT_PLAYBACK_HEARTBEAT_INTERVAL: "4s",
       STUDENT_REGISTRATION_ENABLED: "true",
       REGISTRATION_POLICY_SET_ID: "e2e-policy-v1",
       PASSWORD_SCREEN_MODE: "deterministic",
@@ -165,8 +156,7 @@ export default async function globalSetup(config?: { workers?: number }) {
       // policy changes: every limit, window, burst, and dimension is enforced in full within the
       // run. This isolates test state exactly as the per-run database does; it does not relax a
       // production limit, and a run that genuinely exceeds a ceiling still gets 429.
-      ADMISSION_LIMITER_HMAC_KEY: createHash("sha256").update(`gradex-s5-e2e-limiter-${runId}`).digest("hex"),
-      PLAYBACK_TOKEN_SECRET: "4123456789abcdef0123456789abcdef",
+      ADMISSION_LIMITER_HMAC_KEY: createHash("sha256").update(`alshimy-e2e-limiter-${runId}`).digest("hex"),
       OUTBOX_PROTECTED_PAYLOAD_KEY: "5123456789abcdef0123456789abcdef",
       OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION: "dev-v1",
       PUBLIC_ORIGIN: frontendOrigin(),
@@ -179,7 +169,7 @@ export default async function globalSetup(config?: { workers?: number }) {
     // for a throwaway database; they are held in process memory only, are never written to the
     // run-state file, and never reach browser JavaScript.
     for (const key of ["APP_ENV", "SERVICE_ROLE", "SESSION_CSRF_KEY", "ANONYMOUS_COOKIE_SIGNING_KEY",
-      "ANONYMOUS_CSRF_KEY", "ADMISSION_LIMITER_HMAC_KEY", "PLAYBACK_TOKEN_SECRET",
+      "ANONYMOUS_CSRF_KEY", "ADMISSION_LIMITER_HMAC_KEY",
       "OUTBOX_PROTECTED_PAYLOAD_KEY", "OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION", "REDIS_ADDR",
       "S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY", "AUTH_FAKE_MODE",
       "STUDENT_REGISTRATION_ENABLED", "REGISTRATION_POLICY_SET_ID", "PASSWORD_SCREEN_MODE",
@@ -213,18 +203,18 @@ export default async function globalSetup(config?: { workers?: number }) {
       ...env,
       SERVICE_ROLE: "worker",
       PORT: String(port + 1),
-      S3_ENDPOINT: process.env.GRADEX_E2E_WORKER_S3_ENDPOINT || "http://127.0.0.1:9000",
-      S3_BUCKET: process.env.GRADEX_E2E_WORKER_S3_BUCKET || "gradex-video",
-      S3_ACCESS_KEY: "gradexminio",
-      S3_SECRET_KEY: "gradexminio",
+      S3_ENDPOINT: process.env.ALSHIMY_E2E_WORKER_S3_ENDPOINT || "http://127.0.0.1:9000",
+      S3_BUCKET: process.env.ALSHIMY_E2E_WORKER_S3_BUCKET || "alshimy-video",
+      S3_ACCESS_KEY: "alshimyminio",
+      S3_SECRET_KEY: "alshimyminio",
       S3_USE_PATH_STYLE: "true",
       MEDIA_OPERATING_MODE: "SCANNER",
       MEDIA_SCANNER_MODE: "DEVELOPMENT_NO_OP",
       EMAIL_ENABLED: "true",
       EMAIL_PROVIDER: "mailpit",
-      EMAIL_SMTP_ADDR: process.env.GRADEX_E2E_MAILPIT_SMTP || "127.0.0.1:1025",
-      EMAIL_FROM_ADDRESS: "no-reply@gradex.test",
-      EMAIL_FROM_NAME: "Gradex",
+      EMAIL_SMTP_ADDR: process.env.ALSHIMY_E2E_MAILPIT_SMTP || "127.0.0.1:1025",
+      EMAIL_FROM_ADDRESS: "no-reply@alshimy.test",
+      EMAIL_FROM_NAME: "alshimy",
     };
 
     console.log("[E2E Setup] Starting Go worker (transactional email dispatcher)...");
@@ -260,7 +250,7 @@ export default async function globalSetup(config?: { workers?: number }) {
     stateWritten = true;
     console.log(`[E2E Setup] Recorded run state to ${RUN_STATE_FILE_PATH}`);
 
-    process.env.GRADEX_API_ORIGIN = `http://127.0.0.1:${port}`;
+    process.env.ALSHIMY_API_ORIGIN = `http://127.0.0.1:${port}`;
     await waitForHealth(`http://127.0.0.1:${port}/readyz`, 15000);
     console.log(`[E2E Setup] Go API readiness probe passed on port ${port}.`);
   } catch (err: any) {

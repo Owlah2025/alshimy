@@ -4,7 +4,7 @@ import path from "path";
 import net from "net";
 import { execFileSync } from "child_process";
 
-export const FIXTURE_DIR = "/var/tmp/gradex-s5-media-fixture";
+export const FIXTURE_DIR = "/var/tmp/alshimy-media-fixture";
 
 export function ensureMediaFixture(): void {
   if (!fs.existsSync(FIXTURE_DIR)) {

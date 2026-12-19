@@ -4,38 +4,21 @@
  * The authoritative control is the server: a CHANGE_REQUIRED principal is
  * refused every capability except changing its password and ending its session,
  * whatever the browser does. This module exists because being refused is not
- * the same as being told why. Without it the founder's bootstrap Administrator
- * signed in, landed on an Admin screen, and watched every panel fail with no
- * explanation and no way forward.
+ * the same as being told why. Without it a bootstrap admin signs in, lands on
+ * an admin screen, and watches every panel fail with no way forward.
  *
- * So this is a deny-list of privileged application roots rather than an
- * allow-list of public ones. A restricted visitor is redirected off the screens
- * that would only produce refusals, and is left alone on the public catalogue,
- * the legal pages, and the identity screens — including sign-out, which must
- * stay reachable.
+ * So this is a deny-list of signed-in surfaces rather than an allow-list of
+ * public ones. A restricted visitor is redirected off the screens that would
+ * only produce refusals, and is left alone on the public pages and the identity
+ * screens — including sign-out, which must stay reachable.
  */
 
-/** Path segments that name an authenticated application surface. */
-const privilegedSegments = ["admin", "instructor", "learn", "access", "staff"];
+/** Path segments that name a signed-in surface: the admin area and the student's account. */
+const privilegedSegments = ["admin", "me"];
 
-const locales = ["ar", "en"];
-
-/**
- * Reports whether a path is a privileged surface that a restricted principal
- * should be moved off.
- *
- * Both shapes are matched, because the application has both: locale-addressable
- * routes such as `/en/instructor/courses`, and legacy unprefixed ones such as
- * `/staff` and `/instructor/courses`.
- */
+/** Reports whether a path is a signed-in surface that a restricted principal should be moved off. */
 export function isPrivilegedSurface(pathname: string): boolean {
   if (!pathname.startsWith("/")) return false;
-  const segments = pathname.split("/").filter(Boolean);
-  if (segments.length === 0) return false;
-
-  const first = segments[0];
-  if (locales.includes(first)) {
-    return segments.length > 1 && privilegedSegments.includes(segments[1]);
-  }
-  return privilegedSegments.includes(first);
+  const first = pathname.split("/").filter(Boolean)[0];
+  return first !== undefined && privilegedSegments.includes(first);
 }
