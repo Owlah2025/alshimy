@@ -1,4 +1,4 @@
-// Package config loads and validates Gradex's runtime configuration.
+// Package config loads and validates the site's runtime configuration.
 //
 // Two layers stay deliberately separate, per
 // docs/superpowers/specs/2026-07-27-api-security-integration-design.md §11.2:
@@ -46,7 +46,7 @@ func (e Environment) Valid() bool {
 
 func (e Environment) IsProduction() bool { return e == EnvProduction }
 
-// ServiceRole is which Gradex process this is. Readiness policy differs by
+// ServiceRole is which backend process this is. Readiness policy differs by
 // role, so it is a typed value rather than a set of independent feature flags
 // that could be combined into a state nobody designed.
 type ServiceRole string
@@ -121,10 +121,9 @@ func (m MediaScannerMode) Valid() bool {
 // Capability records whether a gated provider surface is available, and when
 // it is not, a safe reason suitable for logs and readiness output.
 //
-// This implements "fail closed at the smallest safe scope" (§11.2): an absent
-// Tap secret disables payment initiation and webhooks without preventing
-// unrelated learning traffic, so the process still starts and still serves what
-// it can legitimately serve.
+// This implements "fail closed at the smallest safe scope": an absent email
+// key disables delivery without preventing unrelated traffic, so the process
+// still starts and still serves what it can legitimately serve.
 type Capability struct {
 	enabled bool
 	reason  string
@@ -197,52 +196,12 @@ func (m PasswordScreenMode) Valid() bool {
 	return false
 }
 
-// LegalIdentityMode distinguishes an actual public operator identity from the
-// exact non-public sentinel identity approved for disposable acceptance stacks.
-// It is deliberately an enum, not a permissive boolean bypass.
-type LegalIdentityMode string
-
-const (
-	LegalIdentityPublic            LegalIdentityMode = "public"
-	LegalIdentityControlledStaging LegalIdentityMode = "controlled-staging"
-
-	StagingLegalRegistrationNumber = "STAGING-NOT-REGISTERED"
-	StagingLegalRegisteredAddress  = "STAGING ONLY — LEGAL ENTITY DETAILS PENDING"
-	ControlledStagingLocalOrigin   = "https://gradex.localhost:18443"
-	ControlledStagingLG019Origin   = "https://staging.gradex.network"
-)
-
-func (m LegalIdentityMode) Valid() bool {
-	return m == LegalIdentityPublic || m == LegalIdentityControlledStaging
-}
-
-// LegalSettings is the immutable identity/contact data rendered by the
-// approved bilingual policy set.
-type LegalSettings struct {
-	identityMode       LegalIdentityMode
-	operatorName       string
-	registrationNumber string
-	registeredAddress  string
-	privacyEmail       string
-	supportEmail       string
-	securityEmail      string
-}
-
-func (s LegalSettings) IdentityMode() LegalIdentityMode { return s.identityMode }
-func (s LegalSettings) OperatorName() string            { return s.operatorName }
-func (s LegalSettings) RegistrationNumber() string      { return s.registrationNumber }
-func (s LegalSettings) RegisteredAddress() string       { return s.registeredAddress }
-func (s LegalSettings) PrivacyEmail() string            { return s.privacyEmail }
-func (s LegalSettings) SupportEmail() string            { return s.supportEmail }
-func (s LegalSettings) SecurityEmail() string           { return s.securityEmail }
-
 // AdmissionSettings is the complete immutable configuration for public
 // Student admission. Returning it by value prevents runtime retuning after
 // startup validation.
 type AdmissionSettings struct {
 	capability Capability
 
-	policySetID                string
 	passwordScreenMode         PasswordScreenMode
 	protectedPayloadKeyVersion string
 
@@ -262,7 +221,6 @@ type AdmissionSettings struct {
 
 func (a AdmissionSettings) Enabled() bool                          { return a.capability.Enabled() }
 func (a AdmissionSettings) Reason() string                         { return a.capability.Reason() }
-func (a AdmissionSettings) PolicySetID() string                    { return a.policySetID }
 func (a AdmissionSettings) PasswordScreenMode() PasswordScreenMode { return a.passwordScreenMode }
 func (a AdmissionSettings) ProtectedPayloadKeyVersion() string     { return a.protectedPayloadKeyVersion }
 func (a AdmissionSettings) AnonymousSessionTTL() time.Duration     { return a.anonymousSessionTTL }
@@ -324,9 +282,8 @@ func (w SessionWindow) AbsoluteExpiry() time.Duration { return w.absoluteExpiry 
 // sessions. Role windows are separate so a low-risk Student family cannot
 // silently become the policy for privileged Accounts.
 type SessionSettings struct {
-	student    SessionWindow
-	instructor SessionWindow
-	admin      SessionWindow
+	student SessionWindow
+	admin   SessionWindow
 
 	generalRecentAuthWindow     time.Duration
 	highestRiskRecentAuthWindow time.Duration
@@ -334,9 +291,8 @@ type SessionSettings struct {
 	csrfKey                     Secret
 }
 
-func (s SessionSettings) Student() SessionWindow    { return s.student }
-func (s SessionSettings) Instructor() SessionWindow { return s.instructor }
-func (s SessionSettings) Admin() SessionWindow      { return s.admin }
+func (s SessionSettings) Student() SessionWindow { return s.student }
+func (s SessionSettings) Admin() SessionWindow   { return s.admin }
 func (s SessionSettings) GeneralRecentAuthWindow() time.Duration {
 	return s.generalRecentAuthWindow
 }
@@ -345,55 +301,6 @@ func (s SessionSettings) HighestRiskRecentAuthWindow() time.Duration {
 }
 func (s SessionSettings) StaleUseWindow() time.Duration { return s.staleUseWindow }
 
-// StudentDeviceSettings is the whole tunable surface of Student device policy
-// and protected-playback concurrency.
-//
-// Every value is centralized here rather than being a constant in the package
-// that uses it, so the policy can be adjusted per environment without a code
-// change, and so a misconfiguration is caught once, at startup, instead of
-// producing a subtly different rule in each consumer.
-type StudentDeviceSettings struct {
-	trustedDeviceLimit  int
-	replacementCooldown time.Duration
-	playbackLeaseTTL    time.Duration
-	playbackHeartbeat   time.Duration
-}
-
-func (s StudentDeviceSettings) TrustedDeviceLimit() int            { return s.trustedDeviceLimit }
-func (s StudentDeviceSettings) ReplacementCooldown() time.Duration { return s.replacementCooldown }
-func (s StudentDeviceSettings) PlaybackLeaseTTL() time.Duration    { return s.playbackLeaseTTL }
-func (s StudentDeviceSettings) PlaybackHeartbeat() time.Duration   { return s.playbackHeartbeat }
-
-// Validate refuses a configuration that cannot work, rather than accepting it
-// and producing playback that dies mid-video or a limit that locks Students
-// out. It is called from Load, so an invalid value stops the process at
-// startup instead of surfacing as a support ticket.
-func (s StudentDeviceSettings) Validate() error {
-	if s.trustedDeviceLimit < 1 {
-		return errors.New("STUDENT_TRUSTED_DEVICE_LIMIT must be at least 1")
-	}
-	if s.trustedDeviceLimit > 10 {
-		return errors.New("STUDENT_TRUSTED_DEVICE_LIMIT above 10 defeats the policy")
-	}
-	if s.replacementCooldown < 0 {
-		return errors.New("STUDENT_DEVICE_REPLACEMENT_COOLDOWN cannot be negative")
-	}
-	if s.replacementCooldown > 30*24*time.Hour {
-		return errors.New("STUDENT_DEVICE_REPLACEMENT_COOLDOWN above 30 days would lock Students out")
-	}
-	if s.playbackHeartbeat <= 0 {
-		return errors.New("STUDENT_PLAYBACK_HEARTBEAT_INTERVAL must be positive")
-	}
-	// Two missed heartbeats have to be survivable, or ordinary jitter on a
-	// mobile network is indistinguishable from a closed tab.
-	if s.playbackLeaseTTL < 2*s.playbackHeartbeat {
-		return errors.New("STUDENT_PLAYBACK_LEASE_TTL must allow at least two heartbeat intervals")
-	}
-	if s.playbackLeaseTTL > 10*time.Minute {
-		return errors.New("STUDENT_PLAYBACK_LEASE_TTL above ten minutes would strand the account's playback slot")
-	}
-	return nil
-}
 func (s SessionSettings) CSRFKey() Secret { return s.csrfKey }
 
 // Enabled reports whether the real authenticated-session boundary is
@@ -453,8 +360,7 @@ type Config struct {
 	httpIdleTimeout  time.Duration
 	shutdownTimeout  time.Duration
 
-	sessions      SessionSettings
-	studentDevice StudentDeviceSettings
+	sessions SessionSettings
 
 	databaseURL Secret
 	redis       RedisSettings
@@ -467,10 +373,8 @@ type Config struct {
 	s3SecretKey       Secret
 	s3UsePathStyle    bool
 
-	uploadURLExpiry     time.Duration
-	playbackURLExpiry   time.Duration
-	maxUploadSizeBytes  int64
-	playbackTokenSecret Secret
+	uploadURLExpiry    time.Duration
+	maxUploadSizeBytes int64
 
 	ffmpegBinaryPath                    string
 	ffprobeBinaryPath                   string
@@ -480,14 +384,12 @@ type Config struct {
 	mediaOperatingMode                  MediaOperatingMode
 	mediaScannerMode                    MediaScannerMode
 
-	authFakeMode        bool
-	salesWhatsAppNumber string
+	authFakeMode bool
 
-	payments       Capability
+	site           SiteSettings
 	email          EmailSettings
 	admission      AdmissionSettings
 	loginAdmission LoginAdmissionSettings
-	legal          LegalSettings
 }
 
 func (c *Config) Environment() Environment { return c.environment }
@@ -542,9 +444,6 @@ func (c *Config) ShutdownTimeout() time.Duration  { return c.shutdownTimeout }
 
 func (c *Config) Sessions() SessionSettings { return c.sessions }
 
-// StudentDevices is the trusted-device and playback-concurrency policy.
-func (c *Config) StudentDevices() StudentDeviceSettings { return c.studentDevice }
-
 func (c *Config) DatabaseURL() Secret  { return c.databaseURL }
 func (c *Config) Redis() RedisSettings { return c.redis }
 
@@ -556,10 +455,8 @@ func (c *Config) S3AccessKey() Secret       { return c.s3AccessKey }
 func (c *Config) S3SecretKey() Secret       { return c.s3SecretKey }
 func (c *Config) S3UsePathStyle() bool      { return c.s3UsePathStyle }
 
-func (c *Config) UploadURLExpiry() time.Duration   { return c.uploadURLExpiry }
-func (c *Config) PlaybackURLExpiry() time.Duration { return c.playbackURLExpiry }
-func (c *Config) MaxUploadSizeBytes() int64        { return c.maxUploadSizeBytes }
-func (c *Config) PlaybackTokenSecret() Secret      { return c.playbackTokenSecret }
+func (c *Config) UploadURLExpiry() time.Duration { return c.uploadURLExpiry }
+func (c *Config) MaxUploadSizeBytes() int64      { return c.maxUploadSizeBytes }
 
 func (c *Config) FFmpegBinaryPath() string              { return c.ffmpegBinaryPath }
 func (c *Config) FFprobeBinaryPath() string             { return c.ffprobeBinaryPath }
@@ -578,15 +475,10 @@ func (c *Config) MediaScannerMode() MediaScannerMode     { return c.mediaScanner
 // to let it be true in production; see validate.
 func (c *Config) AuthFakeMode() bool { return c.authFakeMode }
 
-// SalesWhatsAppNumber is the destination for the browser-only manual-payment
-// handoff. It contains digits only so callers can safely compose a wa.me URL.
-func (c *Config) SalesWhatsAppNumber() string { return c.salesWhatsAppNumber }
-
-func (c *Config) Payments() Capability                   { return c.payments }
+func (c *Config) Site() SiteSettings                     { return c.site }
 func (c *Config) Email() EmailSettings                   { return c.email }
 func (c *Config) Admission() AdmissionSettings           { return c.admission }
 func (c *Config) LoginAdmission() LoginAdmissionSettings { return c.loginAdmission }
-func (c *Config) Legal() LegalSettings                   { return c.legal }
 
 // Lookup reads one setting. os.LookupEnv satisfies it; tests supply a map so
 // they never mutate the process environment.
@@ -643,25 +535,10 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 			requestTimeout:          p.duration("LOGIN_REQUEST_TIMEOUT", DefaultLoginRequestTimeout),
 		},
 
-		studentDevice: StudentDeviceSettings{
-			trustedDeviceLimit:  int(p.integer("STUDENT_TRUSTED_DEVICE_LIMIT", 2)),
-			replacementCooldown: p.duration("STUDENT_DEVICE_REPLACEMENT_COOLDOWN", 24*time.Hour),
-			// 75s and 25s give three heartbeats of headroom before a lease
-			// lapses, so a Student on a patchy connection keeps watching while
-			// a closed tab still frees the account's slot inside about a
-			// minute. Both are published to the player rather than hard-coded
-			// in the bundle, so changing either here changes live behavior.
-			playbackLeaseTTL:  p.duration("STUDENT_PLAYBACK_LEASE_TTL", 75*time.Second),
-			playbackHeartbeat: p.duration("STUDENT_PLAYBACK_HEARTBEAT_INTERVAL", 25*time.Second),
-		},
 		sessions: SessionSettings{
 			student: SessionWindow{
 				idleExpiry:     p.duration("STUDENT_SESSION_IDLE_EXPIRY", 7*24*time.Hour),
 				absoluteExpiry: p.duration("STUDENT_SESSION_ABSOLUTE_EXPIRY", 30*24*time.Hour),
-			},
-			instructor: SessionWindow{
-				idleExpiry:     p.duration("INSTRUCTOR_SESSION_IDLE_EXPIRY", time.Hour),
-				absoluteExpiry: p.duration("INSTRUCTOR_SESSION_ABSOLUTE_EXPIRY", 24*time.Hour),
 			},
 			admin: SessionWindow{
 				idleExpiry:     p.duration("ADMIN_SESSION_IDLE_EXPIRY", 30*time.Minute),
@@ -690,7 +567,6 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 		s3UsePathStyle:    p.boolean("S3_USE_PATH_STYLE", true),
 
 		uploadURLExpiry:    p.duration("UPLOAD_URL_EXPIRY", 15*time.Minute),
-		playbackURLExpiry:  p.duration("PLAYBACK_URL_EXPIRY", 5*time.Minute),
 		maxUploadSizeBytes: p.integer("MAX_UPLOAD_SIZE_BYTES", 5*1024*1024*1024),
 
 		ffmpegBinaryPath:          p.str("FFMPEG_BINARY_PATH", "ffmpeg"),
@@ -705,34 +581,25 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 		mediaOperatingMode:                  MediaOperatingMode(p.str("MEDIA_OPERATING_MODE", string(MediaOperatingModeScanner))),
 		mediaScannerMode:                    MediaScannerMode(p.str("MEDIA_SCANNER_MODE", string(MediaScannerModeUnavailable))),
 
-		authFakeMode:        p.boolean("AUTH_FAKE_MODE", false),
-		salesWhatsAppNumber: p.str("SALES_WHATSAPP_NUMBER", ""),
+		authFakeMode: p.boolean("AUTH_FAKE_MODE", false),
 
-		legal: LegalSettings{
-			identityMode:       LegalIdentityMode(p.str("LEGAL_IDENTITY_MODE", string(LegalIdentityPublic))),
-			operatorName:       p.str("LEGAL_OPERATOR_NAME", ""),
-			registrationNumber: p.str("LEGAL_REGISTRATION_NUMBER", ""),
-			registeredAddress:  p.str("LEGAL_REGISTERED_ADDRESS", ""),
-			privacyEmail:       p.str("PRIVACY_EMAIL", ""),
-			supportEmail:       p.str("SUPPORT_EMAIL", ""),
-			securityEmail:      p.str("SECURITY_EMAIL", ""),
+		site: SiteSettings{
+			name:           p.str("SITE_NAME", DefaultSiteName),
+			sheikhName:     p.str("SITE_SHEIKH_NAME", DefaultSiteSheikhName),
+			sheikhShort:    p.str("SITE_SHEIKH_SHORT_NAME", DefaultSiteSheikhShortName),
+			mosqueLine:     p.str("SITE_MOSQUE_LINE", DefaultSiteMosqueLine),
+			youtubeURL:     p.str("SITE_YOUTUBE_URL", ""),
+			facebookURL:    p.str("SITE_FACEBOOK_URL", ""),
+			telegramURL:    p.str("SITE_TELEGRAM_URL", ""),
+			telegramBotURL: p.str("SITE_TELEGRAM_BOT_URL", ""),
 		},
-	}
-	if cfg.salesWhatsAppNumber == "" && cfg.environment == EnvDevelopment {
-		// Deterministic, non-routable test configuration. Production-like
-		// environments must name their actual operating number explicitly.
-		cfg.salesWhatsAppNumber = "15550000000"
 	}
 
 	// Provider gates are read as settings here and turned into capabilities in
 	// validate, where the fail-closed scope for each one is decided.
-	tapEnabled := p.boolean("TAP_ENABLED", false)
-	tapEnvironment := p.str("TAP_ENVIRONMENT", "test")
-	tapAdapterApproved := p.boolean("TAP_ADAPTER_APPROVED", false)
 	emailEnabled := p.boolean("EMAIL_ENABLED", false)
 	emailProvider := EmailProvider(p.str("EMAIL_PROVIDER", string(EmailProviderResend)))
 	registrationEnabled := p.boolean("STUDENT_REGISTRATION_ENABLED", false)
-	registrationPolicyApproved := p.boolean("REGISTRATION_POLICY_APPROVED", false)
 	passwordAdapterApproved := p.boolean("COMPROMISED_PASSWORD_ADAPTER_APPROVED", false)
 
 	secrets := map[string]Secret{}
@@ -742,8 +609,6 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 		{Name: "REDIS_PASSWORD"},
 		{Name: "S3_ACCESS_KEY", Required: true},
 		{Name: "S3_SECRET_KEY", Required: true},
-		{Name: "PLAYBACK_TOKEN_SECRET", Required: true},
-		{Name: "TAP_SECRET"},
 		{Name: "EMAIL_API_KEY"},
 		{Name: "ANONYMOUS_COOKIE_SIGNING_KEY"},
 		{Name: "ANONYMOUS_CSRF_KEY"},
@@ -768,19 +633,18 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 	cfg.redis.password = secrets["REDIS_PASSWORD"]
 	cfg.s3AccessKey = secrets["S3_ACCESS_KEY"]
 	cfg.s3SecretKey = secrets["S3_SECRET_KEY"]
-	cfg.playbackTokenSecret = secrets["PLAYBACK_TOKEN_SECRET"]
 	cfg.sessions.csrfKey = secrets["SESSION_CSRF_KEY"]
 
-	cfg.payments = tapCapability(cfg.environment, tapEnabled, tapEnvironment, tapAdapterApproved, secrets["TAP_SECRET"], p)
 	cfg.email = emailSettings(emailSettingsInput{
-		environment:                cfg.environment,
-		serviceRole:                cfg.serviceRole,
-		enabled:                    emailEnabled,
-		provider:                   emailProvider,
-		apiKey:                     secrets["EMAIL_API_KEY"],
-		smtpAddr:                   p.str("EMAIL_SMTP_ADDR", ""),
-		fromAddress:                p.str("EMAIL_FROM_ADDRESS", "no-reply@gradex.test"),
-		fromName:                   p.str("EMAIL_FROM_NAME", "Gradex"),
+		environment: cfg.environment,
+		serviceRole: cfg.serviceRole,
+		enabled:     emailEnabled,
+		provider:    emailProvider,
+		apiKey:      secrets["EMAIL_API_KEY"],
+		smtpAddr:    p.str("EMAIL_SMTP_ADDR", ""),
+		fromAddress: p.str("EMAIL_FROM_ADDRESS", "no-reply@alshimy.test"),
+		// The sender name is the site's name unless the operator sets one.
+		fromName:                   p.str("EMAIL_FROM_NAME", cfg.site.name),
 		replyTo:                    p.str("EMAIL_REPLY_TO", ""),
 		timeout:                    p.duration("EMAIL_PROVIDER_TIMEOUT", 10*time.Second),
 		publicOrigin:               cfg.publicOrigin,
@@ -790,8 +654,6 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 	cfg.admission = admissionCapability(admissionCapabilityInput{
 		environment:                cfg.environment,
 		enabled:                    registrationEnabled,
-		policySetID:                p.str("REGISTRATION_POLICY_SET_ID", ""),
-		policyApproved:             registrationPolicyApproved,
 		passwordScreenMode:         PasswordScreenMode(p.str("PASSWORD_SCREEN_MODE", string(PasswordScreenUnavailable))),
 		passwordAdapterApproved:    passwordAdapterApproved,
 		protectedPayloadKeyVersion: p.str("OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION", ""),
@@ -826,8 +688,6 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 type admissionCapabilityInput struct {
 	environment                Environment
 	enabled                    bool
-	policySetID                string
-	policyApproved             bool
 	passwordScreenMode         PasswordScreenMode
 	passwordAdapterApproved    bool
 	protectedPayloadKeyVersion string
@@ -847,7 +707,6 @@ type admissionCapabilityInput struct {
 func admissionCapability(in admissionCapabilityInput, p *parser) AdmissionSettings {
 	settings := AdmissionSettings{
 		capability:                 disabled("STUDENT_REGISTRATION_ENABLED is false"),
-		policySetID:                in.policySetID,
 		passwordScreenMode:         in.passwordScreenMode,
 		protectedPayloadKeyVersion: in.protectedPayloadKeyVersion,
 		anonymousSessionTTL:        in.anonymousSessionTTL,
@@ -879,9 +738,6 @@ func admissionCapability(in admissionCapabilityInput, p *parser) AdmissionSettin
 		return settings
 	}
 
-	if in.policySetID == "" {
-		p.errf("REGISTRATION_POLICY_SET_ID is required when STUDENT_REGISTRATION_ENABLED=true")
-	}
 	if in.protectedPayloadKeyVersion == "" {
 		p.errf("OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION is required when STUDENT_REGISTRATION_ENABLED=true")
 	}
@@ -907,9 +763,6 @@ func admissionCapability(in admissionCapabilityInput, p *parser) AdmissionSettin
 	}
 
 	if in.environment.IsProduction() {
-		if !in.policyApproved {
-			p.errf("STUDENT_REGISTRATION_ENABLED=true in production requires REGISTRATION_POLICY_APPROVED=true (LG-011)")
-		}
 		if in.passwordScreenMode != PasswordScreenAdapter || !in.passwordAdapterApproved {
 			p.errf("production registration requires PASSWORD_SCREEN_MODE=adapter and COMPROMISED_PASSWORD_ADAPTER_APPROVED=true (LG-021)")
 		}
@@ -917,37 +770,6 @@ func admissionCapability(in admissionCapabilityInput, p *parser) AdmissionSettin
 
 	settings.capability = enabled()
 	return settings
-}
-
-// tapCapability applies the §11.2 rules for the payment provider. Live Tap
-// without the approved LG-010 adapter contract is listed there as an invalid
-// configuration, so it blocks startup rather than merely disabling payments —
-// a deployment that believes it is taking live money must not come up quietly
-// unable to.
-func tapCapability(env Environment, enabledFlag bool, tapEnv string, adapterApproved bool, secret Secret, p *parser) Capability {
-	if !enabledFlag {
-		return disabled("TAP_ENABLED is false")
-	}
-	switch tapEnv {
-	case "test", "live":
-	default:
-		p.errf("TAP_ENVIRONMENT must be \"test\" or \"live\", got %q", tapEnv)
-		return disabled("TAP_ENVIRONMENT is invalid")
-	}
-	if tapEnv == "live" && !adapterApproved {
-		p.errf("TAP_ENVIRONMENT=live requires TAP_ADAPTER_APPROVED=true; the LG-010 authenticity contract is not approved")
-		return disabled("LG-010 Tap adapter contract is not approved")
-	}
-	if env.IsProduction() && tapEnv == "test" {
-		p.errf("TAP_ENVIRONMENT=test is not permitted when APP_ENV=production")
-		return disabled("Tap test environment in production")
-	}
-	if secret.IsEmpty() {
-		// Smallest safe scope: payment initiation and webhooks are unavailable,
-		// unrelated learning traffic continues.
-		return disabled("TAP_SECRET is absent")
-	}
-	return enabled()
 }
 
 type emailSettingsInput struct {
@@ -1052,9 +874,9 @@ func validateEmailAddresses(settings EmailSettings) error {
 // providerSandboxSenderDomains are provider-owned domains that exist so an
 // integration can send before it owns a verified domain. They deliver, which
 // is exactly why they must never reach production: mail would leave under the
-// provider's identity rather than a Gradex-controlled, SPF/DKIM/DMARC-aligned
+// provider's identity rather than an operator-controlled, SPF/DKIM/DMARC-aligned
 // sending domain, and the address is not one a recipient can reply to or
-// report against Gradex.
+// report against the site.
 var providerSandboxSenderDomains = []string{"resend.dev"}
 
 func validateProductionEmail(in emailSettingsInput, settings EmailSettings) error {
@@ -1069,7 +891,7 @@ func validateProductionEmail(in emailSettingsInput, settings EmailSettings) erro
 	for _, sandbox := range providerSandboxSenderDomains {
 		if domain == sandbox || strings.HasSuffix(domain, "."+sandbox) {
 			return fmt.Errorf(
-				"EMAIL_FROM_ADDRESS must use a Gradex-verified sending domain in production; %q is a provider sandbox domain",
+				"EMAIL_FROM_ADDRESS must use a verified sending domain in production; %q is a provider sandbox domain",
 				sandbox,
 			)
 		}
@@ -1084,28 +906,6 @@ func (c *Config) validate(p *parser) {
 	if !c.environment.Valid() {
 		p.errf("APP_ENV must be one of development, staging, production; got %q", c.environment)
 	}
-	// Device and playback policy fails the process at startup rather than
-	// producing a limit that locks Students out or a lease that lapses
-	// mid-video. There is deliberately no "fall back to the default" branch: a
-	// deployment that sets a value must get the value it set or an error.
-	if err := c.studentDevice.Validate(); err != nil {
-		p.errf("%s", err.Error())
-	}
-	if c.salesWhatsAppNumber == "" && c.environment != EnvDevelopment {
-		p.errf("SALES_WHATSAPP_NUMBER is required outside development")
-	}
-	if c.salesWhatsAppNumber != "" {
-		if len(c.salesWhatsAppNumber) < 7 || len(c.salesWhatsAppNumber) > 15 {
-			p.errf("SALES_WHATSAPP_NUMBER must contain 7 to 15 international digits")
-		}
-		for _, character := range c.salesWhatsAppNumber {
-			if character < '0' || character > '9' {
-				p.errf("SALES_WHATSAPP_NUMBER must contain digits only")
-				break
-			}
-		}
-	}
-
 	if c.redis.addr == "" {
 		p.errf("REDIS_ADDR is required")
 	}
@@ -1151,7 +951,6 @@ func (c *Config) validate(p *parser) {
 			p.errf("PUBLIC_ORIGIN must be an exact HTTP origin when STUDENT_REGISTRATION_ENABLED=true")
 		}
 	}
-	c.validateLegalSettings(p)
 	if c.s3Endpoint == "" {
 		p.errf("S3_ENDPOINT is required")
 	}
@@ -1174,8 +973,6 @@ func (c *Config) validate(p *parser) {
 		{"SHUTDOWN_TIMEOUT", c.shutdownTimeout},
 		{"STUDENT_SESSION_IDLE_EXPIRY", c.sessions.student.idleExpiry},
 		{"STUDENT_SESSION_ABSOLUTE_EXPIRY", c.sessions.student.absoluteExpiry},
-		{"INSTRUCTOR_SESSION_IDLE_EXPIRY", c.sessions.instructor.idleExpiry},
-		{"INSTRUCTOR_SESSION_ABSOLUTE_EXPIRY", c.sessions.instructor.absoluteExpiry},
 		{"ADMIN_SESSION_IDLE_EXPIRY", c.sessions.admin.idleExpiry},
 		{"ADMIN_SESSION_ABSOLUTE_EXPIRY", c.sessions.admin.absoluteExpiry},
 		{"GENERAL_RECENT_AUTH_WINDOW", c.sessions.generalRecentAuthWindow},
@@ -1183,7 +980,6 @@ func (c *Config) validate(p *parser) {
 		{"SESSION_STALE_USE_WINDOW", c.sessions.staleUseWindow},
 		{"READINESS_TIMEOUT", c.readinessTimeout},
 		{"UPLOAD_URL_EXPIRY", c.uploadURLExpiry},
-		{"PLAYBACK_URL_EXPIRY", c.playbackURLExpiry},
 		{"MEDIA_PROCESSING_TIMEOUT", c.mediaProcessingTimeout},
 		{"ANONYMOUS_SESSION_TTL", c.admission.anonymousSessionTTL},
 		{"VERIFICATION_TOKEN_TTL", c.admission.verificationTokenTTL},
@@ -1215,7 +1011,6 @@ func (c *Config) validate(p *parser) {
 		window SessionWindow
 	}{
 		{"STUDENT", c.sessions.student},
-		{"INSTRUCTOR", c.sessions.instructor},
 		{"ADMIN", c.sessions.admin},
 	} {
 		if role.window.idleExpiry > 0 && role.window.absoluteExpiry > 0 &&
@@ -1293,89 +1088,6 @@ func (c *Config) validate(p *parser) {
 	if c.authFakeMode {
 		p.errf("AUTH_FAKE_MODE must be false when APP_ENV=production")
 	}
-	// The .env.example placeholder is a real deployment hazard: it is a valid
-	// non-empty string, so an emptiness check alone would accept it.
-	if strings.HasPrefix(c.playbackTokenSecret.Expose(), "changeme") {
-		p.errf("PLAYBACK_TOKEN_SECRET is still the example placeholder")
-	}
-}
-
-func (c *Config) validateLegalSettings(p *parser) {
-	if c.environment == EnvDevelopment {
-		return
-	}
-	if !c.legal.identityMode.Valid() {
-		p.errf("LEGAL_IDENTITY_MODE must be public or controlled-staging; got %q", c.legal.identityMode)
-	}
-	validateRequiredLegalSettings(c.legal, p)
-	validateLegalEmails(c.legal, p)
-	origin, err := CanonicalPublicOrigin(c.publicOrigin)
-	if err != nil || !strings.HasPrefix(origin, "https://") {
-		p.errf("PUBLIC_ORIGIN must be an exact HTTPS origin for legal policies")
-	}
-	c.validateLegalIdentityMode(origin, p)
-}
-
-func validateRequiredLegalSettings(legal LegalSettings, p *parser) {
-	for _, required := range []struct {
-		name  string
-		value string
-	}{
-		{"LEGAL_OPERATOR_NAME", legal.operatorName},
-		{"LEGAL_REGISTRATION_NUMBER", legal.registrationNumber},
-		{"LEGAL_REGISTERED_ADDRESS", legal.registeredAddress},
-		{"PRIVACY_EMAIL", legal.privacyEmail},
-		{"SUPPORT_EMAIL", legal.supportEmail},
-		{"SECURITY_EMAIL", legal.securityEmail},
-	} {
-		if strings.TrimSpace(required.value) == "" {
-			p.errf("%s is required outside development", required.name)
-		}
-	}
-}
-
-func validateLegalEmails(legal LegalSettings, p *parser) {
-	for _, contact := range []struct {
-		name  string
-		value string
-	}{
-		{"PRIVACY_EMAIL", legal.privacyEmail},
-		{"SUPPORT_EMAIL", legal.supportEmail},
-		{"SECURITY_EMAIL", legal.securityEmail},
-	} {
-		address, err := mail.ParseAddress(contact.value)
-		if err != nil || address.Address != contact.value {
-			p.errf("%s must be a valid email address", contact.name)
-		}
-	}
-}
-
-func (c *Config) validateLegalIdentityMode(origin string, p *parser) {
-	hasSentinel := c.legal.registrationNumber == StagingLegalRegistrationNumber ||
-		c.legal.registeredAddress == StagingLegalRegisteredAddress
-	switch c.legal.identityMode {
-	case LegalIdentityPublic:
-		if hasSentinel {
-			p.errf("public legal identity rejects controlled-staging sentinel values")
-		}
-	case LegalIdentityControlledStaging:
-		if !isControlledStagingContext(c.environment, origin) ||
-			c.legal.registrationNumber != StagingLegalRegistrationNumber ||
-			c.legal.registeredAddress != StagingLegalRegisteredAddress {
-			p.errf("controlled-staging legal identity requires an exact approved disposable context and sentinel values")
-		}
-	}
-}
-
-func isControlledStagingContext(environment Environment, origin string) bool {
-	switch {
-	case environment == EnvProduction && origin == ControlledStagingLocalOrigin:
-		return true
-	case environment == EnvStaging && origin == ControlledStagingLG019Origin:
-		return true
-	default:
-		return false
-	}
 }
 
 // retiredKeys maps settings this package used to read to their replacements.
@@ -1383,11 +1095,10 @@ func isControlledStagingContext(environment Environment, origin string) bool {
 // in the deployment, the new key falls back to its default, and nothing
 // reports that the operator's intent was dropped.
 var retiredKeys = map[string]string{
-	"UPLOAD_URL_EXPIRY_MINUTES":   "UPLOAD_URL_EXPIRY (a duration, e.g. \"15m\")",
-	"PLAYBACK_URL_EXPIRY_MINUTES": "PLAYBACK_URL_EXPIRY (a duration, e.g. \"5m\")",
-	"SESSION_IDLE_EXPIRY":         "the role-specific *_SESSION_IDLE_EXPIRY settings",
-	"SESSION_ABSOLUTE_EXPIRY":     "the role-specific *_SESSION_ABSOLUTE_EXPIRY settings",
-	"RECENT_AUTH_WINDOW":          "GENERAL_RECENT_AUTH_WINDOW and HIGHEST_RISK_RECENT_AUTH_WINDOW",
+	"UPLOAD_URL_EXPIRY_MINUTES": "UPLOAD_URL_EXPIRY (a duration, e.g. \"15m\")",
+	"SESSION_IDLE_EXPIRY":       "the role-specific *_SESSION_IDLE_EXPIRY settings",
+	"SESSION_ABSOLUTE_EXPIRY":   "the role-specific *_SESSION_ABSOLUTE_EXPIRY settings",
+	"RECENT_AUTH_WINDOW":        "GENERAL_RECENT_AUTH_WINDOW and HIGHEST_RISK_RECENT_AUTH_WINDOW",
 }
 
 func (p *parser) rejectRetiredKeys() {

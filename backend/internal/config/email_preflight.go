@@ -6,7 +6,7 @@ import "time"
 // transactional-email launch gate.
 //
 // It deliberately excludes unrelated runtime dependencies such as PostgreSQL,
-// Redis, object storage, media, sessions, and legal identity, while reusing
+// Redis, object storage, media and sessions, while reusing
 // the same email validation used by the API and worker.
 type EmailPreflightConfig struct {
 	environment  Environment
@@ -61,8 +61,8 @@ func LoadEmailPreflightFrom(
 		provider:                   EmailProvider(p.str("EMAIL_PROVIDER", string(EmailProviderResend))),
 		apiKey:                     resolve("EMAIL_API_KEY"),
 		smtpAddr:                   p.str("EMAIL_SMTP_ADDR", ""),
-		fromAddress:                p.str("EMAIL_FROM_ADDRESS", "no-reply@gradex.test"),
-		fromName:                   p.str("EMAIL_FROM_NAME", "Gradex"),
+		fromAddress:                p.str("EMAIL_FROM_ADDRESS", "no-reply@alshimy.test"),
+		fromName:                   p.str("EMAIL_FROM_NAME", p.str("SITE_NAME", DefaultSiteName)),
 		replyTo:                    p.str("EMAIL_REPLY_TO", ""),
 		timeout:                    p.duration("EMAIL_PROVIDER_TIMEOUT", 10*time.Second),
 		publicOrigin:               publicOrigin,

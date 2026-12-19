@@ -11,33 +11,24 @@ import (
 // Each test mutates one thing so a failure names exactly one cause.
 func validSettings() map[string]string {
 	return map[string]string{
-		"APP_ENV":                   "production",
-		"PUBLIC_ORIGIN":             "https://gradex.example",
-		"CORS_ALLOWED_ORIGINS":      "https://gradex.example",
-		"CORS_ALLOW_CREDENTIALS":    "true",
-		"REDIS_ADDR":                "redis:6379",
-		"REDIS_TLS_ENABLED":         "true",
-		"S3_ENDPOINT":               "https://storage.example",
-		"S3_BUCKET":                 "gradex-media",
-		"SALES_WHATSAPP_NUMBER":     "15550000000",
-		"AUTH_FAKE_MODE":            "false",
-		"LEGAL_IDENTITY_MODE":       "public",
-		"LEGAL_OPERATOR_NAME":       "Gradex Courses",
-		"LEGAL_REGISTRATION_NUMBER": "KWT-REAL-123",
-		"LEGAL_REGISTERED_ADDRESS":  "Kuwait City, Kuwait",
-		"PRIVACY_EMAIL":             "privacy@gradex.example",
-		"SUPPORT_EMAIL":             "support@gradex.example",
-		"SECURITY_EMAIL":            "security@gradex.example",
+		"APP_ENV":                "production",
+		"PUBLIC_ORIGIN":          "https://alshimy.example",
+		"CORS_ALLOWED_ORIGINS":   "https://alshimy.example",
+		"CORS_ALLOW_CREDENTIALS": "true",
+		"REDIS_ADDR":             "redis:6379",
+		"REDIS_TLS_ENABLED":      "true",
+		"S3_ENDPOINT":            "https://storage.example",
+		"S3_BUCKET":              "alshimy-media",
+		"AUTH_FAKE_MODE":         "false",
 	}
 }
 
 func validSecrets() MapSecretResolver {
 	return MapSecretResolver{
-		"DATABASE_URL":                 "postgres://gradex:pw@db:5432/gradex",
+		"DATABASE_URL":                 "postgres://alshimy:pw@db:5432/alshimy",
 		"REDIS_PASSWORD":               "redis-password-canary",
 		"S3_ACCESS_KEY":                "access",
 		"S3_SECRET_KEY":                "secret",
-		"PLAYBACK_TOKEN_SECRET":        "9f2c1de4a7b3085c6e1d4f7a2b9c0e3d",
 		"SESSION_CSRF_KEY":             strings.Repeat("s", 32),
 		"ANONYMOUS_COOKIE_SIGNING_KEY": strings.Repeat("a", 32),
 		"ANONYMOUS_CSRF_KEY":           strings.Repeat("b", 32),
@@ -92,9 +83,8 @@ func TestValidProductionConfigLoads(t *testing.T) {
 		idle     time.Duration
 		absolute time.Duration
 	}{
-		"Student":    {sessions.Student(), 7 * 24 * time.Hour, 30 * 24 * time.Hour},
-		"Instructor": {sessions.Instructor(), time.Hour, 24 * time.Hour},
-		"Admin":      {sessions.Admin(), 30 * time.Minute, 12 * time.Hour},
+		"Student": {sessions.Student(), 7 * 24 * time.Hour, 30 * 24 * time.Hour},
+		"Admin":   {sessions.Admin(), 30 * time.Minute, 12 * time.Hour},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if test.window.IdleExpiry() != test.idle {
@@ -136,22 +126,6 @@ func TestValidProductionConfigLoads(t *testing.T) {
 	}
 }
 
-func TestSalesWhatsAppNumberIsValidatedOutsideDevelopment(t *testing.T) {
-	wantErrContaining(t, func(settings map[string]string, _ MapSecretResolver) {
-		delete(settings, "SALES_WHATSAPP_NUMBER")
-	}, "SALES_WHATSAPP_NUMBER is required outside development")
-	wantErrContaining(t, func(settings map[string]string, _ MapSecretResolver) {
-		settings["SALES_WHATSAPP_NUMBER"] = "+965 555 00000"
-	}, "SALES_WHATSAPP_NUMBER must contain digits only")
-	cfg := mustLoad(t, func(settings map[string]string, _ MapSecretResolver) {
-		settings["APP_ENV"] = "development"
-		delete(settings, "SALES_WHATSAPP_NUMBER")
-	})
-	if cfg.SalesWhatsAppNumber() != "15550000000" {
-		t.Fatalf("development safe number = %q", cfg.SalesWhatsAppNumber())
-	}
-}
-
 func TestLoginAdmissionConfigurationFailsClosed(t *testing.T) {
 	for name, setting := range map[string]string{
 		"zero concurrency":     "LOGIN_PASSWORD_VERIFY_CONCURRENCY",
@@ -181,9 +155,9 @@ func TestS3PresignEndpointDefaultsAndValidatesBrowserOrigin(t *testing.T) {
 
 	t.Run("accepts a distinct HTTPS browser endpoint", func(t *testing.T) {
 		cfg := mustLoad(t, func(settings map[string]string, _ MapSecretResolver) {
-			settings["S3_PRESIGN_ENDPOINT"] = "https://media.gradex.example"
+			settings["S3_PRESIGN_ENDPOINT"] = "https://media.alshimy.example"
 		})
-		if cfg.S3PresignEndpoint() != "https://media.gradex.example" {
+		if cfg.S3PresignEndpoint() != "https://media.alshimy.example" {
 			t.Fatalf("presign endpoint = %q", cfg.S3PresignEndpoint())
 		}
 	})
@@ -361,7 +335,7 @@ func TestDevelopmentNoOpScannerIsDevelopmentOnly(t *testing.T) {
 func TestInvalidProductionOrigin(t *testing.T) {
 	t.Run("http origin", func(t *testing.T) {
 		wantErrContaining(t, func(s map[string]string, _ MapSecretResolver) {
-			s["PUBLIC_ORIGIN"] = "http://gradex.example"
+			s["PUBLIC_ORIGIN"] = "http://alshimy.example"
 		}, "must be an https origin in production")
 	})
 
@@ -379,7 +353,7 @@ func TestInvalidProductionOrigin(t *testing.T) {
 
 	t.Run("http cors origin in production", func(t *testing.T) {
 		wantErrContaining(t, func(s map[string]string, _ MapSecretResolver) {
-			s["CORS_ALLOWED_ORIGINS"] = "http://gradex.example"
+			s["CORS_ALLOWED_ORIGINS"] = "http://alshimy.example"
 		}, "must be https in production")
 	})
 
@@ -396,7 +370,7 @@ func TestInvalidProductionOrigin(t *testing.T) {
 func TestMissingRequiredSecretsBlockStartup(t *testing.T) {
 	for _, name := range []string{
 		"DATABASE_URL", "S3_ACCESS_KEY", "S3_SECRET_KEY",
-		"PLAYBACK_TOKEN_SECRET", "SESSION_CSRF_KEY",
+		"SESSION_CSRF_KEY",
 		"ANONYMOUS_COOKIE_SIGNING_KEY", "ANONYMOUS_CSRF_KEY",
 		"ADMISSION_LIMITER_HMAC_KEY",
 	} {
@@ -408,16 +382,8 @@ func TestMissingRequiredSecretsBlockStartup(t *testing.T) {
 	}
 }
 
-// The example placeholder is a non-empty string, so an emptiness check alone
-// would accept it into production.
-func TestPlaceholderPlaybackSecretRejectedInProduction(t *testing.T) {
-	wantErrContaining(t, func(_ map[string]string, sec MapSecretResolver) {
-		sec["PLAYBACK_TOKEN_SECRET"] = "changeme-generate-with-openssl-rand-hex-32"
-	}, "still the example placeholder")
-}
-
 func TestInvalidTimeoutRelationships(t *testing.T) {
-	for _, role := range []string{"STUDENT", "INSTRUCTOR", "ADMIN"} {
+	for _, role := range []string{"STUDENT", "ADMIN"} {
 		t.Run(strings.ToLower(role)+" idle must precede absolute", func(t *testing.T) {
 			wantErrContaining(t, func(s map[string]string, _ MapSecretResolver) {
 				s[role+"_SESSION_IDLE_EXPIRY"] = "800h"
@@ -460,64 +426,6 @@ func TestAuthFakeModeRefusedInProduction(t *testing.T) {
 // Gated providers fail closed at the smallest safe scope: the process starts,
 // the gated surface does not, and the reason is retrievable.
 func TestDisabledGatedProviders(t *testing.T) {
-	t.Run("tap disabled by default", func(t *testing.T) {
-		cfg := mustLoad(t, nil)
-		if cfg.Payments().Enabled() {
-			t.Error("payments should be disabled when TAP_ENABLED is unset")
-		}
-		if !strings.Contains(cfg.Payments().Reason(), "TAP_ENABLED is false") {
-			t.Errorf("unexpected reason %q", cfg.Payments().Reason())
-		}
-	})
-
-	t.Run("tap enabled without secret disables payments but still starts", func(t *testing.T) {
-		cfg := mustLoad(t, func(s map[string]string, _ MapSecretResolver) {
-			s["TAP_ENABLED"] = "true"
-			s["TAP_ENVIRONMENT"] = "live"
-			s["TAP_ADAPTER_APPROVED"] = "true"
-		})
-		if cfg.Payments().Enabled() {
-			t.Error("payments should be disabled when TAP_SECRET is absent")
-		}
-		if !strings.Contains(cfg.Payments().Reason(), "TAP_SECRET is absent") {
-			t.Errorf("unexpected reason %q", cfg.Payments().Reason())
-		}
-	})
-
-	// §11.2 lists live Tap without the approved LG-010 adapter as an invalid
-	// configuration, not a disabled capability: a deployment that believes it
-	// is taking live money must not come up quietly unable to.
-	t.Run("live tap without approved adapter blocks startup", func(t *testing.T) {
-		wantErrContaining(t, func(s map[string]string, sec MapSecretResolver) {
-			s["TAP_ENABLED"] = "true"
-			s["TAP_ENVIRONMENT"] = "live"
-			sec["TAP_SECRET"] = "tap-key"
-		}, "LG-010 authenticity contract is not approved")
-	})
-
-	t.Run("tap test environment refused in production", func(t *testing.T) {
-		wantErrContaining(t, func(s map[string]string, sec MapSecretResolver) {
-			s["TAP_ENABLED"] = "true"
-			s["TAP_ENVIRONMENT"] = "test"
-			sec["TAP_SECRET"] = "tap-key"
-		}, "not permitted when APP_ENV=production")
-	})
-
-	t.Run("tap fully configured enables payments", func(t *testing.T) {
-		cfg := mustLoad(t, func(s map[string]string, sec MapSecretResolver) {
-			s["TAP_ENABLED"] = "true"
-			s["TAP_ENVIRONMENT"] = "live"
-			s["TAP_ADAPTER_APPROVED"] = "true"
-			sec["TAP_SECRET"] = "tap-key"
-		})
-		if !cfg.Payments().Enabled() {
-			t.Errorf("payments should be enabled, reason: %q", cfg.Payments().Reason())
-		}
-		if cfg.Payments().Reason() != "" {
-			t.Error("an enabled capability should report no reason")
-		}
-	})
-
 	t.Run("production email enabled without credentials blocks startup", func(t *testing.T) {
 		wantErrContaining(t, func(s map[string]string, _ MapSecretResolver) {
 			s["EMAIL_ENABLED"] = "true"
@@ -692,7 +600,6 @@ func TestDevelopmentAdmissionConfigurationLoadsExplicitFixtures(t *testing.T) {
 	cfg := mustLoad(t, func(s map[string]string, sec MapSecretResolver) {
 		s["APP_ENV"] = "development"
 		s["STUDENT_REGISTRATION_ENABLED"] = "true"
-		s["REGISTRATION_POLICY_SET_ID"] = "dev-registration-v1"
 		s["PASSWORD_SCREEN_MODE"] = "deterministic"
 		s["OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION"] = "dev-v1"
 		sec["ANONYMOUS_COOKIE_SIGNING_KEY"] = strings.Repeat("a", 32)
@@ -705,9 +612,6 @@ func TestDevelopmentAdmissionConfigurationLoadsExplicitFixtures(t *testing.T) {
 	admission := cfg.Admission()
 	if !admission.Enabled() {
 		t.Fatalf("admission disabled: %s", admission.Reason())
-	}
-	if admission.PolicySetID() != "dev-registration-v1" {
-		t.Errorf("PolicySetID = %q", admission.PolicySetID())
 	}
 	if admission.PasswordScreenMode() != PasswordScreenDeterministic {
 		t.Errorf("PasswordScreenMode = %q", admission.PasswordScreenMode())
@@ -740,7 +644,6 @@ func TestEnabledAdmissionRequiresEveryFailClosedDependency(t *testing.T) {
 	base := func(s map[string]string, sec MapSecretResolver) {
 		s["APP_ENV"] = "development"
 		s["STUDENT_REGISTRATION_ENABLED"] = "true"
-		s["REGISTRATION_POLICY_SET_ID"] = "dev-registration-v1"
 		s["PASSWORD_SCREEN_MODE"] = "deterministic"
 		s["OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION"] = "dev-v1"
 		sec["ANONYMOUS_COOKIE_SIGNING_KEY"] = strings.Repeat("a", 32)
@@ -754,10 +657,6 @@ func TestEnabledAdmissionRequiresEveryFailClosedDependency(t *testing.T) {
 		mutate func(map[string]string, MapSecretResolver)
 		want   string
 	}{
-		"policy set": {
-			mutate: func(s map[string]string, _ MapSecretResolver) { delete(s, "REGISTRATION_POLICY_SET_ID") },
-			want:   "REGISTRATION_POLICY_SET_ID is required",
-		},
 		"screen mode": {
 			mutate: func(s map[string]string, _ MapSecretResolver) { s["PASSWORD_SCREEN_MODE"] = "unavailable" },
 			want:   "PASSWORD_SCREEN_MODE",
@@ -798,11 +697,9 @@ func TestEnabledAdmissionRequiresEveryFailClosedDependency(t *testing.T) {
 	}
 }
 
-func TestProductionAdmissionRequiresApprovedPolicyAndPasswordAdapter(t *testing.T) {
+func TestProductionAdmissionRequiresAnApprovedPasswordAdapter(t *testing.T) {
 	configure := func(s map[string]string, sec MapSecretResolver) {
 		s["STUDENT_REGISTRATION_ENABLED"] = "true"
-		s["REGISTRATION_POLICY_SET_ID"] = "registration-v1"
-		s["REGISTRATION_POLICY_APPROVED"] = "true"
 		s["PASSWORD_SCREEN_MODE"] = "adapter"
 		s["COMPROMISED_PASSWORD_ADAPTER_APPROVED"] = "true"
 		s["OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION"] = "prod-v1"
@@ -813,12 +710,6 @@ func TestProductionAdmissionRequiresApprovedPolicyAndPasswordAdapter(t *testing.
 		sec["OUTBOX_PROTECTED_PAYLOAD_KEY"] = strings.Repeat("d", 32)
 	}
 
-	t.Run("policy approval", func(t *testing.T) {
-		wantErrContaining(t, func(s map[string]string, sec MapSecretResolver) {
-			configure(s, sec)
-			s["REGISTRATION_POLICY_APPROVED"] = "false"
-		}, "REGISTRATION_POLICY_APPROVED=true")
-	})
 	t.Run("password adapter approval", func(t *testing.T) {
 		wantErrContaining(t, func(s map[string]string, sec MapSecretResolver) {
 			configure(s, sec)
@@ -858,11 +749,10 @@ func TestMediaProcessingTimeoutMustBePositive(t *testing.T) {
 // drop an operator's deliberate setting with no signal.
 func TestRetiredKeysAreRejected(t *testing.T) {
 	for old, replacement := range map[string]string{
-		"UPLOAD_URL_EXPIRY_MINUTES":   "UPLOAD_URL_EXPIRY",
-		"PLAYBACK_URL_EXPIRY_MINUTES": "PLAYBACK_URL_EXPIRY",
-		"SESSION_IDLE_EXPIRY":         "role-specific",
-		"SESSION_ABSOLUTE_EXPIRY":     "role-specific",
-		"RECENT_AUTH_WINDOW":          "GENERAL_RECENT_AUTH_WINDOW",
+		"UPLOAD_URL_EXPIRY_MINUTES": "UPLOAD_URL_EXPIRY",
+		"SESSION_IDLE_EXPIRY":       "role-specific",
+		"SESSION_ABSOLUTE_EXPIRY":   "role-specific",
+		"RECENT_AUTH_WINDOW":        "GENERAL_RECENT_AUTH_WINDOW",
 	} {
 		t.Run(old, func(t *testing.T) {
 			wantErrContaining(t, func(s map[string]string, _ MapSecretResolver) {
@@ -882,7 +772,7 @@ func TestInvalidEnvironmentRejected(t *testing.T) {
 // than discovering faults one restart at a time.
 func TestLoadReportsAllFaultsTogether(t *testing.T) {
 	_, err := loadWith(t, func(s map[string]string, sec MapSecretResolver) {
-		s["PUBLIC_ORIGIN"] = "http://gradex.example"
+		s["PUBLIC_ORIGIN"] = "http://alshimy.example"
 		s["STUDENT_SESSION_IDLE_EXPIRY"] = "800h"
 		delete(sec, "DATABASE_URL")
 	})
@@ -935,103 +825,23 @@ func TestDefaultsApplyOutsideProduction(t *testing.T) {
 	}
 }
 
-func TestPublicLegalIdentityConfigurationLoadsAndIsImmutable(t *testing.T) {
-	cfg := mustLoad(t, nil)
-	legal := cfg.Legal()
-	if legal.IdentityMode() != LegalIdentityPublic || legal.OperatorName() != "Gradex Courses" ||
-		legal.RegistrationNumber() != "KWT-REAL-123" || legal.RegisteredAddress() != "Kuwait City, Kuwait" ||
-		legal.PrivacyEmail() != "privacy@gradex.example" || legal.SupportEmail() != "support@gradex.example" ||
-		legal.SecurityEmail() != "security@gradex.example" {
-		t.Fatalf("unexpected legal configuration: %+v", legal)
+func TestSiteSettingsDefaultToTheSheikhsSite(t *testing.T) {
+	site := mustLoad(t, nil).Site()
+	if site.Name() != DefaultSiteName || site.SheikhName() != DefaultSiteSheikhName ||
+		site.SheikhShortName() != DefaultSiteSheikhShortName || site.MosqueLine() != DefaultSiteMosqueLine {
+		t.Fatalf("site defaults = %+v", site)
 	}
-}
-
-func TestNonDevelopmentLegalIdentityRequiresEveryApprovedField(t *testing.T) {
-	for _, key := range []string{
-		"LEGAL_OPERATOR_NAME", "LEGAL_REGISTRATION_NUMBER", "LEGAL_REGISTERED_ADDRESS",
-		"PRIVACY_EMAIL", "SUPPORT_EMAIL", "SECURITY_EMAIL",
-	} {
-		t.Run(key, func(t *testing.T) {
-			wantErrContaining(t, func(settings map[string]string, _ MapSecretResolver) {
-				delete(settings, key)
-			}, key+" is required outside development")
-		})
+	if site.YouTubeURL() != "" || site.FacebookURL() != "" || site.TelegramURL() != "" || site.TelegramBotURL() != "" {
+		t.Fatalf("site links must default to empty, got %+v", site)
 	}
-	for _, key := range []string{"PRIVACY_EMAIL", "SUPPORT_EMAIL", "SECURITY_EMAIL"} {
-		t.Run(key+" invalid", func(t *testing.T) {
-			wantErrContaining(t, func(settings map[string]string, _ MapSecretResolver) {
-				settings[key] = "not-an-email"
-			}, key+" must be a valid email address")
-		})
+	cfg := mustLoad(t, func(s map[string]string, _ MapSecretResolver) {
+		s["SITE_NAME"] = "اسم آخر"
+		s["SITE_TELEGRAM_URL"] = "https://t.me/example"
+	})
+	if cfg.Site().Name() != "اسم آخر" || cfg.Site().TelegramURL() != "https://t.me/example" {
+		t.Fatalf("site overrides = %+v", cfg.Site())
 	}
-}
-
-func TestPublicLegalIdentityRejectsEitherStagingSentinel(t *testing.T) {
-	for key, value := range map[string]string{
-		"LEGAL_REGISTRATION_NUMBER": StagingLegalRegistrationNumber,
-		"LEGAL_REGISTERED_ADDRESS":  StagingLegalRegisteredAddress,
-	} {
-		t.Run(key, func(t *testing.T) {
-			wantErrContaining(t, func(settings map[string]string, _ MapSecretResolver) {
-				settings[key] = value
-			}, "public legal identity rejects controlled-staging sentinel values")
-		})
-	}
-}
-
-func TestControlledStagingLegalIdentityAcceptsOnlyApprovedContexts(t *testing.T) {
-	for name, testCase := range map[string]struct {
-		environment Environment
-		origin      string
-	}{
-		"local production-like": {EnvProduction, ControlledStagingLocalOrigin},
-		"LG-019 public staging": {EnvStaging, ControlledStagingLG019Origin},
-	} {
-		t.Run(name, func(t *testing.T) {
-			cfg := mustLoad(t, controlledStagingLegalSettings(testCase.environment, testCase.origin, nil))
-			if cfg.Legal().IdentityMode() != LegalIdentityControlledStaging {
-				t.Fatalf("legal identity mode = %q", cfg.Legal().IdentityMode())
-			}
-		})
-	}
-
-	for name, testCase := range map[string]struct {
-		environment Environment
-		origin      string
-		mutate      func(map[string]string)
-	}{
-		"production with LG-019 origin": {EnvProduction, ControlledStagingLG019Origin, nil},
-		"staging with local origin":     {EnvStaging, ControlledStagingLocalOrigin, nil},
-		"arbitrary staging origin":      {EnvStaging, "https://other.gradex.network", nil},
-		"HTTP staging origin":           {EnvStaging, "http://staging.gradex.network", nil},
-		"wrong registration sentinel": {EnvStaging, ControlledStagingLG019Origin, func(settings map[string]string) {
-			settings["LEGAL_REGISTRATION_NUMBER"] = "KWT-REAL-123"
-		}},
-		"wrong address sentinel": {EnvStaging, ControlledStagingLG019Origin, func(settings map[string]string) {
-			settings["LEGAL_REGISTERED_ADDRESS"] = "Kuwait City, Kuwait"
-		}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			wantErrContaining(t, controlledStagingLegalSettings(testCase.environment, testCase.origin, testCase.mutate),
-				"controlled-staging legal identity requires an exact approved disposable context and sentinel values")
-		})
-	}
-}
-
-func controlledStagingLegalSettings(
-	environment Environment,
-	origin string,
-	mutate func(map[string]string),
-) func(map[string]string, MapSecretResolver) {
-	return func(settings map[string]string, _ MapSecretResolver) {
-		settings["APP_ENV"] = string(environment)
-		settings["PUBLIC_ORIGIN"] = origin
-		settings["CORS_ALLOWED_ORIGINS"] = origin
-		settings["LEGAL_IDENTITY_MODE"] = string(LegalIdentityControlledStaging)
-		settings["LEGAL_REGISTRATION_NUMBER"] = StagingLegalRegistrationNumber
-		settings["LEGAL_REGISTERED_ADDRESS"] = StagingLegalRegisteredAddress
-		if mutate != nil {
-			mutate(settings)
-		}
+	if cfg.Email().FromName() != "اسم آخر" {
+		t.Fatalf("email sender name = %q, want the site name", cfg.Email().FromName())
 	}
 }
