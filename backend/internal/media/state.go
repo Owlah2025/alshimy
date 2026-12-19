@@ -25,7 +25,7 @@ const (
 	StateProcessFailed AssetVersionState = "PROCESS_FAILED"
 
 	// StateValidated records that the exact stored object version passed the
-	// D-088 trusted-Instructor validation — configured size bound, actual
+	// trusted-upload validation — configured size bound, actual
 	// stored size, declared type against the real file format, and SHA-256
 	// over that exact version. It deliberately does not claim, imply, or
 	// substitute for malware scanning, and it is never produced by a scan
@@ -52,7 +52,7 @@ func (s AssetVersionState) Deliverable() bool { return s == StateReady }
 
 // transitionTable is exhaustive by state. Retry always returns through
 // quarantine, and quarantine is the only entry to either safety path: a
-// scanner-gated asset leaves it through SCANNING, and a D-088 trusted asset
+// scanner-gated asset leaves it through SCANNING, and a trusted-upload asset
 // leaves it through VALIDATED. No retry path can skip the safety evidence its
 // asset requires, and neither path can enter the other's states.
 //
@@ -70,7 +70,7 @@ var transitionTable = map[AssetVersionState]map[AssetVersionState]struct{}{
 	},
 	StateQuarantined: {
 		StateScanning: {},
-		// D-088: only after exact-version validation evidence exists for this
+		// Trusted upload: only after exact-version validation evidence exists for this
 		// object version. The service and the database trigger both enforce
 		// that evidence; the table alone only says the edge is reachable.
 		StateValidated: {},
@@ -95,7 +95,7 @@ var transitionTable = map[AssetVersionState]map[AssetVersionState]struct{}{
 	},
 	StateValidated: {
 		// A validated video still owes the trusted FFmpeg evidence; only a
-		// validated non-video D-088 Lesson Resource may become READY here.
+		// validated non-video trusted-upload resource may become READY here.
 		StateProcessing:    {},
 		StateReady:         {},
 		StateProcessFailed: {},

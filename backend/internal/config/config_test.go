@@ -286,9 +286,9 @@ func TestMediaOperatingModeIsExplicitAndValidated(t *testing.T) {
 		t.Fatalf("default mode = %q, want SCANNER", cfg.MediaOperatingMode())
 	}
 	for name, want := range map[string]MediaOperatingMode{
-		"SCANNER":            MediaOperatingModeScanner,
-		"ADMIN_CATALOGUE":    MediaOperatingModeAdminCatalogue,
-		"TRUSTED_INSTRUCTOR": MediaOperatingModeTrustedInstructor,
+		"SCANNER":         MediaOperatingModeScanner,
+		"ADMIN_CATALOGUE": MediaOperatingModeAdminCatalogue,
+		"TRUSTED_UPLOAD":  MediaOperatingModeTrustedUpload,
 	} {
 		t.Run(name, func(t *testing.T) {
 			cfg := mustLoad(t, func(settings map[string]string, _ MapSecretResolver) {
@@ -304,7 +304,7 @@ func TestMediaOperatingModeIsExplicitAndValidated(t *testing.T) {
 	for _, unknown := range []string{"bypass", "trusted_instructor", "TRUSTED"} {
 		wantErrContaining(t, func(settings map[string]string, _ MapSecretResolver) {
 			settings["MEDIA_OPERATING_MODE"] = unknown
-		}, "MEDIA_OPERATING_MODE must be SCANNER, ADMIN_CATALOGUE or TRUSTED_INSTRUCTOR")
+		}, "MEDIA_OPERATING_MODE must be SCANNER, ADMIN_CATALOGUE or TRUSTED_UPLOAD")
 	}
 }
 

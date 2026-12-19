@@ -15,42 +15,41 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 )
 
-// The D-088 trusted-Instructor launch profile, end to end.
+// The trusted-upload launch profile, end to end.
 //
 // Every test here asserts two things at once: that the approved MP4/PDF/DOCX
-// Lesson media actually reaches the Instructor's intended outcome, and that
+// media actually reaches the admin's intended outcome, and that
 // nothing on the way records or implies malware scanning. Anything outside the
 // profile must stay refused or scanner-gated.
 
-// trustedFixture wraps the shared media fixture with a TRUSTED_INSTRUCTOR
+// trustedFixture wraps the shared media fixture with a TRUSTED_UPLOAD
 // Service over the same database and object store, so a single run can compare
 // the two operating modes against identical data.
-type trustedInstructorFixture struct {
+type trustedUploadFixture struct {
 	*mediaFixture
 	trusted  *Service
 	lessonID string
 }
 
-func newTrustedInstructorFixture(t *testing.T) *trustedInstructorFixture {
+func newTrustedUploadFixture(t *testing.T) *trustedUploadFixture {
 	t.Helper()
 	base := newMediaFixture(t)
-	return &trustedInstructorFixture{
+	return &trustedUploadFixture{
 		mediaFixture: base,
 		trusted:      trustedServiceOver(t, base, ServiceOptions{}),
-		lessonID:     seedMediaLesson(t, base, base.courseID),
+		lessonID:     uuid.NewString(),
 	}
 }
 
-// trustedServiceOver builds a TRUSTED_INSTRUCTOR Service sharing the fixture's
+// trustedServiceOver builds a TRUSTED_UPLOAD Service sharing the fixture's
 // pool, store and outbox. The scanner boundary is deliberately one that always
 // errors: a trusted deployment has no scanner, so any test that accidentally
 // reached a scan would fail rather than quietly pass.
 func trustedServiceOver(t *testing.T, base *mediaFixture, overrides ServiceOptions) *Service {
 	t.Helper()
-	unavailable, err := NewUnavailableScanner("no scanner is configured in the D-088 launch profile")
+	unavailable, err := NewUnavailableScanner("no scanner is configured in the trusted-upload launch profile")
 	if err != nil {
 		t.Fatalf("constructing the unavailable scanner: %v", err)
 	}
@@ -61,7 +60,7 @@ func trustedServiceOver(t *testing.T, base *mediaFixture, overrides ServiceOptio
 	options := ServiceOptions{
 		DB: base.pool, Store: base.store, Outbox: base.writer, Scanner: adapter,
 		UploadURLExpiry: 15 * time.Minute, MaxUploadBytes: 10 * 1024 * 1024,
-		OperatingMode:             OperatingModeTrustedInstructor,
+		OperatingMode:             OperatingModeTrustedUpload,
 		ResourceMaxBytes:          overrides.ResourceMaxBytes,
 		ResourceLessonMaxBytes:    overrides.ResourceLessonMaxBytes,
 		LabMaterialMaxBytes:       overrides.LabMaterialMaxBytes,
@@ -114,29 +113,29 @@ func trustedDOCX(t *testing.T) []byte {
 // stage issues an upload intent through the given Service, puts the bytes in
 // the fake store under the returned quarantine key, and returns the completion
 // evidence a browser would send.
-func (f *trustedInstructorFixture) stage(
+func (f *trustedUploadFixture) stage(
 	t *testing.T, service *Service, kind AssetKind, contentType string, body []byte, objectVersion string,
 ) (CompleteUploadRequest, error) {
 	t.Helper()
 	ticket, err := service.BeginUpload(f.ctx, UploadRequest{
-		OwnerAccountID: f.instructorID, CourseID: f.courseID, LessonID: f.lessonID,
+		OwnerAccountID: f.uploaderID, OwnerKind: "lesson", OwnerID: f.lessonID,
 		Kind: kind, ContentType: contentType, SizeBytes: int64(len(body)),
 	})
 	if err != nil {
 		return CompleteUploadRequest{}, err
 	}
-	key := fmt.Sprintf("quarantine/%s/%s/source", f.courseID, ticket.AssetVersionID)
+	key := fmt.Sprintf("quarantine/%s/%s/source", f.uploaderID, ticket.AssetVersionID)
 	f.store.put(key, objectVersion, body)
 	sum := sha256.Sum256(body)
 	return CompleteUploadRequest{
-		OwnerAccountID: f.instructorID, AssetVersionID: ticket.AssetVersionID,
+		OwnerAccountID: f.uploaderID, AssetVersionID: ticket.AssetVersionID,
 		ProviderEventID: "upload-" + ticket.AssetVersionID, StorageObjectKey: key,
 		StorageObjectVersion: objectVersion, ContentType: contentType,
 		SizeBytes: int64(len(body)), SHA256Hex: hex.EncodeToString(sum[:]),
 	}, nil
 }
 
-func (f *trustedInstructorFixture) mustStage(
+func (f *trustedUploadFixture) mustStage(
 	t *testing.T, kind AssetKind, contentType string, body []byte, objectVersion string,
 ) CompleteUploadRequest {
 	t.Helper()
@@ -147,57 +146,37 @@ func (f *trustedInstructorFixture) mustStage(
 	return request
 }
 
-// draftRevision seeds one editable Course revision, which is what a public
-// preview upload must bind to.
-func (f *trustedInstructorFixture) draftRevision(t *testing.T) string {
+// previewOwner is the series a public preview binds to.
+func (f *trustedUploadFixture) previewOwner(t *testing.T) string {
 	t.Helper()
-	// The fixture's real Lesson already lives in the Course's draft revision, and a Course has one
-	// draft revision, so a preview binds to that revision rather than to a second revision number 1.
-	var revisionID string
-	err := f.pool.QueryRow(f.ctx, `
-		SELECT id::text FROM course_revisions WHERE course_id = $1::uuid AND state = 'DRAFT'
-	`, f.courseID).Scan(&revisionID)
-	if err == nil {
-		return revisionID
-	}
-	if !errors.Is(err, pgx.ErrNoRows) {
-		t.Fatalf("reading the draft Course revision: %v", err)
-	}
-	revisionID = uuid.NewString()
-	if _, err := f.pool.Exec(f.ctx, `
-		INSERT INTO course_revisions (id, course_id, state, revision_number, title_ar, title_en)
-		VALUES ($1::uuid, $2::uuid, 'DRAFT', 1, 'معاينة', 'Preview')
-	`, revisionID, f.courseID); err != nil {
-		t.Fatalf("seeding a draft Course revision: %v", err)
-	}
-	return revisionID
+	return f.ownerID
 }
 
-// stagePreview is stage() for a public preview: Course-level and revision-bound
-// rather than Lesson-bound.
-func (f *trustedInstructorFixture) stagePreview(
-	t *testing.T, service *Service, revisionID, contentType string, body []byte, objectVersion string,
+// stagePreview is stage() for a public preview, bound to a series rather than
+// to a lesson.
+func (f *trustedUploadFixture) stagePreview(
+	t *testing.T, service *Service, seriesID, contentType string, body []byte, objectVersion string,
 ) (CompleteUploadRequest, error) {
 	t.Helper()
 	ticket, err := service.BeginUpload(f.ctx, UploadRequest{
-		OwnerAccountID: f.instructorID, CourseID: f.courseID, RevisionID: revisionID,
+		OwnerAccountID: f.uploaderID, OwnerKind: "series", OwnerID: seriesID,
 		Kind: KindPreview, ContentType: contentType, SizeBytes: int64(len(body)),
 	})
 	if err != nil {
 		return CompleteUploadRequest{}, err
 	}
-	key := fmt.Sprintf("quarantine/%s/%s/source", f.courseID, ticket.AssetVersionID)
+	key := fmt.Sprintf("quarantine/%s/%s/source", f.uploaderID, ticket.AssetVersionID)
 	f.store.put(key, objectVersion, body)
 	sum := sha256.Sum256(body)
 	return CompleteUploadRequest{
-		OwnerAccountID: f.instructorID, AssetVersionID: ticket.AssetVersionID,
+		OwnerAccountID: f.uploaderID, AssetVersionID: ticket.AssetVersionID,
 		ProviderEventID: "upload-" + ticket.AssetVersionID, StorageObjectKey: key,
 		StorageObjectVersion: objectVersion, ContentType: contentType,
 		SizeBytes: int64(len(body)), SHA256Hex: hex.EncodeToString(sum[:]),
 	}, nil
 }
 
-func (f *trustedInstructorFixture) mustStagePreview(
+func (f *trustedUploadFixture) mustStagePreview(
 	t *testing.T, revisionID, objectVersion string,
 ) CompleteUploadRequest {
 	t.Helper()
@@ -208,7 +187,7 @@ func (f *trustedInstructorFixture) mustStagePreview(
 	return request
 }
 
-func previewTranscodeOperation(t *testing.T, f *trustedInstructorFixture, assetVersionID string) string {
+func previewTranscodeOperation(t *testing.T, f *trustedUploadFixture, assetVersionID string) string {
 	t.Helper()
 	var operationID string
 	if err := f.pool.QueryRow(f.ctx, `
@@ -220,7 +199,7 @@ func previewTranscodeOperation(t *testing.T, f *trustedInstructorFixture, assetV
 	return operationID
 }
 
-func countEvents(t *testing.T, f *trustedInstructorFixture, eventType, assetVersionID string) int {
+func countEvents(t *testing.T, f *trustedUploadFixture, eventType, assetVersionID string) int {
 	t.Helper()
 	var count int
 	if err := f.pool.QueryRow(f.ctx, `
@@ -232,9 +211,9 @@ func countEvents(t *testing.T, f *trustedInstructorFixture, eventType, assetVers
 	return count
 }
 
-// assertNoScanEvidence is the D-088 §5 assertion, applied everywhere the
+// assertNoScanEvidence is the trusted-upload §5 assertion, applied everywhere the
 // trusted path runs: no scan attempt row, no scan provenance, no scan work.
-func assertNoScanEvidence(t *testing.T, f *trustedInstructorFixture, assetVersionID string) {
+func assertNoScanEvidence(t *testing.T, f *trustedUploadFixture, assetVersionID string) {
 	t.Helper()
 	var scanAttempts int
 	if err := f.pool.QueryRow(f.ctx, `SELECT count(*) FROM scan_attempts WHERE asset_version_id = $1::uuid`, assetVersionID).Scan(&scanAttempts); err != nil {
@@ -255,7 +234,7 @@ func assertNoScanEvidence(t *testing.T, f *trustedInstructorFixture, assetVersio
 	}
 }
 
-func assertValidationEvidence(t *testing.T, f *trustedInstructorFixture, request CompleteUploadRequest) {
+func assertValidationEvidence(t *testing.T, f *trustedUploadFixture, request CompleteUploadRequest) {
 	t.Helper()
 	var outcome, validator, profile, declaredType, objectVersion, sha string
 	var verifiedSize int64
@@ -282,8 +261,8 @@ func assertValidationEvidence(t *testing.T, f *trustedInstructorFixture, request
 	}
 }
 
-func TestD088TrustedVideoValidatesThenProcessesToReady(t *testing.T) {
-	f := newTrustedInstructorFixture(t)
+func TestTrustedVideoValidatesThenProcessesToReady(t *testing.T) {
+	f := newTrustedUploadFixture(t)
 	request := f.mustStage(t, KindVideo, "video/mp4", trustedMP4(), "object-v1")
 
 	completed, err := f.trusted.CompleteUpload(f.ctx, request)
@@ -344,7 +323,7 @@ func TestD088TrustedVideoValidatesThenProcessesToReady(t *testing.T) {
 	}
 }
 
-func TestD088TrustedLessonResourcesReachReadyWithoutScanOrTranscode(t *testing.T) {
+func TestTrustedLessonResourcesReachReadyWithoutScanOrTranscode(t *testing.T) {
 	cases := map[string]struct {
 		contentType string
 		body        func(*testing.T) []byte
@@ -354,7 +333,7 @@ func TestD088TrustedLessonResourcesReachReadyWithoutScanOrTranscode(t *testing.T
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			f := newTrustedInstructorFixture(t)
+			f := newTrustedUploadFixture(t)
 			request := f.mustStage(t, KindResource, tc.contentType, tc.body(t), "object-v1")
 
 			completed, err := f.trusted.CompleteUpload(f.ctx, request)
@@ -376,8 +355,8 @@ func TestD088TrustedLessonResourcesReachReadyWithoutScanOrTranscode(t *testing.T
 	}
 }
 
-func TestD088TrustedModeRefusesEverythingOutsideTheProfile(t *testing.T) {
-	f := newTrustedInstructorFixture(t)
+func TestTrustedModeRefusesEverythingOutsideTheProfile(t *testing.T) {
+	f := newTrustedUploadFixture(t)
 	cases := map[string]struct {
 		kind        AssetKind
 		contentType string
@@ -392,7 +371,7 @@ func TestD088TrustedModeRefusesEverythingOutsideTheProfile(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			_, err := f.trusted.BeginUpload(f.ctx, UploadRequest{
-				OwnerAccountID: f.instructorID, CourseID: f.courseID, LessonID: f.lessonID,
+				OwnerAccountID: f.uploaderID, OwnerKind: "lesson", OwnerID: f.lessonID,
 				Kind: tc.kind, ContentType: tc.contentType, SizeBytes: 1024,
 			})
 			if !errors.Is(err, ErrValidation) {
@@ -402,15 +381,15 @@ func TestD088TrustedModeRefusesEverythingOutsideTheProfile(t *testing.T) {
 	}
 }
 
-func TestD088TrustedCompletionAuthorizesTheOwningActiveInstructor(t *testing.T) {
-	f := newTrustedInstructorFixture(t)
+func TestTrustedCompletionAuthorizesTheUploadingActiveAdmin(t *testing.T) {
+	f := newTrustedUploadFixture(t)
 
-	t.Run("another instructor cannot complete", func(t *testing.T) {
-		request := f.mustStage(t, KindResource, "application/pdf", trustedPDF(), "object-other-instructor")
-		other := seedAccount(t, f, "INSTRUCTOR", "ACTIVE")
+	t.Run("another admin cannot complete", func(t *testing.T) {
+		request := f.mustStage(t, KindResource, "application/pdf", trustedPDF(), "object-other-admin")
+		other := seedAccount(t, f, "ADMIN", "ACTIVE")
 		request.OwnerAccountID = other
 		if _, err := f.trusted.CompleteUpload(f.ctx, request); !errors.Is(err, ErrNotAuthorized) {
-			t.Fatalf("completion by another Instructor = %v, want ErrNotAuthorized", err)
+			t.Fatalf("completion by another admin = %v, want ErrNotAuthorized", err)
 		}
 	})
 
@@ -424,38 +403,31 @@ func TestD088TrustedCompletionAuthorizesTheOwningActiveInstructor(t *testing.T) 
 
 	t.Run("a suspended owner cannot complete", func(t *testing.T) {
 		request := f.mustStage(t, KindResource, "application/pdf", trustedPDF(), "object-suspended")
-		if _, err := f.pool.Exec(f.ctx, `UPDATE accounts SET status = 'SUSPENDED' WHERE id = $1::uuid`, f.instructorID); err != nil {
-			t.Fatalf("suspending the Instructor: %v", err)
+		if _, err := f.pool.Exec(f.ctx, `UPDATE accounts SET status = 'SUSPENDED' WHERE id = $1::uuid`, f.uploaderID); err != nil {
+			t.Fatalf("suspending the admin: %v", err)
 		}
 		defer func() {
-			if _, err := f.pool.Exec(f.ctx, `UPDATE accounts SET status = 'ACTIVE' WHERE id = $1::uuid`, f.instructorID); err != nil {
-				t.Fatalf("restoring the Instructor: %v", err)
+			if _, err := f.pool.Exec(f.ctx, `UPDATE accounts SET status = 'ACTIVE' WHERE id = $1::uuid`, f.uploaderID); err != nil {
+				t.Fatalf("restoring the admin: %v", err)
 			}
 		}()
 		if _, err := f.trusted.CompleteUpload(f.ctx, request); !errors.Is(err, ErrNotAuthorized) {
-			t.Fatalf("completion by a suspended Instructor = %v, want ErrNotAuthorized", err)
+			t.Fatalf("completion by a suspended admin = %v, want ErrNotAuthorized", err)
 		}
 	})
 
-	t.Run("a course this instructor does not own is refused at intent", func(t *testing.T) {
-		otherInstructor := seedAccount(t, f, "INSTRUCTOR", "ACTIVE")
-		var otherCourse string
-		if err := f.pool.QueryRow(f.ctx, `
-			INSERT INTO courses (owner_account_id, lifecycle) VALUES ($1::uuid, 'DRAFT') RETURNING id::text
-		`, otherInstructor).Scan(&otherCourse); err != nil {
-			t.Fatalf("seeding another Instructor's Course: %v", err)
-		}
+	t.Run("a student cannot begin an upload", func(t *testing.T) {
 		_, err := f.trusted.BeginUpload(f.ctx, UploadRequest{
-			OwnerAccountID: f.instructorID, CourseID: otherCourse, LessonID: f.lessonID,
+			OwnerAccountID: seedAccount(t, f, "STUDENT", "ACTIVE"), OwnerKind: "lesson", OwnerID: f.lessonID,
 			Kind: KindResource, ContentType: "application/pdf", SizeBytes: 1024,
 		})
 		if !errors.Is(err, ErrNotAuthorized) {
-			t.Fatalf("upload into an unowned Course = %v, want ErrNotAuthorized", err)
+			t.Fatalf("upload by a student = %v, want ErrNotAuthorized", err)
 		}
 	})
 }
 
-func TestD088TrustedValidationRefusesEveryEvidenceMismatch(t *testing.T) {
+func TestTrustedValidationRefusesEveryEvidenceMismatch(t *testing.T) {
 	docx := trustedDOCX(t)
 	cases := map[string]struct {
 		kind        AssetKind
@@ -496,7 +468,7 @@ func TestD088TrustedValidationRefusesEveryEvidenceMismatch(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			f := newTrustedInstructorFixture(t)
+			f := newTrustedUploadFixture(t)
 			request := f.mustStage(t, tc.kind, tc.contentType, tc.body, "object-v1")
 			if tc.mutate != nil {
 				tc.mutate(&request)
@@ -524,8 +496,8 @@ func TestD088TrustedValidationRefusesEveryEvidenceMismatch(t *testing.T) {
 	}
 }
 
-func TestD088ScannerModeIsUnchangedByTheTrustedProfile(t *testing.T) {
-	f := newTrustedInstructorFixture(t)
+func TestTrustedScannerModeIsUnchangedByTheTrustedProfile(t *testing.T) {
+	f := newTrustedUploadFixture(t)
 	// f.service is the ordinary SCANNER-mode Service over the same database.
 	request, _ := f.beginUpload(KindVideo, "object-scanner-v1")
 	completed, err := f.service.CompleteUpload(f.ctx, request)
@@ -547,8 +519,8 @@ func TestD088ScannerModeIsUnchangedByTheTrustedProfile(t *testing.T) {
 	}
 }
 
-func TestD088TrustedCompletionIsIdempotentUnderReplay(t *testing.T) {
-	f := newTrustedInstructorFixture(t)
+func TestTrustedCompletionIsIdempotentUnderReplay(t *testing.T) {
+	f := newTrustedUploadFixture(t)
 	request := f.mustStage(t, KindResource, "application/pdf", trustedPDF(), "object-v1")
 
 	first, err := f.trusted.CompleteUpload(f.ctx, request)
@@ -579,8 +551,8 @@ func TestD088TrustedCompletionIsIdempotentUnderReplay(t *testing.T) {
 	}
 }
 
-func TestD088LessonResourceSizeBoundsAreEnforced(t *testing.T) {
-	f := newTrustedInstructorFixture(t)
+func TestTrustedLessonResourceSizeBoundsAreEnforced(t *testing.T) {
+	f := newTrustedUploadFixture(t)
 	pdf := trustedPDF()
 	// Bounds tightened to the size of the fixture bytes so the rule can be
 	// proven without materialising 50 MB objects.
@@ -591,7 +563,7 @@ func TestD088LessonResourceSizeBoundsAreEnforced(t *testing.T) {
 
 	t.Run("per-file cap refuses an oversized resource", func(t *testing.T) {
 		_, err := bounded.BeginUpload(f.ctx, UploadRequest{
-			OwnerAccountID: f.instructorID, CourseID: f.courseID, LessonID: seedMediaLesson(t, f.mediaFixture, f.courseID),
+			OwnerAccountID: f.uploaderID, OwnerKind: "lesson", OwnerID: uuid.NewString(),
 			Kind: KindResource, ContentType: "application/pdf", SizeBytes: int64(len(pdf)) + 1,
 		})
 		if !errors.Is(err, ErrValidation) {
@@ -602,28 +574,28 @@ func TestD088LessonResourceSizeBoundsAreEnforced(t *testing.T) {
 	t.Run("per-lesson aggregate refuses the file that would exceed it", func(t *testing.T) {
 		// The bucket holds exactly two files of this size, so the third is the
 		// first request that must be refused.
-		lessonID := seedMediaLesson(t, f.mediaFixture, f.courseID)
+		lessonID := uuid.NewString()
 		for attempt := 1; attempt <= 2; attempt++ {
 			if _, err := bounded.BeginUpload(f.ctx, UploadRequest{
-				OwnerAccountID: f.instructorID, CourseID: f.courseID, LessonID: lessonID,
+				OwnerAccountID: f.uploaderID, OwnerKind: "lesson", OwnerID: lessonID,
 				Kind: KindResource, ContentType: "application/pdf", SizeBytes: int64(len(pdf)),
 			}); err != nil {
 				t.Fatalf("resource %d in the same Lesson was refused: %v", attempt, err)
 			}
 		}
 		_, err := bounded.BeginUpload(f.ctx, UploadRequest{
-			OwnerAccountID: f.instructorID, CourseID: f.courseID, LessonID: lessonID,
+			OwnerAccountID: f.uploaderID, OwnerKind: "lesson", OwnerID: lessonID,
 			Kind: KindResource, ContentType: "application/pdf", SizeBytes: int64(len(pdf)),
 		})
 		if !errors.Is(err, ErrValidation) {
 			t.Fatalf("third resource in the Lesson = %v, want an aggregate refusal", err)
 		}
-		if !strings.Contains(err.Error(), "per-Lesson limit") {
-			t.Fatalf("aggregate refusal = %v, want it to name the per-Lesson limit", err)
+		if !strings.Contains(err.Error(), "per-owner limit") {
+			t.Fatalf("aggregate refusal = %v, want it to name the per-owner limit", err)
 		}
 		// A different Lesson has its own bucket and is unaffected.
 		if _, err := bounded.BeginUpload(f.ctx, UploadRequest{
-			OwnerAccountID: f.instructorID, CourseID: f.courseID, LessonID: seedMediaLesson(t, f.mediaFixture, f.courseID),
+			OwnerAccountID: f.uploaderID, OwnerKind: "lesson", OwnerID: uuid.NewString(),
 			Kind: KindResource, ContentType: "application/pdf", SizeBytes: int64(len(pdf)),
 		}); err != nil {
 			t.Fatalf("a different Lesson's bucket was affected: %v", err)
@@ -632,7 +604,7 @@ func TestD088LessonResourceSizeBoundsAreEnforced(t *testing.T) {
 
 	t.Run("the intent records the bucket bound, not the deployment ceiling", func(t *testing.T) {
 		ticket, err := bounded.BeginUpload(f.ctx, UploadRequest{
-			OwnerAccountID: f.instructorID, CourseID: f.courseID, LessonID: seedMediaLesson(t, f.mediaFixture, f.courseID),
+			OwnerAccountID: f.uploaderID, OwnerKind: "lesson", OwnerID: uuid.NewString(),
 			Kind: KindResource, ContentType: "application/pdf", SizeBytes: int64(len(pdf)),
 		})
 		if err != nil {
@@ -648,8 +620,8 @@ func TestD088LessonResourceSizeBoundsAreEnforced(t *testing.T) {
 	})
 }
 
-func TestD088TrustedRetryRevalidatesAndNeverSchedulesAScan(t *testing.T) {
-	f := newTrustedInstructorFixture(t)
+func TestTrustedRetryRevalidatesAndNeverSchedulesAScan(t *testing.T) {
+	f := newTrustedUploadFixture(t)
 	request := f.mustStage(t, KindVideo, "video/mp4", trustedMP4(), "object-v1")
 	if _, err := f.trusted.CompleteUpload(f.ctx, request); err != nil {
 		t.Fatalf("completing a trusted video upload: %v", err)
@@ -698,8 +670,8 @@ func TestD088TrustedRetryRevalidatesAndNeverSchedulesAScan(t *testing.T) {
 	}
 }
 
-func TestD088TrustedRetryIsRefusedWhenTheDeploymentLeavesTheProfile(t *testing.T) {
-	f := newTrustedInstructorFixture(t)
+func TestTrustedRetryIsRefusedWhenTheDeploymentLeavesTheProfile(t *testing.T) {
+	f := newTrustedUploadFixture(t)
 	request := f.mustStage(t, KindVideo, "video/mp4", trustedMP4(), "object-v1")
 	if _, err := f.trusted.CompleteUpload(f.ctx, request); err != nil {
 		t.Fatalf("completing a trusted video upload: %v", err)
@@ -721,8 +693,8 @@ func TestD088TrustedRetryIsRefusedWhenTheDeploymentLeavesTheProfile(t *testing.T
 	}
 }
 
-func TestD088WorkerRefusesToProcessAnAssetWithoutProvenance(t *testing.T) {
-	f := newTrustedInstructorFixture(t)
+func TestTrustedWorkerRefusesToProcessAnAssetWithoutProvenance(t *testing.T) {
+	f := newTrustedUploadFixture(t)
 	request := f.mustStage(t, KindVideo, "video/mp4", trustedMP4(), "object-v1")
 
 	worker := trustedWorker(t, f, func(context.Context, ObjectVersion) (TranscodeResult, error) {
@@ -753,9 +725,9 @@ func TestD088WorkerRefusesToProcessAnAssetWithoutProvenance(t *testing.T) {
 	}
 }
 
-func trustedWorker(t *testing.T, f *trustedInstructorFixture, process integrationProcessorFunc) *Worker {
+func trustedWorker(t *testing.T, f *trustedUploadFixture, process integrationProcessorFunc) *Worker {
 	t.Helper()
-	unavailable, err := NewUnavailableScanner("no scanner is configured in the D-088 launch profile")
+	unavailable, err := NewUnavailableScanner("no scanner is configured in the trusted-upload launch profile")
 	if err != nil {
 		t.Fatalf("constructing the unavailable scanner: %v", err)
 	}
@@ -770,13 +742,13 @@ func trustedWorker(t *testing.T, f *trustedInstructorFixture, process integratio
 	return worker
 }
 
-func seedAccount(t *testing.T, f *trustedInstructorFixture, role, status string) string {
+func seedAccount(t *testing.T, f *trustedUploadFixture, role, status string) string {
 	t.Helper()
 	var id string
 	if err := f.pool.QueryRow(f.ctx, `
 		INSERT INTO accounts (normalized_email, email, role, status, display_name, locale, email_verified_at)
-		VALUES ($1, $1, $2, $3, 'D-088 Seeded', 'en', now()) RETURNING id::text
-	`, "d088-"+uuid.NewString()+"@example.test", role, status).Scan(&id); err != nil {
+		VALUES ($1, $1, $2, $3, 'Seeded', 'ar', now()) RETURNING id::text
+	`, "seeded-"+uuid.NewString()+"@example.test", role, status).Scan(&id); err != nil {
 		t.Fatalf("seeding a %s/%s account: %v", role, status, err)
 	}
 	return id
@@ -838,13 +810,13 @@ func officePackage(t *testing.T, parts map[string]string) []byte {
 	return buffer.Bytes()
 }
 
-// D-096, end to end. An MP4 public preview from a vetted Instructor is admitted
+// the preview rule, end to end. An MP4 public preview from a vetted admin is admitted
 // to the trusted profile, validates against the exact stored object version,
 // and then owes exactly what a Lesson video owes: real FFmpeg evidence before
 // READY. Nothing on the path records or implies malware scanning.
-func TestD096TrustedPublicPreviewValidatesThenProcessesToReady(t *testing.T) {
-	f := newTrustedInstructorFixture(t)
-	revisionID := f.draftRevision(t)
+func TestTrustedPublicPreviewValidatesThenProcessesToReady(t *testing.T) {
+	f := newTrustedUploadFixture(t)
+	revisionID := f.previewOwner(t)
 	request := f.mustStagePreview(t, revisionID, "preview-v1")
 
 	completed, err := f.trusted.CompleteUpload(f.ctx, request)
@@ -863,21 +835,20 @@ func TestD096TrustedPublicPreviewValidatesThenProcessesToReady(t *testing.T) {
 		t.Fatalf("media.transcode_requested events = %d, want exactly 1", transcodes)
 	}
 
-	// The preview stays bound to the revision it was uploaded for, and public
+	// The preview stays bound to the series it was uploaded for, and public
 	// rather than protected.
-	var visibility, originRevision string
-	var lessonID *string
+	var visibility, ownerKind, ownerID string
 	if err := f.pool.QueryRow(f.ctx, `
-		SELECT ma.visibility::text, ma.preview_origin_revision_id::text, ma.lesson_id::text
+		SELECT ma.visibility::text, ma.owner_kind, ma.owner_id::text
 		FROM media_asset_versions mav
 		JOIN media_assets ma ON ma.id = mav.logical_asset_id
 		WHERE mav.id = $1::uuid
-	`, request.AssetVersionID).Scan(&visibility, &originRevision, &lessonID); err != nil {
+	`, request.AssetVersionID).Scan(&visibility, &ownerKind, &ownerID); err != nil {
 		t.Fatalf("reading the preview binding: %v", err)
 	}
-	if visibility != "PUBLIC_PREVIEW" || originRevision != revisionID || lessonID != nil {
-		t.Fatalf("preview binding visibility=%q origin=%q lesson=%v, want PUBLIC_PREVIEW bound to %s with no Lesson",
-			visibility, originRevision, lessonID, revisionID)
+	if visibility != "PUBLIC_PREVIEW" || ownerKind != "series" || ownerID != revisionID {
+		t.Fatalf("preview binding visibility=%q owner=%s/%s, want PUBLIC_PREVIEW bound to series %s",
+			visibility, ownerKind, ownerID, revisionID)
 	}
 
 	operationID := previewTranscodeOperation(t, f, request.AssetVersionID)
@@ -916,9 +887,9 @@ func TestD096TrustedPublicPreviewValidatesThenProcessesToReady(t *testing.T) {
 
 // The readiness gate, proved by failure rather than by inspection: a preview
 // whose processing fails must never become deliverable.
-func TestD096TrustedPublicPreviewCannotBecomeReadyWithoutProcessing(t *testing.T) {
-	f := newTrustedInstructorFixture(t)
-	revisionID := f.draftRevision(t)
+func TestTrustedPublicPreviewCannotBecomeReadyWithoutProcessing(t *testing.T) {
+	f := newTrustedUploadFixture(t)
+	revisionID := f.previewOwner(t)
 	request := f.mustStagePreview(t, revisionID, "preview-failed-v1")
 	if _, err := f.trusted.CompleteUpload(f.ctx, request); err != nil {
 		t.Fatalf("completing a trusted public-preview upload: %v", err)
@@ -948,9 +919,9 @@ func TestD096TrustedPublicPreviewCannotBecomeReadyWithoutProcessing(t *testing.T
 // The profile stays narrow. A non-MP4 preview is refused at the boundary, and
 // the database refuses to attach validation provenance to one even if the
 // service were bypassed.
-func TestD096TrustedProfileAdmitsOnlyMP4PublicPreviews(t *testing.T) {
-	f := newTrustedInstructorFixture(t)
-	revisionID := f.draftRevision(t)
+func TestTrustedProfileAdmitsOnlyMP4PublicPreviews(t *testing.T) {
+	f := newTrustedUploadFixture(t)
+	revisionID := f.previewOwner(t)
 	for name, contentType := range map[string]string{
 		"pdf":       "application/pdf",
 		"quicktime": "video/quicktime",
@@ -965,12 +936,12 @@ func TestD096TrustedProfileAdmitsOnlyMP4PublicPreviews(t *testing.T) {
 	}
 }
 
-// Scanner mode is untouched by D-096: the same preview upload still enters
+// Scanner mode is untouched by the preview rule: the same preview upload still enters
 // quarantine behind a scan-work intent, records no validation evidence, and
 // reaches READY through the scanner path with no FFmpeg requirement.
-func TestD096ScannerModePublicPreviewIsUnchanged(t *testing.T) {
-	f := newTrustedInstructorFixture(t)
-	revisionID := f.draftRevision(t)
+func TestTrustedScannerModePublicPreviewIsUnchanged(t *testing.T) {
+	f := newTrustedUploadFixture(t)
+	revisionID := f.previewOwner(t)
 	request, err := f.stagePreview(t, f.service, revisionID, "video/mp4", trustedMP4(), "scanner-preview-v1")
 	if err != nil {
 		t.Fatalf("staging a scanner-mode public preview: %v", err)

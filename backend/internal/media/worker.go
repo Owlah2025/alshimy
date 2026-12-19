@@ -532,7 +532,7 @@ func (w *Worker) recordScanFailure(ctx context.Context, version versionRecord, a
 }
 
 // Transcode claims one version that already holds legitimate safety evidence —
-// SCAN_PASSED from the scanner path or VALIDATED from the D-088 path — runs the
+// SCAN_PASSED from the scanner path or VALIDATED from the trusted-upload path — runs the
 // trusted processor, and records a single immutable processing result. Zero
 // outputs and all provider errors become PROCESS_FAILED and never READY.
 //

@@ -14,7 +14,7 @@ import (
 )
 
 // ProcessingStage names a phase of the media processing attempt that the
-// Instructor can be told about truthfully.
+// admin can be told about truthfully.
 //
 // Only the two phases that actually exist in the FFmpeg pipeline are
 // representable. TRANSCODING is the long one and is measured: FFmpeg reports
@@ -124,7 +124,7 @@ func (w *progressWriter) Progress(ctx context.Context, stage ProcessingStage, pe
 	percent = clampPercent(percent)
 	if w.written && percent < w.lastPercent && stage == w.lastStage {
 		// Monotonic within an attempt: a late or jittery report never moves the
-		// Instructor's bar backwards.
+		// admin's bar backwards.
 		percent = w.lastPercent
 	}
 	at := w.now().UTC()
@@ -132,7 +132,7 @@ func (w *progressWriter) Progress(ctx context.Context, stage ProcessingStage, pe
 		return
 	}
 	if err := writeProcessingProgress(ctx, w.db, w.assetVersionID, w.attemptToken, stage, percent); err != nil {
-		// Advisory: a lost observation costs the Instructor one refresh, while
+		// Advisory: a lost observation costs the admin one refresh, while
 		// failing here would discard real transcoding work.
 		return
 	}
@@ -163,7 +163,7 @@ func clampPercent(percent int) int {
 // periodic pass, so between a lease expiring and recovery reclaiming the row the
 // token is still the expired worker's own. Without `work_lease_expires_at >
 // now()` that worker could keep reporting progress for work no longer authorized
-// — showing an Instructor a live percentage for an attempt that is about to be
+// — showing an admin a live percentage for an attempt that is about to be
 // torn down. The timestamp is written by the database clock for the same reason.
 func writeProcessingProgress(
 	ctx context.Context,

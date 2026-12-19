@@ -32,7 +32,7 @@ var sha256Pattern = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
 var errCatalogueCallbackRace = errors.New("catalogue callback was recorded concurrently")
 
 // allowedContentTypes is the BR-067 bucket allowlist, which is wider than the
-// D-088 no-malware-scan profile. Membership here means the type may be uploaded
+// trusted-upload no-malware-scan profile. Membership here means the type may be uploaded
 // at all; TrustedProfileAdmits decides which of those may skip scanning.
 var allowedContentTypes = map[AssetKind]map[string]struct{}{
 	KindThumbnail: {"image/jpeg": {}, "image/png": {}, "image/webp": {}},
@@ -146,11 +146,11 @@ func NewService(options ServiceOptions) (*Service, error) {
 // issuing a private quarantine target. A replacement is represented by a new
 // version ID and never rewrites the prior version.
 //
-// In TRUSTED_INSTRUCTOR mode it refuses anything outside the D-088 profile
+// In TRUSTED_UPLOAD mode it refuses anything outside the trusted profile
 // rather than issuing an intent the deployment cannot finish. That deployment
-// has no scanner, so a preview, a Lab Material, or an unapproved type would
-// otherwise upload successfully and then sit quarantined and undeliverable
-// forever — a silent dead end instead of an answer the Instructor can act on.
+// has no scanner, so a Lab Material or an unapproved type would otherwise
+// upload successfully and then sit quarantined and undeliverable forever — a
+// silent dead end instead of an answer the admin can act on.
 func (s *Service) BeginUpload(ctx context.Context, request UploadRequest) (UploadTicket, error) {
 	if err := s.authorizeUploadMode(request); err != nil {
 		return UploadTicket{}, err
@@ -162,9 +162,9 @@ func (s *Service) authorizeUploadMode(request UploadRequest) error {
 	if s.operatingMode == OperatingModeAdminCatalogue {
 		return ErrNotAuthorized
 	}
-	if s.operatingMode == OperatingModeTrustedInstructor && request.Kind != KindThumbnail && !TrustedProfileAdmits(request.Kind, request.ContentType) {
+	if s.operatingMode == OperatingModeTrustedUpload && request.Kind != KindThumbnail && !TrustedProfileAdmits(request.Kind, request.ContentType) {
 		return fmt.Errorf(
-			"%w: this deployment accepts only MP4 Lesson video, PDF or DOCX Lesson Resources, and an MP4 public Course preview",
+			"%w: this deployment accepts only MP4 video, PDF or DOCX resources, and an MP4 preview",
 			ErrValidation)
 	}
 	return nil
@@ -215,23 +215,11 @@ func (s *Service) BeginCatalogueLoad(ctx context.Context, request CatalogueLoadR
 	if _, err := uuid.Parse(request.AdminAccountID); err != nil {
 		return UploadTicket{}, ErrNotAuthorized
 	}
-	if _, err := uuid.Parse(request.CourseID); err != nil {
-		return UploadTicket{}, ErrValidation
-	}
-	var ownerID string
-	err := s.db.QueryRow(ctx, `
-		SELECT c.owner_account_id::text
-		FROM courses c JOIN accounts a ON a.id = $1::uuid
-		WHERE c.id = $2::uuid AND a.role = 'ADMIN' AND a.status = 'ACTIVE'
-	`, request.AdminAccountID, request.CourseID).Scan(&ownerID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return UploadTicket{}, ErrNotAuthorized
-	}
-	if err != nil {
-		return UploadTicket{}, fmt.Errorf("authorizing catalogue load: %w", err)
+	if err := s.requireActiveAdminAccount(ctx, request.AdminAccountID); err != nil {
+		return UploadTicket{}, err
 	}
 	return s.beginUploadForOwner(ctx, UploadRequest{
-		OwnerAccountID: ownerID, CourseID: request.CourseID, LessonID: request.LessonID,
+		OwnerAccountID: request.AdminAccountID, OwnerKind: request.OwnerKind, OwnerID: request.OwnerID,
 		LogicalAssetID: request.LogicalAssetID, Kind: request.Kind,
 		ContentType: request.ContentType, SizeBytes: request.SizeBytes,
 	})
@@ -476,27 +464,25 @@ func validateBeginUpload(request UploadRequest, maxUploadBytes int64) error {
 	if request.Kind == KindThumbnail && request.LogicalAssetID != "" {
 		return fmt.Errorf("%w: thumbnail uploads require a fresh asset", ErrValidation)
 	}
-	if request.Kind == KindPreview || request.Kind == KindThumbnail {
-		if request.LessonID != "" || request.RevisionID == "" {
-			return fmt.Errorf("%w: public preview requires a Course revision and cannot target a Lesson", ErrValidation)
-		}
-		if request.Kind == KindPreview && strings.ToLower(strings.TrimSpace(request.ContentType)) != "video/mp4" {
-			return fmt.Errorf("%w: public preview must be an MP4 video", ErrValidation)
-		}
-	} else if request.RevisionID != "" {
-		return fmt.Errorf("%w: only a public preview can target a Course revision", ErrValidation)
+	if request.Kind == KindPreview && strings.ToLower(strings.TrimSpace(request.ContentType)) != "video/mp4" {
+		return fmt.Errorf("%w: a preview must be an MP4 video", ErrValidation)
+	}
+	if (request.OwnerKind == "") != (request.OwnerID == "") {
+		return fmt.Errorf("%w: an owner reference needs both its kind and its ID", ErrValidation)
+	}
+	if len(request.OwnerKind) > 64 {
+		return fmt.Errorf("%w: owner kind is too long", ErrValidation)
 	}
 	for _, identity := range []struct {
-		name  string
-		value string
+		name     string
+		value    string
+		optional bool
 	}{
 		{name: "owner account", value: request.OwnerAccountID},
-		{name: "course", value: request.CourseID},
-		{name: "Course revision", value: request.RevisionID},
-		{name: "lesson", value: request.LessonID},
-		{name: "logical asset", value: request.LogicalAssetID},
+		{name: "owner", value: request.OwnerID, optional: true},
+		{name: "logical asset", value: request.LogicalAssetID, optional: true},
 	} {
-		if identity.value == "" && (identity.name == "Course revision" || identity.name == "lesson" || identity.name == "logical asset") {
+		if identity.value == "" && identity.optional {
 			continue
 		}
 		if _, err := uuid.Parse(identity.value); err != nil {
@@ -512,7 +498,7 @@ func newUploadRecord(request UploadRequest, now func() time.Time, expiry time.Du
 	return uploadRecord{
 		createdAt:      createdAt,
 		assetVersionID: assetVersionID,
-		objectKey:      fmt.Sprintf("quarantine/%s/%s/source", request.CourseID, assetVersionID),
+		objectKey:      fmt.Sprintf("quarantine/%s/%s/source", request.OwnerAccountID, assetVersionID),
 		objectVersion:  "pending:" + assetVersionID,
 		expiresAt:      createdAt.Add(expiry),
 	}
@@ -524,7 +510,7 @@ func (s *Service) persistUpload(ctx context.Context, request UploadRequest, reco
 		return fmt.Errorf("%w: beginning media upload transaction: %v", ErrUnavailable, err)
 	}
 	defer tx.Rollback(ctx)
-	if err := s.requireCourseOwner(ctx, tx, request.CourseID, request.OwnerAccountID); err != nil {
+	if err := s.requireActiveAdmin(ctx, tx, request.OwnerAccountID); err != nil {
 		return err
 	}
 	if record.multipart {
@@ -539,19 +525,7 @@ func (s *Service) persistUpload(ctx context.Context, request UploadRequest, reco
 			return fmt.Errorf("%w: cancel an existing upload before starting another", ErrConflict)
 		}
 	}
-	if err := requirePreviewRevision(ctx, tx, request); err != nil {
-		return err
-	}
-	if request.LessonID != "" {
-		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM course_lessons WHERE lesson_identity_id=$1::uuid AND course_id=$2::uuid)`, request.LessonID, request.CourseID).Scan(&exists); err != nil {
-			return err
-		}
-		if !exists {
-			return ErrNotAuthorized
-		}
-	}
-	if err := s.enforceLessonAggregate(ctx, tx, request); err != nil {
+	if err := s.enforceOwnerAggregate(ctx, tx, request); err != nil {
 		return err
 	}
 	logicalAssetID, err := s.ensureLogicalAsset(ctx, tx, request)
@@ -599,21 +573,14 @@ func (s *Service) persistUpload(ctx context.Context, request UploadRequest, reco
 // clock tick would otherwise tie, and the tiebreaker — a random UUID — is not
 // chronological, so a stale upload could win.
 //
-// Two buckets need it: Lesson video, which is one asset per Lesson, and the
-// public preview, which is one asset per Course revision. Everything else is
-// additive and has no selection to lose.
+// Two buckets need it: the video of an owner and the preview of an owner.
+// Everything else is additive and has no selection to lose.
 func reserveUploadIntentOrder(ctx context.Context, tx pgx.Tx, request UploadRequest) (*time.Time, error) {
-	var scopeID string
-	switch {
-	case request.Kind == KindVideo && request.LessonID != "":
-		scopeID = request.LessonID
-	case request.Kind == KindPreview && request.RevisionID != "":
-		scopeID = request.RevisionID
-	default:
+	if request.OwnerID == "" || (request.Kind != KindVideo && request.Kind != KindPreview) {
 		return nil, nil
 	}
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, $2)`,
-		replaceableIntentLockClass, lessonAggregateLockKey(scopeID, request.Kind)); err != nil {
+		replaceableIntentLockClass, ownerAggregateLockKey(request.OwnerKind, request.OwnerID, request.Kind)); err != nil {
 		return nil, fmt.Errorf("locking %s intent order: %w", request.Kind, err)
 	}
 	var createdAt time.Time
@@ -625,37 +592,30 @@ func reserveUploadIntentOrder(ctx context.Context, tx pgx.Tx, request UploadRequ
 		FROM upload_intents ui
 		JOIN media_asset_versions mav ON mav.id = ui.asset_version_id
 		JOIN media_assets ma ON ma.id = mav.logical_asset_id
-		WHERE ma.course_id = $1::uuid
-		  AND ma.kind = $2::media_asset_kind
-		  AND (
-			($2 = 'VIDEO' AND ma.lesson_id = $3::uuid)
-			OR ($2 = 'PREVIEW' AND ma.preview_origin_revision_id = $3::uuid)
-		  )
-	`, request.CourseID, request.Kind, scopeID).Scan(&createdAt); err != nil {
+		WHERE ma.owner_kind = $1 AND ma.owner_id = $2::uuid
+		  AND ma.kind = $3::media_asset_kind
+	`, request.OwnerKind, request.OwnerID, request.Kind).Scan(&createdAt); err != nil {
 		return nil, fmt.Errorf("reserving %s intent order: %w", request.Kind, err)
 	}
 	return &createdAt, nil
 }
 
 // One advisory namespace for both replaceable buckets. The key already mixes
-// the kind in, so a Lesson video and a public preview cannot collide.
+// the kind in, so a video and a preview of one owner cannot collide.
 const replaceableIntentLockClass int32 = 0x766964 // "vid"
 
 func (s *Service) ensureLogicalAsset(ctx context.Context, tx pgx.Tx, request UploadRequest) (string, error) {
 	if request.LogicalAssetID == "" {
 		var assetID string
 		err := tx.QueryRow(ctx, `
-			INSERT INTO media_assets (
-				kind, owner_account_id, course_id, lesson_id,
-				preview_origin_revision_id, visibility
-			)
+			INSERT INTO media_assets (kind, owner_account_id, owner_kind, owner_id, visibility)
 			VALUES (
-				$1::media_asset_kind, $2::uuid, $3::uuid, NULLIF($4, '')::uuid,
-				NULLIF($5, '')::uuid, $6::media_asset_visibility
+				$1::media_asset_kind, $2::uuid, NULLIF($3, ''), NULLIF($4, '')::uuid,
+				$5::media_asset_visibility
 			)
 			RETURNING id::text
-		`, request.Kind, request.OwnerAccountID, request.CourseID, request.LessonID,
-			request.RevisionID, visibilityForKind(request.Kind)).Scan(&assetID)
+		`, request.Kind, request.OwnerAccountID, request.OwnerKind, request.OwnerID,
+			visibilityForKind(request.Kind)).Scan(&assetID)
 		if err != nil {
 			return "", fmt.Errorf("creating logical media asset: %w", err)
 		}
@@ -665,52 +625,24 @@ func (s *Service) ensureLogicalAsset(ctx context.Context, tx pgx.Tx, request Upl
 }
 
 func (s *Service) verifyLogicalAsset(ctx context.Context, tx pgx.Tx, request UploadRequest) (string, error) {
-	var owner, course string
+	var owner string
 	var kind AssetKind
-	var originRevisionID *string
-	var lessonID *string
+	var ownerKind, ownerID *string
 	err := tx.QueryRow(ctx, `
-		SELECT owner_account_id::text, course_id::text, kind, preview_origin_revision_id::text, lesson_id::text
+		SELECT owner_account_id::text, kind, owner_kind, owner_id::text
 		FROM media_assets WHERE id = $1::uuid AND retired_at IS NULL FOR SHARE
-	`, request.LogicalAssetID).Scan(&owner, &course, &kind, &originRevisionID, &lessonID)
+	`, request.LogicalAssetID).Scan(&owner, &kind, &ownerKind, &ownerID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrNotFound
 	}
 	if err != nil {
 		return "", fmt.Errorf("loading logical media asset: %w", err)
 	}
-	if owner != request.OwnerAccountID || course != request.CourseID || kind != request.Kind ||
-		!sameOptionalID(originRevisionID, request.RevisionID) || !sameOptionalID(lessonID, request.LessonID) {
+	if owner != request.OwnerAccountID || kind != request.Kind ||
+		!sameOptionalID(ownerKind, request.OwnerKind) || !sameOptionalID(ownerID, request.OwnerID) {
 		return "", ErrNotAuthorized
 	}
 	return request.LogicalAssetID, nil
-}
-
-// requirePreviewRevision binds a newly-uploaded public preview to the active
-// candidate it was created for. The storage intent is rejected before any
-// signed PUT URL is issued, so an Asset Version cannot later be substituted
-// across Courses or revisions simply by guessing its immutable ID.
-func requirePreviewRevision(ctx context.Context, tx pgx.Tx, request UploadRequest) error {
-	if request.Kind != KindPreview && request.Kind != KindThumbnail {
-		return nil
-	}
-	var state string
-	err := tx.QueryRow(ctx, `
-		SELECT state::text
-		FROM course_revisions
-		WHERE id = $1::uuid AND course_id = $2::uuid
-		FOR SHARE
-	`, request.RevisionID, request.CourseID).Scan(&state)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotAuthorized
-	}
-	if err != nil {
-		return fmt.Errorf("checking public-preview revision: %w", err)
-	}
-	if state != "DRAFT" && state != "CHANGES_REQUESTED" {
-		return ErrConflict
-	}
-	return nil
 }
 
 func sameOptionalID(stored *string, requested string) bool {
@@ -742,7 +674,7 @@ func (s *Service) CompleteUpload(ctx context.Context, request CompleteUploadRequ
 	if err != nil {
 		return CompletionResult{}, err
 	}
-	if record.owner != request.OwnerAccountID || record.ownerRole != "INSTRUCTOR" || record.ownerStatus != "ACTIVE" {
+	if record.owner != request.OwnerAccountID || record.ownerRole != "ADMIN" || record.ownerStatus != "ACTIVE" {
 		return CompletionResult{}, ErrNotAuthorized
 	}
 	if request.StorageObjectKey != record.expectedKey || request.ContentType != record.expectedType || request.SizeBytes != record.expectedSize || request.SizeBytes > record.maxSize {
@@ -772,9 +704,9 @@ func (s *Service) CompleteUpload(ctx context.Context, request CompleteUploadRequ
 	if record.kind == KindThumbnail {
 		var allowed bool
 		err := tx.QueryRow(ctx, `SELECT ma.retired_at IS NULL AND (ui.completed_at IS NOT NULL OR ui.expires_at>now())
-          AND c.owner_account_id=$2::uuid
+          AND ma.owner_account_id=$2::uuid
           FROM media_assets ma JOIN media_asset_versions v ON v.logical_asset_id=ma.id
-          JOIN courses c ON c.id=ma.course_id JOIN upload_intents ui ON ui.asset_version_id=v.id
+          JOIN upload_intents ui ON ui.asset_version_id=v.id
           WHERE v.id=$1::uuid FOR SHARE OF ma`, request.AssetVersionID, request.OwnerAccountID).Scan(&allowed)
 		if err != nil {
 			return CompletionResult{}, err
@@ -855,7 +787,6 @@ func (s *Service) loadUploadCompletionRecord(ctx context.Context, tx pgx.Tx, ass
 		FROM media_asset_versions mav
 		JOIN media_assets ma ON ma.id = mav.logical_asset_id
 		JOIN accounts owner ON owner.id = ma.owner_account_id
-		JOIN courses c ON c.id = ma.course_id AND c.owner_account_id = ma.owner_account_id
 		JOIN upload_intents ui ON ui.asset_version_id = mav.id
 		WHERE mav.id = $1::uuid
 		FOR UPDATE OF mav, ui
@@ -873,7 +804,7 @@ func (s *Service) loadUploadCompletionRecord(ctx context.Context, tx pgx.Tx, ass
 // closes the intent, and then selects the one authorized safety path for these
 // bytes. It returns the state the Asset Version actually reached.
 //
-// Every upload lands in private quarantine first. From there a D-088 upload
+// Every upload lands in private quarantine first. From there a trusted upload
 // carries its exact-version validation evidence forward, and everything else
 // gets one committed scan-work intent. The two paths are mutually exclusive
 // and neither can produce the other's evidence.
@@ -911,17 +842,17 @@ func (s *Service) quarantineUpload(ctx context.Context, tx pgx.Tx, completion up
 	}); err != nil {
 		return "", err
 	}
-	if err := appendMediaAudit(ctx, tx, request.OwnerAccountID, "INSTRUCTOR", "MEDIA_UPLOAD_COMPLETED", request.AssetVersionID, "Direct upload completed into quarantine", map[string]any{"state": string(StateQuarantined)}); err != nil {
+	if err := appendMediaAudit(ctx, tx, request.OwnerAccountID, "ADMIN", "MEDIA_UPLOAD_COMPLETED", request.AssetVersionID, "Direct upload completed into quarantine", map[string]any{"state": string(StateQuarantined)}); err != nil {
 		return "", err
 	}
 	return StateQuarantined, nil
 }
 
-// trustedPathApplies is the single place the D-088 no-malware-scan path is
+// trustedPathApplies is the single place the trusted-upload no-malware-scan path is
 // selected. Both the deployment's operating mode and the exact kind/type must
 // admit it; either one saying no means the asset stays scanner-gated.
 func (s *Service) trustedPathApplies(kind AssetKind, contentType string) bool {
-	return s.operatingMode == OperatingModeTrustedInstructor && TrustedProfileAdmits(kind, contentType)
+	return s.operatingMode == OperatingModeTrustedUpload && TrustedProfileAdmits(kind, contentType)
 }
 
 func (s *Service) resolveDuplicateUpload(ctx context.Context, request CompleteUploadRequest, fingerprint string) (CompletionResult, error) {
@@ -1032,14 +963,13 @@ func (s *Service) verifyDOCXObject(ctx context.Context, request CompleteUploadRe
 	return nil
 }
 
-// GetStatus exposes only processing state and trusted metadata to the owning
-// Instructor or an Admin. Object keys and signing material never enter this
+// GetStatus exposes only processing state and trusted metadata to an Admin. Object keys and signing material never enter this
 // representation.
 func (s *Service) GetStatus(ctx context.Context, versionID string, viewer Viewer) (AssetStatus, error) {
 	if _, err := uuid.Parse(versionID); err != nil {
 		return AssetStatus{}, ErrNotFound
 	}
-	if _, err := uuid.Parse(viewer.AccountID); err != nil || (viewer.Role != "INSTRUCTOR" && viewer.Role != "ADMIN") {
+	if _, err := uuid.Parse(viewer.AccountID); err != nil || viewer.Role != "ADMIN" {
 		return AssetStatus{}, ErrNotAuthorized
 	}
 	var status AssetStatus
@@ -1063,7 +993,7 @@ func (s *Service) GetStatus(ctx context.Context, versionID string, viewer Viewer
 	if err != nil {
 		return AssetStatus{}, fmt.Errorf("loading media state: %w", err)
 	}
-	if viewerStatus != "ACTIVE" || viewerRole != viewer.Role || (viewerRole != "ADMIN" && viewerRole != "INSTRUCTOR") {
+	if viewerStatus != "ACTIVE" || viewerRole != viewer.Role || viewerRole != "ADMIN" {
 		return AssetStatus{}, ErrNotAuthorized
 	}
 	if viewerRole != "ADMIN" && viewer.AccountID != owner {
@@ -1086,10 +1016,10 @@ func (s *Service) GetStatus(ctx context.Context, versionID string, viewer Viewer
 //
 // Which path is re-entered is decided by the provenance the Asset Version
 // already carries, not by the current operating mode. A scanner-gated asset
-// gets a fresh scan-work intent, exactly as before. A D-088 asset re-runs the
+// gets a fresh scan-work intent, exactly as before. A trusted-upload asset re-runs the
 // full exact-version validation against the same immutable object version — a
 // retry cannot inherit the earlier pass. If the deployment has since left
-// TRUSTED_INSTRUCTOR mode, the retry is refused rather than routed into a
+// TRUSTED_UPLOAD mode, the retry is refused rather than routed into a
 // malware scanner that is not there.
 func (s *Service) Retry(ctx context.Context, request RetryRequest) error {
 	if err := validateRetryRequest(request); err != nil {
@@ -1260,7 +1190,7 @@ func (s *Service) applyRetry(ctx context.Context, tx pgx.Tx, request RetryReques
 		return err
 	}
 	// The abandoned attempt's progress observation is cleared with the state.
-	// Leaving it would show an Instructor a percentage from a run that is no
+	// Leaving it would show an admin a percentage from a run that is no
 	// longer happening.
 	if _, err := tx.Exec(ctx, `
 		UPDATE media_asset_versions
@@ -1304,7 +1234,7 @@ func (s *Service) reestablishRetryEvidence(ctx context.Context, tx pgx.Tx, reque
 	}
 	if !s.trustedPathApplies(target.kind, target.contentType) {
 		return "", fmt.Errorf(
-			"%w: this Asset Version holds D-088 trusted-validation provenance, which this deployment no longer accepts",
+			"%w: this Asset Version holds trusted-upload validation provenance, which this deployment no longer accepts",
 			ErrConflict)
 	}
 	completion := uploadCompletion{
@@ -1331,29 +1261,20 @@ func (s *Service) reestablishRetryEvidence(ctx context.Context, tx pgx.Tx, reque
 
 func retryPathLabel(trusted bool) string {
 	if trusted {
-		return "D-088_TRUSTED_REVALIDATION"
+		return "TRUSTED_UPLOAD_REVALIDATION"
 	}
 	return "MALWARE_SCAN"
 }
 
-func (s *Service) requireCourseOwner(ctx context.Context, tx pgx.Tx, courseID, ownerID string) error {
-	var owner string
-	var role, status string
-	err := tx.QueryRow(ctx, `
-		SELECT c.owner_account_id::text, a.role, a.status
-		FROM courses c JOIN accounts a ON a.id = c.owner_account_id
-		WHERE c.id = $1::uuid FOR SHARE OF c, a
-	`, courseID).Scan(&owner, &role, &status)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
-	}
+// requireActiveAdminAccount checks, outside a transaction, that the account
+// is an active admin with an ordinary credential.
+func (s *Service) requireActiveAdminAccount(ctx context.Context, accountID string) error {
+	tx, err := s.db.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("checking media course ownership: %w", err)
+		return fmt.Errorf("%w: beginning admin check: %v", ErrUnavailable, err)
 	}
-	if owner != ownerID || role != "INSTRUCTOR" || status != "ACTIVE" {
-		return ErrNotAuthorized
-	}
-	return nil
+	defer tx.Rollback(ctx)
+	return s.requireActiveAdmin(ctx, tx, accountID)
 }
 
 func (s *Service) appendScanWork(ctx context.Context, tx pgx.Tx, schedule workSchedule) error {

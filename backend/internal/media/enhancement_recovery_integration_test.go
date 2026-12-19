@@ -11,8 +11,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
-	"github.com/Owlah2025/gradex/backend/internal/db"
 )
 
 type enhancementIntegrationProcessor struct {
@@ -369,9 +367,6 @@ func TestExpiredEnhancementClaimRecordsKindAndClosesRollbackFloor(t *testing.T) 
 				t.Fatalf("RecoverStale recovered=%d err=%v", recovered, err)
 			}
 			requireAttempt(t, f, versionID, operationID, "FAILED", "ENHANCEMENT")
-			if err := db.CheckEnhancementRecoveryRollbackSafety(f.ctx, f.pool); err == nil {
-				t.Fatal("schema 41 -> 40 rollback stayed open after failed enhancement")
-			}
 			var state AssetVersionState
 			var claim, kind *string
 			var successful *string

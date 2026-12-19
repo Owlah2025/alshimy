@@ -2,7 +2,7 @@ package media
 
 import "testing"
 
-// The D-088 allowlist is deliberately narrow. Anything outside it — including
+// The trusted-upload allowlist is deliberately narrow. Anything outside it — including
 // every other type the wider BR-067 resource bucket permits — must fail closed
 // rather than take the no-malware-scan path.
 func TestTrustedProfileAdmitsOnlyTheApprovedLessonMediaTypes(t *testing.T) {
@@ -66,26 +66,26 @@ func TestTrustedValidationRequiresProcessingForEveryVideoKind(t *testing.T) {
 	}
 }
 
-// One canonical D-088 profile identifier, written by this package and required
+// One canonical trusted-upload profile identifier, written by this package and required
 // by migration 0020's provenance check. The literal is pinned on both sides so
 // renaming the Go constant cannot silently stop the database from recognising
 // the evidence this package writes.
 func TestTrustedValidationProfileIdentifierIsCanonical(t *testing.T) {
-	if TrustedValidationProfile != "D-088-TRUSTED-INSTRUCTOR" {
+	if TrustedValidationProfile != "TRUSTED-ADMIN-UPLOAD-V1" {
 		t.Fatalf("TrustedValidationProfile = %q; migration 0020 requires %q",
-			TrustedValidationProfile, "D-088-TRUSTED-INSTRUCTOR")
+			TrustedValidationProfile, "TRUSTED-ADMIN-UPLOAD-V1")
 	}
 }
 
 func TestOperatingModeValidatesTheThreeAuthorizedModes(t *testing.T) {
 	for _, mode := range []OperatingMode{
-		OperatingModeScanner, OperatingModeAdminCatalogue, OperatingModeTrustedInstructor,
+		OperatingModeScanner, OperatingModeAdminCatalogue, OperatingModeTrustedUpload,
 	} {
 		if !mode.Valid() {
 			t.Errorf("%q is not valid", mode)
 		}
 	}
-	for _, mode := range []OperatingMode{"", "BYPASS", "trusted_instructor", "TRUSTED"} {
+	for _, mode := range []OperatingMode{"", "BYPASS", "trusted_upload", "TRUSTED"} {
 		if mode.Valid() {
 			t.Errorf("%q was accepted as an operating mode", mode)
 		}

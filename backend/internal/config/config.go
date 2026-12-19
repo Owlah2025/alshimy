@@ -77,28 +77,26 @@ func (r ServiceRole) RequiresRedis() bool { return true }
 // and startup-validated so an unknown mode cannot silently enable an unsafe
 // path.
 //
-// `SCANNER` keeps ordinary Instructor upload available but fail-closed behind
-// malware scanning. `ADMIN_CATALOGUE` disables Instructor upload and accepts
-// only an audited Admin procedure carrying exact out-of-band scan evidence.
-// `TRUSTED_INSTRUCTOR` is the bounded D-088 launch profile as amended by D-096:
-// an ACTIVE vetted Instructor may upload the approved MP4 Lesson video, PDF/DOCX
-// Lesson Resource, and MP4 public Course preview types, which progress on
+// `SCANNER` keeps admin upload available but fail-closed behind malware
+// scanning. `ADMIN_CATALOGUE` disables direct upload and accepts only an
+// audited Admin procedure carrying exact out-of-band scan evidence.
+// `TRUSTED_UPLOAD` is the bounded launch profile: an ACTIVE admin may upload
+// MP4 video, PDF/DOCX resources and an MP4 preview, which progress on
 // exact-version validation evidence rather than malware scanning. A trusted
 // preview additionally requires successful FFmpeg processing before it is
-// deliverable. Every other kind and type, including every non-MP4 preview and
-// every Lab Material, stays scanner-gated in every mode.
+// deliverable. Every other kind and type stays scanner-gated in every mode.
 type MediaOperatingMode string
 
 const (
-	MediaOperatingModeScanner           MediaOperatingMode = "SCANNER"
-	MediaOperatingModeAdminCatalogue    MediaOperatingMode = "ADMIN_CATALOGUE"
-	MediaOperatingModeTrustedInstructor MediaOperatingMode = "TRUSTED_INSTRUCTOR"
+	MediaOperatingModeScanner        MediaOperatingMode = "SCANNER"
+	MediaOperatingModeAdminCatalogue MediaOperatingMode = "ADMIN_CATALOGUE"
+	MediaOperatingModeTrustedUpload  MediaOperatingMode = "TRUSTED_UPLOAD"
 )
 
 func (m MediaOperatingMode) Valid() bool {
 	return m == MediaOperatingModeScanner ||
 		m == MediaOperatingModeAdminCatalogue ||
-		m == MediaOperatingModeTrustedInstructor
+		m == MediaOperatingModeTrustedUpload
 }
 
 // MediaScannerMode names which malware-scanning boundary this process builds.
@@ -1242,7 +1240,7 @@ func (c *Config) validate(p *parser) {
 		p.errf("MEDIA_TRANSCODE_CONCURRENCY must be positive, got %d", c.mediaTranscodeConcurrency)
 	}
 	if !c.mediaOperatingMode.Valid() {
-		p.errf("MEDIA_OPERATING_MODE must be SCANNER, ADMIN_CATALOGUE or TRUSTED_INSTRUCTOR, got %q", c.mediaOperatingMode)
+		p.errf("MEDIA_OPERATING_MODE must be SCANNER, ADMIN_CATALOGUE or TRUSTED_UPLOAD, got %q", c.mediaOperatingMode)
 	}
 	if !c.mediaScannerMode.Valid() {
 		p.errf("MEDIA_SCANNER_MODE must be UNAVAILABLE or DEVELOPMENT_NO_OP, got %q", c.mediaScannerMode)

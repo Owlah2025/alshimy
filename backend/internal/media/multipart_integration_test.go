@@ -7,12 +7,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"github.com/Owlah2025/gradex/backend/internal/storage"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgconn"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/Owlah2025/gradex/backend/internal/storage"
+	"github.com/google/uuid"
 )
 
 type multipartTestStore struct {
@@ -121,12 +121,12 @@ func newMultipartFixture(t *testing.T) (*mediaFixture, *multipartTestStore, Comp
 	content, bytes := uploadBytesForKind(KindVideo)
 	store := &multipartTestStore{integrationObjectStore: f.store, bytes: bytes, parts: []storage.MultipartPart{{PartNumber: 1, ETag: "\"part-1\"", SizeBytes: int64(len(bytes))}}}
 	f.service.store = store
-	ticket, err := f.service.BeginMultipartUpload(f.ctx, UploadRequest{ClientRequestID: uuid.NewString(), OwnerAccountID: f.instructorID, CourseID: f.courseID, Kind: KindVideo, ContentType: content, SizeBytes: int64(len(bytes))})
+	ticket, err := f.service.BeginMultipartUpload(f.ctx, UploadRequest{ClientRequestID: uuid.NewString(), OwnerAccountID: f.uploaderID, OwnerKind: "series", OwnerID: f.ownerID, Kind: KindVideo, ContentType: content, SizeBytes: int64(len(bytes))})
 	if err != nil {
 		t.Fatal(err)
 	}
 	sum := sha256.Sum256(bytes)
-	req := CompleteMultipartRequest{OwnerAccountID: f.instructorID, AssetVersionID: ticket.AssetVersionID, UploadID: ticket.UploadID, StorageObjectKey: ticket.StorageObjectKey, ContentType: content, SizeBytes: int64(len(bytes)), SHA256Hex: hex.EncodeToString(sum[:]), Parts: []MultipartCompletedPart{{PartNumber: 1, ETag: "\"part-1\""}}}
+	req := CompleteMultipartRequest{OwnerAccountID: f.uploaderID, AssetVersionID: ticket.AssetVersionID, UploadID: ticket.UploadID, StorageObjectKey: ticket.StorageObjectKey, ContentType: content, SizeBytes: int64(len(bytes)), SHA256Hex: hex.EncodeToString(sum[:]), Parts: []MultipartCompletedPart{{PartNumber: 1, ETag: "\"part-1\""}}}
 	return f, store, req
 }
 
@@ -205,7 +205,7 @@ func TestMultipartLostProviderResponseAndConcurrentRetriesConverge(t *testing.T)
 
 func TestMultipartCancellationRetriesStorageFailureAndBlocksCompletion(t *testing.T) {
 	f, store, req := newMultipartFixture(t)
-	session := MultipartSessionRequest{f.instructorID, req.AssetVersionID}
+	session := MultipartSessionRequest{f.uploaderID, req.AssetVersionID}
 	store.failAbort = true
 	if err := f.service.AbortMultipartUpload(f.ctx, session); !errors.Is(err, ErrUnavailable) {
 		t.Fatal(err)
@@ -238,7 +238,9 @@ func TestMultipartAbandonmentDeletesAssembledUnverifiedObject(t *testing.T) {
 	content, body := uploadBytesForKind(KindVideo)
 	store := &multipartTestStore{integrationObjectStore: f.store, bytes: body}
 	f.service.now = func() time.Time { return time.Now().Add(-multipartLifetime - time.Hour) }
-	request := UploadRequest{ClientRequestID: uuid.NewString(), OwnerAccountID: f.instructorID, CourseID: f.courseID, Kind: KindVideo, ContentType: content, SizeBytes: int64(len(body))}
+	// No owner reference: an unbound video has no replaceable intent order, so
+	// the seeded historical creation time is kept as written.
+	request := UploadRequest{ClientRequestID: uuid.NewString(), OwnerAccountID: f.uploaderID, Kind: KindVideo, ContentType: content, SizeBytes: int64(len(body))}
 	record := newUploadRecord(request, f.service.now, multipartLifetime)
 	record.multipart = true
 	// Seed a historical intent at creation time; immutable terms are never rewritten.
@@ -280,31 +282,19 @@ func TestMultipartRejectsInvalidProviderPartsBeforeAssembly(t *testing.T) {
 	}
 }
 
-func TestMultipartOperatingModeAndCourseKeysFailClosed(t *testing.T) {
+func TestMultipartOperatingModeAndForeignKeysFailClosed(t *testing.T) {
 	f, store, req := newMultipartFixture(t)
 	f.service.operatingMode = OperatingModeAdminCatalogue
-	if _, err := f.service.BeginMultipartUpload(f.ctx, UploadRequest{OwnerAccountID: f.instructorID, CourseID: f.courseID, Kind: KindVideo, ContentType: "video/mp4", SizeBytes: 10}); !errors.Is(err, ErrNotAuthorized) {
+	if _, err := f.service.BeginMultipartUpload(f.ctx, UploadRequest{OwnerAccountID: f.uploaderID, OwnerKind: "series", OwnerID: f.ownerID, Kind: KindVideo, ContentType: "video/mp4", SizeBytes: 10}); !errors.Is(err, ErrNotAuthorized) {
 		t.Fatal(err)
 	}
-	otherCourse := uuid.NewString()
-	if _, err := f.pool.Exec(f.ctx, `INSERT INTO courses(id,owner_account_id,lifecycle) VALUES($1::uuid,$2::uuid,'DRAFT')`, otherCourse, f.instructorID); err != nil {
-		t.Fatal(err)
-	}
-	var logicalID string
-	if err := f.pool.QueryRow(f.ctx, `SELECT logical_asset_id::text FROM media_asset_versions WHERE id=$1::uuid`, req.AssetVersionID).Scan(&logicalID); err != nil {
-		t.Fatal(err)
-	}
-	_, err := f.pool.Exec(f.ctx, `INSERT INTO media_asset_versions (id,logical_asset_id,course_id,kind,state,storage_object_key,storage_object_version,content_type,size_bytes) VALUES($1::uuid,$2::uuid,$3::uuid,'VIDEO','UPLOADED','quarantine/spoof','pending:spoof','video/mp4',10)`, uuid.NewString(), logicalID, otherCourse)
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
-		t.Fatalf("cross-course insert=%v", err)
-	}
-	req.StorageObjectKey = "quarantine/" + otherCourse + "/source"
+	otherUploader := uuid.NewString()
+	req.StorageObjectKey = "quarantine/" + otherUploader + "/" + req.AssetVersionID + "/source"
 	if _, err := f.service.CompleteMultipartUpload(f.ctx, req); !errors.Is(err, ErrConflict) {
 		t.Fatal(err)
 	}
 	if store.completes != 0 {
-		t.Fatal("cross-course assembly reached provider")
+		t.Fatal("foreign-key assembly reached provider")
 	}
 }
 
@@ -333,11 +323,11 @@ func TestMultipartVerificationLeavesDatabaseUnlockedAndCancellationWins(t *testi
 	if err := tx.Rollback(f.ctx); err != nil {
 		t.Fatal(err)
 	}
-	status, err := f.service.GetMultipartCompletion(f.ctx, MultipartSessionRequest{f.instructorID, req.AssetVersionID})
+	status, err := f.service.GetMultipartCompletion(f.ctx, MultipartSessionRequest{f.uploaderID, req.AssetVersionID})
 	if err != nil || status.State != StateUploaded {
 		t.Fatalf("verification status=%+v %v", status, err)
 	}
-	if err := f.service.AbortMultipartUpload(f.ctx, MultipartSessionRequest{f.instructorID, req.AssetVersionID}); err != nil {
+	if err := f.service.AbortMultipartUpload(f.ctx, MultipartSessionRequest{f.uploaderID, req.AssetVersionID}); err != nil {
 		t.Fatal(err)
 	}
 	close(store.hashRelease)
@@ -370,7 +360,7 @@ func TestMultipartVerificationRecoversWorkerCrashAndStorageOutage(t *testing.T) 
 			t.Fatal(err)
 		}
 	}
-	if _, err := f.service.GetMultipartCompletion(f.ctx, MultipartSessionRequest{f.instructorID, req.AssetVersionID}); !errors.Is(err, ErrUnavailable) {
+	if _, err := f.service.GetMultipartCompletion(f.ctx, MultipartSessionRequest{f.uploaderID, req.AssetVersionID}); !errors.Is(err, ErrUnavailable) {
 		t.Fatal(err)
 	}
 	store.failHash = false
@@ -392,14 +382,14 @@ func TestMultipartVerificationRejectsClientChecksumAndCannotBeBypassed(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	direct := CompleteUploadRequest{OwnerAccountID: f.instructorID, AssetVersionID: req.AssetVersionID, ProviderEventID: "bypass", StorageObjectKey: req.StorageObjectKey, StorageObjectVersion: assembled.StorageObjectVersion, ContentType: req.ContentType, SizeBytes: req.SizeBytes, SHA256Hex: req.SHA256Hex}
+	direct := CompleteUploadRequest{OwnerAccountID: f.uploaderID, AssetVersionID: req.AssetVersionID, ProviderEventID: "bypass", StorageObjectKey: req.StorageObjectKey, StorageObjectVersion: assembled.StorageObjectVersion, ContentType: req.ContentType, SizeBytes: req.SizeBytes, SHA256Hex: req.SHA256Hex}
 	if _, err := f.service.CompleteUpload(f.ctx, direct); !errors.Is(err, ErrConflict) {
 		t.Fatalf("HTTP bypass=%v", err)
 	}
 	if claimed, err := f.service.VerifyPendingMultipartUpload(f.ctx); !claimed || !errors.Is(err, ErrValidation) {
 		t.Fatalf("bad checksum=%t %v", claimed, err)
 	}
-	if _, err := f.service.GetMultipartCompletion(f.ctx, MultipartSessionRequest{f.instructorID, req.AssetVersionID}); !errors.Is(err, ErrValidation) {
+	if _, err := f.service.GetMultipartCompletion(f.ctx, MultipartSessionRequest{f.uploaderID, req.AssetVersionID}); !errors.Is(err, ErrValidation) {
 		t.Fatal(err)
 	}
 	if mediaState(t, f.pool, req.AssetVersionID) != StateUploaded || store.hashCallCount() != 1 {

@@ -18,7 +18,7 @@ import (
 // FFmpegProcessor is the production processor boundary. It reads only the
 // exact object version selected by the worker, derives duration from ffprobe,
 // and writes HLS output below a media-owned prefix. It never writes legacy
-// videos rows or decides Course publication.
+// videos rows or decides publication.
 type FFmpegProcessor struct {
 	store             ProcessingStore
 	ffmpegPath        string

@@ -54,7 +54,7 @@ type Asset struct {
 	UploadCompletedAt *time.Time `json:"upload_completed_at,omitempty"`
 	// Provenance names which safety path admitted these exact bytes. An asset
 	// can legitimately reach READY on either, so a diagnostic that assumed a
-	// scan attempt would misreport a D-088 asset as broken. The two are never
+	// scan attempt would misreport a trusted-upload asset as broken. The two are never
 	// merged: MALWARE_SCAN means a scanner inspected the object, TRUSTED_VALIDATION
 	// means it did not and only the exact-version checks were performed.
 	Provenance string `json:"provenance"`
@@ -69,7 +69,7 @@ const (
 	ProvenanceScanAndValidation = "MALWARE_SCAN_AND_TRUSTED_VALIDATION"
 )
 
-// Validation is D-088 exact-version validation evidence. It is reported
+// Validation is trusted-upload exact-version validation evidence. It is reported
 // separately from Scan and never relabelled as a scan: no malware inspection
 // took place on this path.
 type Validation struct {

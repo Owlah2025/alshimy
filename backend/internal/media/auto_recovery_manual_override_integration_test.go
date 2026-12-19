@@ -124,7 +124,7 @@ func TestManualRequestRollbackLeavesNoSuppression(t *testing.T) {
 	// An Administrator who is not active is refused, so the transaction rolls
 	// back after the eligibility read and before any commit.
 	err := f.service.RetryEnhancements(f.ctx, RetryRequest{
-		AssetVersionID: versionID, AdminAccountID: f.instructorID, ActorDescriptor: f.instructorID,
+		AssetVersionID: versionID, AdminAccountID: f.studentID, ActorDescriptor: f.studentID,
 	})
 	if err == nil {
 		t.Fatal("a non-Administrator manual recovery request was accepted")

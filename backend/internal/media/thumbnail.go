@@ -113,6 +113,6 @@ func (s *Service) processThumbnail(ctx context.Context, tx pgx.Tx, completion up
 	if _, err = tx.Exec(ctx, `UPDATE media_asset_versions SET state='READY' WHERE id=$1::uuid AND state='QUARANTINED'`, req.AssetVersionID); err != nil {
 		return "", err
 	}
-	err = appendMediaAudit(ctx, tx, req.OwnerAccountID, "INSTRUCTOR", "COURSE_THUMBNAIL_PROCESSED", req.AssetVersionID, "Raster decoded and re-encoded; original remains private", map[string]any{"width": images.width, "height": images.height})
+	err = appendMediaAudit(ctx, tx, req.OwnerAccountID, "ADMIN", "THUMBNAIL_PROCESSED", req.AssetVersionID, "Raster decoded and re-encoded; original remains private", map[string]any{"width": images.width, "height": images.height})
 	return StateReady, err
 }
