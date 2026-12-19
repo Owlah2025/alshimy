@@ -219,12 +219,12 @@ jobs:
         run: |
           docker run -d --name minio -p 9000:9000 \
             -e MINIO_ROOT_USER=alshimyminio -e MINIO_ROOT_PASSWORD=alshimyminio \
-            minio/minio:latest server /data
+            quay.io/minio/minio:latest server /data
           for attempt in $(seq 1 30); do
             curl -fsS http://localhost:9000/minio/health/ready && break
             sleep 2
           done
-          docker run --rm --network host --entrypoint sh minio/mc:latest -c \
+          docker run --rm --network host --entrypoint sh quay.io/minio/mc:latest -c \
             "mc alias set local http://127.0.0.1:9000 alshimyminio alshimyminio && mc mb -p local/alshimy-video && mc version enable local/alshimy-video"
       - name: Install ffmpeg
         run: |

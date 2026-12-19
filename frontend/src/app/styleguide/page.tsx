@@ -354,11 +354,11 @@ export default function StyleguidePage() {
               </div>
               <p className="mb-3 mt-5 text-small font-semibold text-sh-ink-500">الشارات</p>
               <div className="flex flex-wrap gap-2">
-                <span className={cn(badge, "bg-sh-gold-50 text-sh-gold-700")}>متجدد</span>
-                <span className={cn(badge, "bg-sh-success-soft text-sh-success")}>مكتملة</span>
+                <span className={cn(badge, "bg-badge-ongoing text-badge-ongoing-foreground")}>متجدد</span>
+                <span className={cn(badge, "bg-badge-completed text-badge-completed-foreground")}>مكتملة</span>
                 <span className={cn(badge, "rounded-pill bg-sh-live text-white")}>مباشر الآن</span>
-                <span className={cn(badge, "border border-sh-gold-500 text-sh-gold-700")}>عليها إجازة</span>
-                <span className={cn(badge, "bg-sh-navy-50 text-sh-navy-700")}>فقه</span>
+                <span className={cn(badge, "border border-badge-award text-badge-award-foreground")}>عليها إجازة</span>
+                <span className={cn(badge, "bg-badge-category text-badge-category-foreground")}>فقه</span>
               </div>
               <p className="mb-2 mt-5 text-small font-semibold text-sh-ink-500">حقل</p>
               <div className="flex h-12 items-center rounded-md border border-sh-sand-300 px-3.5 text-sh-ink-500">
