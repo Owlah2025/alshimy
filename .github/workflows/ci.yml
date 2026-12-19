@@ -495,6 +495,20 @@ jobs:
               jq -r '.[] | "| \(.route) | \(.performance) | \(.accessibility) |"' "$RUNNER_TEMP/lighthouse/scores.json"
             } >> "$GITHUB_STEP_SUMMARY"
             cat "$RUNNER_TEMP/lighthouse/scores.json"
+            # The metrics and the largest savings, so the numbers can be read
+            # from the log without downloading the reports.
+            for report in "$RUNNER_TEMP"/lighthouse/home.json "$RUNNER_TEMP"/lighthouse/admin.json; do
+              [ -f "$report" ] || continue
+              echo "== $(basename "$report")"
+              jq -r '.audits | to_entries[]
+                | select(.key == "first-contentful-paint" or .key == "largest-contentful-paint"
+                         or .key == "total-blocking-time" or .key == "cumulative-layout-shift"
+                         or .key == "speed-index" or .key == "interactive")
+                | "\(.key): \(.value.displayValue)"' "$report"
+              jq -r '.audits | to_entries[]
+                | select(.value.score != null and .value.score < 0.9)
+                | "below 0.9: \(.key) \(.value.displayValue // "")"' "$report"
+            done
           fi
       - name: Upload the reports
         if: always()

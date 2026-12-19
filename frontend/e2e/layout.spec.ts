@@ -51,7 +51,8 @@ test.describe("on a phone", () => {
 
     await trigger.click();
     await expect(drawer).toBeVisible();
-    await expect(drawer.getByRole("navigation", { name: "أقسام الموقع" }).getByRole("link")).toHaveCount(8);
+    // The eight sections and, in the same list, the admin entry.
+    await expect(drawer.getByRole("navigation", { name: "أقسام الموقع" }).getByRole("link")).toHaveCount(9);
     await expect(drawer.getByRole("switch", { name: "الوضع الداكن" })).toBeVisible();
     await expect(drawer.getByRole("link", { name: /لوحة التحكم/ })).toBeVisible();
     await expect(drawer.getByRole("link", { name: "حسابي" })).toBeVisible();
