@@ -285,9 +285,9 @@ func TestProductionRouterWiringAndMutationSecurity(t *testing.T) {
 	}
 }
 
-func TestRequiredSchemaVersionIsTheBaseline(t *testing.T) {
-	if got := requiredSchemaVersion(nil); got != db.BaselineSchemaVersion || got > db.MaxSchemaVersion {
-		t.Fatalf("required schema = %d, want the baseline %d", got, db.BaselineSchemaVersion)
+func TestRequiredSchemaVersionIsTheContentSchema(t *testing.T) {
+	if got := requiredSchemaVersion(nil); got != db.ContentSchemaVersion || got > db.MaxSchemaVersion {
+		t.Fatalf("required schema = %d, want 0002_content (%d)", got, db.ContentSchemaVersion)
 	}
 }
 

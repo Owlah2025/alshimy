@@ -10,12 +10,13 @@ import (
 
 // TestBaselineTables holds 0001_baseline to data-model.md: exactly the kept
 // tables exist, and an account's role can only be admin or student (BR-A6).
+// It migrates to the baseline only; TestContentSchema covers 0002.
 func TestBaselineTables(t *testing.T) {
 	freshDatabase(t)
 	pool := openPool(t)
 	m := openMigrator(t)
-	if err := m.Up(); err != nil {
-		t.Fatalf("up: %v", err)
+	if err := m.Migrate(BaselineSchemaVersion); err != nil {
+		t.Fatalf("migrating to the baseline: %v", err)
 	}
 
 	if got := publicTables(t, pool); strings.Join(got, ",") != strings.Join(BaselineTables, ",") {
@@ -54,12 +55,14 @@ func TestBaselineTables(t *testing.T) {
 	}
 }
 
-// TestBaselineVersionIsTheWholeSupportedRange keeps the schema constants and
-// the migration files in step: one baseline, and this build serves only it.
-func TestBaselineVersionIsTheWholeSupportedRange(t *testing.T) {
-	if MinSchemaVersion != BaselineSchemaVersion || MaxSchemaVersion != BaselineSchemaVersion ||
-		APIRequiredSchemaVersion != BaselineSchemaVersion {
-		t.Fatalf("schema range = %d..%d (API %d), want only the baseline %d",
-			MinSchemaVersion, MaxSchemaVersion, APIRequiredSchemaVersion, BaselineSchemaVersion)
+// TestSchemaVersionRange keeps the schema constants and the migration files in
+// step: migrations start at the baseline, and the API and worker need 0002,
+// which is the newest version this build serves.
+func TestSchemaVersionRange(t *testing.T) {
+	if MinSchemaVersion != BaselineSchemaVersion || MaxSchemaVersion != ContentSchemaVersion ||
+		APIRequiredSchemaVersion != ContentSchemaVersion {
+		t.Fatalf("schema range = %d..%d (API %d), want %d..%d (API %d)",
+			MinSchemaVersion, MaxSchemaVersion, APIRequiredSchemaVersion,
+			BaselineSchemaVersion, ContentSchemaVersion, ContentSchemaVersion)
 	}
 }

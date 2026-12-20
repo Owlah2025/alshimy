@@ -268,8 +268,8 @@ func sessionPolicies(environment config.Environment) map[string]ratelimit.Policy
 	}
 }
 
-// requiredSchemaVersion is the migration floor this build's routes read. The
-// baseline schema is the only version, so the floor is the baseline.
+// requiredSchemaVersion is the migration floor this build's routes read: the
+// content admin and site settings need 0002_content.
 func requiredSchemaVersion(cfg *config.Config) int64 {
 	return db.APIRequiredSchemaVersion
 }
