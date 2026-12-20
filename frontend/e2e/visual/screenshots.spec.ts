@@ -44,6 +44,16 @@ for (const route of requestedPaths()) {
     const directory = outputDirectory();
     fs.mkdirSync(directory, { recursive: true });
     const file = path.join(directory, pictureName(route, testInfo));
-    await page.screenshot({ path: file, fullPage: false, animations: "disabled", caret: "hide", scale: "css" });
+    // Like toHaveScreenshot, keep shooting until two shots in a row are the same, so a picture never
+    // catches the page between two states (the open menu once differed between runs without this).
+    const shoot = () => page.screenshot({ fullPage: false, animations: "disabled", caret: "hide", scale: "css" });
+    let previous = await shoot();
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await page.waitForTimeout(100);
+      const current = await shoot();
+      if (current.equals(previous)) break;
+      previous = current;
+    }
+    fs.writeFileSync(file, previous);
   });
 }
