@@ -250,7 +250,7 @@ jobs:
             sleep 2
           done
           docker exec minio sh -c \
-            "mc alias set local http://127.0.0.1:9000 alshimyminio alshimyminio && mc mb -p local/alshimy-video && mc version enable local/alshimy-video"
+            "mc alias set local http://127.0.0.1:9000 alshimyminio alshimyminio && mc mb -p local/alshimy-video && mc version enable local/alshimy-video && mc mb -p local/alshimy-public && mc anonymous set download local/alshimy-public"
       - name: Storage integration tests
         working-directory: backend
         # Real S3 behaviour: presigned PUT and GET, exact-version copies, and

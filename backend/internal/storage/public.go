@@ -1,0 +1,108 @@
+package storage
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+)
+
+// ErrPublicBucketNotConfigured means the client was built without a public
+// bucket, so it cannot publish media.
+var ErrPublicBucketNotConfigured = errors.New("public media bucket is not configured")
+
+// publicCacheControl lets the CDN and browsers keep a published file for a
+// year: every public key is random and written once, so its bytes never change
+// (PRD §7). A replacement is a new key.
+const publicCacheControl = "public, max-age=31536000, immutable"
+
+// CopyToPublic copies the exact stored private object version at sourceKey to
+// publicKey in the public bucket, server-side, and checks the copy's size.
+// The source identity is honoured exactly as for reads: a version id selects
+// that version and a strong ETag must still match, so a replaced source is
+// never published silently (spec 002, T007).
+func (c *Client) CopyToPublic(ctx context.Context, sourceKey, sourceVersion, publicKey, contentType string, sizeBytes int64) error {
+	if c.publicBucket == "" {
+		return ErrPublicBucketNotConfigured
+	}
+	if sourceKey == "" || publicKey == "" || !strings.HasPrefix(publicKey, "media/") {
+		return errors.New("public copy needs a source key and a media/ destination key")
+	}
+	if sizeBytes <= 0 || sizeBytes > SingleCopyMaxBytes {
+		return fmt.Errorf("public copy size %d is outside 1..%d bytes", sizeBytes, SingleCopyMaxBytes)
+	}
+	identity, err := parseObjectIdentity(sourceVersion)
+	if err != nil {
+		return fmt.Errorf("parsing object identity for %q: %w", sourceKey, err)
+	}
+	source := url.PathEscape(c.bucket) + "/" + escapeKey(sourceKey)
+	var ifMatch *string
+	switch identity.kind {
+	case objectIdentityVersion:
+		source += "?versionId=" + url.QueryEscape(identity.value)
+	case objectIdentityETag:
+		ifMatch = aws.String(identity.value)
+	}
+	if _, err := c.s3.CopyObject(ctx, &s3.CopyObjectInput{
+		Bucket: aws.String(c.publicBucket), Key: aws.String(publicKey),
+		CopySource: aws.String(source), CopySourceIfMatch: ifMatch,
+		ContentType: aws.String(contentType), CacheControl: aws.String(publicCacheControl),
+		MetadataDirective: types.MetadataDirectiveReplace,
+	}); err != nil {
+		return copySourceError(sourceKey, publicKey, err)
+	}
+	out, err := c.s3.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(c.publicBucket), Key: aws.String(publicKey)})
+	if err != nil {
+		return fmt.Errorf("checking the public copy %q: %w", publicKey, err)
+	}
+	if aws.ToInt64(out.ContentLength) != sizeBytes {
+		return fmt.Errorf("public copy %q has %d bytes, want %d", publicKey, aws.ToInt64(out.ContentLength), sizeBytes)
+	}
+	return nil
+}
+
+// DeletePublicObject removes one published object, for the purge of content
+// deleted more than 30 days ago. A missing object is not an error.
+func (c *Client) DeletePublicObject(ctx context.Context, publicKey string) error {
+	if c.publicBucket == "" {
+		return ErrPublicBucketNotConfigured
+	}
+	if !strings.HasPrefix(publicKey, "media/") {
+		return fmt.Errorf("refusing to delete %q outside media/", publicKey)
+	}
+	if _, err := c.s3.DeleteObject(ctx, &s3.DeleteObjectInput{
+		Bucket: aws.String(c.publicBucket), Key: aws.String(publicKey),
+	}); err != nil {
+		return fmt.Errorf("deleting public object %q: %w", publicKey, err)
+	}
+	return nil
+}
+
+// CheckPublicBucket verifies the public bucket is reachable.
+func (c *Client) CheckPublicBucket(ctx context.Context) error {
+	if c.publicBucket == "" {
+		return ErrPublicBucketNotConfigured
+	}
+	if _, err := c.s3.HeadBucket(ctx, &s3.HeadBucketInput{Bucket: aws.String(c.publicBucket)}); err != nil {
+		return fmt.Errorf("checking public storage bucket: %w", err)
+	}
+	return nil
+}
+
+// PublicURL returns the address a published key is served from.
+func (c *Client) PublicURL(key string) string {
+	return PublicURL(c.publicBaseURL, key)
+}
+
+// PublicURL joins a public base URL and a key, escaping each key segment.
+func PublicURL(baseURL, key string) string {
+	if baseURL == "" || key == "" {
+		return ""
+	}
+	return strings.TrimRight(baseURL, "/") + "/" + escapeKey(key)
+}
