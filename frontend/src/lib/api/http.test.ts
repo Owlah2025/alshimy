@@ -5,7 +5,7 @@ import { postJSON } from "./http";
 
 test("postJSON refreshes an anonymous CSRF token once after a stale-token rejection", async () => {
   const originalFetch = globalThis.fetch;
-  const calls: Array<{ url: string; token: string | null }> = [];
+  const calls: Array<{ url: string; token: string | null; language: string | null }> = [];
   let bootstrapCount = 0;
   let postCount = 0;
 
@@ -20,7 +20,7 @@ test("postJSON refreshes an anonymous CSRF token once after a stale-token reject
       });
     }
     postCount += 1;
-    calls.push({ url, token: headers.get("X-CSRF-Token") });
+    calls.push({ url, token: headers.get("X-CSRF-Token"), language: headers.get("Accept-Language") });
     if (postCount === 1) {
       return new Response(
         JSON.stringify({ code: "CSRF_VALIDATION_FAILED", status: 403, title: "rejected", type: "about:blank" }),
@@ -34,10 +34,12 @@ test("postJSON refreshes an anonymous CSRF token once after a stale-token reject
   };
 
   try {
-    const result = await postJSON<{ code: string }>("/sessions", { email: "a@example.test" }, "en");
+    const result = await postJSON<{ code: string }>("/sessions", { email: "a@example.test" });
     assert.deepEqual(result, { code: "OK" });
     assert.equal(bootstrapCount, 2);
     assert.deepEqual(calls.map((call) => call.token), ["csrf-1", "csrf-2"]);
+    // The site is Arabic only: every request asks for Arabic problem details.
+    assert.deepEqual(calls.map((call) => call.language), ["ar", "ar"]);
   } finally {
     globalThis.fetch = originalFetch;
   }

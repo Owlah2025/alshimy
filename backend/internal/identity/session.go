@@ -9,19 +9,16 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
 // Session credential sizing. 32 bytes of CSPRNG output is the security floor
 // for a bearer-equivalent value; the cookie carries the base64url encoding.
 //
-// The generation and digest live in opaque.go, which a trusted-device
-// credential also uses. Sharing the primitive is not sharing the meaning: a
-// device credential authenticates nobody, and nothing here may be presented as
-// one or accept one in return.
+// The generation and digest live in opaque.go.
 const sessionCredentialBytes = OpaqueCredentialBytes
 
-const sessionCSRFDomain = "gradex-session-csrf-v1"
+const sessionCSRFDomain = "alshimy-session-csrf-v1"
 
 // SessionState mirrors the session_state enum.
 type SessionState string

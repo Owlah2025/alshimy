@@ -13,8 +13,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 )
 
 func recoveryService(
@@ -54,7 +54,7 @@ func activeStudent(t *testing.T, pool *pgxpool.Pool, verificationByte byte) {
 	challenge := mustRegister(t, admission, studentRegistration())
 	if _, err := admission.VerifyEmailOTP(
 		context.Background(), challenge.ChallengeID,
-		deterministicCode(verificationByte, 0), "request-verify-1", testDeviceContext(),
+		deterministicCode(verificationByte, 0), "request-verify-1",
 	); err != nil {
 		t.Fatalf("verifying: %v", err)
 	}
@@ -485,8 +485,10 @@ func TestCompletePasswordResetIsAtomicAndInvalidatesEverySession(t *testing.T) {
 	).Scan(&intents); err != nil {
 		t.Fatalf("counting notification intent: %v", err)
 	}
-	if intents != 1 {
-		t.Fatalf("completion outbox intents = %d, want 1", intents)
+	// BR-T1: email is sent only for codes and answers, so a completed reset
+	// mails nothing.
+	if intents != 0 {
+		t.Fatalf("completion outbox intents = %d, want 0", intents)
 	}
 }
 
@@ -805,7 +807,7 @@ func TestBootstrapAdminRecoveryRotatesWithoutGrantingAccess(t *testing.T) {
 	now := time.Now().UTC()
 	service := recoveryService(t, pool, now, 0x98)
 	if err := service.RequestPasswordReset(ctx, PasswordResetRequest{
-		Email: "Admin@Gradex.Example", RequestID: "request-admin-reset-1",
+		Email: "Admin@Alshimy.Example", RequestID: "request-admin-reset-1",
 	}); err != nil {
 		t.Fatalf("requesting Admin reset: %v", err)
 	}

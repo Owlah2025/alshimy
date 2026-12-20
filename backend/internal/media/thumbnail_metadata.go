@@ -4,8 +4,9 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
-	"github.com/disintegration/imaging"
 	"image"
+
+	"github.com/disintegration/imaging"
 )
 
 // PNG and WebP can carry EXIF too. imaging handles JPEG EXIF; these bounded

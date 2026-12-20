@@ -8,11 +8,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Owlah2025/gradex/backend/internal/auth"
-	"github.com/Owlah2025/gradex/backend/internal/identity"
-	"github.com/Owlah2025/gradex/backend/internal/problem"
-	"github.com/Owlah2025/gradex/backend/internal/ratelimit"
-	"github.com/Owlah2025/gradex/backend/internal/requestid"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/requestid"
 )
 
 // fakeAuth is a shared test seam for pre-existing router tests. It does not
@@ -26,20 +25,7 @@ func (f fakeAuth) UserFromRequest(c *gin.Context) (string, error) {
 	// Both production authenticators publish the authenticated session; a double that does not is
 	// not modelling an authenticated request.
 	c.Set("authenticated_session", identity.Session{ID: "test-session-user-1", AccountID: "user-1", State: identity.SessionActive})
-	setTestTrustedDevice(c)
 	return "user-1", nil
-}
-
-// testTrustedDeviceID is the synthetic device every authenticated test double
-// presents. Device policy fails closed, so a double that publishes a session
-// without a device state is modelling a browser that has not completed device
-// trust — which is a different test from the one these doubles were written
-// for. The device-policy tests set this state deliberately instead.
-const testTrustedDeviceID = "00000000-0000-4000-8000-00000000d0c1"
-
-func setTestTrustedDevice(c *gin.Context) {
-	c.Set(auth.SessionDeviceTrustKey, identity.DeviceTrustEstablished)
-	c.Set(auth.SessionTrustedDeviceKey, testTrustedDeviceID)
 }
 
 // testSessionEndpointPolicies is the complete set of session rate-limit
@@ -97,21 +83,21 @@ func assertProblemEnvelope(t *testing.T, rec *httptest.ResponseRecorder) problem
 		t.Errorf("problem is missing type/code/title: %+v", p)
 	}
 	wantCode := strings.ToUpper(strings.ReplaceAll(
-		strings.TrimPrefix(p.Type, "https://api.gradex.com/problems/"), "-", "_"))
+		strings.TrimPrefix(p.Type, "https://api.alshimy.com/problems/"), "-", "_"))
 	if p.Code != wantCode {
 		t.Errorf("code %q contradicts type %q", p.Code, p.Type)
 	}
 	if header := rec.Header().Get(requestid.HeaderName); p.RequestID != header {
 		t.Errorf("body request_id %q != X-Request-ID %q", p.RequestID, header)
 	}
-	if p.Instance == "" || !strings.HasPrefix(p.Instance, "urn:gradex:problem:") {
+	if p.Instance == "" || !strings.HasPrefix(p.Instance, "urn:alshimy:problem:") {
 		t.Errorf("instance %q is not an opaque URN", p.Instance)
 	}
 	if strings.Contains(p.Instance, "/api/") {
 		t.Errorf("instance %q leaks a resource path", p.Instance)
 	}
 	for _, forbidden := range []string{
-		"gradex-video/raw", "/var/lib/gradex/tmp", "video:transcode",
+		"alshimy-video/raw", "/var/lib/alshimy/tmp", "video:transcode",
 		"videos_lesson_id_key", "AccessDenied: signature mismatch",
 		"eyJhbGciOiJIUzI1NiJ9.signed-playback-token",
 	} {

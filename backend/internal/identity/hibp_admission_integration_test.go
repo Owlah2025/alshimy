@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -43,7 +43,6 @@ func assertNoRegistrationFacts(t *testing.T, pool *pgxpool.Pool) {
 	err := pool.QueryRow(context.Background(), `SELECT
 		(SELECT count(*) FROM accounts) +
 		(SELECT count(*) FROM password_credentials) +
-		(SELECT count(*) FROM policy_acceptances) +
 		(SELECT count(*) FROM identity_action_secrets) +
 		(SELECT count(*) FROM identity_security_events) +
 		(SELECT count(*) FROM outbox_events) +
@@ -63,19 +62,13 @@ func approvedRegistrationService(
 	compromised CompromisedRangeSource,
 ) *AdmissionService {
 	t.Helper()
-	resolver, err := NewApprovedPolicySetResolver("https://gradex.example", ApprovedPolicySetID)
-	if err != nil {
-		t.Fatalf("constructing approved policy resolver: %v", err)
-	}
-	return admissionServiceWithResolver(
-		t, pool, time.Now().UTC(), randomByte, compromised, resolver,
+	return admissionServiceWithCompromised(
+		t, pool, time.Now().UTC(), randomByte, compromised,
 	)
 }
 
 func approvedStudentRegistration() StudentRegistration {
-	registration := studentRegistration()
-	registration.PolicySetID = ApprovedPolicySetID
-	return registration
+	return studentRegistration()
 }
 
 func TestProductionHIBPRegistrationAcceptsValidUncompromisedPassword(t *testing.T) {

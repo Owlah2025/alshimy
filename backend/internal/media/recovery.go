@@ -273,7 +273,7 @@ func (w *Worker) recoverStaleScan(ctx context.Context, tx pgx.Tx, work staleWork
 	}
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO scan_attempts (asset_version_id, attempt_number, work_id, storage_object_version, outcome, scanner_identity, reason)
-		SELECT id, $2, $3, storage_object_version, 'ERROR', 'gradex-worker-recovery', 'worker lease expired before scan completion'
+		SELECT id, $2, $3, storage_object_version, 'ERROR', 'alshimy-worker-recovery', 'worker lease expired before scan completion'
 		FROM media_asset_versions WHERE id=$1::uuid
 		ON CONFLICT DO NOTHING
 	`, work.id, attempt, workID); err != nil {

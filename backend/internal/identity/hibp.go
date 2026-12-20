@@ -16,7 +16,7 @@ import (
 
 const (
 	hibpRangeEndpoint   = "https://api.pwnedpasswords.com/range"
-	hibpUserAgent       = "Gradex-Credential-Admission/1.0"
+	hibpUserAgent       = "Alshimy-Credential-Admission/1.0"
 	hibpPrefixLength    = 5
 	hibpSuffixLength    = 35
 	hibpMaxResponseSize = 128 << 10

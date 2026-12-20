@@ -59,7 +59,7 @@ func TestLimiterDerivesOpaqueKeysForEveryPolicyDimension(t *testing.T) {
 		t.Fatalf("entry count = %d, want 5", len(store.entries))
 	}
 	for _, entry := range store.entries {
-		if !strings.HasPrefix(entry.Key, "gradex:rl:student-registration-v1:") {
+		if !strings.HasPrefix(entry.Key, "alshimy:rl:student-registration-v1:") {
 			t.Errorf("key is not versioned/namespaced: %q", entry.Key)
 		}
 		for _, secret := range []string{input.Identifier, input.ClientIP, input.AnonymousID} {

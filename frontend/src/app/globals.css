@@ -3,104 +3,119 @@
 @tailwind utilities;
 
 /**
- * Semantic tokens (shadcn convention) expressed as HSL channels so Tailwind
- * opacity modifiers and dark mode both work. Values are derived from the
- * Gradex design system (docs/design-system/tokens/colors.css).
- *
- * WCAG AA notes:
- *  - --primary is blue-600 (#1e4ed8), not blue-500, so white text on primary
- *    clears 4.5:1. blue-500 stays the focus-ring / decorative accent.
- *  - The orange brand accent uses navy text (see Button `accent` variant),
- *    because white-on-orange fails AA.
+ * Semantic tokens (shadcn convention) as HSL channels, so Tailwind opacity modifiers and dark mode
+ * both work. The light and dark blocks below are `docs/product/DESIGN_SYSTEM.md` §2.2, verbatim.
+ * Every text/background pair the prototype uses clears WCAG AA (4.5:1); the lowest is
+ * `--muted-foreground` on the page at 5.1:1.
  */
 @layer base {
   :root {
-    --background: 210 40% 98%; /* ink-50  #f8fafc */
-    --foreground: 211 53% 11%; /* ink-900 #0d1b2a */
-
+    --background: 43 28% 95%;          /* ivory #F6F4EF */
+    --foreground: 218 30% 15%;         /* ink #1A2230 */
     --card: 0 0% 100%;
-    --card-foreground: 211 53% 11%;
-
+    --card-foreground: 218 30% 15%;
     --popover: 0 0% 100%;
-    --popover-foreground: 211 53% 11%;
-
-    --primary: 225 76% 48%; /* blue-600 #1e4ed8 — AA-safe with white text */
+    --popover-foreground: 218 30% 15%;
+    --primary: 212 50% 24%;            /* navy-700 #1F3B5C — white text 11.4:1 */
     --primary-foreground: 0 0% 100%;
-
-    --secondary: 210 30% 95%; /* ink-100 */
-    --secondary-foreground: 211 53% 11%;
-
-    --muted: 210 30% 95%;
-    /*
-     * ink-500, darkened one point from 47%.
-     *
-     * At 47% this measured 4.48:1 against the page background and 4.2:1 against the `muted` section
-     * tone — under WCAG AA either way. It is the colour of every secondary line in the product: the
-     * section leads, the field hints, the empty-state descriptions. One point of lightness is
-     * imperceptible against the surfaces it sits on and takes all of them over the bar, which is a
-     * better answer than any single screen opting out of the shared token.
-     */
-    --muted-foreground: 215 16% 43%; /* ink-500 */
-
-    /* shadcn `accent` = subtle neutral used for component hovers (NOT brand orange) */
-    --accent: 210 30% 95%;
-    --accent-foreground: 211 53% 11%;
-
-    --destructive: 9 85% 43%; /* danger #c92c10 */
+    --secondary: 41 30% 89%;           /* #ECE7DC segmented-control track */
+    --secondary-foreground: 213 53% 16%;
+    --muted: 41 30% 89%;
+    --muted-foreground: 217 11% 42%;   /* #5F6876 — 5.1:1 on page, 5.6:1 on card */
+    --accent: 213 36% 95%;             /* shadcn hover tint, navy-50 */
+    --accent-foreground: 213 53% 16%;
+    --destructive: 4 76% 40%;          /* #B42318 */
     --destructive-foreground: 0 0% 100%;
+    --border: 40 26% 87%;              /* #E6E0D4 */
+    --input: 40 22% 79%;               /* #D5CDBD */
+    --ring: 212 50% 24%;
+    --radius: 0.5rem;                  /* 8px */
+  }
 
-    --border: 214 32% 91%; /* ink-200 */
-    --input: 214 32% 91%;
-    --ring: 225 100% 65%; /* blue-500 focus */
+  /*
+   * Component tokens: colours the prototype draws that are not in the §2.2 set. Each is named for
+   * its job and set for both themes.
+   */
+  :root {
+    /* Secondary button outline and text (Tokens artboard «الأزرار»): navy-700. */
+    --button-outline: 212 50% 24%;             /* #1F3B5C */
+    --button-outline-foreground: 212 50% 24%;
 
-    --radius: 0.625rem; /* 10px */
+    /* Badges (Tokens artboard «الشارات»): ongoing/pending, completed, علم, award. */
+    --badge-ongoing: 38 54% 93%;               /* gold-50 #F7F0E4 */
+    --badge-ongoing-foreground: 36 41% 34%;    /* gold-700 #7A5E33 */
+    --badge-completed: 143 37% 93%;            /* success-soft #E7F4EC */
+    --badge-completed-foreground: 150 61% 23%; /* success #17603B */
+    --badge-category: 213 36% 95%;             /* navy-50 #EEF2F7 */
+    --badge-category-foreground: 212 50% 24%;  /* navy-700 #1F3B5C */
+    --badge-award: 36 40% 54%;                 /* gold-500 #B8935A, the outline */
+    --badge-award-foreground: 36 41% 34%;      /* gold-700 #7A5E33 */
+
+    /* The switch track (DESIGN_SYSTEM.md §8): green when on, grey when off. */
+    --switch-on: 150 61% 30%;                  /* #1E7A4C */
+    --switch-off: 216 16% 82%;                 /* #C9CFD8 */
+
+    /* Headings and the header name (Main, HomeDesktop artboards): navy-900 on light. */
+    --heading: 213 53% 16%;                    /* #13263D */
+    /* Secondary nav text in the desktop header (HomeDesktop artboard): ink-600. */
+    --nav-muted: 217 14% 36%;                  /* #4E5868 */
+    /* The list-row chevron in the menu (Menu artboard). */
+    --chevron: 214 12% 65%;                    /* #9AA3AF */
+    /* Text and hairlines on a navy band: footer, menu header, admin sidebar. */
+    --on-navy-muted: 214 27% 83%;              /* #C9D3E0 */
+    --on-navy-border: 216 37% 26%;             /* #2A3E5C */
   }
 
   .dark {
-    --background: 210 55% 8%; /* deepened navy */
-    --foreground: 210 40% 98%;
+    /* The dark preview's secondary button (Tokens artboard «الوضع الداكن»). */
+    --button-outline: 218 28% 32%;             /* #3A4B68 */
+    --button-outline-foreground: 214 26% 95%;  /* #EEF1F5 */
 
-    --card: 213 32% 15%; /* ink-800-ish raised */
-    --card-foreground: 210 40% 98%;
+    /* The dark preview's متجدد and مكتملة badges (Tokens artboard «الوضع الداكن»). */
+    --badge-ongoing: 42 37% 12%;               /* #2B2414 */
+    --badge-ongoing-foreground: 40 58% 73%;    /* #E2C792 */
+    --badge-completed: 146 45% 13%;            /* #12301F */
+    --badge-completed-foreground: 147 44% 69%; /* #8FD3AE */
+    /* Not drawn in dark: the علم badge takes the dark secondary surface, the award badge gold-300
+       text on its gold outline (§2.1: gold-300 is gold text on navy). */
+    --badge-category: 218 41% 20%;             /* --secondary #1E2D47 */
+    --badge-category-foreground: 214 26% 95%;  /* --foreground #EEF1F5 */
+    --badge-award: 36 40% 54%;                 /* gold-500 #B8935A */
+    --badge-award-foreground: 38 45% 73%;      /* gold-300 #D9C29A */
 
-    --popover: 213 32% 15%;
-    --popover-foreground: 210 40% 98%;
+    /* Not drawn in dark: the switch keeps its light colours. */
+    --switch-on: 150 61% 30%;                  /* #1E7A4C */
+    --switch-off: 216 16% 82%;                 /* #C9CFD8 */
 
-    --primary: 225 100% 71%; /* lifted blue for contrast on dark */
-    --primary-foreground: 211 60% 12%;
+    /* Not drawn in dark: headings take the foreground, secondary nav the muted foreground. */
+    --heading: 214 26% 95%;                    /* --foreground #EEF1F5 */
+    --nav-muted: 216 18% 73%;                  /* --muted-foreground #AEB8C7 */
+    --chevron: 216 18% 73%;
+    /* Navy bands stay navy in dark, so their text keeps its colours. */
+    --on-navy-muted: 214 27% 83%;              /* #C9D3E0 */
+    --on-navy-border: 216 37% 26%;             /* #2A3E5C */
+  }
 
-    --secondary: 213 25% 22%;
-    --secondary-foreground: 210 40% 98%;
-
-    --muted: 213 25% 22%;
-    --muted-foreground: 214 25% 74%; /* ink-300 */
-
-    --accent: 213 25% 22%;
-    --accent-foreground: 210 40% 98%;
-
-    /**
-     * Lifted further than the page needs, because the card is the harder ground.
-     *
-     * This red has to clear 4.5:1 as text on two different surfaces — the page (`--background`) and
-     * the raised card (`--card`) an error message actually sits on — and simultaneously carry
-     * readable text of its own when it fills a destructive button. At 57% it cleared the page at
-     * 4.98:1 but only reached 4.16:1 on the card, so a failure notice rendered below AA. At 62% the
-     * three pairings are 5.79:1 on the page, 4.84:1 on the card, and 5.43:1 for the foreground
-     * below.
-     */
-    --destructive: 8 74% 62%;
-    /**
-     * Ink, not white, and only in the dark theme.
-     *
-     * White on this lifted red is 3.29:1 — below the 4.5:1 a filled destructive button needs — and
-     * darkening the red far enough for white text would drop `text-destructive` back below AA on
-     * the surfaces above. The two roles genuinely conflict, so the foreground is what changes.
-     */
-    --destructive-foreground: 211 53% 11%;
-
-    --border: 213 25% 24%;
-    --input: 213 25% 24%;
-    --ring: 225 100% 71%;
+  .dark {
+    --background: 218 46% 10%;         /* #0E1726 */
+    --foreground: 214 26% 95%;         /* #EEF1F5 */
+    --card: 218 45% 16%;               /* #16233A */
+    --card-foreground: 214 26% 95%;
+    --popover: 218 45% 16%;
+    --popover-foreground: 214 26% 95%;
+    --primary: 38 47% 60%;             /* gold #C9A66B — in dark, primary turns gold */
+    --primary-foreground: 213 53% 16%; /* navy text on gold, 6.7:1 */
+    --secondary: 218 41% 20%;          /* #1E2D47 */
+    --secondary-foreground: 214 26% 95%;
+    --muted: 218 41% 20%;
+    --muted-foreground: 216 18% 73%;   /* #AEB8C7 — 7.9:1 on card */
+    --accent: 218 41% 20%;
+    --accent-foreground: 214 26% 95%;
+    --destructive: 6 81% 69%;          /* #F07A6E */
+    --destructive-foreground: 213 53% 16%;
+    --border: 218 34% 23%;             /* #27364F */
+    --input: 218 34% 23%;
+    --ring: 38 47% 60%;
   }
 }
 
@@ -113,31 +128,28 @@
     scroll-behavior: smooth;
   }
 
-  /* The course builder's foot is sticky at the bottom of the viewport. Scrolling a control into view,
-     by focus or otherwise, leaves room for it so nothing the Instructor reaches sits underneath it
-     (WCAG 2.4.11, focus not obscured). */
-  html:has([data-sticky-foot]) {
-    scroll-padding-bottom: 6rem;
-  }
-
   body {
-    @apply bg-background text-foreground font-sans antialiased;
-    line-height: 1.6;
+    @apply bg-background font-body text-foreground antialiased;
+    /* Arabic needs generous line-height: never below 1.6 for body text (§3). */
+    font-size: 16px;
+    line-height: 1.8;
   }
 
+  /* Display, H1 and H2 are Amiri (§3); a row or card title (h3 and below) is IBM Plex Sans Arabic. */
   h1,
-  h2,
-  h3,
-  h4,
-  h5 {
+  h2 {
     @apply font-display text-foreground;
     font-weight: 700;
-    line-height: 1.15;
     text-wrap: balance;
   }
 
+  /* Lucide outline icons at stroke 1.75 everywhere (§6). CSS outranks the SVG attribute. */
+  svg.lucide {
+    stroke-width: 1.75;
+  }
+
   ::selection {
-    @apply bg-gx-blue-100 text-gx-ink-900;
+    @apply bg-sh-gold-50 text-sh-ink-900;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -154,270 +166,21 @@
   }
 }
 
-/* Utility: LTR island for course codes, prices, code samples, the wordmark. */
 @layer utilities {
+  /**
+   * The Islamic pattern (§5): an 8-point star tiled 56×56, gold at 14% on navy-900. Only on the
+   * home hero, the footer, the series cover/header and the About header — never behind body text on
+   * a light surface.
+   */
+  .bg-pattern {
+    @apply bg-sh-navy-900;
+    background-image: url("/pattern-gold-soft.svg");
+    background-size: 56px 56px;
+  }
+
+  /* An LTR island inside the RTL page: email addresses, codes, URLs. */
   .dir-ltr {
     direction: ltr;
     unicode-bidi: isolate;
-  }
-
-  /**
-   * A scroll container with no visible scrollbar.
-   *
-   * The catalogue carousel hides its bar so the row reads as product cards rather than a scrolling
-   * pane; scrollability stays discoverable through the peeking next card and the arrow controls,
-   * and the element is still a real scroll container — keyboard, wheel and touch all work.
-   */
-  .no-scrollbar {
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-  }
-  .no-scrollbar::-webkit-scrollbar {
-    display: none;
-  }
-
-  /**
-   * Neighbour-push hover for the course rail.
-   *
-   * Hovering one card makes the immediate neighbours lean away, so the hovered course appears to
-   * open a little space around itself. It is pointer-only and motion-only, and transform-based, so
-   * it never moves a scroll-snap point or reflows the row: only paint moves, never layout. It is
-   * silent on touch and under reduced motion, where the query below simply does not match.
-   *
-   * `--gx-push` is the physical distance a right-hand neighbour travels, flipped in RTL so the
-   * effect is described in *screen* space, not source order — in both directions the card
-   * physically left of the hovered one goes left and the one physically right goes right. Because
-   * the DOM order reverses under RTL, `li:hover + li` (the next sibling) is the visual *left*
-   * neighbour there, which is why the sign, not the selector, is what changes. Second-nearest
-   * neighbours move a fraction as far, so the displacement fades outward instead of ending abruptly.
-   */
-  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-    .course-rail > li {
-      transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
-    }
-    /* The hovered card rises toward the reader and its cover eases in; neighbours are the two `li`
-       flanking it, moving physically away. `data-push` is set by the rail's hover index (see
-       `FeaturedCourses`), already resolved to a *physical* direction, so RTL needs no special case
-       here — "left" is left in both writing directions. Transforms live on the `li` (horizontal
-       push) and its `> a` (lift), so they never fight for the same element's `transform`. */
-    .course-rail > li[data-push="active"] {
-      z-index: 2;
-    }
-    .course-rail > li[data-push="active"] > a {
-      transform: translateY(-6px) scale(1.02);
-    }
-    .course-rail > li[data-push="active"] [data-cover] {
-      transform: scale(1.03);
-    }
-    .course-rail > li[data-push="left"] {
-      transform: translateX(-14px);
-    }
-    .course-rail > li[data-push="right"] {
-      transform: translateX(14px);
-    }
-    .course-rail > li[data-push="left-2"] {
-      transform: translateX(-6px);
-    }
-    .course-rail > li[data-push="right-2"] {
-      transform: translateX(6px);
-    }
-  }
-
-  /**
-   * Hero media, dissolving into the hero background as it approaches the text.
-   *
-   * The fade has to run *towards the copy*, which is the opposite edge in each language, so the
-   * direction is bound to `dir` rather than baked into one gradient. Doing this with `text-align`
-   * or a flipped `order` alone would leave the Arabic hero fading away from its own headline.
-   *
-   * A second gradient softens the top and bottom edges so the media reads as part of the band
-   * rather than as a rectangle laid on top of it. `mask-composite: intersect` is what combines
-   * them; both are listed unprefixed and `-webkit-` prefixed for Safari.
-   */
-  @media (min-width: 1024px) {
-    .hero-media-mask {
-      -webkit-mask-image: linear-gradient(
-          to left,
-          #000 0%,
-          #000 46%,
-          rgba(0, 0, 0, 0.55) 72%,
-          transparent 96%
-        ),
-        linear-gradient(to bottom, transparent 0%, #000 12%, #000 84%, transparent 100%);
-      mask-image: linear-gradient(
-          to left,
-          #000 0%,
-          #000 46%,
-          rgba(0, 0, 0, 0.55) 72%,
-          transparent 96%
-        ),
-        linear-gradient(to bottom, transparent 0%, #000 12%, #000 84%, transparent 100%);
-      -webkit-mask-composite: source-in;
-      mask-composite: intersect;
-    }
-
-    [dir="rtl"] .hero-media-mask {
-      -webkit-mask-image: linear-gradient(
-          to right,
-          #000 0%,
-          #000 46%,
-          rgba(0, 0, 0, 0.55) 72%,
-          transparent 96%
-        ),
-        linear-gradient(to bottom, transparent 0%, #000 12%, #000 84%, transparent 100%);
-      mask-image: linear-gradient(
-          to right,
-          #000 0%,
-          #000 46%,
-          rgba(0, 0, 0, 0.55) 72%,
-          transparent 96%
-        ),
-        linear-gradient(to bottom, transparent 0%, #000 12%, #000 84%, transparent 100%);
-    }
-  }
-
-  /**
-   * Sticky section stacking, for the Hero → Personalization → Courses story only.
-   *
-   * The three sections are siblings inside one `.stack` parent and the first two are
-   * `position: sticky`. A sticky element is pinned for as long as its *containing block* is on
-   * screen, so each one holds at the header edge while the next scrolls up over it — ascending
-   * `z-index` and an opaque surface on each are the whole of the "covers" effect. No extra spacer
-   * height, no scroll listener, no measurement, nothing that can drop a frame.
-   *
-   * The last section is deliberately not sticky: it carries the stack away and the page returns to
-   * ordinary scrolling underneath it.
-   *
-   * `top` clears the 64px header, and the same value is `scroll-margin-top` so an anchor or a
-   * programmatic `scrollIntoView` lands on the section rather than under the header.
-   */
-  .stack {
-    position: relative;
-  }
-
-  .stack-layer,
-  .stack-tail {
-    scroll-margin-top: 4rem;
-  }
-
-  /**
-   * Pinning is a large-screen composition, and this is not a stylistic preference.
-   *
-   * A `position: sticky` element taller than the space below `top` pins with its own lower edge
-   * permanently out of reach — the reader cannot scroll to it, because scrolling moves the page and
-   * the element is holding still. On a 375px phone the personalization step is a column of chips
-   * and does exceed that height, so pinning it there would make the last option in the list
-   * literally unclickable.
-   *
-   * So below `lg` the three sections scroll normally, one after another, which is the right answer
-   * on a phone anyway: the stack exists to show two surfaces at once, and there is no room for two.
-   */
-  @media (min-width: 1024px) {
-    .stack-layer {
-      position: sticky;
-      top: 4rem;
-    }
-  }
-
-  /**
-   * The recede, as progressive enhancement.
-   *
-   * A covered section dips to 97% and dims while the section above it rises — the movement that
-   * makes the stack read as depth rather than as two panels that happen to overlap. Where
-   * scroll-driven animation is unsupported the sections still stack; the enhancement is the dip,
-   * never the covering itself.
-   *
-   * The timeline belongs to the *covering* section, not the receding one, and that is the whole
-   * reason `timeline-scope` is here. A `position: sticky` subject reports view progress against its
-   * pinned box, which stops advancing at exactly the moment this needs to animate — so the
-   * pinned section reads a timeline published by the sibling that is actually moving. Its `entry`
-   * range is precisely "rising from the bottom of the viewport until it reaches the top", which is
-   * when the section underneath should give way.
-   *
-   * The browser runs this off the main thread against real scroll position: no handler, no layout
-   * read, and it stays exact if the reader scrolls backwards or flings.
-   */
-  @supports (animation-timeline: view()) {
-    @media (prefers-reduced-motion: no-preference) {
-      .stack {
-        timeline-scope: --gx-stack-2, --gx-stack-3;
-      }
-
-      .stack-covers-2 {
-        view-timeline-name: --gx-stack-2;
-        view-timeline-axis: block;
-      }
-
-      .stack-covers-3 {
-        view-timeline-name: --gx-stack-3;
-        view-timeline-axis: block;
-      }
-
-      .hero-divider-facet {
-        animation-duration: 1s;
-        animation-fill-mode: both;
-        animation-timing-function: linear;
-        animation-timeline: --gx-stack-2;
-        animation-range: entry 0% entry 100%;
-        transform-box: fill-box;
-        transform-origin: center;
-        will-change: transform;
-      }
-
-      .hero-divider-facet-forward {
-        animation-name: gx-hero-divider-forward;
-      }
-
-      .hero-divider-facet-reverse {
-        animation-name: gx-hero-divider-reverse;
-      }
-    }
-
-    @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
-      .stack-recedes-under-2,
-      .stack-recedes-under-3 {
-        animation: gx-stack-recede linear both;
-        animation-range: entry 15% entry 100%;
-        transform-origin: 50% 0;
-        will-change: transform;
-      }
-
-      .stack-recedes-under-2 {
-        animation-timeline: --gx-stack-2;
-      }
-
-      .stack-recedes-under-3 {
-        animation-timeline: --gx-stack-3;
-      }
-    }
-  }
-}
-
-@keyframes gx-stack-recede {
-  from {
-    transform: scale(1);
-    opacity: 1;
-  }
-  to {
-    transform: scale(0.97);
-    opacity: 0.7;
-  }
-}
-
-@keyframes gx-hero-divider-forward {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(3px, -2px, 0);
-  }
-}
-
-@keyframes gx-hero-divider-reverse {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-2px, 3px, 0);
   }
 }

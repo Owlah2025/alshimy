@@ -9,9 +9,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Owlah2025/gradex/backend/internal/logging"
-	"github.com/Owlah2025/gradex/backend/internal/problem"
-	"github.com/Owlah2025/gradex/backend/internal/requestid"
+	"github.com/Owlah2025/alshimy/backend/internal/logging"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/requestid"
 )
 
 // ctxSafeErrorCodeKey carries the Problem Details code a handler produced, so
@@ -63,26 +63,12 @@ func writeProblem(c *gin.Context, p problem.Problem) {
 	c.Abort()
 }
 
-// writeAnonymousProblem writes an enumeration-safe error without a per-request
-// identifier. The request logger still reads the trusted identifier from the
-// request context after this handler returns, preserving server-side
-// correlation while preventing a hidden and nonexistent resource response
-// from differing by a freshly generated header, instance, or body field.
-func writeAnonymousProblem(c *gin.Context, p problem.Problem) {
-	p.RequestID = ""
-	p.Instance = ""
-	c.Writer.Header().Del(requestid.HeaderName)
-	c.Set(ctxSafeErrorCodeKey, p.Code)
-	_ = problem.Write(c.Writer, p)
-	c.Abort()
-}
-
 // requestIDMiddleware creates the trusted correlation identifier for this
 // attempt.
 //
 // The identifier is always freshly generated. A client-supplied X-Request-ID
 // is untrusted input (§2.1): it is sanitized and kept only as a parent
-// correlation hint, and can never become the value Gradex reports.
+// correlation hint, and can never become the value Alshimy reports.
 //
 // The response header is set before the chain runs, so the identifier reaches
 // the client even when a handler commits the response itself or panics partway

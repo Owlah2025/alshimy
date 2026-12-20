@@ -8,8 +8,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Owlah2025/gradex/backend/internal/identity"
-	"github.com/Owlah2025/gradex/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
 )
 
 // loginAdmission gives only the password-login route enough lifetime to drain

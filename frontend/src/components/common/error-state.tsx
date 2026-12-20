@@ -40,7 +40,7 @@ export function ErrorState({
       <Alert tone="error" title={title}>
         {detail ? <p className={onRetry ? "mb-3" : undefined}>{detail}</p> : null}
         {onRetry && retryLabel ? (
-          <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+          <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
             {retryLabel}
           </Button>
         ) : null}

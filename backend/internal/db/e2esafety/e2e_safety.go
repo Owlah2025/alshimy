@@ -10,13 +10,13 @@ import (
 
 // Protected database names that must never be targeted for reset.
 var protectedDatabaseNames = map[string]bool{
-	"postgres":          true,
-	"gradex":            true,
-	"gradex_dev":        true,
-	"gradex_production": true,
-	"production":        true,
-	"master":            true,
-	"main":              true,
+	"postgres":           true,
+	"alshimy":            true,
+	"alshimy_dev":        true,
+	"alshimy_production": true,
+	"production":         true,
+	"master":             true,
+	"main":               true,
 }
 
 // Accepted local/test hostnames for E2E execution.
@@ -31,7 +31,7 @@ var acceptedTestHosts = map[string]bool{
 
 const (
 	ExpectedResetAcknowledgement = "1"
-	AllowedDatabasePrefix        = "gradex_playwright_e2e"
+	AllowedDatabasePrefix        = "alshimy_playwright_e2e"
 )
 
 // SafetyConfig holds the inputs needed to validate a database reset operation.
@@ -47,7 +47,7 @@ type SafetyConfig struct {
 func ValidateE2EDatabaseTarget(cfg SafetyConfig) error {
 	// 1. Destructive reset acknowledgement check
 	if strings.TrimSpace(cfg.ResetAcknowledgementEnv) != ExpectedResetAcknowledgement {
-		return errors.New("E2E database reset refused: GRADEX_E2E_ALLOW_DATABASE_RESET=1 environment variable is missing or invalid")
+		return errors.New("E2E database reset refused: ALSHIMY_E2E_ALLOW_DATABASE_RESET=1 environment variable is missing or invalid")
 	}
 
 	// 2. Validate Admin DSN
@@ -101,10 +101,10 @@ func ValidateE2EDatabaseTarget(cfg SafetyConfig) error {
 	return nil
 }
 
-var safeDBNameRegex = regexp.MustCompile(`^gradex_playwright_e2e_[a-z0-9]{8,24}$`)
+var safeDBNameRegex = regexp.MustCompile(`^alshimy_playwright_e2e_[a-z0-9]{8,24}$`)
 
 // ValidateDatabaseName verifies that a database name contains only allowed ASCII
-// lowercase letters, digits, and underscores, starts with gradex_playwright_e2e_,
+// lowercase letters, digits, and underscores, starts with alshimy_playwright_e2e_,
 // has a per-run suffix of 8 to 24 lowercase alphanumeric characters, is not protected,
 // and total byte length is <= 63 bytes (PostgreSQL identifier limit).
 func ValidateDatabaseName(name string) error {
@@ -119,7 +119,7 @@ func ValidateDatabaseName(name string) error {
 		return fmt.Errorf("database name %q is a protected database name", name)
 	}
 	if !safeDBNameRegex.MatchString(name) {
-		return fmt.Errorf("database name %q contains invalid characters or does not match safe pattern ^gradex_playwright_e2e_[a-z0-9]{8,24}$", name)
+		return fmt.Errorf("database name %q contains invalid characters or does not match safe pattern ^alshimy_playwright_e2e_[a-z0-9]{8,24}$", name)
 	}
 	return nil
 }

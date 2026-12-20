@@ -23,15 +23,15 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/db"
-	"github.com/Owlah2025/gradex/backend/internal/outbox"
-	"github.com/Owlah2025/gradex/backend/internal/queue"
+	"github.com/Owlah2025/alshimy/backend/internal/db"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/queue"
 )
 
 const (
-	mediaAdminDSN = "postgres://gradex:gradex@localhost:5432/postgres?sslmode=disable"
-	mediaDBName   = "gradex_media_d7_test"
-	mediaTestDSN  = "postgres://gradex:gradex@localhost:5432/" + mediaDBName + "?sslmode=disable"
+	mediaAdminDSN = "postgres://alshimy:alshimy@localhost:5432/postgres?sslmode=disable"
+	mediaDBName   = "alshimy_media_test"
+	mediaTestDSN  = "postgres://alshimy:alshimy@localhost:5432/" + mediaDBName + "?sslmode=disable"
 )
 
 type integrationObjectStore struct {
@@ -117,15 +117,17 @@ func (f integrationProcessorFunc) Transcode(ctx context.Context, object ObjectVe
 }
 
 type mediaFixture struct {
-	t            *testing.T
-	ctx          context.Context
-	pool         *pgxpool.Pool
-	store        *integrationObjectStore
-	writer       *outbox.Writer
-	service      *Service
-	instructorID string
-	adminID      string
-	courseID     string
+	t          *testing.T
+	ctx        context.Context
+	pool       *pgxpool.Pool
+	store      *integrationObjectStore
+	writer     *outbox.Writer
+	service    *Service
+	uploaderID string
+	// studentID is an active account that is not an admin, for refusals.
+	studentID string
+	adminID   string
+	ownerID   string
 }
 
 func freshMediaDatabase(t *testing.T) {
@@ -175,26 +177,27 @@ func newMediaFixture(t *testing.T) *mediaFixture {
 		t.Fatalf("pinging media test pool: %v", err)
 	}
 
-	instructorID := uuid.NewString()
+	uploaderID := uuid.NewString()
 	adminID := uuid.NewString()
-	courseID := uuid.NewString()
+	ownerID := uuid.NewString()
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO accounts (id, normalized_email, email, role, status, display_name, locale, email_verified_at)
-		VALUES ($1::uuid, $2, $2, 'INSTRUCTOR', 'ACTIVE', 'D7 Instructor', 'en', now())
-	`, instructorID, instructorID+"@example.test"); err != nil {
-		t.Fatalf("seeding instructor: %v", err)
-	}
-	if _, err := pool.Exec(ctx, `
-		INSERT INTO courses (id, owner_account_id, lifecycle)
-		VALUES ($1::uuid, $2::uuid, 'DRAFT')
-	`, courseID, instructorID); err != nil {
-		t.Fatalf("seeding course: %v", err)
+		VALUES ($1::uuid, $2, $2, 'ADMIN', 'ACTIVE', 'D7 Uploader', 'en', now())
+	`, uploaderID, uploaderID+"@example.test"); err != nil {
+		t.Fatalf("seeding uploader: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `
 		INSERT INTO accounts (id, normalized_email, email, role, status, display_name, locale, email_verified_at)
 		VALUES ($1::uuid, $2, $2, 'ADMIN', 'ACTIVE', 'D7 Admin', 'en', now())
 	`, adminID, adminID+"@example.test"); err != nil {
 		t.Fatalf("seeding admin: %v", err)
+	}
+	studentID := uuid.NewString()
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO accounts (id, normalized_email, email, role, status, display_name, email_verified_at)
+		VALUES ($1::uuid, $2, $2, 'STUDENT', 'ACTIVE', 'D7 Student', now())
+	`, studentID, studentID+"@example.test"); err != nil {
+		t.Fatalf("seeding student: %v", err)
 	}
 	writer, err := outbox.NewWriter("d7-test-v1", []byte("01234567890123456789012345678901"))
 	if err != nil {
@@ -218,24 +221,24 @@ func newMediaFixture(t *testing.T) *mediaFixture {
 	if err != nil {
 		t.Fatalf("constructing media service: %v", err)
 	}
-	return &mediaFixture{t: t, ctx: ctx, pool: pool, store: service.store.(*integrationObjectStore), writer: writer, service: service, instructorID: instructorID, adminID: adminID, courseID: courseID}
+	return &mediaFixture{t: t, ctx: ctx, pool: pool, store: service.store.(*integrationObjectStore), writer: writer, service: service, uploaderID: uploaderID, adminID: adminID, studentID: studentID, ownerID: ownerID}
 }
 
 func (f *mediaFixture) beginUpload(kind AssetKind, eventVersion string) (CompleteUploadRequest, []byte) {
 	f.t.Helper()
 	contentType, bytes := uploadBytesForKind(kind)
 	ticket, err := f.service.BeginUpload(f.ctx, UploadRequest{
-		OwnerAccountID: f.instructorID, CourseID: f.courseID, Kind: kind,
+		OwnerAccountID: f.uploaderID, OwnerKind: "series", OwnerID: f.ownerID, Kind: kind,
 		ContentType: contentType, SizeBytes: int64(len(bytes)),
 	})
 	if err != nil {
 		f.t.Fatalf("beginning video upload: %v", err)
 	}
-	key := fmt.Sprintf("quarantine/%s/%s/source", f.courseID, ticket.AssetVersionID)
+	key := fmt.Sprintf("quarantine/%s/%s/source", f.uploaderID, ticket.AssetVersionID)
 	f.store.put(key, eventVersion, bytes)
 	sum := sha256.Sum256(bytes)
 	return CompleteUploadRequest{
-		OwnerAccountID: f.instructorID, AssetVersionID: ticket.AssetVersionID,
+		OwnerAccountID: f.uploaderID, AssetVersionID: ticket.AssetVersionID,
 		ProviderEventID: "upload-" + ticket.AssetVersionID, StorageObjectKey: key,
 		StorageObjectVersion: eventVersion, ContentType: contentType, SizeBytes: int64(len(bytes)),
 		SHA256Hex: hex.EncodeToString(sum[:]),
@@ -264,39 +267,39 @@ func mediaState(t *testing.T, pool *pgxpool.Pool, versionID string) AssetVersion
 	return state
 }
 
-func TestPublicPreviewUploadIsSeparateAndBoundToItsEditableCourseRevision(t *testing.T) {
+func TestPublicPreviewUploadIsStoredAsAPublicPreviewWithItsOwnerReference(t *testing.T) {
 	f := newMediaFixture(t)
-	revisionID := uuid.NewString()
-	if _, err := f.pool.Exec(f.ctx, `INSERT INTO course_revisions (id, course_id, state, revision_number, title_ar, title_en) VALUES ($1::uuid, $2::uuid, 'DRAFT', 1, 'معاينة', 'Preview')`, revisionID, f.courseID); err != nil {
-		t.Fatal(err)
-	}
-
 	ticket, err := f.service.BeginUpload(f.ctx, UploadRequest{
-		OwnerAccountID: f.instructorID, CourseID: f.courseID, RevisionID: revisionID,
+		OwnerAccountID: f.uploaderID, OwnerKind: "series", OwnerID: f.ownerID,
 		Kind: KindPreview, ContentType: "video/mp4", SizeBytes: 1024,
 	})
 	if err != nil {
-		t.Fatalf("beginning revision-scoped preview upload: %v", err)
+		t.Fatalf("beginning preview upload: %v", err)
 	}
-	var kind, visibility string
-	var lessonID *string
-	var originRevisionID string
+	var kind, visibility, ownerKind, ownerID string
 	err = f.pool.QueryRow(f.ctx, `
-		SELECT ma.kind::text, ma.visibility::text, ma.lesson_id::text, ma.preview_origin_revision_id::text
+		SELECT ma.kind::text, ma.visibility::text, ma.owner_kind, ma.owner_id::text
 		FROM media_asset_versions mav
 		JOIN media_assets ma ON ma.id = mav.logical_asset_id
 		WHERE mav.id = $1::uuid
-	`, ticket.AssetVersionID).Scan(&kind, &visibility, &lessonID, &originRevisionID)
-	if err != nil || kind != string(KindPreview) || visibility != "PUBLIC_PREVIEW" || lessonID != nil || originRevisionID != revisionID {
-		t.Fatalf("stored preview binding kind=%q visibility=%q lesson=%v origin=%q err=%v", kind, visibility, lessonID, originRevisionID, err)
+	`, ticket.AssetVersionID).Scan(&kind, &visibility, &ownerKind, &ownerID)
+	if err != nil || kind != string(KindPreview) || visibility != "PUBLIC_PREVIEW" || ownerKind != "series" || ownerID != f.ownerID {
+		t.Fatalf("stored preview kind=%q visibility=%q owner=%s/%s err=%v", kind, visibility, ownerKind, ownerID, err)
 	}
 
+	studentID := uuid.NewString()
+	if _, err := f.pool.Exec(f.ctx, `
+		INSERT INTO accounts (id, normalized_email, email, role, status, display_name, email_verified_at)
+		VALUES ($1::uuid, $2, $2, 'STUDENT', 'ACTIVE', 'Student', now())
+	`, studentID, studentID+"@example.test"); err != nil {
+		t.Fatalf("seeding student: %v", err)
+	}
 	for name, request := range map[string]UploadRequest{
-		"missing revision":  {OwnerAccountID: f.instructorID, CourseID: f.courseID, Kind: KindPreview, ContentType: "video/mp4", SizeBytes: 1024},
-		"lesson relation":   {OwnerAccountID: f.instructorID, CourseID: f.courseID, RevisionID: revisionID, LessonID: uuid.NewString(), Kind: KindPreview, ContentType: "video/mp4", SizeBytes: 1024},
-		"non-video preview": {OwnerAccountID: f.instructorID, CourseID: f.courseID, RevisionID: revisionID, Kind: KindPreview, ContentType: "application/pdf", SizeBytes: 1024},
-		"wrong owner":       {OwnerAccountID: f.adminID, CourseID: f.courseID, RevisionID: revisionID, Kind: KindPreview, ContentType: "video/mp4", SizeBytes: 1024},
-		"other revision":    {OwnerAccountID: f.instructorID, CourseID: f.courseID, RevisionID: uuid.NewString(), Kind: KindPreview, ContentType: "video/mp4", SizeBytes: 1024},
+		"half owner reference": {OwnerAccountID: f.uploaderID, OwnerKind: "series", Kind: KindPreview, ContentType: "video/mp4", SizeBytes: 1024},
+		"owner kind only id":   {OwnerAccountID: f.uploaderID, OwnerID: f.ownerID, Kind: KindPreview, ContentType: "video/mp4", SizeBytes: 1024},
+		"non-video preview":    {OwnerAccountID: f.uploaderID, OwnerKind: "series", OwnerID: f.ownerID, Kind: KindPreview, ContentType: "application/pdf", SizeBytes: 1024},
+		"student uploader":     {OwnerAccountID: studentID, OwnerKind: "series", OwnerID: f.ownerID, Kind: KindPreview, ContentType: "video/mp4", SizeBytes: 1024},
+		"unknown uploader":     {OwnerAccountID: uuid.NewString(), OwnerKind: "series", OwnerID: f.ownerID, Kind: KindPreview, ContentType: "video/mp4", SizeBytes: 1024},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := f.service.BeginUpload(f.ctx, request); err == nil {
@@ -304,50 +307,14 @@ func TestPublicPreviewUploadIsSeparateAndBoundToItsEditableCourseRevision(t *tes
 			}
 		})
 	}
-	if _, err := f.pool.Exec(f.ctx, `UPDATE course_revisions SET state = 'PENDING_REVIEW' WHERE id = $1::uuid`, revisionID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.service.BeginUpload(f.ctx, UploadRequest{OwnerAccountID: f.instructorID, CourseID: f.courseID, RevisionID: revisionID, Kind: KindPreview, ContentType: "video/mp4", SizeBytes: 1024}); !errors.Is(err, ErrConflict) {
-		t.Fatalf("pending-review preview upload error=%v, want %v", err, ErrConflict)
-	}
 }
 
-func TestBeginLessonVideoUploadDoesNotClaimLessonAndOrdersReplacementIntents(t *testing.T) {
+func TestBeginVideoUploadOrdersReplacementIntentsForOneOwner(t *testing.T) {
 	f := newMediaFixture(t)
-	revisionID, sectionIdentityID, sectionRowID := uuid.NewString(), uuid.NewString(), uuid.NewString()
-	lessonIdentityID, lessonRowID, existingVideoID := uuid.NewString(), uuid.NewString(), uuid.NewString()
-	// The Lesson's current selection is a real video version of this Course: the composite
-	// course_lessons_video_asset_course_fk refuses a selection that names no version of the Course.
-	existingAssetID := uuid.NewString()
-	seedStatements := []struct {
-		query string
-		args  []any
-	}{
-		{`INSERT INTO course_revisions (id, course_id, state, revision_number, title_ar, title_en)
-		  VALUES ($1::uuid, $2::uuid, 'DRAFT', 1, 'مقرر', 'Course')`, []any{revisionID, f.courseID}},
-		{`INSERT INTO course_section_identities (id, course_id) VALUES ($1::uuid, $2::uuid)`, []any{sectionIdentityID, f.courseID}},
-		{`INSERT INTO course_sections (id, revision_id, course_id, section_identity_id, title_ar, title_en, position)
-		  VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'قسم', 'Section', 0)`, []any{sectionRowID, revisionID, f.courseID, sectionIdentityID}},
-		{`INSERT INTO course_lesson_identities (id, course_id, section_identity_id)
-		  VALUES ($1::uuid, $2::uuid, $3::uuid)`, []any{lessonIdentityID, f.courseID, sectionIdentityID}},
-		{`INSERT INTO media_assets (id, kind, owner_account_id, course_id, lesson_id, visibility)
-		  VALUES ($1::uuid, 'VIDEO', $2::uuid, $3::uuid, $4::uuid, 'PROTECTED')`, []any{existingAssetID, f.instructorID, f.courseID, lessonIdentityID}},
-		{`INSERT INTO media_asset_versions (id, logical_asset_id, kind, state, storage_object_key, storage_object_version, content_type, size_bytes)
-		  VALUES ($1::uuid, $2::uuid, 'VIDEO', 'QUARANTINED', $3, 'v1', 'video/mp4', 12)`, []any{existingVideoID, existingAssetID, "quarantine/" + f.courseID + "/" + existingVideoID + "/source"}},
-		{`INSERT INTO course_lessons (
-			id, section_id, course_id, section_identity_id, lesson_identity_id,
-			title_ar, title_en, position, video_asset_version_id
-		  ) VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, 'درس', 'Lesson', 0, $6::uuid)`, []any{lessonRowID, sectionRowID, f.courseID, sectionIdentityID, lessonIdentityID, existingVideoID}},
-	}
-	for _, statement := range seedStatements {
-		if _, err := f.pool.Exec(f.ctx, statement.query, statement.args...); err != nil {
-			t.Fatalf("seeding Lesson video target: %v", err)
-		}
-	}
-
+	lessonID := uuid.NewString()
 	begin := func() UploadTicket {
 		ticket, err := f.service.BeginUpload(f.ctx, UploadRequest{
-			OwnerAccountID: f.instructorID, CourseID: f.courseID, LessonID: lessonIdentityID,
+			OwnerAccountID: f.uploaderID, OwnerKind: "lesson", OwnerID: lessonID,
 			Kind: KindVideo, ContentType: "video/mp4", SizeBytes: 1024,
 		})
 		if err != nil {
@@ -356,14 +323,6 @@ func TestBeginLessonVideoUploadDoesNotClaimLessonAndOrdersReplacementIntents(t *
 		return ticket
 	}
 	first, second := begin(), begin()
-
-	var selected string
-	if err := f.pool.QueryRow(f.ctx, `SELECT video_asset_version_id::text FROM course_lessons WHERE id = $1::uuid`, lessonRowID).Scan(&selected); err != nil {
-		t.Fatalf("reading selected Lesson video: %v", err)
-	}
-	if selected != existingVideoID {
-		t.Fatalf("BeginUpload selected %s, want existing %s unchanged", selected, existingVideoID)
-	}
 
 	var firstCreatedAt, secondCreatedAt time.Time
 	if err := f.pool.QueryRow(f.ctx, `SELECT created_at FROM upload_intents WHERE asset_version_id = $1::uuid`, first.AssetVersionID).Scan(&firstCreatedAt); err != nil {
@@ -487,7 +446,7 @@ func TestD7PipelineReachesReadyWithTrustedVersionEvidence(t *testing.T) {
 	if processingAttempts != 1 || versionCount != 1 || logicalVersionCount != 1 {
 		t.Fatalf("duplicate transcode changed processing_attempts=%d versions=%d logical_versions=%d; want 1 each", processingAttempts, versionCount, logicalVersionCount)
 	}
-	status, err := f.service.GetStatus(f.ctx, request.AssetVersionID, Viewer{AccountID: f.instructorID, Role: "INSTRUCTOR"})
+	status, err := f.service.GetStatus(f.ctx, request.AssetVersionID, Viewer{AccountID: f.uploaderID, Role: "ADMIN"})
 	if err != nil || !status.Deliverable() {
 		t.Fatalf("status = %+v, err=%v; want deliverable READY status", status, err)
 	}
@@ -508,22 +467,22 @@ func TestD8AdminCatalogueModeIsExactVersionAuditedAndFailClosed(t *testing.T) {
 	}
 	contentType, bytes := uploadBytesForKind(KindResource)
 	if _, err := catalogue.BeginUpload(f.ctx, UploadRequest{
-		OwnerAccountID: f.instructorID, CourseID: f.courseID, Kind: KindResource, ContentType: contentType, SizeBytes: int64(len(bytes)),
+		OwnerAccountID: f.uploaderID, OwnerKind: "series", OwnerID: f.ownerID, Kind: KindResource, ContentType: contentType, SizeBytes: int64(len(bytes)),
 	}); !errors.Is(err, ErrNotAuthorized) {
-		t.Fatalf("Instructor upload in Admin catalogue mode error=%v, want %v", err, ErrNotAuthorized)
+		t.Fatalf("Direct upload in Admin catalogue mode error=%v, want %v", err, ErrNotAuthorized)
 	}
 	if _, err := catalogue.BeginCatalogueLoad(f.ctx, CatalogueLoadRequest{
-		AdminAccountID: f.instructorID, CourseID: f.courseID, Kind: KindResource, ContentType: contentType, SizeBytes: int64(len(bytes)),
+		AdminAccountID: f.studentID, OwnerKind: "series", OwnerID: f.ownerID, Kind: KindResource, ContentType: contentType, SizeBytes: int64(len(bytes)),
 	}); !errors.Is(err, ErrNotAuthorized) {
 		t.Fatalf("non-Admin catalogue load error=%v, want %v", err, ErrNotAuthorized)
 	}
 	ticket, err := catalogue.BeginCatalogueLoad(f.ctx, CatalogueLoadRequest{
-		AdminAccountID: f.adminID, CourseID: f.courseID, Kind: KindResource, ContentType: contentType, SizeBytes: int64(len(bytes)),
+		AdminAccountID: f.adminID, OwnerKind: "series", OwnerID: f.ownerID, Kind: KindResource, ContentType: contentType, SizeBytes: int64(len(bytes)),
 	})
 	if err != nil {
 		t.Fatalf("beginning Admin catalogue load: %v", err)
 	}
-	key := fmt.Sprintf("quarantine/%s/%s/source", f.courseID, ticket.AssetVersionID)
+	key := fmt.Sprintf("quarantine/%s/%s/source", f.adminID, ticket.AssetVersionID)
 	f.store.put(key, "catalogue-v1", bytes)
 	sum := sha256.Sum256(bytes)
 	completed, err := catalogue.CompleteCatalogueLoad(f.ctx, CatalogueCompletionRequest{
@@ -553,7 +512,7 @@ func TestD8AdminCatalogueModeIsExactVersionAuditedAndFailClosed(t *testing.T) {
 	if got := mediaState(t, f.pool, ticket.AssetVersionID); got != StateReady {
 		t.Fatalf("catalogue asset state=%s, want READY only after exact evidence", got)
 	}
-	var attempts, auditRows, scanEvents, entitlements int
+	var attempts, auditRows, scanEvents int
 	if err := f.pool.QueryRow(f.ctx, `SELECT count(*) FROM scan_attempts WHERE asset_version_id = $1::uuid AND storage_object_version = 'catalogue-v1' AND scanner_identity = 'out-of-band:vendor'`, ticket.AssetVersionID).Scan(&attempts); err != nil {
 		t.Fatal(err)
 	}
@@ -563,11 +522,8 @@ func TestD8AdminCatalogueModeIsExactVersionAuditedAndFailClosed(t *testing.T) {
 	if err := f.pool.QueryRow(f.ctx, `SELECT count(*) FROM outbox_events WHERE event_type = 'media.scan_requested' AND aggregate_id = $1::uuid`, ticket.AssetVersionID).Scan(&scanEvents); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.pool.QueryRow(f.ctx, `SELECT count(*) FROM entitlements`).Scan(&entitlements); err != nil {
-		t.Fatal(err)
-	}
-	if attempts != 1 || auditRows != 1 || scanEvents != 0 || entitlements != 0 {
-		t.Fatalf("catalogue evidence attempts=%d audits=%d automatic scans=%d entitlements=%d", attempts, auditRows, scanEvents, entitlements)
+	if attempts != 1 || auditRows != 1 || scanEvents != 0 {
+		t.Fatalf("catalogue evidence attempts=%d audits=%d automatic scans=%d", attempts, auditRows, scanEvents)
 	}
 }
 
@@ -583,19 +539,19 @@ func TestD7ReplacementCreatesAnIndependentImmutableVersion(t *testing.T) {
 	}
 
 	ticket, err := f.service.BeginUpload(f.ctx, UploadRequest{
-		OwnerAccountID: f.instructorID, CourseID: f.courseID, LogicalAssetID: logicalAssetID,
+		OwnerAccountID: f.uploaderID, OwnerKind: "series", OwnerID: f.ownerID, LogicalAssetID: logicalAssetID,
 		Kind: KindVideo, ContentType: "video/mp4", SizeBytes: int64(len(firstBytes)),
 	})
 	if err != nil {
 		t.Fatalf("beginning replacement upload: %v", err)
 	}
-	replacementKey := fmt.Sprintf("quarantine/%s/%s/source", f.courseID, ticket.AssetVersionID)
+	replacementKey := fmt.Sprintf("quarantine/%s/%s/source", f.uploaderID, ticket.AssetVersionID)
 	replacementBytes := append([]byte(nil), firstBytes...)
 	replacementBytes[len(replacementBytes)-1] = 0x01
 	f.store.put(replacementKey, "object-replacement-v2", replacementBytes)
 	replacementHash := sha256.Sum256(replacementBytes)
 	second := CompleteUploadRequest{
-		OwnerAccountID: f.instructorID, AssetVersionID: ticket.AssetVersionID,
+		OwnerAccountID: f.uploaderID, AssetVersionID: ticket.AssetVersionID,
 		ProviderEventID: "upload-" + ticket.AssetVersionID, StorageObjectKey: replacementKey,
 		StorageObjectVersion: "object-replacement-v2", ContentType: "video/mp4", SizeBytes: int64(len(replacementBytes)),
 		SHA256Hex: hex.EncodeToString(replacementHash[:]),
@@ -684,9 +640,9 @@ func TestD7CompletionAuthorizesBeforeFullObjectHash(t *testing.T) {
 	unauthorized.OwnerAccountID = uuid.NewString()
 	if _, err := f.pool.Exec(f.ctx, `
 		INSERT INTO accounts (id, normalized_email, email, role, status, display_name, locale, email_verified_at)
-		VALUES ($1::uuid, $2, $2, 'INSTRUCTOR', 'ACTIVE', 'Other Instructor', 'en', now())
+		VALUES ($1::uuid, $2, $2, 'ADMIN', 'ACTIVE', 'Other Admin', 'en', now())
 	`, unauthorized.OwnerAccountID, unauthorized.OwnerAccountID+"@example.test"); err != nil {
-		t.Fatalf("seeding unauthorized instructor: %v", err)
+		t.Fatalf("seeding unauthorized admin: %v", err)
 	}
 	if _, err := f.service.CompleteUpload(f.ctx, unauthorized); !errors.Is(err, ErrNotAuthorized) {
 		t.Fatalf("unauthorized completion error = %v, want ErrNotAuthorized", err)
@@ -928,7 +884,7 @@ func TestD7CleanProtectedNonVideoKindsBecomeReadyAfterExactVersionScan(t *testin
 			if err := worker.Scan(f.ctx, request.AssetVersionID); err != nil {
 				t.Fatalf("scan: %v", err)
 			}
-			status, err := f.service.GetStatus(f.ctx, request.AssetVersionID, Viewer{AccountID: f.instructorID, Role: "INSTRUCTOR"})
+			status, err := f.service.GetStatus(f.ctx, request.AssetVersionID, Viewer{AccountID: f.uploaderID, Role: "ADMIN"})
 			if err != nil {
 				t.Fatalf("status: %v", err)
 			}
@@ -1122,7 +1078,7 @@ func TestD7ScannerFailureModesRemainNonDeliverableIndividually(t *testing.T) {
 			if !tc.wantScanErr && scanErr != nil {
 				t.Fatalf("malware scan returned unexpected error: %v", scanErr)
 			}
-			status, err := f.service.GetStatus(f.ctx, request.AssetVersionID, Viewer{AccountID: f.instructorID, Role: "INSTRUCTOR"})
+			status, err := f.service.GetStatus(f.ctx, request.AssetVersionID, Viewer{AccountID: f.uploaderID, Role: "ADMIN"})
 			if err != nil {
 				t.Fatalf("status: %v", err)
 			}
@@ -1159,7 +1115,7 @@ func TestD7ZeroRenditionsAreProcessingFailure(t *testing.T) {
 	if err := worker.Transcode(f.ctx, request.AssetVersionID, operationID); err == nil {
 		t.Fatal("zero-rendition transcode succeeded")
 	}
-	status, err := f.service.GetStatus(f.ctx, request.AssetVersionID, Viewer{AccountID: f.instructorID, Role: "INSTRUCTOR"})
+	status, err := f.service.GetStatus(f.ctx, request.AssetVersionID, Viewer{AccountID: f.uploaderID, Role: "ADMIN"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1205,7 +1161,7 @@ func TestD7ProcessingTimeoutBecomesProcessFailed(t *testing.T) {
 	if err := worker.Transcode(f.ctx, request.AssetVersionID, operationID); err == nil {
 		t.Fatal("timed-out processing unexpectedly succeeded")
 	}
-	status, err := f.service.GetStatus(f.ctx, request.AssetVersionID, Viewer{AccountID: f.instructorID, Role: "INSTRUCTOR"})
+	status, err := f.service.GetStatus(f.ctx, request.AssetVersionID, Viewer{AccountID: f.uploaderID, Role: "ADMIN"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1248,8 +1204,15 @@ func TestD7AdminRetryReturnsThroughQuarantineAndAudits(t *testing.T) {
 	if auditRole != "ADMIN" || action != "MEDIA_PROCESSING_RETRIED" {
 		t.Fatalf("retry audit = %s/%s, want ADMIN/MEDIA_PROCESSING_RETRIED", auditRole, action)
 	}
-	if err := f.service.Retry(f.ctx, RetryRequest{AssetVersionID: request.AssetVersionID, AdminAccountID: f.instructorID, ActorDescriptor: "wrong-role"}); !errors.Is(err, ErrNotAuthorized) {
-		t.Fatalf("instructor retry error = %v, want ErrNotAuthorized", err)
+	studentID := uuid.NewString()
+	if _, err := f.pool.Exec(f.ctx, `
+		INSERT INTO accounts (id, normalized_email, email, role, status, display_name, email_verified_at)
+		VALUES ($1::uuid, $2, $2, 'STUDENT', 'ACTIVE', 'Student', now())
+	`, studentID, studentID+"@example.test"); err != nil {
+		t.Fatalf("seeding student: %v", err)
+	}
+	if err := f.service.Retry(f.ctx, RetryRequest{AssetVersionID: request.AssetVersionID, AdminAccountID: studentID, ActorDescriptor: "wrong-role"}); !errors.Is(err, ErrNotAuthorized) {
+		t.Fatalf("non-admin retry error = %v, want ErrNotAuthorized", err)
 	}
 }
 
@@ -1262,7 +1225,7 @@ func mustScanner(t *testing.T, scanner Scanner) *ScannerAdapter {
 	return adapter
 }
 
-func TestD7MigrationContainsMediaAndEntitlementInvariants(t *testing.T) {
+func TestD7MigrationContainsMediaInvariants(t *testing.T) {
 	f := newMediaFixture(t)
 	var version int64
 	if err := f.pool.QueryRow(f.ctx, `SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1`).Scan(&version); err != nil {
@@ -1270,33 +1233,6 @@ func TestD7MigrationContainsMediaAndEntitlementInvariants(t *testing.T) {
 	}
 	if version != int64(db.MaxSchemaVersion) {
 		t.Fatalf("schema version = %d, want %d", version, db.MaxSchemaVersion)
-	}
-	var nullable string
-	if err := f.pool.QueryRow(f.ctx, `
-		SELECT is_nullable FROM information_schema.columns
-		WHERE table_name = 'entitlements' AND column_name = 'grant_source'
-	`).Scan(&nullable); err != nil {
-		t.Fatalf("checking grant_source nullability: %v", err)
-	}
-	if nullable != "NO" {
-		t.Fatalf("grant_source nullability = %q, want NO", nullable)
-	}
-	var check string
-	if err := f.pool.QueryRow(f.ctx, `
-		SELECT pg_get_constraintdef(oid) FROM pg_constraint
-		WHERE conname = 'entitlements_grant_source_implemented'
-	`).Scan(&check); err != nil {
-		t.Fatalf("reading grant source constraint: %v", err)
-	}
-	if check == "" {
-		t.Fatal("grant source constraint is absent")
-	}
-	var uniqueIndex bool
-	if err := f.pool.QueryRow(f.ctx, `SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = 'entitlements_one_active_student_course')`).Scan(&uniqueIndex); err != nil {
-		t.Fatal(err)
-	}
-	if !uniqueIndex {
-		t.Fatal("active entitlement uniqueness index is absent")
 	}
 	var sourceCheck string
 	if err := f.pool.QueryRow(f.ctx, `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'outbox_events_source_module'`).Scan(&sourceCheck); err != nil {

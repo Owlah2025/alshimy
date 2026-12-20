@@ -9,12 +9,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// The D-088 trusted-Instructor launch profile.
+// The trusted-upload launch profile.
 //
-// D-088, as amended by D-096, defers production malware scanning for one
-// deliberately narrow set of media authored by explicitly invited, vetted
-// Instructors: MP4 Lesson video, PDF or DOCX Lesson Resources, and the MP4
-// public Course preview. Those uploads still enter private quarantine and must
+// It defers production malware scanning for one deliberately narrow set of
+// media uploaded by an active admin: MP4 video, PDF or DOCX resources, and the
+// MP4 preview. Those uploads still enter private quarantine and must
 // pass exact-version validation — configured size bound, actual stored object
 // size, declared type against the real file format, and SHA-256 over the exact
 // stored version — before they may progress.
@@ -31,8 +30,8 @@ import (
 // processing requirement below: an unscanned preview is never deliverable on
 // validation evidence alone.
 
-// trustedProfileTypes is the complete D-088/D-096 allowlist. Adding a kind or
-// type here broadens the accepted-risk boundary and needs new authority; D-088
+// trustedProfileTypes is the complete trusted-upload allowlist. Adding a kind or
+// type here broadens the accepted-risk boundary and needs a product decision;
 // §9 names the reconsideration triggers.
 var trustedProfileTypes = map[AssetKind]map[string]struct{}{
 	KindVideo:    {"video/mp4": {}},
@@ -43,7 +42,7 @@ var trustedProfileTypes = map[AssetKind]map[string]struct{}{
 }
 
 // TrustedProfileAdmits reports whether this exact kind and declared content
-// type may use the D-088 no-malware-scan validation path. It fails closed: an
+// type may use the trusted-upload no-malware-scan validation path. It fails closed: an
 // unknown kind, an unlisted type, a non-MP4 public preview, and a Lab Material
 // all return false.
 func TrustedProfileAdmits(kind AssetKind, contentType string) bool {
@@ -55,7 +54,7 @@ func TrustedProfileAdmits(kind AssetKind, contentType string) bool {
 }
 
 // trustedRequiresProcessing reports whether a validated asset of this kind
-// still owes trusted FFmpeg evidence before READY. D-088 §6 keeps video
+// still owes trusted FFmpeg evidence before READY. The profile keeps video
 // processing integrity intact, and D-096 puts the MP4 public preview under the
 // same requirement; only a validated PDF or DOCX Lesson Resource may become
 // READY on validation evidence alone.
@@ -67,16 +66,16 @@ func trustedRequiresProcessing(kind AssetKind) bool {
 	return kind == KindVideo || kind == KindPreview
 }
 
-// TrustedValidationProfile labels the validation evidence Gradex records, so a
+// TrustedValidationProfile labels the validation evidence the site records, so a
 // reader of the attempt row can tell which authority admitted the object.
-const TrustedValidationProfile = "D-088-TRUSTED-INSTRUCTOR"
+const TrustedValidationProfile = "TRUSTED-ADMIN-UPLOAD-V1"
 
 // trustedValidatorIdentity names what performed the validation. It is
 // deliberately not a scanner name: no malware inspection took place, and
 // nothing downstream may read this as a scanner identity.
-const trustedValidatorIdentity = "gradex-media-exact-version-validator"
+const trustedValidatorIdentity = "alshimy-media-exact-version-validator"
 
-// applyTrustedValidation records the D-088 evidence for one exact object
+// applyTrustedValidation records the trusted-upload evidence for one exact object
 // version and moves the Asset Version onto the trusted path.
 //
 // The caller has already proved the bytes: configured size bound, actual stored
@@ -116,9 +115,9 @@ func (s *Service) applyTrustedValidation(ctx context.Context, tx pgx.Tx, complet
 		"content_type":   request.ContentType,
 		"malware_scan":   "NOT_PERFORMED",
 	}
-	if err := appendMediaAudit(ctx, tx, request.OwnerAccountID, "INSTRUCTOR",
+	if err := appendMediaAudit(ctx, tx, request.OwnerAccountID, "ADMIN",
 		"MEDIA_UPLOAD_VALIDATED", request.AssetVersionID,
-		"Exact-version validation passed under the D-088 trusted-Instructor profile; no malware scan was performed",
+		"Exact-version validation passed under the trusted-upload profile; no malware scan was performed",
 		audit); err != nil {
 		return "", err
 	}

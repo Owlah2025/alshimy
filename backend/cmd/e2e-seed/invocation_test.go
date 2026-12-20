@@ -33,13 +33,13 @@ import (
 //	Absent every signal, nothing environment-dependent runs: no DSN is resolved, no connection is
 //	opened, no database is created, dropped, or migrated, and no fixture is seeded.
 type seedInvocation struct {
-	// GRADEX_E2E_ALLOW_DATABASE_RESET
+	// ALSHIMY_E2E_ALLOW_DATABASE_RESET
 	AllowReset string
-	// GRADEX_E2E_TARGET_DB_NAME
+	// ALSHIMY_E2E_TARGET_DB_NAME
 	TargetDBName string
-	// GRADEX_E2E_TARGET_DB_URL
+	// ALSHIMY_E2E_TARGET_DB_URL
 	TargetDSN string
-	// GRADEX_E2E_ADMIN_DB_URL
+	// ALSHIMY_E2E_ADMIN_DB_URL
 	AdminDSN string
 	// ADMIN_DATABASE_URL, the accepted legacy spelling
 	LegacyAdminDSN string
@@ -152,9 +152,9 @@ func TestOrdinaryGoTestIsInert(t *testing.T) {
 func TestCompleteEnvironmentRequestsTheTool(t *testing.T) {
 	inv := seedInvocation{
 		AllowReset:   "1",
-		TargetDBName: "gradex_playwright_e2e_msgc8u9g13ash9rq",
-		TargetDSN:    "postgres://gradex:gradex@127.0.0.1:5432/gradex_playwright_e2e_msgc8u9g13ash9rq?sslmode=disable",
-		AdminDSN:     "postgres://gradex:gradex@127.0.0.1:5432/postgres?sslmode=disable",
+		TargetDBName: "alshimy_playwright_e2e_msgc8u9g13ash9rq",
+		TargetDSN:    "postgres://alshimy:alshimy@127.0.0.1:5432/alshimy_playwright_e2e_msgc8u9g13ash9rq?sslmode=disable",
+		AdminDSN:     "postgres://alshimy:alshimy@127.0.0.1:5432/postgres?sslmode=disable",
 	}
 	if !e2eToolInvocationRequested(inv) {
 		t.Fatal("a complete E2E environment must request the seeding tool")
@@ -167,11 +167,11 @@ func TestPartialEnvironmentStillRequestsTheTool(t *testing.T) {
 	// dangerous outcome, because it would skip the safety gate entirely.
 	for name, inv := range map[string]seedInvocation{
 		"only the reset acknowledgement": {AllowReset: "1"},
-		"only a target database name":    {TargetDBName: "gradex_playwright_e2e_msgc8u9g13ash9rq"},
-		"only a target DSN":              {TargetDSN: "postgres://gradex:gradex@127.0.0.1:5432/x?sslmode=disable"},
-		"only an admin DSN":              {AdminDSN: "postgres://gradex:gradex@127.0.0.1:5432/postgres?sslmode=disable"},
-		"only the legacy admin DSN":      {LegacyAdminDSN: "postgres://gradex:gradex@127.0.0.1:5432/postgres?sslmode=disable"},
-		"reset set without a target":     {AllowReset: "1", AdminDSN: "postgres://gradex:gradex@127.0.0.1:5432/postgres?sslmode=disable"},
+		"only a target database name":    {TargetDBName: "alshimy_playwright_e2e_msgc8u9g13ash9rq"},
+		"only a target DSN":              {TargetDSN: "postgres://alshimy:alshimy@127.0.0.1:5432/x?sslmode=disable"},
+		"only an admin DSN":              {AdminDSN: "postgres://alshimy:alshimy@127.0.0.1:5432/postgres?sslmode=disable"},
+		"only the legacy admin DSN":      {LegacyAdminDSN: "postgres://alshimy:alshimy@127.0.0.1:5432/postgres?sslmode=disable"},
+		"reset set without a target":     {AllowReset: "1", AdminDSN: "postgres://alshimy:alshimy@127.0.0.1:5432/postgres?sslmode=disable"},
 		"whitespace is not absence":      {AllowReset: " "},
 	} {
 		if !e2eToolInvocationRequested(inv) {
@@ -197,27 +197,27 @@ func TestUnsafeTargetsAreRefusedByTheValidator(t *testing.T) {
 	}{
 		"the application database itself": {
 			"1",
-			"postgres://gradex:gradex@127.0.0.1:5432/postgres?sslmode=disable",
-			"postgres://gradex:gradex@127.0.0.1:5432/gradex?sslmode=disable",
-			"postgres://gradex:gradex@127.0.0.1:5432/gradex?sslmode=disable",
+			"postgres://alshimy:alshimy@127.0.0.1:5432/postgres?sslmode=disable",
+			"postgres://alshimy:alshimy@127.0.0.1:5432/alshimy?sslmode=disable",
+			"postgres://alshimy:alshimy@127.0.0.1:5432/alshimy?sslmode=disable",
 		},
 		"a database outside the E2E prefix": {
 			"1",
-			"postgres://gradex:gradex@127.0.0.1:5432/postgres?sslmode=disable",
-			"postgres://gradex:gradex@127.0.0.1:5432/staging?sslmode=disable",
-			"postgres://gradex:gradex@127.0.0.1:5432/gradex?sslmode=disable",
+			"postgres://alshimy:alshimy@127.0.0.1:5432/postgres?sslmode=disable",
+			"postgres://alshimy:alshimy@127.0.0.1:5432/staging?sslmode=disable",
+			"postgres://alshimy:alshimy@127.0.0.1:5432/alshimy?sslmode=disable",
 		},
 		"a remote host": {
 			"1",
-			"postgres://gradex:gradex@db.production.example.com:5432/postgres?sslmode=disable",
-			"postgres://gradex:gradex@db.production.example.com:5432/gradex_playwright_e2e_x?sslmode=disable",
-			"postgres://gradex:gradex@127.0.0.1:5432/gradex?sslmode=disable",
+			"postgres://alshimy:alshimy@db.production.example.com:5432/postgres?sslmode=disable",
+			"postgres://alshimy:alshimy@db.production.example.com:5432/alshimy_playwright_e2e_x?sslmode=disable",
+			"postgres://alshimy:alshimy@127.0.0.1:5432/alshimy?sslmode=disable",
 		},
 		"a missing reset acknowledgement": {
 			"",
-			"postgres://gradex:gradex@127.0.0.1:5432/postgres?sslmode=disable",
-			"postgres://gradex:gradex@127.0.0.1:5432/gradex_playwright_e2e_msgc8u9g13ash9rq?sslmode=disable",
-			"postgres://gradex:gradex@127.0.0.1:5432/gradex?sslmode=disable",
+			"postgres://alshimy:alshimy@127.0.0.1:5432/postgres?sslmode=disable",
+			"postgres://alshimy:alshimy@127.0.0.1:5432/alshimy_playwright_e2e_msgc8u9g13ash9rq?sslmode=disable",
+			"postgres://alshimy:alshimy@127.0.0.1:5432/alshimy?sslmode=disable",
 		},
 	} {
 		err := validateSeedSafety(cfg.allowReset, cfg.adminDSN, cfg.targetDSN, cfg.appDSN)
@@ -230,9 +230,9 @@ func TestUnsafeTargetsAreRefusedByTheValidator(t *testing.T) {
 	// passing because everything is refused.
 	if err := validateSeedSafety(
 		"1",
-		"postgres://gradex:gradex@127.0.0.1:5432/postgres?sslmode=disable",
-		"postgres://gradex:gradex@127.0.0.1:5432/gradex_playwright_e2e_msgc8u9g13ash9rq?sslmode=disable",
-		"postgres://gradex:gradex@127.0.0.1:5432/gradex?sslmode=disable",
+		"postgres://alshimy:alshimy@127.0.0.1:5432/postgres?sslmode=disable",
+		"postgres://alshimy:alshimy@127.0.0.1:5432/alshimy_playwright_e2e_msgc8u9g13ash9rq?sslmode=disable",
+		"postgres://alshimy:alshimy@127.0.0.1:5432/alshimy?sslmode=disable",
 	); err != nil {
 		t.Fatalf("a correctly isolated E2E target must be accepted: %v", err)
 	}

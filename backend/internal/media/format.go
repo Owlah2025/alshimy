@@ -14,7 +14,7 @@ import (
 )
 
 // ContentTypeDOCX is the OOXML WordprocessingML document media type. It is the
-// only Word format Gradex accepts: the macro-enabled sibling
+// only Word format Alshimy accepts: the macro-enabled sibling
 // (`application/vnd.ms-word.document.macroEnabled.12`) and the legacy binary
 // `application/msword` are deliberately absent everywhere.
 const ContentTypeDOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -39,7 +39,7 @@ var vbaParts = map[string]struct{}{
 	"vbaproject.bin":      {},
 }
 
-// ArchiveLimits bounds how much work an untrusted archive may cost us. Gradex
+// ArchiveLimits bounds how much work an untrusted archive may cost us. Alshimy
 // never executes Office content; it only reads enough structure to prove the
 // package really is a DOCX, and these bounds cap that read.
 type ArchiveLimits struct {
@@ -124,7 +124,7 @@ func validateDOCXObject(object []byte, limits ArchiveLimits) error {
 
 // checkArchiveEntry refuses the archive shapes that are dangerous regardless of
 // what the package claims to be: escaping names, executable macro parts, and
-// compression or encryption Gradex does not support.
+// compression or encryption Alshimy does not support.
 func checkArchiveEntry(entry *zip.File, lowerName string) error {
 	if _, macro := vbaParts[lowerName]; macro {
 		return fmt.Errorf("%w: the package carries the macro part %q", errArchiveStructure, entry.Name)

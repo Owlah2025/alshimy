@@ -10,8 +10,8 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/db"
-	"github.com/Owlah2025/gradex/backend/internal/queue"
+	"github.com/Owlah2025/alshimy/backend/internal/db"
+	"github.com/Owlah2025/alshimy/backend/internal/queue"
 )
 
 // The enhancement drain proof for a supervised 42 -> 41 downgrade.
@@ -61,7 +61,7 @@ type EnhancementDrainReport struct {
 // enhancementDrainStates is every durable asynq state a media:enhancement task
 // can occupy and still need a schema-42 worker afterwards.
 //
-// GradeX configures no GroupAggregator, so the "aggregating" state has no
+// Alshimy configures no GroupAggregator, so the "aggregating" state has no
 // groups; it is still enumerated rather than assumed empty. "completed" is read
 // but reported separately, because asynq retains a completed task only when a
 // Retention option was set and a completed task has no remaining work.

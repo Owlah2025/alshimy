@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Owlah2025/gradex/backend/internal/storage"
+	"github.com/Owlah2025/alshimy/backend/internal/storage"
 )
 
 // copyProviderUnavailable makes the in-memory provider fail copies the way
@@ -33,7 +33,7 @@ func (s *integrationObjectStore) CopyObjectVersion(_ context.Context, sourceKey,
 	return version, nil
 }
 
-func scheduleCopy(t *testing.T, f *trustedInstructorFixture, request CopyRequest) (string, error) {
+func scheduleCopy(t *testing.T, f *trustedUploadFixture, request CopyRequest) (string, error) {
 	t.Helper()
 	tx, err := f.pool.Begin(f.ctx)
 	if err != nil {
@@ -51,39 +51,34 @@ func scheduleCopy(t *testing.T, f *trustedInstructorFixture, request CopyRequest
 }
 
 // D-119 item 10: a full copy duplicates finished media into a new Asset
-// Version owned by the destination Course. The copy is completed through the
+// Version bound to the destination owner. The copy is completed through the
 // ordinary upload completion, so it is verified and validated against its own
 // exact bytes before it is READY; the source is untouched; and a copy that
 // cannot be made is recorded FAILED and never becomes READY.
-func TestFullCopyDuplicatesMediaIntoTheDestinationCourse(t *testing.T) {
-	f := newTrustedInstructorFixture(t)
+func TestFullCopyDuplicatesMediaIntoTheDestinationOwner(t *testing.T) {
+	f := newTrustedUploadFixture(t)
 	source := f.mustStage(t, KindResource, "application/pdf", trustedPDF(), "object-v1")
 	if completed, err := f.trusted.CompleteUpload(f.ctx, source); err != nil || completed.State != StateReady {
 		t.Fatalf("source completion = %+v, %v", completed, err)
 	}
-	targetCourse := uuid.NewString()
-	if _, err := f.pool.Exec(f.ctx, `INSERT INTO courses (id, owner_account_id, lifecycle) VALUES ($1::uuid, $2::uuid, 'DRAFT')`,
-		targetCourse, f.instructorID); err != nil {
-		t.Fatal(err)
-	}
-	targetLesson := seedMediaLesson(t, f.mediaFixture, targetCourse)
+	targetOwner := uuid.NewString()
 	request := CopyRequest{
-		SourceAssetVersionID: source.AssetVersionID, TargetCourseID: targetCourse,
-		TargetLessonIdentityID: targetLesson, OwnerAccountID: f.instructorID,
+		SourceAssetVersionID: source.AssetVersionID, TargetOwnerKind: "lesson",
+		TargetOwnerID: targetOwner, OwnerAccountID: f.uploaderID,
 	}
 
-	// Refusals: another owner's source, a source that is not READY, and a
-	// destination Course the owner does not hold.
+	// Refusals: another uploader's source, a source that is not READY, a
+	// requester who is not an active admin, and an incomplete target.
 	stranger := uuid.NewString()
 	if _, err := f.pool.Exec(f.ctx, `
-		INSERT INTO accounts (id, normalized_email, email, role, status, display_name, locale, email_verified_at)
-		VALUES ($1::uuid, $2, $2, 'INSTRUCTOR', 'ACTIVE', 'Other', 'en', now())`, stranger, stranger+"@example.test"); err != nil {
+		INSERT INTO accounts (id, normalized_email, email, role, status, display_name, email_verified_at)
+		VALUES ($1::uuid, $2, $2, 'ADMIN', 'ACTIVE', 'Other', now())`, stranger, stranger+"@example.test"); err != nil {
 		t.Fatal(err)
 	}
 	foreign := request
 	foreign.OwnerAccountID = stranger
 	if _, err := scheduleCopy(t, f, foreign); !errors.Is(err, ErrCopySourceUnavailable) {
-		t.Fatalf("copying another owner's media = %v, want ErrCopySourceUnavailable", err)
+		t.Fatalf("copying another uploader's media = %v, want ErrCopySourceUnavailable", err)
 	}
 	pending := f.mustStage(t, KindResource, "application/pdf", trustedPDF(), "object-v2")
 	unready := request
@@ -91,27 +86,36 @@ func TestFullCopyDuplicatesMediaIntoTheDestinationCourse(t *testing.T) {
 	if _, err := scheduleCopy(t, f, unready); !errors.Is(err, ErrCopySourceUnavailable) {
 		t.Fatalf("copying unfinished media = %v, want ErrCopySourceUnavailable", err)
 	}
-	strangerCourse := uuid.NewString()
-	if _, err := f.pool.Exec(f.ctx, `INSERT INTO courses (id, owner_account_id, lifecycle) VALUES ($1::uuid, $2::uuid, 'DRAFT')`,
-		strangerCourse, stranger); err != nil {
-		t.Fatal(err)
-	}
-	elsewhere := request
-	elsewhere.TargetCourseID = strangerCourse
-	if _, err := scheduleCopy(t, f, elsewhere); !errors.Is(err, ErrNotAuthorized) {
-		t.Fatalf("copying into another owner's course = %v, want ErrNotAuthorized", err)
+	noKind := request
+	noKind.TargetOwnerKind = ""
+	if _, err := scheduleCopy(t, f, noKind); !errors.Is(err, ErrValidation) {
+		t.Fatalf("copying without a target kind = %v, want ErrValidation", err)
 	}
 
 	target, err := scheduleCopy(t, f, request)
 	if err != nil {
 		t.Fatalf("ScheduleCopyTx: %v", err)
 	}
-	var course, state string
-	if err := f.pool.QueryRow(f.ctx, `SELECT course_id::text, state::text FROM media_asset_versions WHERE id = $1::uuid`, target).Scan(&course, &state); err != nil {
+	var ownerKind, ownerID, state string
+	if err := f.pool.QueryRow(f.ctx, `
+		SELECT ma.owner_kind, ma.owner_id::text, mav.state::text
+		  FROM media_asset_versions mav JOIN media_assets ma ON ma.id = mav.logical_asset_id
+		 WHERE mav.id = $1::uuid`, target).Scan(&ownerKind, &ownerID, &state); err != nil {
 		t.Fatal(err)
 	}
-	if course != targetCourse || state != string(StateUploaded) {
-		t.Fatalf("scheduled copy course/state = %s/%s, want %s/UPLOADED", course, state, targetCourse)
+	if ownerKind != "lesson" || ownerID != targetOwner || state != string(StateUploaded) {
+		t.Fatalf("scheduled copy owner/state = %s/%s/%s, want lesson/%s/UPLOADED", ownerKind, ownerID, state, targetOwner)
+	}
+
+	// An admin whose account is no longer active cannot schedule a copy.
+	if _, err := f.pool.Exec(f.ctx, `UPDATE accounts SET status = 'SUSPENDED' WHERE id = $1::uuid`, f.uploaderID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scheduleCopy(t, f, request); err == nil {
+		t.Fatal("a suspended admin scheduled a copy")
+	}
+	if _, err := f.pool.Exec(f.ctx, `UPDATE accounts SET status = 'ACTIVE' WHERE id = $1::uuid`, f.uploaderID); err != nil {
+		t.Fatal(err)
 	}
 
 	done, err := f.trusted.RunCopyJobs(f.ctx, 5)
@@ -131,7 +135,7 @@ func TestFullCopyDuplicatesMediaIntoTheDestinationCourse(t *testing.T) {
 		 WHERE j.target_asset_version_id = $1::uuid`, target).Scan(&jobState, &targetObject, &sourceObject); err != nil {
 		t.Fatal(err)
 	}
-	if jobState != "COPIED" || targetObject == sourceObject || targetObject != fmt.Sprintf("quarantine/%s/%s/source", targetCourse, target) {
+	if jobState != "COPIED" || targetObject == sourceObject || targetObject != fmt.Sprintf("quarantine/%s/%s/source", f.uploaderID, target) {
 		t.Fatalf("copy job = %s, target %s, source %s", jobState, targetObject, sourceObject)
 	}
 	// The copy carries its own exact-version validation evidence.

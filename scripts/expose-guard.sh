@@ -36,15 +36,7 @@ ALLOWLIST=(
   "cmd/api/main.go"          # database, storage client construction
   "cmd/worker/main.go"       # database, storage client construction
   "cmd/migrate/main.go"      # database connection for schema migration
-  # DATABASE_URL crosses exactly once into pgxpool.New for the read-only
-  # load-test snapshot. Connection errors become a fixed diagnostic and the
-  # JSON artifact contains metrics only, so the DSN goes no further.
-  "cmd/loadtest-capture/main.go"
-  # T035a failure-only diagnostic: the run-owned PostgreSQL DSN crosses
-  # directly into db.Connect/pgx. Connection errors are discarded and the
-  # sanitized artifact never receives configuration secrets. D-087.
-  "cmd/e2e-media-diagnostic/main.go"
-  # Read-only 42 -> 41 rollback drain proof: DATABASE_URL crosses exactly once
+  # Read-only enhancement drain check: DATABASE_URL crosses exactly once
   # into db.Connect/pgx. The Redis credentials are NOT exposed here — they are
   # handed to queue.NewConnection as Secret values, which has its own pinned
   # boundary. Output is counts and event/task identifiers only, and every
@@ -55,11 +47,6 @@ ALLOWLIST=(
   # passed to Identity as a Secret. Adding a password Expose() to this file
   # would duplicate the plaintext boundary and must be rejected in review.
   "cmd/bootstrap-admin/main.go"
-  # D-118 operator campaign: DATABASE_URL crosses once into db.Connect/pgx,
-  # and the protected outbox key once into outbox.NewWriter (the same pairing
-  # cmd/api uses to append email intents). Output is a JSON of counts only;
-  # errors are wrapped without configuration values. PENDING HUMAN REVIEW.
-  "cmd/contact-reminder/main.go"
   "internal/config/config.go"  # placeholder validation, inside the boundary itself
   # Redis username/password cross directly into go-redis/asynq options. The
   # dedicated boundary check below pins the exact plaintext reads.
@@ -68,8 +55,8 @@ ALLOWLIST=(
   # reads it only while constructing that request; response/error paths expose
   # neither the header nor raw provider content.
   "internal/email/resend.go"
-  # Same boundary as resend.go, read-only: the LG-018 launch preflight asks
-  # Resend whether the Gradex sending domain is verified. The key is read once
+  # Same boundary as resend.go, read-only: the launch preflight asks
+  # Resend whether the site's sending domain is verified. The key is read once
   # to build the GET Authorization header and goes no further; the response
   # body is parsed for domain name/status/region only, and every failure path
   # returns a fixed message rather than provider text.
@@ -92,9 +79,6 @@ ALLOWLIST=(
   "internal/identity/recovery.go"
   # The password-plaintext boundary itself. See check 4.
   "internal/identity/credential.go"
-  # The fresh staff-invitation bearer crosses directly into response and
-  # outbox encryption, and no further. Same reasoning as recovery.go above.
-  "internal/identity/invitation.go"
   # Opaque session and CSRF plaintext cross only into the hardened cookie and
   # no-store JSON body after their authoritative transaction has committed.
   "internal/auth/session_response.go"
@@ -113,16 +97,6 @@ ALLOWLIST=(
   # directly into the primitive that must have it. The dedicated boundary check
   # below pins the exact reads. Human-reviewed.
   "internal/identity/email_otp.go"
-  # The device-trust code has exactly the same one reviewed crossing as the
-  # email-verification code above: into the Code field of
-  # outbox.VerificationCodeDelivery, which is the protected half of the outbox
-  # append and is serialized only inside the encryption boundary. It is the same
-  # OTP implementation under a different purpose domain, so it is the same
-  # boundary rather than a second handling path — which is precisely what a
-  # separate device-OTP implementation would have created. The dedicated
-  # boundary check below pins the single read and the field it lands in.
-  # Human-reviewed.
-  "internal/identity/device_service.go"
 )
 
 # The one production file permitted to read a password plaintext, the marker
@@ -133,16 +107,12 @@ ALLOWLIST=(
 # — so the count moved from 1 to 2 as a reviewed decision. Pinning it means the
 # next addition also has to be a reviewed decision instead of arriving silently.
 PASSWORD_BOUNDARY_FILE="internal/identity/credential.go"
-PASSWORD_BOUNDARY_MARKER="gradex:plaintext-boundary"
+PASSWORD_BOUNDARY_MARKER="alshimy:plaintext-boundary"
 PASSWORD_BOUNDARY_EXPOSURES=2
 
 REDIS_PASSWORD_BOUNDARY_FILE="internal/queue/connection.go"
-REDIS_PASSWORD_BOUNDARY_MARKER="gradex:redis-password-plaintext-boundary"
+REDIS_PASSWORD_BOUNDARY_MARKER="alshimy:redis-password-plaintext-boundary"
 REDIS_PASSWORD_BOUNDARY_EXPOSURES=2
-
-LOADTEST_CAPTURE_DATABASE_BOUNDARY_FILE="cmd/loadtest-capture/main.go"
-LOADTEST_CAPTURE_DATABASE_BOUNDARY_CALL='pgxpool.New(ctx, cfg.DatabaseURL().Expose())'
-LOADTEST_CAPTURE_DATABASE_BOUNDARY_EXPOSURES=1
 
 # The emailed verification code has one reviewed crossing: into the protected
 # outbox payload. The count is pinned rather than bounded for the same reason
@@ -151,12 +121,6 @@ LOADTEST_CAPTURE_DATABASE_BOUNDARY_EXPOSURES=1
 OTP_DELIVERY_BOUNDARY_FILE="internal/identity/admission_otp.go"
 OTP_DELIVERY_BOUNDARY_CALL='Code:[[:space:]]+request\.otp\.Code\.Expose\(\),'
 OTP_DELIVERY_BOUNDARY_EXPOSURES=1
-
-# The device-trust code is the same code type reaching the same protected
-# outbox field, so it is pinned the same way and for the same reason.
-DEVICE_OTP_DELIVERY_BOUNDARY_FILE="internal/identity/device_service.go"
-DEVICE_OTP_DELIVERY_BOUNDARY_CALL='Code:[[:space:]]+otp\.Code\.Expose\(\),'
-DEVICE_OTP_DELIVERY_BOUNDARY_EXPOSURES=1
 
 # The OTP pepper is read three times, all inside its own type: twice to check
 # the key length and once to key the HMAC. Each read is pinned to the exact
@@ -341,21 +305,6 @@ else
   fi
 fi
 
-# The load-test capture may expose only DATABASE_URL, exactly once, as the
-# pgxpool constructor argument reviewed in the allowlist. Pinning the total
-# Expose() count prevents the file-level allowlist from becoming permission to
-# log, serialize, or otherwise read another secret later.
-loadtest_capture_exposures=$(cd "$BACKEND" && grep -c '\.Expose()' "$LOADTEST_CAPTURE_DATABASE_BOUNDARY_FILE" || true)
-if [ "$loadtest_capture_exposures" -ne "$LOADTEST_CAPTURE_DATABASE_BOUNDARY_EXPOSURES" ]; then
-  note "expose-guard: $LOADTEST_CAPTURE_DATABASE_BOUNDARY_FILE has $loadtest_capture_exposures Expose() calls, expected $LOADTEST_CAPTURE_DATABASE_BOUNDARY_EXPOSURES"
-  fail=1
-fi
-if ! grep --fixed-strings --quiet -- "$LOADTEST_CAPTURE_DATABASE_BOUNDARY_CALL" \
-  "$BACKEND/$LOADTEST_CAPTURE_DATABASE_BOUNDARY_FILE"; then
-  note "expose-guard: load-test DATABASE_URL exposure moved outside the reviewed pgxpool.New boundary"
-  fail=1
-fi
-
 # The verification code may cross into the protected outbox payload and nowhere
 # else. Pinning the count keeps the file-level allowlist from becoming
 # permission to read the code again for a log line or a response body, and
@@ -373,25 +322,6 @@ if ! grep --extended-regexp --quiet -- "$OTP_DELIVERY_BOUNDARY_CALL" \
   "$BACKEND/$OTP_DELIVERY_BOUNDARY_FILE"; then
   note "expose-guard: the verification-code exposure moved outside the reviewed"
   note "  outbox.VerificationCodeDelivery.Code assignment in $OTP_DELIVERY_BOUNDARY_FILE"
-  fail=1
-fi
-
-# The device-trust code is pinned identically. Two OTP purposes share one
-# implementation deliberately; they must also share one plaintext boundary, or
-# the second purpose becomes the second handling path this check exists to
-# prevent.
-device_otp_delivery_exposures=$(cd "$BACKEND" && expose_occurrences "$DEVICE_OTP_DELIVERY_BOUNDARY_FILE")
-if [ "$device_otp_delivery_exposures" -ne "$DEVICE_OTP_DELIVERY_BOUNDARY_EXPOSURES" ]; then
-  note "expose-guard: $DEVICE_OTP_DELIVERY_BOUNDARY_FILE has $device_otp_delivery_exposures Expose() calls, expected $DEVICE_OTP_DELIVERY_BOUNDARY_EXPOSURES"
-  note "  The device-trust code is read once, into the encrypted outbox payload."
-  note "  If a second read is intended, update DEVICE_OTP_DELIVERY_BOUNDARY_EXPOSURES"
-  note "  and say in review where the plaintext goes."
-  fail=1
-fi
-if ! grep --extended-regexp --quiet -- "$DEVICE_OTP_DELIVERY_BOUNDARY_CALL" \
-  "$BACKEND/$DEVICE_OTP_DELIVERY_BOUNDARY_FILE"; then
-  note "expose-guard: the device-trust code exposure moved outside the reviewed"
-  note "  outbox.VerificationCodeDelivery.Code assignment in $DEVICE_OTP_DELIVERY_BOUNDARY_FILE"
   fail=1
 fi
 
@@ -527,6 +457,6 @@ for site in "${enqueue_sites[@]:-}"; do
 done
 
 if [ "$fail" -eq 0 ]; then
-  echo "expose-guard: ok (${#call_sites[@]} approved call sites, 1 password-plaintext boundary with ${PASSWORD_BOUNDARY_EXPOSURES} reviewed plaintext reads, OTP delivery boundaries pinned at ${OTP_DELIVERY_BOUNDARY_EXPOSURES} + ${DEVICE_OTP_DELIVERY_BOUNDARY_EXPOSURES}, OTP pepper boundary pinned at ${OTP_PEPPER_BOUNDARY_EXPOSURES})"
+  echo "expose-guard: ok (${#call_sites[@]} approved call sites, 1 password-plaintext boundary with ${PASSWORD_BOUNDARY_EXPOSURES} reviewed plaintext reads, OTP delivery boundary pinned at ${OTP_DELIVERY_BOUNDARY_EXPOSURES}, OTP pepper boundary pinned at ${OTP_PEPPER_BOUNDARY_EXPOSURES})"
 fi
 exit "$fail"

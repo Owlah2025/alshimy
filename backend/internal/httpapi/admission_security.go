@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Owlah2025/gradex/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
 )
 
 func (s *anonymousSecurity) requireAdmission() gin.HandlerFunc {
@@ -21,20 +21,6 @@ func (s *anonymousSecurity) requireAdmission() gin.HandlerFunc {
 		}
 		payload, ok := s.validCookiePayload(c.Request)
 		if !ok || !secureTokenEqual(c.GetHeader(csrfHeaderName), s.csrfToken(payload)) {
-			c.Header("Cache-Control", "no-store")
-			setAdmissionFailureStage(c, admissionFailureStageBrowserSecurity)
-			writeProblem(c, problem.CSRFValidationFailed())
-			return
-		}
-		c.Set(anonymousIDContextKey, base64.RawURLEncoding.EncodeToString(payload[9:]))
-		c.Next()
-	}
-}
-
-func (s *anonymousSecurity) requireAnonymous() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		payload, ok := s.validCookiePayload(c.Request)
-		if !ok {
 			c.Header("Cache-Control", "no-store")
 			setAdmissionFailureStage(c, admissionFailureStageBrowserSecurity)
 			writeProblem(c, problem.CSRFValidationFailed())

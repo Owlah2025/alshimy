@@ -108,8 +108,8 @@ func TestAuthenticationProblemsUseOneStableSessionChallenge(t *testing.T) {
 		if err := Write(recorder, p); err != nil {
 			t.Fatalf("Write(%s): %v", p.Code, err)
 		}
-		if got := recorder.Header().Get("WWW-Authenticate"); got != `GradexSession realm="gradex-web"` {
-			t.Errorf("%s challenge = %q, want fixed GradexSession challenge", p.Code, got)
+		if got := recorder.Header().Get("WWW-Authenticate"); got != `AlshimySession realm="alshimy-web"` {
+			t.Errorf("%s challenge = %q, want fixed AlshimySession challenge", p.Code, got)
 		}
 	}
 

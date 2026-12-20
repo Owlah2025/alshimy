@@ -39,8 +39,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
 )
 
 // passwordSecretName is the reference the resolver looks up. Today that is an

@@ -13,8 +13,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 )
 
 const (
@@ -33,7 +33,6 @@ const (
 
 type AdmissionService struct {
 	pool        *pgxpool.Pool
-	policies    PolicySetResolver
 	compromised CompromisedRangeSource
 	outbox      *outbox.Writer
 	sessions    *SessionRepository
@@ -43,16 +42,10 @@ type AdmissionService struct {
 	now         func() time.Time
 	random      io.Reader
 	randomMu    sync.Mutex
-	devices     *DeviceService
 }
 
-// AttachDevices wires device policy after construction, closing the same
-// mutual dependency the session repository has.
-func (s *AdmissionService) AttachDevices(devices *DeviceService) { s.devices = devices }
-
 func NewAdmissionService(options AdmissionServiceOptions) (*AdmissionService, error) {
-	if options.Pool == nil || options.Policies == nil ||
-		options.Compromised == nil || options.Outbox == nil {
+	if options.Pool == nil || options.Compromised == nil || options.Outbox == nil {
 		return nil, errors.New("admission service dependencies are required")
 	}
 	if options.VerificationTTL <= 0 || options.Now == nil || options.Random == nil {
@@ -73,7 +66,6 @@ func NewAdmissionService(options AdmissionServiceOptions) (*AdmissionService, er
 	}
 	return &AdmissionService{
 		pool:        options.Pool,
-		policies:    options.Policies,
 		compromised: options.Compromised,
 		outbox:      options.Outbox,
 		sessions:    options.Sessions,
@@ -90,7 +82,6 @@ type preparedRegistration struct {
 	correspondenceEmail string
 	normalizedEmail     string
 	locale              Locale
-	policySet           RegistrationPolicySet
 	credentialHash      config.Secret
 	otp                 IssuedEmailOTP
 	outboxReservation   outbox.ProtectedPayloadReservation
@@ -162,13 +153,6 @@ func (s *AdmissionService) prepareRegistration(
 	if err != nil {
 		return preparedRegistration{}, err
 	}
-	policySet, err := s.policies.Resolve(ctx, request.PolicySetID, request.Locale)
-	if err != nil {
-		if errors.Is(err, ErrPolicySetStale) {
-			return preparedRegistration{}, err
-		}
-		return preparedRegistration{}, fmt.Errorf("%w: current policy set", ErrAdmissionUnavailable)
-	}
 	credentialHash, err := hashNewPassword(ctx, request.Password, s.compromised)
 	if err != nil {
 		if errors.Is(err, ErrPasswordPolicy) {
@@ -189,7 +173,6 @@ func (s *AdmissionService) prepareRegistration(
 		correspondenceEmail: correspondenceEmail,
 		normalizedEmail:     normalizedEmail,
 		locale:              request.Locale,
-		policySet:           policySet,
 		credentialHash:      credentialHash,
 		otp:                 otp,
 		outboxReservation:   reservation,
@@ -245,9 +228,6 @@ func (s *AdmissionService) insertRegistrationFacts(
 	); err != nil {
 		return fmt.Errorf("inserting Student credential: %w", err)
 	}
-	if err := insertPolicyAcceptances(ctx, tx, accountID, registration); err != nil {
-		return err
-	}
 	if err := insertEmailOTPSecret(ctx, tx, accountID, registration.otp); err != nil {
 		return err
 	}
@@ -260,7 +240,6 @@ func (s *AdmissionService) insertRegistrationFacts(
 			requestID:      registration.requestID,
 			evidence: map[string]any{
 				"schema_version": 1,
-				"policy_set_id":  registration.policySet.ID,
 				"locale":         registration.locale,
 				// The verification method is recorded; the code never is.
 				"verification_method": "EMAIL_OTP",
@@ -302,30 +281,6 @@ func insertEmailOTPSecret(
 		otp.ExpiresAt,
 	); err != nil {
 		return fmt.Errorf("inserting Student verification challenge: %w", err)
-	}
-	return nil
-}
-
-func insertPolicyAcceptances(
-	ctx context.Context,
-	tx pgx.Tx,
-	accountID string,
-	registration preparedRegistration,
-) error {
-	for _, policy := range registration.policySet.Policies {
-		if _, err := tx.Exec(ctx,
-			`INSERT INTO policy_acceptances
-			   (account_id, policy_set_id, policy_kind, policy_version, locale, request_id)
-			 VALUES ($1::uuid, $2, $3, $4, $5, $6)`,
-			accountID,
-			registration.policySet.ID,
-			policy.Kind,
-			policy.Version,
-			registration.locale,
-			registration.requestID,
-		); err != nil {
-			return fmt.Errorf("inserting policy acceptance: %w", err)
-		}
 	}
 	return nil
 }

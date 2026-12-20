@@ -81,7 +81,7 @@ func (l uploadLimits) perFile(kind AssetKind) int64 {
 
 // perLesson is the aggregate bound for one Lesson bucket, or zero when the kind
 // has no aggregate rule. D-011 defines aggregates for resources and labs only;
-// Lesson video is one asset per Lesson and public previews are Course-level.
+// a video and a preview are one asset per owner.
 func (l uploadLimits) perLesson(kind AssetKind) int64 {
 	switch kind {
 	case KindThumbnail:
@@ -95,26 +95,25 @@ func (l uploadLimits) perLesson(kind AssetKind) int64 {
 	}
 }
 
-// enforceLessonAggregate refuses an upload that would push the Lesson's bucket
-// past its aggregate cap, leaving every stored file untouched.
+// enforceOwnerAggregate refuses an upload that would push one owner's bucket
+// (for example one lesson's resources) past its per-owner cap.
 //
 // "Currently held" is the newest non-failed version of each live logical asset
-// in that Lesson and bucket. Counting every immutable version instead would
-// charge an Instructor for bytes a replacement already superseded, and counting
-// only READY versions would let an unbounded number of in-flight uploads land
-// at once.
+// of that owner and bucket. Counting every immutable version instead would
+// charge for bytes a replacement already superseded, and counting only READY
+// versions would let an unbounded number of in-flight uploads land at once.
 //
-// A transaction-scoped advisory lock on the Lesson serialises concurrent
+// A transaction-scoped advisory lock on the owner serialises concurrent
 // uploads into the same bucket, so two simultaneous requests cannot each read a
 // stale total and both fit.
-func (s *Service) enforceLessonAggregate(ctx context.Context, tx pgx.Tx, request UploadRequest) error {
+func (s *Service) enforceOwnerAggregate(ctx context.Context, tx pgx.Tx, request UploadRequest) error {
 	aggregate := s.limits.perLesson(request.Kind)
-	if aggregate <= 0 || request.LessonID == "" {
+	if aggregate <= 0 || request.OwnerID == "" {
 		return nil
 	}
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, $2)`,
-		lessonAggregateLockClass, lessonAggregateLockKey(request.LessonID, request.Kind)); err != nil {
-		return fmt.Errorf("locking the lesson upload bucket: %w", err)
+		ownerAggregateLockClass, ownerAggregateLockKey(request.OwnerKind, request.OwnerID, request.Kind)); err != nil {
+		return fmt.Errorf("locking the owner upload bucket: %w", err)
 	}
 	var held int64
 	err := tx.QueryRow(ctx, `
@@ -129,28 +128,30 @@ func (s *Service) enforceLessonAggregate(ctx context.Context, tx pgx.Tx, request
 			ORDER BY mav.created_at DESC, mav.id DESC
 			LIMIT 1
 		) current_version ON TRUE
-		WHERE ma.lesson_id = $1::uuid
-		  AND ma.kind = $2::media_asset_kind
+		WHERE ma.owner_kind = $1 AND ma.owner_id = $2::uuid
+		  AND ma.kind = $3::media_asset_kind
 		  AND ma.retired_at IS NULL
-	`, request.LessonID, request.Kind).Scan(&held)
+	`, request.OwnerKind, request.OwnerID, request.Kind).Scan(&held)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("reading the lesson upload bucket total: %w", err)
+		return fmt.Errorf("reading the owner upload bucket total: %w", err)
 	}
 	if held+request.SizeBytes > aggregate {
 		return fmt.Errorf(
-			"%w: this Lesson already holds %d bytes of %s; %d more would exceed the %d byte per-Lesson limit",
+			"%w: this owner already holds %d bytes of %s; %d more would exceed the %d byte per-owner limit",
 			ErrValidation, held, request.Kind, request.SizeBytes, aggregate)
 	}
 	return nil
 }
 
-// lessonAggregateLockClass keeps the media aggregate lock in its own advisory
+// ownerAggregateLockClass keeps the media aggregate lock in its own advisory
 // namespace, so it cannot collide with an unrelated module's lock key.
-const lessonAggregateLockClass int32 = 0x6D6564 // "med"
+const ownerAggregateLockClass int32 = 0x6D6564 // "med"
 
-func lessonAggregateLockKey(lessonID string, kind AssetKind) int32 {
+func ownerAggregateLockKey(ownerKind, ownerID string, kind AssetKind) int32 {
 	digest := fnv.New32a()
-	_, _ = digest.Write([]byte(lessonID))
+	_, _ = digest.Write([]byte(ownerKind))
+	_, _ = digest.Write([]byte{0})
+	_, _ = digest.Write([]byte(ownerID))
 	_, _ = digest.Write([]byte{0})
 	_, _ = digest.Write([]byte(kind))
 	return int32(digest.Sum32())

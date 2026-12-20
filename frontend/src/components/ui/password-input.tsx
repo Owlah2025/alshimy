@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Input } from "./input";
-import { useLocale } from "@/lib/i18n/locale-provider";
+import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
 /**
@@ -21,29 +21,25 @@ import { cn } from "@/lib/utils";
  * `dir="ltr"` stays on the input regardless of page direction — a password is
  * an opaque sequence, not prose, and revealing it in an Arabic page must not
  * reorder it. The button sits at the logical `end` of the wrapper, which
- * inherits the page direction, so the control lands on the reader's trailing
- * edge in both languages: the right in English, the left in Arabic.
+ * inherits the page direction (always RTL), so the control lands on the
+ * reader's trailing edge: the left.
  *
  * Those two facts pull in opposite directions, and that is the whole reason
  * this file has to say anything about padding at all. `padding-inline-end` on
  * the input resolves against the *input's* direction, which is pinned to LTR,
- * so it always reserved space on the right. In Arabic the button was on the
- * left, over unpadded text: the reported overlap. The reserved space therefore
- * has to be chosen against the page direction rather than the field's, which is
- * what `dir` from the locale gives. It is one decision in the one shared
- * component, not a locale branch repeated on every auth screen — every password
- * field in the product renders through here.
+ * so it reserves space on the right, under nothing, while the button sits over
+ * the text on the left. The reserved space is the input's inline *start*
+ * (`ps-12`), which in an LTR field is the left, where the button is.
  */
 export const PasswordInput = React.forwardRef<
   HTMLInputElement,
   Omit<React.InputHTMLAttributes<HTMLInputElement>, "type">
 >(({ className, ...props }, ref) => {
-  const { dir, t } = useLocale();
   const [revealed, setRevealed] = React.useState(false);
   const Icon = revealed ? EyeOff : Eye;
   const label = revealed
-    ? t.auth.common.hidePassword
-    : t.auth.common.showPassword;
+    ? strings.auth.common.hidePassword
+    : strings.auth.common.showPassword;
 
   return (
     <div className="relative">
@@ -51,7 +47,7 @@ export const PasswordInput = React.forwardRef<
         ref={ref}
         type={revealed ? "text" : "password"}
         dir="ltr"
-        className={cn(dir === "rtl" ? "ps-12" : "pe-12", className)}
+        className={cn("ps-12", className)}
         {...props}
       />
       <button
@@ -62,7 +58,7 @@ export const PasswordInput = React.forwardRef<
         title={label}
         className="absolute inset-y-0 end-0 grid w-12 place-items-center rounded-e-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
-        <Icon className="size-5" aria-hidden />
+        <Icon className="size-5" strokeWidth={1.75} aria-hidden />
       </button>
     </div>
   );

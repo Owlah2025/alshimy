@@ -5,9 +5,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Owlah2025/gradex/backend/internal/health"
-	"github.com/Owlah2025/gradex/backend/internal/logging"
-	"github.com/Owlah2025/gradex/backend/internal/requestid"
+	"github.com/Owlah2025/alshimy/backend/internal/health"
+	"github.com/Owlah2025/alshimy/backend/internal/logging"
+	"github.com/Owlah2025/alshimy/backend/internal/requestid"
 )
 
 // Probe route templates. They sit outside /api/v1 because they are not part of

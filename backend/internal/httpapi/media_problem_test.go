@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Owlah2025/gradex/backend/internal/media"
-	"github.com/Owlah2025/gradex/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/media"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
 )
 
 func TestMediaContentTypeMismatchProblemIsActionableAndSafe(t *testing.T) {

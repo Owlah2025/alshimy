@@ -63,7 +63,7 @@ func scanningAsset(t *testing.T) (*mediaFixture, *Worker, string) {
 //
 // It deliberately reaches PROCESSING through the scan path rather than through
 // trusted validation, because this fixture is a scanner-mode deployment. An
-// Asset Version carrying D-088 trusted-validation provenance is only retryable
+// Asset Version carrying trusted-upload validation provenance is only retryable
 // where the trusted path still applies — see
 // TestRollbackRecoveryTrustedProvenanceIsNotRetryableInAScannerDeployment,
 // which pins that limitation down, and the RUNBOOK, which records it.
@@ -275,7 +275,7 @@ func TestRollbackRecoveryRetryStillRefusesHealthyStates(t *testing.T) {
 
 // TestRollbackRecoveryTrustedProvenanceIsNotRetryableInAScannerDeployment is a
 // real limit on the documented procedure, not a defect: settling makes a
-// stranded row Retry-eligible by STATE, but an Asset Version carrying D-088
+// stranded row Retry-eligible by STATE, but an Asset Version carrying trusted-upload
 // trusted-validation provenance still cannot re-enter its safety path in a
 // deployment where the trusted path no longer applies. An operator rolling back
 // 0035 needs to know that before counting on Retry to clear the backlog.

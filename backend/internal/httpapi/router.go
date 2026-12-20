@@ -2,14 +2,15 @@ package httpapi
 
 import (
 	"fmt"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Owlah2025/gradex/backend/internal/auth"
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/health"
-	"github.com/Owlah2025/gradex/backend/internal/identity"
-	"github.com/Owlah2025/gradex/backend/internal/logging"
+	"github.com/Owlah2025/alshimy/backend/internal/auth"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/health"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/logging"
 )
 
 // NewRouter builds the API engine with an explicitly composed middleware
@@ -64,15 +65,6 @@ func NewRouter(
 	r.GET(livenessPath, livenessHandler(reporter))
 	r.GET(readinessPath, readinessHandler(reporter, logger))
 
-	// Staff mutations carry the S1B2 session and CSRF boundary. Without a
-	// session foundation there is nothing to carry it, so the router refuses to
-	// build rather than silently mounting Admin state changes unprotected.
-	if routerConfig.staff != nil && routerConfig.sessions == nil {
-		return nil, fmt.Errorf("staff foundation requires a session foundation")
-	}
-	if routerConfig.moderation != nil && routerConfig.sessions == nil {
-		return nil, fmt.Errorf("moderation foundation requires a session foundation")
-	}
 	if routerConfig.recovery != nil {
 		if routerConfig.admission == nil {
 			return nil, fmt.Errorf("recovery foundation requires an anonymous admission boundary")
@@ -94,55 +86,11 @@ func NewRouter(
 	if routerConfig.recovery != nil {
 		mountRecoveryRoutes(v1, routerConfig.recovery, routerConfig.sessions == nil && !routerConfig.mountAdmissionRoutes)
 	}
-	if routerConfig.staff != nil {
-		mountStaffRoutes(v1, routerConfig.staff, routerConfig.sessions, authenticator, principals, logger)
+	if routerConfig.sessions != nil {
+		mountAdminPingRoute(v1, routerConfig.sessions, authenticator, principals, logger)
 	}
-	if routerConfig.admin != nil {
-		if err := mountAdminRoutes(v1, routerConfig.admin, routerConfig.sessions, authenticator, principals, logger); err != nil {
-			return nil, fmt.Errorf("mounting admin operations routes: %w", err)
-		}
-	}
-	if routerConfig.catalog != nil {
-		if err := mountCatalogRoutes(v1, routerConfig.catalog, routerConfig.media, routerConfig.sessions, authenticator, principals, logger); err != nil {
-			return nil, fmt.Errorf("mounting catalog routes: %w", err)
-		}
-	}
-	if routerConfig.moderation != nil {
-		mountAdminReportRoutes(v1, routerConfig.moderation, routerConfig.sessions, authenticator, principals, logger)
-	}
-	if routerConfig.publicCatalog != nil {
-		if err := mountPublicCatalogRoutes(v1, routerConfig.publicCatalog); err != nil {
-			return nil, fmt.Errorf("mounting public catalogue routes: %w", err)
-		}
-	}
-	if routerConfig.profiles != nil {
-		if err := mountProfileRoutes(v1, routerConfig.profiles, routerConfig.sessions, authenticator, principals, logger); err != nil {
-			return nil, fmt.Errorf("mounting profile routes: %w", err)
-		}
-	}
-
 	if routerConfig.media != nil {
 		mountMediaRoutes(v1, routerConfig.media, routerConfig.sessions, authenticator, principals, logger)
-	}
-	if routerConfig.learning != nil {
-		if err := mountLearningRoutes(v1, routerConfig.learning, authenticator, principals, logger); err != nil {
-			return nil, fmt.Errorf("mounting learning routes: %w", err)
-		}
-	}
-	if routerConfig.access != nil {
-		if err := mountAccessRoutes(v1, routerConfig.access, routerConfig.admission, routerConfig.sessions, authenticator, principals, logger); err != nil {
-			return nil, fmt.Errorf("mounting access routes: %w", err)
-		}
-	}
-	if routerConfig.devices != nil {
-		if err := mountDeviceRoutes(v1, routerConfig.devices, routerConfig.sessions, authenticator, principals, logger); err != nil {
-			return nil, fmt.Errorf("mounting trusted device routes: %w", err)
-		}
-	}
-	if routerConfig.academic != nil {
-		if err := mountAcademicRoutes(v1, routerConfig.academic, routerConfig.sessions, authenticator, principals, logger); err != nil {
-			return nil, fmt.Errorf("mounting academic catalog routes: %w", err)
-		}
 	}
 
 	return r, nil
@@ -160,9 +108,7 @@ func mountStudentAdmissionRoutesWithBootstrap(
 	foundation *AdmissionFoundation,
 	includeBootstrap bool,
 ) {
-	handlers := &identityHandlers{
-		service: foundation.service, policies: foundation.policies,
-	}
+	handlers := &identityHandlers{service: foundation.service}
 	if includeBootstrap {
 		v1.GET(
 			"/session/bootstrap",
@@ -170,12 +116,6 @@ func mountStudentAdmissionRoutesWithBootstrap(
 			foundation.security.bootstrapHandler(),
 		)
 	}
-	v1.GET(
-		"/registration-policy-set",
-		foundation.security.requireAnonymous(),
-		foundation.requireRateDecision("registration-policy-set", nil),
-		handlers.currentPolicySet,
-	)
 	v1.POST(
 		"/student-registrations",
 		strictJSONMiddleware(func() any { return &studentRegistrationRequest{} }, registrationBodyLimit),
@@ -253,38 +193,14 @@ type routerOptions struct {
 	mountAdmissionRoutes bool
 	recovery             *RecoveryFoundation
 	sessions             *SessionFoundation
-	staff                *StaffFoundation
-	admin                *AdminFoundation
-	catalog              *CatalogFoundation
-	publicCatalog        *PublicCatalogFoundation
-	profiles             *ProfileFoundation
 	media                *MediaFoundation
-	learning             *LearningFoundation
-	access               *AccessFoundation
-	academic             *AcademicFoundation
-	moderation           *ModerationFoundation
-	devices              *DeviceFoundation
 }
 
 // RouterOption adds a validated optional product boundary to the router.
 type RouterOption func(*routerOptions) error
 
-// WithStaffFoundation mounts staff lifecycle, invitation, and suspension routes.
-func WithStaffFoundation(foundation *StaffFoundation) RouterOption {
-	return func(options *routerOptions) error {
-		if foundation == nil {
-			return fmt.Errorf("staff foundation is required")
-		}
-		if options.staff != nil {
-			return fmt.Errorf("staff lifecycle is already configured")
-		}
-		options.staff = foundation
-		return nil
-	}
-}
-
-// WithAdmissionFoundation mounts only the anonymous bootstrap, policy read,
-// and Student-registration commands after their complete fail-closed
+// WithAdmissionFoundation mounts only the anonymous bootstrap and the
+// Student-registration commands after their complete fail-closed
 // dependency set and ordered middleware chain have been constructed.
 func WithAdmissionFoundation(foundation *AdmissionFoundation) RouterOption {
 	return func(options *routerOptions) error {
@@ -296,21 +212,6 @@ func WithAdmissionFoundation(foundation *AdmissionFoundation) RouterOption {
 		}
 		options.admission = foundation
 		options.mountAdmissionRoutes = true
-		return nil
-	}
-}
-
-// WithDeviceFoundation mounts the Student trusted-device surface and the
-// operator device controls.
-func WithDeviceFoundation(foundation *DeviceFoundation) RouterOption {
-	return func(options *routerOptions) error {
-		if foundation == nil {
-			return fmt.Errorf("device foundation is required")
-		}
-		if options.devices != nil {
-			return fmt.Errorf("trusted devices are already configured")
-		}
-		options.devices = foundation
 		return nil
 	}
 }
@@ -331,9 +232,8 @@ func WithRecoveryFoundation(foundation *RecoveryFoundation) RouterOption {
 }
 
 // WithAdmissionSecurityFoundation makes the anonymous admission boundary
-// available to another public route without enabling Student-registration
-// routes. Purchase requests remain fail-closed when registration is
-// deliberately disabled for an environment.
+// available to password recovery without enabling Student-registration
+// routes, for an environment where registration is deliberately closed.
 func WithAdmissionSecurityFoundation(foundation *AdmissionFoundation) RouterOption {
 	return func(options *routerOptions) error {
 		if foundation == nil {
@@ -427,88 +327,28 @@ func mountSessionRoutes(
 	)
 }
 
-func mountStaffRoutes(
+// mountAdminPingRoute mounts the one admin endpoint of this feature: a role
+// check the admin layout calls before it renders (research R13). It answers
+// 204 to an admin, 401 when signed out and 403 to anyone else, including an
+// admin whose password must still be changed.
+func mountAdminPingRoute(
 	v1 *gin.RouterGroup,
-	foundation *StaffFoundation,
-	sessionFoundation *SessionFoundation,
+	foundation *SessionFoundation,
 	authenticator auth.Authenticator,
 	principals identity.PrincipalResolver,
 	logger *logging.Logger,
 ) {
-	staffH := &staffHandlers{
-		service:          foundation.service,
-		compromised:      foundation.compromised,
-		recentAuthWindow: foundation.recentAuthWindow,
-	}
-
-	// Paths, methods, and capabilities below are the frozen contract in
-	// specs/002-auth-rbac/s1c/spec.md §7. An independent review rejected the
-	// earlier mounting because it diverged from that contract on every route;
-	// the contract is the authority, so the routes moved rather than the spec.
-
-	// Anonymous. The preview bearer travels in a header rather than a body
-	// because §7 specifies GET, and a GET body is not reliably carried. The
-	// handler sets no-store so the one-time secret's response is never cached.
 	v1.GET(
-		"/staff-invitations/preview",
-		foundation.requireStaffRateDecision("staff-invitations-preview", staffPreviewBearerIdentifier),
-		staffH.previewInvitation,
-	)
-	v1.POST(
-		"/staff-invitation-completions",
-		strictJSONMiddleware(func() any { return &completeInvitationRequest{} }, staffCompletionBodyLimit),
-		foundation.requireStaffRateDecision("staff-invitations-complete", staffCompletionBearerIdentifier),
-		staffH.completeInvitation,
-	)
-
-	// Protected read.
-	staffReadGroup := v1.Group("/staff-invitations")
-	staffReadGroup.Use(
+		"/admin/ping",
+		foundation.requireSessionRateDecision("session-resolution", sessionRateIdentifier),
 		requireAuth(authenticator),
 		requireCapability(principals, logger, identity.CapAdminOperations),
+		requireRole(identity.RoleAdmin),
+		func(c *gin.Context) {
+			c.Header("Cache-Control", "no-store")
+			c.Status(http.StatusNoContent)
+		},
 	)
-	{
-		staffReadGroup.GET("", staffH.listInvitations)
-		staffReadGroup.GET("/instructors", staffH.listInstructors)
-	}
-
-	// Invitation mutations carry S1B2 session mutation security, requireAuth,
-	// and ADMIN_OPERATIONS per §7.
-	invitationMutationGroup := v1.Group("/staff-invitations")
-	invitationMutationGroup.Use(
-		sessionFoundation.requireSessionMutationSecurity(),
-		requireAuth(authenticator),
-		requireCapability(principals, logger, identity.CapAdminOperations),
-	)
-	{
-		invitationMutationGroup.POST("",
-			strictJSONMiddleware(func() any { return &createInvitationRequest{} }, staffInvitationBodyLimit),
-			foundation.requireStaffRateDecision("staff-invitations-create", staffInvitationEmailIdentifier),
-			staffH.createInvitation,
-		)
-		invitationMutationGroup.DELETE("/:id", staffH.revokeInvitation)
-	}
-
-	// Suspension is a SECURITY_OPERATIONS action, not an ADMIN_OPERATIONS one.
-	// Today every Admin holds both, so this is not an escalation fix — it is the
-	// difference between the gate that is documented and the gate that runs, and
-	// it stops mattering only until the role set diversifies.
-	suspensionGroup := v1.Group("/accounts")
-	suspensionGroup.Use(
-		sessionFoundation.requireSessionMutationSecurity(),
-		requireAuth(authenticator),
-		requireCapability(principals, logger, identity.CapSecurityOperations),
-	)
-	{
-		suspensionGroup.POST("/:id/suspension",
-			strictJSONMiddleware(func() any { return &suspendStaffRequest{} }, staffSuspendBodyLimit),
-			staffH.suspendStaff,
-		)
-		suspensionGroup.DELETE("/:id/suspension",
-			strictJSONMiddleware(func() any { return &reinstateStaffRequest{} }, staffReinstateBodyLimit),
-			staffH.reinstateStaff,
-		)
-	}
 }
 
 // newEngine composes the middleware chain and the fallback handlers, without

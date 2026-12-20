@@ -11,7 +11,7 @@ import { useSessionView } from "./use-session";
  *
  * Login redirects there already, but that alone is not enough: a bookmark, a
  * refresh, a shared link, or a stale tab can all put a CHANGE_REQUIRED
- * principal on an Admin or Instructor surface directly. Each of those screens
+ * principal on an admin surface directly. Each of those screens
  * would then issue privileged requests, collect 403s, and render as broken.
  *
  * This is a usability control, not the authorization boundary — the server

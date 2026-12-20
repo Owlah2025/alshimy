@@ -1,27 +1,23 @@
 name: CI
 
-# Every guarantee the delivery foundation claims must hold on a clean machine,
-# not only on the developer's workstation. Jobs are separated so a failure
-# names its own area rather than "CI is red".
+# Every guarantee this repository claims has to hold on a clean machine. Jobs are
+# separate so a failure names its own area.
 on:
   push:
     branches: ["**"]
   pull_request:
 
-# A superseded run on the same ref is wasted capacity and a misleading signal.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Read-only by default. No job here needs to write to the repository, and
-# nothing in CI requires a Tap, email, CDN, or production credential — provider
-# adapters are exercised against fixtures, never live services.
+# Read-only, except the Screenshots job, which may commit its pictures to a pull request's own
+# branch (see that job). No job needs a production credential: every value below is a disposable
+# CI fixture.
 permissions:
   contents: read
 
 env:
-  # Pinned to the toolchain backend/go.mod declares, so CI cannot silently
-  # drift onto a different compiler than the one the code is written against.
   GO_VERSION_FILE: backend/go.mod
   NODE_VERSION: "22"
 
@@ -29,14 +25,13 @@ jobs:
   backend:
     name: Backend
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: ${{ env.GO_VERSION_FILE }}
           cache-dependency-path: backend/go.sum
-
       - name: Verify formatting
         working-directory: backend
         run: |
@@ -46,27 +41,20 @@ jobs:
             echo "$unformatted" >&2
             exit 1
           fi
-
       - name: Build
         working-directory: backend
         run: go build ./...
-
       - name: Vet
         working-directory: backend
-        # The integration variant is vetted too: a build-tagged file that no
-        # longer compiles is invisible to a plain `go vet` until someone runs
-        # the integration suite.
+        # The integration variant is vetted too, so a build-tagged file that no
+        # longer compiles is caught here.
         run: |
           go vet ./...
           go vet -tags=integration ./...
-
       - name: Test
         working-directory: backend
         run: go test -race ./...
-
       - name: Confirm a clean worktree
-        # A build or test that writes into the tree makes later runs depend on
-        # earlier ones.
         run: |
           if [ -n "$(git status --porcelain)" ]; then
             echo "The build left changes in the worktree:" >&2
@@ -77,7 +65,7 @@ jobs:
   frontend:
     name: Frontend
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -85,30 +73,18 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-
       - name: Install from lockfile
         working-directory: frontend
-        # `npm ci` installs exactly what the lockfile pins and fails if
-        # package.json and the lockfile disagree. `npm install` would resolve
-        # fresh versions and rewrite the lockfile, so CI would stop testing the
-        # dependency set that ships.
         run: npm ci
-
       - name: Lint
         working-directory: frontend
         run: npm run lint
-
       - name: Typecheck
         working-directory: frontend
         run: npm run typecheck
-
-      # Compiles the pure-TS identity logic with the TypeScript already in
-      # devDependencies and runs it under node:test. No test framework is
-      # added, so this stays inside the slice's no-new-dependency gate.
       - name: Test
         working-directory: frontend
         run: npm test
-
       - name: Build
         working-directory: frontend
         run: npm run build
@@ -116,143 +92,83 @@ jobs:
   migrations:
     name: Migrations
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # Postgres only. Redis is not started here: nothing in this job needs it,
-    # and an unused service is a slower job and a broader failure surface.
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: gradex
-          POSTGRES_PASSWORD: gradex
-          POSTGRES_DB: gradex
+          POSTGRES_USER: alshimy
+          POSTGRES_PASSWORD: alshimy
+          POSTGRES_DB: alshimy
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U gradex"
+          --health-cmd "pg_isready -U alshimy"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      # Non-secret settings for a throwaway database. Nothing here is a real
-      # credential, and no production secret is available to this job.
       APP_ENV: development
-      DATABASE_URL: postgres://gradex:gradex@localhost:5432/gradex?sslmode=disable
+      DATABASE_URL: postgres://alshimy:alshimy@localhost:5432/alshimy?sslmode=disable
       REDIS_ADDR: localhost:6379
       S3_ENDPOINT: http://localhost:9000
-      S3_BUCKET: gradex-ci
+      S3_BUCKET: alshimy-ci
       S3_ACCESS_KEY: ci-access-key
       S3_SECRET_KEY: ci-secret-key
-      PLAYBACK_TOKEN_SECRET: ci-playback-token-secret-not-a-real-key
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: ${{ env.GO_VERSION_FILE }}
           cache-dependency-path: backend/go.sum
-
       - name: Migrate up, up again, down, up
         working-directory: backend
-        # No globally installed binary: this is the same command a developer
-        # and a release step run.
         run: |
           go run ./cmd/migrate version
           go run ./cmd/migrate up
           go run ./cmd/migrate up      # a release step may run more than once
-          go run ./cmd/migrate down 1  # reverts only the newest migration
+          go run ./cmd/migrate down 1
           go run ./cmd/migrate up
-
-      - name: Verify schema version and expected objects
+      - name: Verify the schema version
         working-directory: backend
         run: |
-          # The expected version is read from the build under test rather than
-          # written here. A literal kept in step with db.MaxSchemaVersion by
-          # comment alone already drifted once: migration 0006 raised the
-          # constant, this assertion still said 5, and the job failed on an
-          # otherwise sound slice. There is now one authority for the number.
           expected="$(go run ./cmd/migrate max-version)"
-          case "$expected" in
-            ''|*[!0-9]*)
-              echo "migrate max-version returned a non-numeric value: '$expected'" >&2
-              exit 1
-              ;;
-          esac
-          echo "asserting post-migration schema version $expected"
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v expected="$expected" <<'SQL'
-          -- psql does not substitute :variables inside $$-quoted blocks, so the
-          -- expected version is stored in a session setting first, outside the
-          -- dollar quotes, and read back inside.
-          SELECT set_config('gradex.expected_schema_version', :'expected', false);
-
-          DO $$
-          DECLARE
-            v bigint;
-            d boolean;
-            missing text;
-            expected bigint := current_setting('gradex.expected_schema_version')::bigint;
-          BEGIN
-            SELECT version, dirty INTO v, d FROM schema_migrations ORDER BY version DESC LIMIT 1;
-            IF v IS DISTINCT FROM expected THEN
-              RAISE EXCEPTION 'schema version is %, expected %', v, expected;
-            END IF;
-            IF d THEN
-              RAISE EXCEPTION 'schema is dirty after a successful migration';
-            END IF;
-
-            SELECT string_agg(t, ', ') INTO missing
-            FROM unnest(ARRAY[
-              'courses','sections','lessons','videos','progress','fake_entitlements',
-              'accounts','password_credentials','bootstrap_operations','audit_events',
-              'sessions','session_credentials','policy_acceptances',
-              'identity_action_secrets','identity_security_events',
-              'outbox_events','outbox_protected_payloads',
-              'course_access_invitations'
-            ]) AS t
-            WHERE to_regclass('public.' || t) IS NULL;
-            IF missing IS NOT NULL THEN
-              RAISE EXCEPTION 'missing tables after migration: %', missing;
-            END IF;
-          END $$;
-          SQL
-
+          case "$expected" in ''|*[!0-9]*) echo "max-version returned '$expected'" >&2; exit 1 ;; esac
+          actual="$(psql "$DATABASE_URL" -tA -c 'SELECT version FROM schema_migrations WHERE NOT dirty')"
+          if [ "$actual" != "$expected" ]; then
+            echo "schema version is '$actual', expected $expected" >&2
+            exit 1
+          fi
+          echo "schema at version $actual"
       - name: Refuse production down migrations
         working-directory: backend
         env:
+          # A valid production-shaped configuration, so the command reaches the
+          # down-migration refusal instead of stopping at startup validation.
           APP_ENV: production
-          # Keep this a valid, controlled staging-shaped production config so
-          # the command reaches the production down-migration refusal rather
-          # than stopping earlier on ordinary startup validation. These are
-          # disposable CI fixtures; no provider connection is attempted.
-          PUBLIC_ORIGIN: https://gradex.localhost:18443
-          CORS_ALLOWED_ORIGINS: https://gradex.localhost:18443
+          PUBLIC_ORIGIN: https://alshimy.example
+          CORS_ALLOWED_ORIGINS: https://alshimy.example
+          CORS_ALLOW_CREDENTIALS: "true"
           AUTH_FAKE_MODE: "false"
-          SALES_WHATSAPP_NUMBER: "15550000000"
           REDIS_PASSWORD: ci-redis-password
           REDIS_TLS_ENABLED: "true"
-          SESSION_CSRF_KEY: ci-session-csrf
-          ANONYMOUS_COOKIE_SIGNING_KEY: ci-anonymous-cookie
-          ANONYMOUS_CSRF_KEY: ci-anonymous-csrf
-          ADMISSION_LIMITER_HMAC_KEY: ci-admission-limiter
-          S3_PRESIGN_ENDPOINT: https://gradex.localhost:18443
-          LEGAL_IDENTITY_MODE: controlled-staging
-          LEGAL_OPERATOR_NAME: Gradex CI
-          LEGAL_REGISTRATION_NUMBER: STAGING-NOT-REGISTERED
-          LEGAL_REGISTERED_ADDRESS: 'STAGING ONLY — LEGAL ENTITY DETAILS PENDING'
-          PRIVACY_EMAIL: privacy@gradex.invalid
-          SUPPORT_EMAIL: support@gradex.invalid
-          SECURITY_EMAIL: security@gradex.invalid
-          PLAYBACK_TOKEN_SECRET: ci-production-shaped-token-not-a-real-key
+          S3_ENDPOINT: https://storage.example
+          PASSWORD_SCREEN_MODE: adapter
+          COMPROMISED_PASSWORD_ADAPTER_APPROVED: "true"
+          SESSION_CSRF_KEY: ci-session-csrf-key-for-the-refusal-check-only
+          ANONYMOUS_COOKIE_SIGNING_KEY: ci-anonymous-cookie-key-for-the-refusal-check
+          ANONYMOUS_CSRF_KEY: ci-anonymous-csrf-key-for-the-refusal-check-only
+          ADMISSION_LIMITER_HMAC_KEY: ci-admission-limiter-key-for-the-refusal-check
         run: |
           if go run ./cmd/migrate down 1; then
             echo "A production down migration was permitted." >&2
             exit 1
           fi
           echo "Production down migration refused, as required."
-
       - name: Redact secrets in migration failure output
         working-directory: backend
         env:
-          DATABASE_URL: postgres://gradex:CI_CANARY_PASSWORD@localhost:5999/nope?sslmode=disable
+          DATABASE_URL: postgres://alshimy:CI_CANARY_PASSWORD@localhost:5999/nope?sslmode=disable
         run: |
           output="$(go run ./cmd/migrate up 2>&1 || true)"
           echo "$output"
@@ -261,28 +177,25 @@ jobs:
             exit 1
           fi
           echo "Password redacted from failure output, as required."
-
       - name: Schema integration tests
         working-directory: backend
-        # Covers dirty-state detection and unsupported-version detection
-        # against a real database.
-        run: go test -tags=integration -run 'TestMigrateUpDownUp|TestDirtySchema|TestUnsupportedSchema' ./internal/db/
+        run: go test -tags=integration ./internal/db/...
 
-  admission-integration:
-    name: Admission Integration
+  integration:
+    name: Backend Integration
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: gradex
-          POSTGRES_PASSWORD: gradex
-          POSTGRES_DB: gradex
+          POSTGRES_USER: alshimy
+          POSTGRES_PASSWORD: alshimy
+          POSTGRES_DB: alshimy
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U gradex"
+          --health-cmd "pg_isready -U alshimy"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -301,70 +214,62 @@ jobs:
         with:
           go-version-file: ${{ env.GO_VERSION_FILE }}
           cache-dependency-path: backend/go.sum
-
-      - name: Admission migration and transaction evidence
-        working-directory: backend
+      - name: Install ffmpeg
         run: |
-          go test -tags=integration ./internal/db
-          go test -tags=integration ./internal/identity ./internal/outbox
-          go test -timeout=15m -tags=integration ./internal/httpapi
-          go test -tags=integration ./internal/catalog ./internal/catalogpublic ./internal/admin ./internal/ratelimit ./internal/learning ./internal/access ./internal/entitlement
-          # Media and upload binding, academic, email, playback-lease and command
-          # suites. Each owns a distinctly named disposable database, and cmd/api
-          # starts its own TLS Redis container. Left out of CI, their fixtures
-          # silently drifted from the stricter media-binding schema.
-          go test -timeout=20m -tags=integration ./internal/media ./internal/academic/... ./internal/email ./internal/legacymigrate ./internal/db/e2equery ./internal/playback ./cmd/api ./cmd/migrate
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Integration tests (every package but internal/storage)
+        working-directory: backend
+        # Each package owns a distinctly named disposable database.
+        # internal/storage runs against a real S3 server in the Storage job.
+        run: go test -timeout=45m -p 2 -tags=integration $(go list ./... | grep -v '/internal/storage$')
 
-  guards:
-    name: Guards
+  storage:
+    name: Storage (MinIO)
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: ${{ env.GO_VERSION_FILE }}
+          cache-dependency-path: backend/go.sum
+      # A service container cannot be given MinIO's `server` command, so MinIO
+      # runs as a plain container on the runner's network. The image is
+      # pgsty/minio, a maintained MinIO build that also ships mc (local and CI
+      # only; production uses Cloudflare R2).
+      - name: Start MinIO with the test bucket
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=alshimyminio -e MINIO_ROOT_PASSWORD=alshimyminio \
+            pgsty/minio:latest server /data
+          for attempt in $(seq 1 30); do
+            curl -fsS http://localhost:9000/minio/health/ready && break
+            sleep 2
+          done
+          docker exec minio sh -c \
+            "mc alias set local http://127.0.0.1:9000 alshimyminio alshimyminio && mc mb -p local/alshimy-video && mc version enable local/alshimy-video"
+      - name: Storage integration tests
+        working-directory: backend
+        # Real S3 behaviour: presigned PUT and GET, exact-version copies, and
+        # refusal of unsigned reads of protected objects.
+        run: go test -tags=integration ./internal/storage/...
 
-      - name: Documentation guard
-        run: ./scripts/docs-guard.sh
-
-      - name: Secret exposure guard
-        run: ./scripts/expose-guard.sh
-
-  # ---------------------------------------------------------------------------
-  # S5 T075 — rendered RTL/LTR viewport evidence (SC-010)
-  #
-  # WHY THIS JOB EXISTS
-  #   SC-010 requires rendered evidence for every S5 screen in both directions at
-  #   all four viewports, *retained* — the S2 T066 standard, which STATUS.md
-  #   records as "the retained HTML report is the configured CI artifact". Nothing
-  #   configured it: the HTML report and the 32 PNGs were written to paths that
-  #   .gitignore excludes or that a machine deletes, so the evidence existed only
-  #   until the next cleanup. This job is that configuration. Durability comes
-  #   from the artifact upload, not from any directory on the runner.
-  #
-  # WHY NO MinIO
-  #   The E2E stack does not need it. global-setup points S3_ENDPOINT at the
-  #   run-owned local media fixture server it starts itself, so object storage is
-  #   already local to the run. An unused service container is a slower job and a
-  #   broader failure surface.
-  #
-  # WHY POSTGRES AND REDIS ON localhost
-  #   The shared E2E setup resolves both at localhost, and the run gets its own
-  #   throwaway database inside the instance plus a per-run limiter key namespace
-  #   in Redis. Neither is a shared development or production store.
-  s5-rendered-evidence:
-    name: S5 T075 Rendered Evidence
+  e2e:
+    name: End-to-end
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     services:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: gradex
-          POSTGRES_PASSWORD: gradex
-          POSTGRES_DB: gradex
+          POSTGRES_USER: alshimy
+          POSTGRES_PASSWORD: alshimy
+          POSTGRES_DB: alshimy
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U gradex"
+          --health-cmd "pg_isready -U alshimy"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -377,6 +282,11 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      mailpit:
+        image: axllent/mailpit:latest
+        ports:
+          - 1025:1025
+          - 8025:8025
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -388,273 +298,330 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-
-      # Runner-temporary paths are resolved HERE, not in a job-level `env:` block.
-      # The `runner` context does not exist at job level — only from step level —
-      # and using it there is a workflow-validation error that fails the whole
-      # file before any job starts, which is exactly how run 31031033462 produced
-      # zero jobs. `$RUNNER_TEMP` is an ordinary environment variable available to
-      # the shell, and `$GITHUB_ENV` publishes the values to every later step, so
-      # downstream `${{ env.* }}` references stay legal and shell consumers see
-      # them too.
-      #
-      # This step precedes every consumer: npm, Playwright, the manifest, the
-      # audit, and both uploads. Nothing secret is written to `$GITHUB_ENV` —
-      # these are directory paths.
-      - name: Resolve evidence paths and prepare directories
+      - name: Prepare the run directory
         run: |
-          evidence_dir="$RUNNER_TEMP/gradex-s5-t075-evidence"
-          tmp_dir="$RUNNER_TEMP/gradex-s5-e2e"
-          {
-            echo "T075_EVIDENCE_DIR=$evidence_dir"
-            echo "GRADEX_E2E_TMP_DIR=$tmp_dir"
-          } >> "$GITHUB_ENV"
-          rm -rf "$evidence_dir"
-          mkdir -p "$evidence_dir/rendered" "$evidence_dir/playwright-report" "$tmp_dir"
-
+          echo "ALSHIMY_E2E_TMP_DIR=$RUNNER_TEMP/alshimy-e2e" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/alshimy-e2e"
       - name: Install from lockfile
         working-directory: frontend
         run: npm ci
-
-      # The browser build is resolved from the lockfile-pinned @playwright/test,
-      # so the runner cannot drift onto a different Chromium than the version the
-      # evidence claims. Only Chromium is installed: the matrix is Chromium-only.
       - name: Install Playwright Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium
-
-      # The HLS fixture is generated, not downloaded. `e2e-media-server.ts` calls
-      # `execFileSync("ffmpeg", …)` by bare name, so it needs a real ffmpeg on
-      # PATH — Playwright's cached ffmpeg build is not installed by
-      # `playwright install --with-deps chromium` and is not exposed as `ffmpeg`
-      # anyway. GitHub's ubuntu-latest image no longer ships ffmpeg, which is why
-      # run 31058573516 died in global setup with `spawnSync ffmpeg ENOENT`
-      # before a single T075 test ran. It never reproduced locally because this
-      # workstation has /usr/bin/ffmpeg.
-      #
-      # The fixture encodes H.264 video and AAC audio from lavfi sources, so a
-      # full distribution build is required, not a minimal one. Ubuntu's package
-      # provides libx264 and the native AAC encoder, and it also installs
-      # ffprobe, which covers FFPROBE_BINARY_PATH should anything reach for it.
-      # No third-party binary is downloaded and no public media URL is used.
-      - name: Install ffmpeg for the generated HLS fixture
+      # The run-owned media fixture server generates its HLS fixture with ffmpeg.
+      - name: Install ffmpeg
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
-          ffmpeg -version | head -n 1
-          ffprobe -version | head -n 1
-
-      # global-setup compiles the API and seeder to external output paths, creates
-      # and seeds an isolated per-run database, starts the run-owned media server
-      # and the Go API, and probes readiness; global-teardown stops all of it and
-      # drops the database even when the run fails. Only the T075 spec runs.
-      #
-      # continue-on-error keeps the upload and audit steps reachable on failure;
-      # the job is failed explicitly at the end, so a red run is still red.
-      # `continue-on-error` keeps the audit and upload steps reachable on failure, but it also
-      # rewrites this step's *conclusion* to success in the API while `steps.t075.outcome` holds the
-      # truth — which made hosted run 31035395606 look like it passed a step it had failed. The raw
-      # output is captured so a failure is classifiable without admin log access, and `pipefail`
-      # keeps `tee` from masking the real exit status.
-      #
-      # The raw log stays in the runner temp and is NEVER uploaded: on failure Playwright prints the
-      # received value of the failing assertion, and the leak detector compares against the whole
-      # rendered page, which legitimately carries the encrypted report context. Only the sanitized
-      # copy enters the artifact.
-      - name: Run T075 rendered-evidence suite
-        id: t075
-        continue-on-error: true
+      # The kept auth suites, the layout, admin-access and accessibility suites.
+      - name: Playwright
         working-directory: frontend
-        shell: bash
         env:
-          GRADEX_T075_EVIDENCE_DIR: ${{ env.T075_EVIDENCE_DIR }}/rendered
-          GRADEX_PLAYWRIGHT_HTML_DIR: ${{ env.T075_EVIDENCE_DIR }}/playwright-report
-        run: |
-          set -o pipefail
-          npx playwright test e2e/s5-viewport-evidence.spec.ts 2>&1 | tee "$RUNNER_TEMP/t075-playwright-raw.log"
+          ALSHIMY_PLAYWRIGHT_HTML_DIR: ${{ runner.temp }}/playwright-report
+        run: npx playwright test --project chromium
+      - name: Upload the report on failure
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: playwright-report-${{ github.sha }}
+          path: ${{ runner.temp }}/playwright-report
+          retention-days: 14
 
-      # Sanitized before anything is published: opaque runs long enough to be a token are replaced
-      # by their length and every line is capped. Runs on success and failure so the artifact always
-      # explains itself.
-      - name: Sanitize evidence log
-        if: always()
+  visual:
+    name: Screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    # Write access for this job only, so it can commit the review pictures to the pull request's
+    # branch (last step). The token is handed to that step alone; checkout keeps no credential, so
+    # the code the job builds and runs never sees it.
+    permissions:
+      contents: write
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: alshimy
+          POSTGRES_PASSWORD: alshimy
+          POSTGRES_DB: alshimy
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U alshimy"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      mailpit:
+        image: axllent/mailpit:latest
+        ports:
+          - 1025:1025
+          - 8025:8025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: ${{ env.GO_VERSION_FILE }}
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Prepare the run directory
+        run: |
+          echo "ALSHIMY_E2E_TMP_DIR=$RUNNER_TEMP/alshimy-e2e" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/alshimy-e2e"
+      - name: Install from lockfile
         working-directory: frontend
-        run: node scripts/t075-evidence-manifest.mjs sanitize-log "$RUNNER_TEMP/t075-playwright-raw.log" "$T075_EVIDENCE_DIR"
-
-      # Surface the failing tests as annotations, from the sanitized digest only.
-      - name: Annotate failing tests
-        if: steps.t075.outcome != 'success'
+        run: npm ci
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      # The run-owned media fixture server generates its HLS fixture with ffmpeg.
+      - name: Install ffmpeg
         run: |
-          digest="$T075_EVIDENCE_DIR/logs/t075-failure-digest.txt"
-          echo "::error title=T075 rendered evidence::the S5 rendered-evidence matrix failed; see the FAILED artifact's logs/ directory"
-          if [ -f "$digest" ]; then
-            while IFS= read -r line; do
-              [ -n "$line" ] && echo "::error::${line}"
-            done < "$digest"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      # SC-006: the same pages, taken twice, must give the same bytes.
+      # Against a production build, so the pictures show the shipped site and not the
+      # development server's on-screen indicator. APP_ENV=development keeps /styleguide, which
+      # a production build hides, available to this job only; the Lighthouse job still checks
+      # that production answers 404 for it.
+      - name: Take the review pictures twice
+        working-directory: frontend
+        env:
+          ALSHIMY_E2E_FRONTEND_MODE: production
+          APP_ENV: development
+        run: |
+          paths="/ /#menu /series /admin /admin/settings /styleguide /auth/login"
+          ALSHIMY_SCREENSHOT_DIR="$RUNNER_TEMP/shots-1" npm run screenshots -- $paths
+          ALSHIMY_SCREENSHOT_DIR="$RUNNER_TEMP/shots-2" npm run screenshots -- $paths
+      - name: Compare the two runs
+        run: |
+          (cd "$RUNNER_TEMP/shots-1" && find . -name '*.png' -type f | sort | xargs sha256sum) > "$RUNNER_TEMP/first.sha256"
+          (cd "$RUNNER_TEMP/shots-2" && find . -name '*.png' -type f | sort | xargs sha256sum) > "$RUNNER_TEMP/second.sha256"
+          count="$(wc -l < "$RUNNER_TEMP/first.sha256")"
+          echo "$count pictures per run"
+          # 6 pages x 4 cells, plus the open menu at 390 px light and dark.
+          if [ "$count" -ne 26 ]; then
+            echo "expected 26 pictures (6 pages x 4 cells + the open menu x 2), got $count" >&2
+            exit 1
           fi
-
-      # ---------------- T076: SC-001 time-to-first-frame, production bundle ----------------
-      # A separate Playwright invocation with its own report directory, so nothing here can overwrite
-      # T075's report, manifest, screenshots, or log. SC-001 is a claim about the built application, so
-      # this runs against `next build` output behind the run-owned production-origin proxy — a bare
-      # `next start` would 404 the client's relative /api/v1 calls, because production rewrites are
-      # deliberately absent and the deployed edge supplies the same-origin boundary instead.
-      - name: Build production frontend for T076
-        if: steps.t075.outcome == 'success'
-        working-directory: frontend
-        run: npm run build
-
-      - name: Run T076 SC-001 performance suite
-        id: t076
-        if: steps.t075.outcome == 'success'
-        continue-on-error: true
-        working-directory: frontend
-        shell: bash
+          if ! diff "$RUNNER_TEMP/first.sha256" "$RUNNER_TEMP/second.sha256"; then
+            echo "Two runs of the same pages gave different pictures." >&2
+            exit 1
+          fi
+          echo "Both runs are byte-identical."
+      - name: Upload the pictures
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: screenshots-${{ github.sha }}
+          path: ${{ runner.temp }}/shots-1
+          retention-days: 30
+      # Publish the pictures in the pull request itself, under specs/<feature>/screenshots/, where
+      # <feature> is the branch name (001-foundation-shell). Only for a pull request from this
+      # repository (a fork's token cannot write), only when the pictures are byte-identical across
+      # the two runs (the steps above), only while the branch still points at the commit that was
+      # photographed, and only when a picture changed. A push made with GITHUB_TOKEN starts no new
+      # workflow run, so this cannot loop.
+      - name: Commit the pictures to the pull request branch
+        if: >-
+          success() && github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
         env:
-          GRADEX_E2E_FRONTEND_MODE: production
-          GRADEX_T076_EVIDENCE_DIR: ${{ env.T075_EVIDENCE_DIR }}/performance
-          GRADEX_PLAYWRIGHT_HTML_DIR: ${{ env.T075_EVIDENCE_DIR }}/playwright-performance-report
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          set -o pipefail
-          npx playwright test e2e/s5-playback-performance.spec.ts 2>&1 | tee "$RUNNER_TEMP/t076-playwright-raw.log"
-
-      # Raw log stays runner-local; only the sanitized copy is ever published.
-      # Sanitized into a scratch directory first, then moved into place. The sanitizer always writes
-      # `logs/t075-playwright.log`, so running it straight into the artifact would overwrite T075's own
-      # sanitized log — T075 evidence must survive this step untouched.
-      - name: Sanitize T076 evidence log
-        if: always() && steps.t075.outcome == 'success'
+          set -euo pipefail
+          if [ ! -d "specs/$HEAD_REF" ]; then
+            echo "No specs/$HEAD_REF folder, so there is no feature to publish the pictures for."
+            exit 0
+          fi
+          shots="$(find "$RUNNER_TEMP/shots-1" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          work="$RUNNER_TEMP/branch"
+          git init -q "$work"
+          git -C "$work" fetch -q --depth=1 "$remote" "refs/heads/$HEAD_REF"
+          if [ "$(git -C "$work" rev-parse FETCH_HEAD)" != "$HEAD_SHA" ]; then
+            echo "The branch moved on since $HEAD_SHA; the newer commit's run publishes its own pictures."
+            exit 0
+          fi
+          git -C "$work" checkout -q FETCH_HEAD
+          target="$work/specs/$HEAD_REF/screenshots"
+          rm -rf "$target"
+          mkdir -p "$target"
+          cp "$shots"/*.png "$target"/
+          git -C "$work" add -A "specs/$HEAD_REF/screenshots"
+          if git -C "$work" diff --cached --quiet; then
+            echo "The pictures are unchanged; nothing to commit."
+            exit 0
+          fi
+          git -C "$work" -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "chore(screenshots): review pictures for ${HEAD_SHA:0:7}"
+          git -C "$work" push -q "$remote" "HEAD:refs/heads/$HEAD_REF"
+          echo "Committed $(ls "$target" | wc -l) pictures to $HEAD_REF."
+      # T072 (constitution II): the accepted layouts are committed baselines in
+      # frontend/e2e/visual/baselines/. Any changed pixel on a layout page fails here. The review
+      # pictures above are committed first, so a failing change can still be looked at.
+      - name: Check the layouts against their baselines
         working-directory: frontend
-        run: |
-          scratch="$RUNNER_TEMP/t076-sanitize"
-          rm -rf "$scratch"
-          mkdir -p "$scratch" "$T075_EVIDENCE_DIR/performance"
-          node scripts/t075-evidence-manifest.mjs sanitize-log "$RUNNER_TEMP/t076-playwright-raw.log" "$scratch"
-          mv "$scratch/logs/t075-playwright.log" "$T075_EVIDENCE_DIR/performance/t076-playback-performance.sanitized.log"
-
-      # Re-derives the contract rather than trusting the file: four unique viewports, every timing a
-      # number under the threshold, the exact CDP profile, a permitted first-frame signal, loopback
-      # origins, and zero public dependencies.
-      - name: Verify T076 measurements
-        if: steps.t076.outcome == 'success'
-        working-directory: frontend
-        shell: bash
-        run: |
-          node --input-type=module -e '
-            import fs from "node:fs";
-            const p = process.env.T075_EVIDENCE_DIR + "/performance/t076-playback-performance.json";
-            if (!fs.existsSync(p)) { console.error("t076: evidence JSON missing"); process.exit(1); }
-            const d = JSON.parse(fs.readFileSync(p, "utf8"));
-            const problems = [];
-            if (d.schema !== "gradex.t076.playback-performance/1") problems.push("unexpected schema " + d.schema);
-            if (d.threshold_ms !== 5000) problems.push("threshold is not 5000: " + d.threshold_ms);
-            if (d.frontend_mode !== "production") problems.push("not measured in production mode: " + d.frontend_mode);
-            const want = { name: "gradex-sc001-deterministic-4g", offline: false, latency_ms: 150, download_bytes_per_second: 500000, upload_bytes_per_second: 125000, connection_type: "cellular4g", cache_disabled: true };
-            for (const [k, v] of Object.entries(want)) if (d.profile?.[k] !== v) problems.push(`profile.${k} is ${d.profile?.[k]}, expected ${v}`);
-            const vps = (d.measurements ?? []).map((m) => m.viewport);
-            if (vps.length !== 4 || new Set(vps).size !== 4) problems.push("expected 4 unique viewports, got " + JSON.stringify(vps));
-            for (const m of d.measurements ?? []) {
-              if (typeof m.elapsed_ms !== "number" || !(m.elapsed_ms < 5000)) problems.push(`${m.viewport}: elapsed_ms ${m.elapsed_ms} is not a number under 5000`);
-              if (!["totalVideoFrames", "timeupdate"].includes(m.first_frame_signal)) problems.push(`${m.viewport}: signal ${m.first_frame_signal} is not permitted first-frame evidence`);
-              if (m.passed !== true) problems.push(`${m.viewport}: not marked passed`);
-            }
-            if (d.origins?.all_loopback !== true) problems.push("origins are not all loopback");
-            if (d.origins?.public_dependency_count !== 0) problems.push("public dependency count is " + d.origins?.public_dependency_count);
-            if (problems.length) { for (const x of problems) console.error("t076: " + x); process.exit(1); }
-            console.log(`t076: ok — 4/4 viewports under ${d.threshold_ms} ms: ` + d.measurements.map((m) => `${m.viewport}=${m.elapsed_ms}ms/${m.first_frame_signal}`).join(", "));
-          '
-
-      - name: Generate evidence manifest
-        if: steps.t075.outcome == 'success'
-        working-directory: frontend
-        run: node scripts/t075-evidence-manifest.mjs generate "$T075_EVIDENCE_DIR"
-
-      - name: Verify 32-cell integrity
-        if: steps.t075.outcome == 'success'
-        working-directory: frontend
-        run: node scripts/t075-evidence-manifest.mjs verify "$T075_EVIDENCE_DIR"
-
-      # Runs on success and on failure, and always before any upload: an artifact
-      # is never published until it has been proved to carry no credential-shaped
-      # value. Trace archives are deliberately not in this directory — they are
-      # compressed, so a byte scan cannot audit them, and an unauditable archive
-      # is not something to publish. Traces remain failure-only on the runner.
-      - name: Sensitive-data audit
-        if: always()
-        working-directory: frontend
-        run: node scripts/t075-evidence-manifest.mjs audit "$T075_EVIDENCE_DIR"
-
-      - name: Upload retained evidence
-        if: steps.t075.outcome == 'success' && steps.t076.outcome == 'success'
+        env:
+          ALSHIMY_E2E_FRONTEND_MODE: production
+          APP_ENV: development
+        run: >-
+          npx playwright test e2e/visual/baselines.spec.ts
+          --project visual-390-light --project visual-390-dark
+          --project visual-1440-light --project visual-1440-dark
+      - name: Upload the baseline differences
+        if: failure()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
-          name: gradex-s5-t075-rendered-${{ github.sha }}
-          path: ${{ env.T075_EVIDENCE_DIR }}
-          if-no-files-found: error
+          name: baseline-diff-${{ github.sha }}
+          path: frontend/test-results
+          retention-days: 30
 
-      # A distinct name, so a diagnostic upload can never be mistaken for the
-      # retained evidence of a passing run.
-      - name: Upload failure diagnostics
-        if: steps.t075.outcome != 'success' || steps.t076.outcome != 'success'
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+  lighthouse:
+    name: Lighthouse
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: alshimy
+          POSTGRES_PASSWORD: alshimy
+          POSTGRES_DB: alshimy
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U alshimy"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      mailpit:
+        image: axllent/mailpit:latest
+        ports:
+          - 1025:1025
+          - 8025:8025
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          name: gradex-s5-t075-rendered-FAILED-${{ github.sha }}
-          path: ${{ env.T075_EVIDENCE_DIR }}
-          if-no-files-found: warn
-
-      - name: Job summary
+          go-version-file: ${{ env.GO_VERSION_FILE }}
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Prepare the run directory
+        run: |
+          echo "ALSHIMY_E2E_TMP_DIR=$RUNNER_TEMP/alshimy-e2e" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/alshimy-e2e"
+      - name: Install from lockfile
+        working-directory: frontend
+        run: npm ci
+      - name: Install Playwright Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      # The run-owned media fixture server generates its HLS fixture with ffmpeg.
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      # Against a production build of the site. Lighthouse is fetched by npx for
+      # this job only; it is not a project dependency. Scores are recorded, not
+      # enforced (target 90 for performance and accessibility).
+      - name: Lighthouse mobile on / and /admin
+        working-directory: frontend
+        env:
+          ALSHIMY_E2E_FRONTEND_MODE: production
+          ALSHIMY_LIGHTHOUSE_DIR: ${{ runner.temp }}/lighthouse
+        run: npx playwright test --project lighthouse
+      - name: Summarize the scores
         if: always()
         run: |
-          MANIFEST="$T075_EVIDENCE_DIR/manifest.json"
-          PNGS=$(find "$T075_EVIDENCE_DIR/rendered" -name '*.png' 2>/dev/null | wc -l | tr -d ' ')
-          {
-            echo "## S5 T075 — rendered RTL/LTR viewport evidence (SC-010)"
-            echo
-            echo "| Field | Value |"
-            echo "|---|---|"
-            echo "| Commit | \`${{ github.sha }}\` |"
-            echo "| Spec | \`frontend/e2e/s5-viewport-evidence.spec.ts\` |"
-            echo "| Test result | ${{ steps.t075.outcome }} |"
-            echo "| Rendered cells | ${PNGS}/32 |"
-            if [ "${{ steps.t075.outcome }}" = "success" ]; then
-              echo "| Artifact | \`gradex-s5-t075-rendered-${{ github.sha }}\` |"
-            else
-              echo "| Artifact | \`gradex-s5-t075-rendered-FAILED-${{ github.sha }}\` (diagnostic only) |"
-            fi
-            echo "| Test step outcome (pre-continue-on-error) | ${{ steps.t075.outcome }} |"
-            echo "| Sanitized log in artifact | \`logs/t075-playwright.log\` |"
-            echo "| T076 outcome | ${{ steps.t076.outcome }} |"
-            # `export`, not a bare assignment: the Node process below reads this through
-            # `process.env`, and a shell variable that is not exported is simply absent there. Run
-            # 31064763659 produced every piece of T076 evidence correctly and then failed this step
-            # alone, because `readFileSync(undefined)` threw.
-            export T076_JSON="$T075_EVIDENCE_DIR/performance/t076-playback-performance.json"
-            if [ -f "$T076_JSON" ]; then
+          if [ -f "$RUNNER_TEMP/lighthouse/scores.json" ]; then
+            {
+              echo "### Lighthouse (mobile)"
               echo
-              echo "### T076 — SC-001 time-to-first-frame"
-              echo
-              echo "| Viewport | elapsed_ms | first-frame signal | threshold_ms | result |"
-              echo "|---|---|---|---|---|"
-              node --input-type=module -e '
-                import fs from "node:fs";
-                const d = JSON.parse(fs.readFileSync(process.env.T076_JSON, "utf8"));
-                for (const m of d.measurements ?? []) {
-                  console.log(`| ${m.viewport} | ${m.elapsed_ms} | ${m.first_frame_signal} | ${d.threshold_ms} | ${m.passed ? "PASS" : "FAIL"} |`);
-                }
-              '
-            fi
-            echo "| HTML report in artifact | \`playwright-report/index.html\` |"
-            echo "| Manifest in artifact | \`manifest.json\` |"
-            if [ -f "$MANIFEST" ]; then
-              echo "| Sensitive-data audit | $(node -e 'const m=require(process.argv[1]);console.log(m.sensitive_data_audit?.status??"not-run")' "$MANIFEST") |"
-            else
-              echo "| Sensitive-data audit | manifest absent |"
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+              echo "| Page | Performance | Accessibility |"
+              echo "|---|---|---|"
+              jq -r '.[] | "| \(.route) | \(.performance) | \(.accessibility) |"' "$RUNNER_TEMP/lighthouse/scores.json"
+            } >> "$GITHUB_STEP_SUMMARY"
+            cat "$RUNNER_TEMP/lighthouse/scores.json"
+            # The metrics and the largest savings, so the numbers can be read
+            # from the log without downloading the reports.
+            for report in "$RUNNER_TEMP"/lighthouse/home.json "$RUNNER_TEMP"/lighthouse/admin.json; do
+              [ -f "$report" ] || continue
+              echo "== $(basename "$report")"
+              jq -r '.audits | to_entries[]
+                | select(.key == "first-contentful-paint" or .key == "largest-contentful-paint"
+                         or .key == "total-blocking-time" or .key == "cumulative-layout-shift"
+                         or .key == "speed-index" or .key == "interactive")
+                | "\(.key): \(.value.displayValue)"' "$report"
+              jq -r '.audits | to_entries[]
+                | select(.value.score != null and .value.score < 0.9)
+                | "below 0.9: \(.key) \(.value.displayValue // "")"' "$report"
+            done
+          fi
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: lighthouse-${{ github.sha }}
+          path: ${{ runner.temp }}/lighthouse
+          retention-days: 30
 
-      - name: Fail if T075 or T076 did not pass
-        if: steps.t075.outcome != 'success' || steps.t076.outcome != 'success'
+  images:
+    name: Images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the backend image
+        run: docker build --target runtime -t alshimy-backend:ci backend
+      - name: Build the frontend image
+        run: docker build -t alshimy-frontend:ci frontend
+      - name: Validate the compose file
+        working-directory: backend
+        run: docker compose config --quiet
+
+  guards:
+    name: Guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install ripgrep
         run: |
-          echo "T075 outcome=${{ steps.t075.outcome }} T076 outcome=${{ steps.t076.outcome }};" >&2
-          echo "see the FAILED artifact's logs/ and performance/ directories." >&2
-          exit 1
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ripgrep
+      - name: Product guard
+        run: ./scripts/product-guard.sh
+      - name: Documentation guard
+        run: ./scripts/docs-guard.sh
+      - name: Secret exposure guard
+        run: ./scripts/expose-guard.sh

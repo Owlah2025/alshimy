@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/storage"
+	"github.com/Owlah2025/alshimy/backend/internal/storage"
 )
 
 const maxFixtureBytes = 16 << 20

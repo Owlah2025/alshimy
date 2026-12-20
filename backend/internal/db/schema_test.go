@@ -1,64 +1,65 @@
+//go:build integration
+
 package db
 
 import (
+	"context"
+	"strings"
 	"testing"
 )
 
-func TestSchemaConstants(t *testing.T) {
-	if MinSchemaVersion != 2 {
-		t.Fatalf("MinSchemaVersion = %d, want 2", MinSchemaVersion)
+// TestBaselineTables holds 0001_baseline to data-model.md: exactly the kept
+// tables exist, and an account's role can only be admin or student (BR-A6).
+func TestBaselineTables(t *testing.T) {
+	freshDatabase(t)
+	pool := openPool(t)
+	m := openMigrator(t)
+	if err := m.Up(); err != nil {
+		t.Fatalf("up: %v", err)
 	}
-	if SubjectDemandSignalSchemaVersion != 38 {
-		t.Fatalf("SubjectDemandSignalSchemaVersion = %d, want 38", SubjectDemandSignalSchemaVersion)
+
+	if got := publicTables(t, pool); strings.Join(got, ",") != strings.Join(BaselineTables, ",") {
+		t.Fatalf("baseline tables = %v\nwant %v", got, BaselineTables)
 	}
-	if MediaPlayableEnumSchemaVersion != 39 {
-		t.Fatalf("MediaPlayableEnumSchemaVersion = %d, want 39", MediaPlayableEnumSchemaVersion)
+
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
+	defer cancel()
+
+	var roles string
+	if err := pool.QueryRow(ctx,
+		`SELECT string_agg(enumlabel, ',' ORDER BY enumsortorder)
+		   FROM pg_enum WHERE enumtypid = 'account_role'::regtype`,
+	).Scan(&roles); err != nil {
+		t.Fatalf("reading the account role type: %v", err)
 	}
-	if MediaPlayableFoundationSchemaVersion != 40 {
-		t.Fatalf("MediaPlayableFoundationSchemaVersion = %d, want 40", MediaPlayableFoundationSchemaVersion)
+	if roles != "STUDENT,ADMIN" {
+		t.Fatalf("account roles = %q, want only STUDENT and ADMIN", roles)
 	}
-	if EnhancementRecoveryFoundationSchemaVersion != 41 {
-		t.Fatalf("EnhancementRecoveryFoundationSchemaVersion = %d, want 41", EnhancementRecoveryFoundationSchemaVersion)
+
+	for _, role := range []string{"STUDENT", "ADMIN"} {
+		if _, err := pool.Exec(ctx,
+			`INSERT INTO accounts (normalized_email, email, role, status, display_name)
+			 VALUES ($1, $1, $2::account_role, 'ACTIVE', 'Role Check')`,
+			strings.ToLower(role)+"@example.com", role,
+		); err != nil {
+			t.Fatalf("storing role %s: %v", role, err)
+		}
 	}
-	if ActiveProcessingKindSchemaVersion != EnhancementRecoveryFoundationSchemaVersion+1 {
-		t.Fatalf("ActiveProcessingKindSchemaVersion = %d, want 42", ActiveProcessingKindSchemaVersion)
+	for _, role := range []string{"TEACHER", "STAFF", "SUPERUSER", "admin2"} {
+		assertStatementFails(t, pool, ctx,
+			`INSERT INTO accounts (normalized_email, email, role, status, display_name)
+			 VALUES ($1, $1, $2::account_role, 'ACTIVE', 'Role Check')`,
+			"refused-"+strings.ToLower(role)+"@example.com", role,
+		)
 	}
-	if AutoDeviceReplacementSchemaVersion != 43 {
-		t.Fatalf("AutoDeviceReplacementSchemaVersion = %d, want 43", AutoDeviceReplacementSchemaVersion)
-	}
-	if DirectPurchaseAccessGrantSchemaVersion != AutoDeviceReplacementSchemaVersion+1 {
-		t.Fatalf("DirectPurchaseAccessGrantSchemaVersion = %d, want 44", DirectPurchaseAccessGrantSchemaVersion)
-	}
-	if AutoEnhancementRecoverySchemaVersion != DirectPurchaseAccessGrantSchemaVersion+1 {
-		t.Fatalf("AutoEnhancementRecoverySchemaVersion = %d, want 45", AutoEnhancementRecoverySchemaVersion)
-	}
-	if LessonPublicPreviewSchemaVersion != AutoEnhancementRecoverySchemaVersion+1 ||
-		AdminOperationsSchemaVersion != LessonPublicPreviewSchemaVersion+1 ||
-		AdminUser360SchemaVersion != AdminOperationsSchemaVersion+1 ||
-		AdminUser360HardeningSchemaVersion != AdminUser360SchemaVersion+1 ||
-		InstructorProfilesSchemaVersion != AdminUser360HardeningSchemaVersion+1 ||
-		CourseCompletionsSchemaVersion != InstructorProfilesSchemaVersion+1 ||
-		CourseAnnouncementsSchemaVersion != CourseCompletionsSchemaVersion+1 ||
-		CatalogSearchAnalyticsSchemaVersion != CourseAnnouncementsSchemaVersion+1 ||
-		DurableMultipartSchemaVersion != 57 ||
-		StudentWhatsAppContactSchemaVersion != DurableMultipartSchemaVersion+1 ||
-		V3SelfPublicationSchemaVersion != StudentWhatsAppContactSchemaVersion+1 ||
-		V3SectionCommerceSchemaVersion != V3SelfPublicationSchemaVersion+1 ||
-		V3LessonReleaseSchemaVersion != V3SectionCommerceSchemaVersion+1 ||
-		V3LessonMoveSchemaVersion != V3LessonReleaseSchemaVersion+1 ||
-		V3LessonCopySchemaVersion != V3LessonMoveSchemaVersion+1 ||
-		MaxSchemaVersion != V3LessonCopySchemaVersion {
-		t.Fatalf("CourseAnnouncementsSchemaVersion = %d, CatalogSearchAnalyticsSchemaVersion = %d, MaxSchemaVersion = %d, want analytics %d", CourseAnnouncementsSchemaVersion, CatalogSearchAnalyticsSchemaVersion, MaxSchemaVersion, CourseAnnouncementsSchemaVersion+1)
-	}
-	if APIRequiredSchemaVersion != V3LessonCopySchemaVersion {
-		t.Fatalf("APIRequiredSchemaVersion = %d, want %d", APIRequiredSchemaVersion, V3LessonCopySchemaVersion)
-	}
-	if EnhancementRecoveryFoundationSchemaVersion != MediaPlayableFoundationSchemaVersion+1 {
-		t.Fatalf("EnhancementRecoveryFoundationSchemaVersion = %d, want MediaPlayableFoundationSchemaVersion + 1 (%d)",
-			EnhancementRecoveryFoundationSchemaVersion, MediaPlayableFoundationSchemaVersion+1)
-	}
-	if MediaPlayableEnumSchemaVersion != SubjectDemandSignalSchemaVersion+1 {
-		t.Fatalf("MediaPlayableEnumSchemaVersion = %d, want SubjectDemandSignalSchemaVersion + 1 (%d)",
-			MediaPlayableEnumSchemaVersion, SubjectDemandSignalSchemaVersion+1)
+}
+
+// TestBaselineVersionIsTheWholeSupportedRange keeps the schema constants and
+// the migration files in step: one baseline, and this build serves only it.
+func TestBaselineVersionIsTheWholeSupportedRange(t *testing.T) {
+	if MinSchemaVersion != BaselineSchemaVersion || MaxSchemaVersion != BaselineSchemaVersion ||
+		APIRequiredSchemaVersion != BaselineSchemaVersion {
+		t.Fatalf("schema range = %d..%d (API %d), want only the baseline %d",
+			MinSchemaVersion, MaxSchemaVersion, APIRequiredSchemaVersion, BaselineSchemaVersion)
 	}
 }

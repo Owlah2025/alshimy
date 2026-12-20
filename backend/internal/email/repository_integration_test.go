@@ -17,13 +17,13 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 )
 
 const (
-	emailAdminDSN = "postgres://gradex:gradex@localhost:5432/postgres?sslmode=disable"
-	emailTestDB   = "gradex_email_test"
-	emailTestDSN  = "postgres://gradex:gradex@localhost:5432/" + emailTestDB + "?sslmode=disable"
+	emailAdminDSN = "postgres://alshimy:alshimy@localhost:5432/postgres?sslmode=disable"
+	emailTestDB   = "alshimy_email_test"
+	emailTestDSN  = "postgres://alshimy:alshimy@localhost:5432/" + emailTestDB + "?sslmode=disable"
 )
 
 func freshEmailDatabase(t *testing.T) *pgxpool.Pool {
@@ -61,13 +61,13 @@ func freshEmailDatabase(t *testing.T) *pgxpool.Pool {
 func appendVerificationIntent(t *testing.T, pool *pgxpool.Pool, writer *outbox.Writer, availableAt time.Time) string {
 	t.Helper()
 	event := outbox.Event{
-		Type: "identity.email_verification_requested", SchemaVersion: 1,
+		Type: "identity.email_verification_code_requested", SchemaVersion: 1,
 		SourceModule: "IDENTITY_AND_ACCESS", AggregateType: "ACCOUNT",
 		AggregateID: uuid.NewString(), AggregateRevision: 1, CorrelationID: uuid.NewString(),
-		SafePayload: map[string]any{"purpose": "EMAIL_VERIFICATION", "locale": "en", "template_contract": TemplateVerifyEmail},
+		SafePayload: map[string]any{"purpose": "EMAIL_VERIFICATION_OTP", "locale": "ar", "template_contract": TemplateVerifyEmailOTP},
 	}
 	delivery := outbox.VerificationDelivery{
-		Destination: "student@example.com", Locale: "en", TemplateContract: TemplateVerifyEmail,
+		Destination: "student@example.com", Locale: "ar", TemplateContract: TemplateVerifyEmailOTP,
 		VerificationToken: "PRIVATE_CREDENTIAL_CANARY", ExpiresAt: availableAt.Add(time.Hour),
 	}
 	ctx := context.Background()
@@ -96,7 +96,7 @@ func emailTestComponents(t *testing.T, pool *pgxpool.Pool) (*Repository, *outbox
 	if err != nil {
 		t.Fatal(err)
 	}
-	renderer, err := NewRenderer(RendererOptions{PublicOrigin: "https://gradex.example", FromAddress: "notify@gradex.example", FromName: "Gradex"})
+	renderer, err := NewRenderer(RendererOptions{PublicOrigin: "https://alshimy.example", FromAddress: "notify@alshimy.example", FromName: "Alshimy"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestDispatcherAcceptsDurableIntentOnce(t *testing.T) {
 	if count, err := dispatcher.DispatchPending(context.Background(), 10); err != nil || count != 0 {
 		t.Fatalf("second dispatch = (%d, %v), want (0, nil)", count, err)
 	}
-	if messages := sender.Messages(); len(messages) != 1 || messages[0].IdempotencyKey != "gradex/"+eventID {
+	if messages := sender.Messages(); len(messages) != 1 || messages[0].IdempotencyKey != "alshimy/"+eventID {
 		t.Fatalf("captured deliveries = %d or unstable idempotency key", len(messages))
 	}
 	var status string
@@ -292,14 +292,14 @@ func activateAfterEvent(t *testing.T, pool *pgxpool.Pool, eventID string) time.T
 func appendIntentAvailableAt(t *testing.T, pool *pgxpool.Pool, writer *outbox.Writer, availableAt time.Time) string {
 	t.Helper()
 	event := outbox.Event{
-		Type: "identity.email_verification_requested", SchemaVersion: 1,
+		Type: "identity.email_verification_code_requested", SchemaVersion: 1,
 		SourceModule: "IDENTITY_AND_ACCESS", AggregateType: "ACCOUNT",
 		AggregateID: uuid.NewString(), AggregateRevision: 1, CorrelationID: uuid.NewString(),
 		AvailableAt: &availableAt,
-		SafePayload: map[string]any{"purpose": "EMAIL_VERIFICATION", "locale": "en", "template_contract": TemplateVerifyEmail},
+		SafePayload: map[string]any{"purpose": "EMAIL_VERIFICATION_OTP", "locale": "ar", "template_contract": TemplateVerifyEmailOTP},
 	}
 	delivery := outbox.VerificationDelivery{
-		Destination: "student@example.com", Locale: "en", TemplateContract: TemplateVerifyEmail,
+		Destination: "student@example.com", Locale: "ar", TemplateContract: TemplateVerifyEmailOTP,
 		VerificationToken: "PRIVATE_CREDENTIAL_CANARY", ExpiresAt: availableAt.Add(time.Hour),
 	}
 	ctx := context.Background()
@@ -376,7 +376,7 @@ func TestDiscoveryIgnoresPreActivationHistory(t *testing.T) {
 	if !deliveryExists(t, pool, fresh) {
 		t.Fatal("post-activation intent was not enqueued")
 	}
-	if messages := sender.Messages(); len(messages) != 1 || messages[0].IdempotencyKey != "gradex/"+fresh {
+	if messages := sender.Messages(); len(messages) != 1 || messages[0].IdempotencyKey != "alshimy/"+fresh {
 		t.Fatalf("post-activation delivery did not reach the provider: %d messages", len(messages))
 	}
 

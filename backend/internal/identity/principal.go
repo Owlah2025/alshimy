@@ -2,20 +2,19 @@ package identity
 
 import "fmt"
 
-// Role is an Account's single immutable role. The database enforces both the
-// closed set and the immutability; this mirrors it so authorization does not
+// Role is an Account's single role: admin or student, nothing else (BR-A6).
+// The database enforces the closed set; this mirrors it so authorization does not
 // have to work with free-form strings.
 type Role string
 
 const (
-	RoleStudent    Role = "STUDENT"
-	RoleInstructor Role = "INSTRUCTOR"
-	RoleAdmin      Role = "ADMIN"
+	RoleStudent Role = "STUDENT"
+	RoleAdmin   Role = "ADMIN"
 )
 
 func (r Role) Valid() bool {
 	switch r {
-	case RoleStudent, RoleInstructor, RoleAdmin:
+	case RoleStudent, RoleAdmin:
 		return true
 	}
 	return false

@@ -13,40 +13,10 @@ import (
 	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
 
-	"github.com/Owlah2025/gradex/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
 )
 
 const strictJSONBodyContextKey = "strictJSONBody"
-
-// bindJSON decodes and validates a request body, writing the correct problem
-// and returning false when it cannot.
-//
-// It separates two failures the framework reports through one error type,
-// because §2.3 maps them to different statuses:
-//
-//   - the body is not parseable as the declared shape — structural, 400;
-//   - the body parsed but a field is unacceptable — semantic, 422.
-//
-// Decoder text is never surfaced. A json.SyntaxError or UnmarshalTypeError
-// message quotes the offending input, which on this API can be a filename, a
-// token, or an email.
-func bindJSON(c *gin.Context, dst any) bool {
-	err := c.ShouldBindJSON(dst)
-	if err == nil {
-		return true
-	}
-
-	var validationErrs validator.ValidationErrors
-	if errors.As(err, &validationErrs) {
-		writeProblem(c, problem.ValidationFailed().WithViolations(violationsFrom(validationErrs, dst)...))
-		return false
-	}
-
-	// Everything else is structural: syntax errors, type mismatches, an empty
-	// body, a truncated stream.
-	writeProblem(c, problem.Malformed())
-	return false
-}
 
 // bindStrictJSON enforces the public admission request boundary before any
 // security or domain work runs. It accepts exactly one bounded UTF-8 JSON

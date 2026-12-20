@@ -4,17 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
 
 func (s *Service) multipartRequestVersion(ctx context.Context, req UploadRequest) (string, error) {
-	var version, owner, course, kind, contentType, lesson, revision string
+	var version, owner, kind, contentType, ownerKind, ownerID string
 	var size int64
-	err := s.db.QueryRow(ctx, `SELECT ui.asset_version_id::text,a.owner_account_id::text,a.course_id::text,a.kind,ui.expected_content_type,
- ui.expected_size_bytes,COALESCE(a.lesson_id::text,''),COALESCE(a.preview_origin_revision_id::text,'')
+	err := s.db.QueryRow(ctx, `SELECT ui.asset_version_id::text,a.owner_account_id::text,a.kind,ui.expected_content_type,
+ ui.expected_size_bytes,COALESCE(a.owner_kind,''),COALESCE(a.owner_id::text,'')
  FROM upload_intents ui JOIN media_asset_versions v ON v.id=ui.asset_version_id JOIN media_assets a ON a.id=v.logical_asset_id
- WHERE ui.multipart_client_request_id=$1::uuid`, req.ClientRequestID).Scan(&version, &owner, &course, &kind, &contentType, &size, &lesson, &revision)
+ WHERE ui.multipart_client_request_id=$1::uuid`, req.ClientRequestID).Scan(&version, &owner, &kind, &contentType, &size, &ownerKind, &ownerID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrNotFound
 	}
@@ -24,7 +25,7 @@ func (s *Service) multipartRequestVersion(ctx context.Context, req UploadRequest
 	if owner != req.OwnerAccountID {
 		return "", ErrNotAuthorized
 	}
-	if course != req.CourseID || kind != string(req.Kind) || contentType != req.ContentType || size != req.SizeBytes || lesson != req.LessonID || revision != req.RevisionID {
+	if kind != string(req.Kind) || contentType != req.ContentType || size != req.SizeBytes || ownerKind != req.OwnerKind || ownerID != req.OwnerID {
 		return "", ErrConflict
 	}
 	return version, nil

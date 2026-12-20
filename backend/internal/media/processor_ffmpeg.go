@@ -18,7 +18,7 @@ import (
 // FFmpegProcessor is the production processor boundary. It reads only the
 // exact object version selected by the worker, derives duration from ffprobe,
 // and writes HLS output below a media-owned prefix. It never writes legacy
-// videos rows or decides Course publication.
+// videos rows or decides publication.
 type FFmpegProcessor struct {
 	store             ProcessingStore
 	ffmpegPath        string
@@ -203,7 +203,7 @@ func (p *FFmpegProcessor) transcodeProgressive(ctx context.Context, object Objec
 	if err != nil {
 		return TranscodeResult{}, err
 	}
-	outDir, err := os.MkdirTemp("", "gradex-media-hls-*")
+	outDir, err := os.MkdirTemp("", "alshimy-media-hls-*")
 	if err != nil {
 		return TranscodeResult{}, fmt.Errorf("creating HLS scratch directory: %w", err)
 	}
@@ -412,25 +412,6 @@ func (p *FFmpegProcessor) uploadVerifiedHLSObject(ctx context.Context, outDir, p
 		return fmt.Errorf("%w: HLS output %s was not stored completely", ErrStorageUnavailable, relative)
 	}
 	return nil
-}
-
-func transcodeResult(prefix string, metadata processingMetadata) TranscodeResult {
-	expectedRenditions := make([]string, len(metadata.rungs))
-	result := TranscodeResult{
-		OutputPrefix:       prefix,
-		TrustedDurationMS:  metadata.durationMS,
-		Renditions:         make([]Rendition, 0, len(metadata.rungs)),
-		ExpectedRenditions: expectedRenditions,
-	}
-	for i, rung := range metadata.rungs {
-		expectedRenditions[i] = rung.Name
-		result.Renditions = append(result.Renditions, Rendition{
-			Name: rung.Name, StorageObjectKey: prefix + "/" + rung.Name + "/playlist.m3u8",
-			Width: rung.Width, Height: rung.Height, BitrateKbps: rung.VideoKbps,
-			DurationMS: metadata.durationMS,
-		})
-	}
-	return result
 }
 
 func (p *FFmpegProcessor) probe(ctx context.Context, localPath string) (processorProbe, error) {

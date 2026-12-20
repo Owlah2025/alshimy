@@ -328,9 +328,9 @@ func TestAutoRecoveryNonPlayableStatesAreExcluded(t *testing.T) {
 			worker, _ := autoRecoveryWorker(t, f, &now, &enhancementIntegrationProcessor{failAfter: -1})
 			var assetID, versionID string
 			if err := f.pool.QueryRow(f.ctx, `
-				INSERT INTO media_assets (kind, owner_account_id, course_id, visibility)
-				VALUES ('VIDEO', $1::uuid, $2::uuid, 'PROTECTED') RETURNING id::text
-			`, f.instructorID, f.courseID).Scan(&assetID); err != nil {
+				INSERT INTO media_assets (kind, owner_account_id, owner_kind, owner_id, visibility)
+				VALUES ('VIDEO', $1::uuid, 'series', $2::uuid, 'PROTECTED') RETURNING id::text
+			`, f.uploaderID, f.ownerID).Scan(&assetID); err != nil {
 				t.Fatalf("seeding asset: %v", err)
 			}
 			if err := f.pool.QueryRow(f.ctx, `
@@ -361,9 +361,9 @@ func TestAutoRecoveryNonVideoIsExcluded(t *testing.T) {
 	worker, _ := autoRecoveryWorker(t, f, &now, &enhancementIntegrationProcessor{failAfter: -1})
 	var assetID, versionID string
 	if err := f.pool.QueryRow(f.ctx, `
-		INSERT INTO media_assets (kind, owner_account_id, course_id, visibility)
-		VALUES ('RESOURCE', $1::uuid, $2::uuid, 'PROTECTED') RETURNING id::text
-	`, f.instructorID, f.courseID).Scan(&assetID); err != nil {
+		INSERT INTO media_assets (kind, owner_account_id, owner_kind, owner_id, visibility)
+		VALUES ('RESOURCE', $1::uuid, 'series', $2::uuid, 'PROTECTED') RETURNING id::text
+	`, f.uploaderID, f.ownerID).Scan(&assetID); err != nil {
 		t.Fatalf("seeding resource asset: %v", err)
 	}
 	if err := f.pool.QueryRow(f.ctx, `

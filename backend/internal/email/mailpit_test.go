@@ -29,7 +29,7 @@ func TestMailpitSenderDeliversRenderedMultipartEmail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := sender.Send(t.Context(), validTestMessage(), "gradex/test-mailpit-message")
+	result, err := sender.Send(t.Context(), validTestMessage(), "alshimy/test-mailpit-message")
 	if err != nil {
 		select {
 		case serverErr := <-serverErr:
@@ -38,7 +38,7 @@ func TestMailpitSenderDeliversRenderedMultipartEmail(t *testing.T) {
 		}
 		t.Fatal(err)
 	}
-	if result.ProviderMessageID != mailpitProviderID("gradex/test-mailpit-message") {
+	if result.ProviderMessageID != mailpitProviderID("alshimy/test-mailpit-message") {
 		t.Fatalf("provider message ID = %q", result.ProviderMessageID)
 	}
 
@@ -172,7 +172,7 @@ func TestMailpitSenderHonorsCanceledContextBeforeNetwork(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	_, err = sender.Send(ctx, validTestMessage(), "gradex/canceled")
+	_, err = sender.Send(ctx, validTestMessage(), "alshimy/canceled")
 	failure, ok := AsSendFailure(err)
 	if !ok || !failure.Transient() || failure.Class != "timeout" {
 		t.Fatalf("failure = %#v", err)

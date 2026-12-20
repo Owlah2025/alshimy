@@ -1,4 +1,4 @@
-// Package outbox owns Gradex's immutable asynchronous source-intent boundary.
+// Package outbox owns Alshimy's immutable asynchronous source-intent boundary.
 // It does not claim provider acceptance or delivery and does not implement the
 // future dispatcher lifecycle.
 package outbox

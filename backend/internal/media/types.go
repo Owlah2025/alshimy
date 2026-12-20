@@ -8,8 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/outbox"
-	"github.com/Owlah2025/gradex/backend/internal/storage"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/storage"
 )
 
 type AssetKind string
@@ -33,27 +33,26 @@ func (k AssetKind) Valid() bool {
 
 // OperatingMode makes the deployment's media-safety posture explicit.
 //
-// Scanner mode keeps normal Instructor upload available but fail-closed behind
-// malware scanning. Admin catalogue mode disables Instructor upload and accepts
-// only an audited Admin procedure with exact out-of-band scan evidence.
-// Trusted-Instructor mode is the bounded D-088 launch profile as amended by
-// D-096: an ACTIVE vetted Instructor may upload only the approved MP4 Lesson
-// video, PDF/DOCX Lesson Resource, and MP4 public Course preview types, which
-// progress on exact-version validation evidence instead of malware scanning. A
-// trusted preview still owes successful FFmpeg processing before READY.
-// Everything outside that profile stays scanner-gated in every mode.
+// Scanner mode keeps normal admin upload available but fail-closed behind
+// malware scanning. Admin catalogue mode disables ordinary upload and accepts
+// only an audited procedure with exact out-of-band scan evidence. Trusted
+// upload mode is the bounded launch profile: an ACTIVE admin may upload only
+// MP4 video, PDF/DOCX resources and an MP4 preview, which progress on
+// exact-version validation evidence instead of malware scanning. A trusted
+// preview still owes successful FFmpeg processing before READY. Everything
+// outside that profile stays scanner-gated in every mode.
 type OperatingMode string
 
 const (
-	OperatingModeScanner           OperatingMode = "SCANNER"
-	OperatingModeAdminCatalogue    OperatingMode = "ADMIN_CATALOGUE"
-	OperatingModeTrustedInstructor OperatingMode = "TRUSTED_INSTRUCTOR"
+	OperatingModeScanner        OperatingMode = "SCANNER"
+	OperatingModeAdminCatalogue OperatingMode = "ADMIN_CATALOGUE"
+	OperatingModeTrustedUpload  OperatingMode = "TRUSTED_UPLOAD"
 )
 
 func (m OperatingMode) Valid() bool {
 	return m == OperatingModeScanner ||
 		m == OperatingModeAdminCatalogue ||
-		m == OperatingModeTrustedInstructor
+		m == OperatingModeTrustedUpload
 }
 
 var (
@@ -132,11 +131,11 @@ type DeliveryStore interface {
 type UploadRequest struct {
 	ClientRequestID string
 	OwnerAccountID  string
-	CourseID        string
-	// RevisionID is required only for a separately stored public-preview asset.
-	// Lesson media is bound through LessonID instead.
-	RevisionID     string
-	LessonID       string
+	// OwnerKind and OwnerID are the neutral reference to what the asset belongs
+	// to (a lesson, a series, an answer). Both are set or both are empty; specs
+	// 002 and 005 bind assets to their owners.
+	OwnerKind      string
+	OwnerID        string
 	LogicalAssetID string
 	Kind           AssetKind
 	ContentType    string
@@ -334,8 +333,8 @@ type ServiceOptions struct {
 
 type CatalogueLoadRequest struct {
 	AdminAccountID string
-	CourseID       string
-	LessonID       string
+	OwnerKind      string
+	OwnerID        string
 	LogicalAssetID string
 	Kind           AssetKind
 	ContentType    string

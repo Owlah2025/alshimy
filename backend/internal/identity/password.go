@@ -14,7 +14,7 @@ import (
 
 	"golang.org/x/crypto/argon2"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
 // Password policy, resolved in specs/002-auth-rbac/spec.md §265 and amended by
@@ -52,7 +52,7 @@ var ErrPasswordPolicy = errors.New("password does not meet policy")
 // is the required CompromisedRangeSource in compromised.go.
 var commonPasswords = []string{
 	"password", "passw0rd", "letmein", "welcome", "qwerty", "azerty",
-	"admin", "administrator", "gradex", "changeme", "secret", "iloveyou",
+	"admin", "administrator", "alshimy", "changeme", "secret", "iloveyou",
 	"123456", "1234567890", "abc123", "qwertyuiop", "asdfghjkl", "zxcvbnm",
 }
 

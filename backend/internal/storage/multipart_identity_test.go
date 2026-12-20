@@ -67,7 +67,7 @@ func newMultipartIdentityTestClient(transport http.RoundTripper, etagIdentity bo
 
 // The production failure: R2 multipart completion returned a version id, the
 // version id was recorded, and the worker's exact HEAD/GET by that version id
-// got 501, which surfaced to Instructors as DEPENDENCY_UNAVAILABLE.
+// got 501, which surfaced to uploaders as DEPENDENCY_UNAVAILABLE.
 func TestR2MultipartCompletionRecordsAReadableETagIdentity(t *testing.T) {
 	ctx := context.Background()
 	transport := &r2LikeTransport{versionID: "7e5ee7dd341db3622df3a983fc52e68e", eTag: `"a393096d25bfa4d3157dfb83e3ee90a0-1"`}

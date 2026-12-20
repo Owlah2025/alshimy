@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Owlah2025/gradex/backend/internal/storage"
+	"github.com/Owlah2025/alshimy/backend/internal/storage"
 )
 
 // ErrCopySourceUnavailable refuses copying media that is not a finished,
@@ -27,26 +27,29 @@ const MaxCopyAttempts = 5
 // it. It covers a provider-side copy plus the exact-version hash of the copy.
 const copyLease = 30 * time.Minute
 
-// CopyRequest asks for one protected media object to be duplicated into media
-// owned by another Course of the same owner (D-119 item 10).
+// CopyRequest asks for one finished media object to be duplicated into a new
+// asset of the same uploader, bound to the target owner reference.
 type CopyRequest struct {
-	SourceAssetVersionID   string
-	TargetCourseID         string
-	TargetLessonIdentityID string
-	OwnerAccountID         string
+	SourceAssetVersionID string
+	TargetOwnerKind      string
+	TargetOwnerID        string
+	OwnerAccountID       string
 }
 
 // ScheduleCopyTx records, in the caller's transaction, a new logical asset and
-// Asset Version owned by the target Course and a durable copy job for them.
+// Asset Version bound to the target owner and a durable copy job for them.
 // The version starts UPLOADED with no object. The copy worker later copies the
 // exact source object version server-side and completes the version through
 // the ordinary upload completion, so the copy is verified, validated or
 // scanned, and processed exactly like an upload before it can be READY.
 //
-// Only a READY Lesson video, Resource or Lab Material of the same owner is
-// copied; a public preview or thumbnail is never.
+// Only a READY video, resource or lab material of the same uploader is copied;
+// a preview or thumbnail is never.
 func ScheduleCopyTx(ctx context.Context, tx pgx.Tx, request CopyRequest) (string, error) {
-	for _, id := range []string{request.SourceAssetVersionID, request.TargetCourseID, request.TargetLessonIdentityID, request.OwnerAccountID} {
+	if strings.TrimSpace(request.TargetOwnerKind) == "" {
+		return "", fmt.Errorf("%w: copy target kind is required", ErrValidation)
+	}
+	for _, id := range []string{request.SourceAssetVersionID, request.TargetOwnerID, request.OwnerAccountID} {
 		if _, err := uuid.Parse(id); err != nil {
 			return "", fmt.Errorf("%w: copy identity is invalid", ErrValidation)
 		}
@@ -77,18 +80,18 @@ func ScheduleCopyTx(ctx context.Context, tx pgx.Tx, request CopyRequest) (string
 	}
 	var assetID string
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO media_assets (kind, owner_account_id, course_id, lesson_id, visibility)
-		SELECT $1::media_asset_kind, $2::uuid, c.id, $4::uuid, 'PROTECTED'
-		  FROM courses c WHERE c.id = $3::uuid AND c.owner_account_id = $2::uuid
+		INSERT INTO media_assets (kind, owner_account_id, owner_kind, owner_id, visibility)
+		SELECT $1::media_asset_kind, a.id, $3, $4::uuid, 'PROTECTED'
+		  FROM accounts a WHERE a.id = $2::uuid AND a.role = 'ADMIN' AND a.status = 'ACTIVE'
 		RETURNING id::text
-	`, kind, request.OwnerAccountID, request.TargetCourseID, request.TargetLessonIdentityID).Scan(&assetID); err != nil {
+	`, kind, request.OwnerAccountID, request.TargetOwnerKind, request.TargetOwnerID).Scan(&assetID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", ErrNotAuthorized
 		}
 		return "", fmt.Errorf("creating copied media asset: %w", err)
 	}
 	versionID := uuid.NewString()
-	key := fmt.Sprintf("quarantine/%s/%s/source", request.TargetCourseID, versionID)
+	key := fmt.Sprintf("quarantine/%s/%s/source", request.OwnerAccountID, versionID)
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO media_asset_versions (
 			id, logical_asset_id, kind, state, storage_object_key, storage_object_version, content_type, size_bytes
@@ -107,9 +110,9 @@ func ScheduleCopyTx(ctx context.Context, tx pgx.Tx, request CopyRequest) (string
 		return "", fmt.Errorf("creating copied media intent: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO media_copy_jobs (source_asset_version_id, target_asset_version_id, target_course_id, requested_by_account_id)
-		VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid)
-	`, request.SourceAssetVersionID, versionID, request.TargetCourseID, request.OwnerAccountID); err != nil {
+		INSERT INTO media_copy_jobs (source_asset_version_id, target_asset_version_id, requested_by_account_id)
+		VALUES ($1::uuid, $2::uuid, $3::uuid)
+	`, request.SourceAssetVersionID, versionID, request.OwnerAccountID); err != nil {
 		return "", fmt.Errorf("recording media copy job: %w", err)
 	}
 	return versionID, nil

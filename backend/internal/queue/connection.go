@@ -8,7 +8,7 @@ import (
 	"net"
 	"os"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/hibiken/asynq"
 	"github.com/redis/go-redis/v9"
 )
@@ -77,7 +77,7 @@ func redisRootCAs(caCertFile string) (*x509.CertPool, error) {
 }
 
 func (c *Connection) redisOptions() *redis.Options {
-	// gradex:redis-password-plaintext-boundary — credentials cross only into
+	// alshimy:redis-password-plaintext-boundary — credentials cross only into
 	// the installed Redis drivers and remain absent from errors and telemetry.
 	username := c.username.Expose()
 	password := c.password.Expose()

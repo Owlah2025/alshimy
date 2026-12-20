@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
 const resendEndpoint = "https://api.resend.com/emails"
@@ -106,7 +106,7 @@ func (s *ResendSender) request(ctx context.Context, message Message, idempotency
 	}
 	req.Header.Set("Authorization", "Bearer "+s.apiKey.Expose())
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "gradex-transactional-email/1")
+	req.Header.Set("User-Agent", "alshimy-transactional-email/1")
 	req.Header.Set("Idempotency-Key", idempotencyKey)
 	return req, nil
 }

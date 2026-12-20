@@ -9,7 +9,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	transactionalemail "github.com/Owlah2025/gradex/backend/internal/email"
+	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
 )
 
 func decode(t *testing.T, line string) map[string]any {
@@ -44,7 +44,7 @@ func TestSanitizeTruncatesOversizedFields(t *testing.T) {
 	}
 }
 
-// Truncation must not cut a multi-byte character in half. Gradex is
+// Truncation must not cut a multi-byte character in half. Alshimy is
 // Arabic-default, so a long route or error string in a log field is routinely
 // multi-byte; a byte-boundary cut would end the field in U+FFFD replacement
 // characters. Reported as a LOW finding in the Day 6 review.
@@ -84,7 +84,7 @@ func TestStackTruncationIsRuneSafe(t *testing.T) {
 
 func TestRequestCompletedEmitsAgreedFields(t *testing.T) {
 	var buf bytes.Buffer
-	New(&buf, "gradex-api", "production", slog.LevelInfo).RequestCompleted(RequestEvent{
+	New(&buf, "alshimy-api", "production", slog.LevelInfo).RequestCompleted(RequestEvent{
 		RequestID:                   "trusted-id",
 		ParentRequestID:             "parent-id",
 		Method:                      "GET",
@@ -104,7 +104,7 @@ func TestRequestCompletedEmitsAgreedFields(t *testing.T) {
 
 	rec := decode(t, buf.String())
 	for field, want := range map[string]any{
-		"service":                        "gradex-api",
+		"service":                        "alshimy-api",
 		"environment":                    "production",
 		"request_id":                     "trusted-id",
 		"parent_request_id":              "parent-id",
@@ -136,7 +136,7 @@ func TestRequestCompletedEmitsAgreedFields(t *testing.T) {
 
 func TestTransactionalEmailTelemetryHasOnlySafeOperationalFields(t *testing.T) {
 	var buf bytes.Buffer
-	New(&buf, "gradex-worker", "production", slog.LevelInfo).ObserveTransactionalEmail(transactionalemail.LifecycleEvent{
+	New(&buf, "alshimy-worker", "production", slog.LevelInfo).ObserveTransactionalEmail(transactionalemail.LifecycleEvent{
 		Phase: transactionalemail.PhasePermanentFailure, EventID: "3dc6865c-4cb6-4c92-b008-4803795a98f8",
 		Template: "student-email-verification-v1", Locale: "ar", Provider: "resend",
 		Attempt: 1, FailureClass: "provider_rejected", ProviderCode: "invalid_to",
@@ -156,7 +156,7 @@ func TestTransactionalEmailTelemetryHasOnlySafeOperationalFields(t *testing.T) {
 
 func TestRequestCompletedUsesClosedFieldAllowlist(t *testing.T) {
 	var buf bytes.Buffer
-	New(&buf, "gradex-api", "production", slog.LevelInfo).RequestCompleted(RequestEvent{
+	New(&buf, "alshimy-api", "production", slog.LevelInfo).RequestCompleted(RequestEvent{
 		RequestID:      "request-id",
 		Method:         "POST",
 		RouteTemplate:  "/api/v1/student-registrations",
@@ -202,7 +202,7 @@ func TestRequestLevelFollowsStatus(t *testing.T) {
 
 func TestWorkerEventsAreStructuredCorrelatableAndExcludeRawErrors(t *testing.T) {
 	var buf bytes.Buffer
-	logger := New(&buf, "gradex-worker", "production", slog.LevelInfo)
+	logger := New(&buf, "alshimy-worker", "production", slog.LevelInfo)
 	logger.WorkerLifecycle(WorkerReady)
 	logger.WorkerFailed(WorkerFailureEvent{
 		Operation: "job_process", ErrorClass: "*errors.errorString", JobType: "media:transcode",
@@ -236,7 +236,7 @@ func TestWorkerEventsAreStructuredCorrelatableAndExcludeRawErrors(t *testing.T) 
 
 func TestWorkerTranscodeTelemetryIsBoundedAndCorrelatable(t *testing.T) {
 	var buf bytes.Buffer
-	logger := New(&buf, "gradex-worker", "production", slog.LevelInfo)
+	logger := New(&buf, "alshimy-worker", "production", slog.LevelInfo)
 	logger.WorkerConfiguration(WorkerConfigurationEvent{MediaTranscodeConcurrency: 1})
 	logger.WorkerTranscode(WorkerTranscodeEvent{
 		Phase: "STARTED", OperationID: "operation-id", Active: 1, Limit: 1,

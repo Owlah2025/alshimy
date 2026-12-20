@@ -176,14 +176,14 @@ func networkPrefix(raw string) (string, bool) {
 
 func (l *Limiter) opaqueKey(policyID string, dimension Dimension, value string) string {
 	mac := hmac.New(sha256.New, l.hmacKey)
-	_, _ = mac.Write([]byte("gradex-rate-limit-v1\x00"))
+	_, _ = mac.Write([]byte("alshimy-rate-limit-v1\x00"))
 	_, _ = mac.Write([]byte(policyID))
 	_, _ = mac.Write([]byte{0})
 	_, _ = mac.Write([]byte(dimension))
 	_, _ = mac.Write([]byte{0})
 	_, _ = mac.Write([]byte(value))
 	digest := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-	return "gradex:rl:" + policyID + ":" + string(dimension) + ":" + digest
+	return "alshimy:rl:" + policyID + ":" + string(dimension) + ":" + digest
 }
 
 func (l *Limiter) circuitReady() bool {

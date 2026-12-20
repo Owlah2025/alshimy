@@ -8,11 +8,11 @@ import (
 func TestFakeSenderDeduplicatesByStableKey(t *testing.T) {
 	sender := NewFakeSender()
 	message := validTestMessage()
-	first, err := sender.Send(t.Context(), message, "gradex/event")
+	first, err := sender.Send(t.Context(), message, "alshimy/event")
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := sender.Send(t.Context(), message, "gradex/event")
+	second, err := sender.Send(t.Context(), message, "alshimy/event")
 	if err != nil {
 		t.Fatal(err)
 	}

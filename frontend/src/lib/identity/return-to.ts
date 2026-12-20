@@ -1,4 +1,5 @@
-export type SessionRole = "STUDENT" | "INSTRUCTOR" | "ADMIN";
+/** The two roles an account can hold (`BR-A6`). */
+export type SessionRole = "STUDENT" | "ADMIN";
 
 const maximumLength = 512;
 
@@ -12,7 +13,7 @@ const opaqueBase = "https://return-to.invalid";
  * A restricted principal is sent here after signing in and may go nowhere else
  * until its credential is ACTIVE.
  */
-export const passwordChangePath = "/password-change";
+export const passwordChangePath = "/auth/password-change";
 
 // Sending a signed-in browser back to an admission screen loops the journey,
 // and /api is the server surface rather than a page.
@@ -23,9 +24,9 @@ export const passwordChangePath = "/password-change";
 // a form they cannot complete.
 const blockedRoots = [
   "/api",
-  "/login",
-  "/register",
-  "/verify-email",
+  "/auth/login",
+  "/auth/signup",
+  "/auth/verify-email",
   passwordChangePath,
 ];
 
@@ -79,34 +80,22 @@ export function safeReturnTo(value: unknown): string | null {
 export const neutralRoot = "/";
 
 /**
- * The stable existing application surface for a role and locale, or `null` when there is none.
+ * The home surface for a role, or `null` when there is none.
  *
- * `SessionRole` is a closed union, so the compiler accepted an exhaustive switch here without a
- * `default` — but the role arriving here is read off `GET /session` and cast to
- * `AuthenticatedSession` without validation, so nothing at runtime guarantees membership. Any role
- * outside the union fell through and this function returned `undefined` from a signature declaring
- * `string`. That undefined reached the shared header, which rendered `<Link href={undefined}>`: an
- * anchor carrying no `href` at all.
+ * An admin lands on the admin area; a student lands on their account page (`/me`, built in a later
+ * spec). `SessionRole` is a closed union, but the role arriving here is read off `GET /session`
+ * without validation, so nothing at runtime guarantees membership: an unrecognised role returns
+ * `null` ("this principal has no home surface") and each caller decides what to do about that.
  *
- * The return type is now honest. `null` states "this principal has no role workspace", which no
- * path this function could return is able to say, and it forces each caller to decide what to do
- * about that instead of receiving a destination never derived from the role.
- *
- * An unrecognised role is deliberately NOT mapped onto the least-privileged workspace. Being
- * unclassifiable is not evidence of being a Student — `/learn` is a Student surface, and sending an
- * unknown principal there asserts something about them the session never said.
+ * An unrecognised role is deliberately NOT mapped onto the least-privileged surface. Being
+ * unclassifiable is not evidence of being a student.
  */
-export function roleRoot(
-  role: SessionRole,
-  locale: "ar" | "en",
-): string | null {
+export function roleRoot(role: SessionRole): string | null {
   switch (role) {
     case "STUDENT":
-      return `/${locale}/learn/dashboard`;
-    case "INSTRUCTOR":
-      return `/${locale}/instructor`;
+      return "/me";
     case "ADMIN":
-      return `/${locale}/admin`;
+      return "/admin";
     default:
       return null;
   }
@@ -118,12 +107,8 @@ export function roleRoot(
  * This one must produce a path — the browser is mid-navigation and has to land somewhere — so an
  * unidentifiable role falls back to the neutral root rather than to any role's workspace.
  */
-export function postLoginDestination(
-  role: SessionRole,
-  requested: unknown,
-  locale: "ar" | "en",
-): string {
-  return safeReturnTo(requested) ?? roleRoot(role, locale) ?? neutralRoot;
+export function postLoginDestination(role: SessionRole, requested: unknown): string {
+  return safeReturnTo(requested) ?? roleRoot(role) ?? neutralRoot;
 }
 
 /**
@@ -135,20 +120,18 @@ export function postLoginDestination(
  * so a visitor who followed a link, was made to change their password, and
  * finished still lands where they were going.
  *
- * This is the fix for the founder's finding. Before it, a bootstrap
- * Administrator signed in successfully and was routed into an application
- * surface that answered 403 to every request it made.
+ * Without this, a bootstrap admin signs in successfully and is routed into an
+ * area that answers 403 to every request it makes.
  */
 export function postAuthenticationDestination(
   role: SessionRole,
   requested: unknown,
-  locale: "ar" | "en",
   passwordChangeRequired: boolean,
 ): string {
   if (passwordChangeRequired) {
     return withReturnTo(passwordChangePath, requested);
   }
-  return postLoginDestination(role, requested, locale);
+  return postLoginDestination(role, requested);
 }
 
 /**
@@ -161,15 +144,14 @@ export function postAuthenticationDestination(
 export function postPasswordChangeDestination(
   role: SessionRole,
   requested: unknown,
-  locale: "ar" | "en",
 ): string {
-  return postLoginDestination(role, requested, locale);
+  return postLoginDestination(role, requested);
 }
 
 /**
  * Carries a caller destination across one admission hop.
  *
- * The Student journey crosses several screens before a session exists —
+ * The sign-up journey crosses several screens before a session exists —
  * register, verify, sign in — and a destination requested at the start has to
  * survive to the end without becoming a redirect the attacker controls.
  *

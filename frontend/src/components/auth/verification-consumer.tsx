@@ -13,12 +13,11 @@ import {
   scrubTokenFragment,
 } from "@/lib/identity/validation";
 import { withReturnTo } from "@/lib/identity/return-to";
-import { useLocale } from "@/lib/i18n/locale-provider";
+import { strings } from "@/lib/strings";
 
 type VerificationState = "checking" | "success" | "invalid";
 
 export function VerificationConsumer() {
-  const { locale, t } = useLocale();
   const searchParams = useSearchParams();
   const [state, setState] = React.useState<VerificationState>("checking");
   const started = React.useRef(false);
@@ -35,7 +34,7 @@ export function VerificationConsumer() {
       setState("invalid");
       return;
     }
-    consumeEmailVerification(token, locale)
+    consumeEmailVerification(token)
       .then(() => {
         // Terminal success: release the raw bearer.
         releaseFragmentToken("EMAIL_VERIFICATION");
@@ -53,20 +52,20 @@ export function VerificationConsumer() {
         }
         setState("invalid");
       });
-  }, [locale]);
+  }, []);
 
   if (state === "checking") {
-    return <Alert title={t.auth.result.checking} />;
+    return <Alert title={strings.auth.result.checking} />;
   }
   if (state === "success") {
     return (
       <div className="space-y-5">
-        <Alert tone="success" title={t.auth.result.successTitle}>
-          {t.auth.result.successBody}
+        <Alert tone="success" title={strings.auth.result.successTitle}>
+          {strings.auth.result.successBody}
         </Alert>
         <Button asChild className="w-full" size="lg">
-          <Link href={withReturnTo("/login", searchParams.get("returnTo"))}>
-            {t.auth.result.login}
+          <Link href={withReturnTo("/auth/login", searchParams.get("returnTo"))}>
+            {strings.auth.result.login}
           </Link>
         </Button>
       </div>
@@ -74,11 +73,11 @@ export function VerificationConsumer() {
   }
   return (
     <div className="space-y-5">
-      <Alert tone="error" title={t.auth.result.invalidTitle}>
-        {t.auth.result.invalidBody}
+      <Alert tone="error" title={strings.auth.result.invalidTitle}>
+        {strings.auth.result.invalidBody}
       </Alert>
       <Button asChild className="w-full" size="lg">
-        <Link href="/verify-email">{t.auth.result.requestNew}</Link>
+        <Link href="/auth/verify-email">{strings.auth.result.requestNew}</Link>
       </Button>
     </div>
   );

@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+#
+# product-guard.sh — fail when the code still carries the platform this site was
+# built from, or a capability this product does not have (FR-001, FR-004,
+# SC-002; specs/001-foundation-shell/quickstart.md §4).
+#
+# WHAT IT CHECKS
+#   1. The old product name appears nowhere outside docs/history/, the README's
+#      note on where the code came from, and the documents that describe that
+#      reuse on purpose: docs/product/ (the reuse map in ARCHITECTURE.md, the
+#      design-system comparison), specs/, CLAUDE.md and .specify/ (the
+#      constitution and its templates).
+#   2. The words of removed capabilities (entitlements, bundles, instructors,
+#      coupons, trusted devices) appear nowhere in the application: backend/,
+#      frontend/, scripts/, .github/ and the compose and Docker files. They are
+#      matched as whole words, so "bundler" in tsconfig is not a match.
+#
+# USAGE
+#   scripts/product-guard.sh [repo-root]
+
+set -euo pipefail
+
+ROOT="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+cd "$ROOT"
+
+if ! command -v rg >/dev/null 2>&1; then
+  echo "product-guard: ripgrep (rg) is required" >&2
+  exit 2
+fi
+
+fail=0
+
+# The name is split so this file does not match itself.
+old_name="grad""ex"
+
+# --- 1. the old product name -------------------------------------------------
+if name_hits=$(rg --hidden -n -i "$old_name" \
+    --glob '!.git/**' \
+    --glob '!docs/**' \
+    --glob '!specs/**' \
+    --glob '!README.md' \
+    --glob '!CLAUDE.md' \
+    --glob '!.specify/**' \
+    --glob '!**/node_modules/**' \
+    --glob '!**/package-lock.json' \
+    .); then
+  echo "product-guard: the old product name is still in the code:" >&2
+  echo "$name_hits" >&2
+  fail=1
+fi
+
+# --- 2. removed capabilities ---------------------------------------------------
+removed=(
+  -e 'entitlements?'
+  -e 'bundles?'
+  -e 'instructors?'
+  -e 'coupons?'
+  -e 'trusted_devices?'
+)
+if word_hits=$(rg --hidden -n -i -w "${removed[@]}" \
+    --glob '!**/node_modules/**' \
+    --glob '!**/package-lock.json' \
+    --glob '!scripts/product-guard.sh' \
+    backend frontend scripts .github); then
+  echo "product-guard: a removed capability is still named in the application:" >&2
+  echo "$word_hits" >&2
+  fail=1
+fi
+
+if [ "$fail" -eq 0 ]; then
+  echo "product-guard: ok"
+fi
+exit "$fail"

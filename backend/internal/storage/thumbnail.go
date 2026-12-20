@@ -4,12 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
+
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
 	"github.com/google/uuid"
-	"time"
 )
 
 // PresignPutSizedURL binds a thumbnail upload to its declared byte length.
@@ -24,13 +25,13 @@ func (c *Client) PresignPutSizedURL(ctx context.Context, key, contentType string
 
 // DeleteThumbnailObjects deletes historical object versions as well as current
 // objects; plain DeleteObject would only create markers in a versioned bucket.
-func (c *Client) DeleteThumbnailObjects(ctx context.Context, courseID, versionID string) error {
-	for _, id := range []string{courseID, versionID} {
+func (c *Client) DeleteThumbnailObjects(ctx context.Context, ownerAccountID, versionID string) error {
+	for _, id := range []string{ownerAccountID, versionID} {
 		if _, err := uuid.Parse(id); err != nil {
 			return fmt.Errorf("invalid thumbnail identity")
 		}
 	}
-	for _, prefix := range []string{"quarantine/" + courseID + "/" + versionID + "/", "media/" + versionID + "/thumbnail/"} {
+	for _, prefix := range []string{"quarantine/" + ownerAccountID + "/" + versionID + "/", "media/" + versionID + "/thumbnail/"} {
 		if err := c.deleteThumbnailPrefix(ctx, prefix); err != nil {
 			return err
 		}

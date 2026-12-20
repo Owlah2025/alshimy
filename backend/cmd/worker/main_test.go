@@ -6,8 +6,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 )
 
 func workerConfig(t *testing.T, emailEnabled bool, emailProvider string) *config.Config {
@@ -15,7 +15,7 @@ func workerConfig(t *testing.T, emailEnabled bool, emailProvider string) *config
 	values := map[string]string{
 		"APP_ENV": "development", "SERVICE_ROLE": "worker", "REDIS_ADDR": "localhost:6379",
 		"PUBLIC_ORIGIN": "http://localhost:3000",
-		"S3_ENDPOINT":   "http://localhost:9000", "S3_BUCKET": "gradex-test",
+		"S3_ENDPOINT":   "http://localhost:9000", "S3_BUCKET": "alshimy-test",
 		"EMAIL_PROVIDER": emailProvider, "OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION": "test-v1",
 	}
 	if emailProvider == string(config.EmailProviderMailpit) {
@@ -26,7 +26,7 @@ func workerConfig(t *testing.T, emailEnabled bool, emailProvider string) *config
 	}
 	settings, err := config.LoadFrom(config.MapLookup(values), config.MapSecretResolver{
 		"DATABASE_URL": "postgres://x", "S3_ACCESS_KEY": "a", "S3_SECRET_KEY": "b",
-		"PLAYBACK_TOKEN_SECRET": "c", "OUTBOX_PROTECTED_PAYLOAD_KEY": "12345678901234567890123456789012",
+		"OUTBOX_PROTECTED_PAYLOAD_KEY": "12345678901234567890123456789012",
 	})
 	if err != nil {
 		t.Fatalf("loading worker configuration: %v", err)

@@ -16,9 +16,9 @@ var httpClient = &http.Client{Timeout: 30 * time.Second}
 func testOptions() Options {
 	return Options{
 		Endpoint:     "http://localhost:9000",
-		AccessKey:    "gradexminio",
-		SecretKey:    "gradexminio",
-		Bucket:       "gradex-video",
+		AccessKey:    "alshimyminio",
+		SecretKey:    "alshimyminio",
+		Bucket:       "alshimy-video",
 		Region:       "us-east-1",
 		UsePathStyle: true,
 	}
@@ -32,7 +32,7 @@ func TestPresignPutAndGet_RealMinIO(t *testing.T) {
 	}
 
 	key := "integration-test/hello.txt"
-	body := []byte("hello from gradex video pipeline integration test")
+	body := []byte("hello from alshimy video pipeline integration test")
 
 	putURL, err := c.PresignPutURL(ctx, key, "text/plain", 5*time.Minute)
 	if err != nil {
@@ -104,7 +104,7 @@ func TestProtectedMediaObjectsRejectUnsignedMinIOReads(t *testing.T) {
 		if err := c.PutObject(ctx, key, []byte("private "+key), "application/octet-stream"); err != nil {
 			t.Fatalf("PutObject(%q): %v", key, err)
 		}
-		unsigned, err := http.NewRequest(http.MethodGet, "http://localhost:9000/gradex-video/"+key, nil)
+		unsigned, err := http.NewRequest(http.MethodGet, "http://localhost:9000/alshimy-video/"+key, nil)
 		if err != nil {
 			t.Fatalf("building unsigned GET for %q: %v", key, err)
 		}

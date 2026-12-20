@@ -11,10 +11,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/logging"
-	"github.com/Owlah2025/gradex/backend/internal/problem"
-	"github.com/Owlah2025/gradex/backend/internal/requestid"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/logging"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/requestid"
 )
 
 func init() { gin.SetMode(gin.TestMode) }
@@ -74,19 +74,18 @@ func testEngine(t *testing.T) (*gin.Engine, *syncBuffer) {
 		"APP_ENV":     "development",
 		"REDIS_ADDR":  "localhost:6379",
 		"S3_ENDPOINT": "http://localhost:9000",
-		"S3_BUCKET":   "gradex-test",
+		"S3_BUCKET":   "alshimy-test",
 	}), config.MapSecretResolver{
-		"DATABASE_URL":          "postgres://x",
-		"S3_ACCESS_KEY":         "a",
-		"S3_SECRET_KEY":         "b",
-		"PLAYBACK_TOKEN_SECRET": "c",
+		"DATABASE_URL":  "postgres://x",
+		"S3_ACCESS_KEY": "a",
+		"S3_SECRET_KEY": "b",
 	})
 	if err != nil {
 		t.Fatalf("loading test config: %v", err)
 	}
 
 	buf := &syncBuffer{}
-	logger := logging.New(buf, "gradex-api-test", string(cfg.Environment()), logging.LevelFromString("info"))
+	logger := logging.New(buf, "alshimy-api-test", string(cfg.Environment()), logging.LevelFromString("info"))
 
 	r, err := newEngine(cfg, logger)
 	if err != nil {
@@ -135,7 +134,7 @@ func decodeProblem(t *testing.T, rec *httptest.ResponseRecorder) problem.Problem
 	return p
 }
 
-// A client-supplied X-Request-ID must never become the identifier Gradex
+// A client-supplied X-Request-ID must never become the identifier Alshimy
 // reports. It is kept beside the trusted one as a parent hint.
 func TestClientRequestIDNeverReplacesTrustedID(t *testing.T) {
 	r, buf := testEngine(t)
@@ -236,19 +235,18 @@ func TestRequestLogCarriesOnlyTypedAdmissionFailureStage(t *testing.T) {
 		"APP_ENV":     "development",
 		"REDIS_ADDR":  "localhost:6379",
 		"S3_ENDPOINT": "http://localhost:9000",
-		"S3_BUCKET":   "gradex-test",
+		"S3_BUCKET":   "alshimy-test",
 	}), config.MapSecretResolver{
-		"DATABASE_URL":          "postgres://x",
-		"S3_ACCESS_KEY":         "a",
-		"S3_SECRET_KEY":         "b",
-		"PLAYBACK_TOKEN_SECRET": "c",
+		"DATABASE_URL":  "postgres://x",
+		"S3_ACCESS_KEY": "a",
+		"S3_SECRET_KEY": "b",
 	})
 	if err != nil {
 		t.Fatalf("loading test config: %v", err)
 	}
 
 	buf := &syncBuffer{}
-	logger := logging.New(buf, "gradex-api-test", "development", logging.LevelFromString("info"))
+	logger := logging.New(buf, "alshimy-api-test", "development", logging.LevelFromString("info"))
 	router, err := newEngine(cfg, logger)
 	if err != nil {
 		t.Fatalf("building engine: %v", err)
@@ -379,13 +377,13 @@ func TestSensitiveHeadersAndCookiesAreNeverLogged(t *testing.T) {
 	req.Header.Set("Authorization", "Bearer bearer-token-value")
 	req.Header.Set("X-CSRF-Token", "csrf-token-value")
 	req.Header.Set("Idempotency-Key", "idempotency-key-value")
-	req.Header.Set("Cookie", "gradex_session=session-cookie-value")
+	req.Header.Set("Cookie", "alshimy_session=session-cookie-value")
 	do(r, req)
 
 	logs := buf.String()
 	for _, leaked := range []string{
 		"bearer-token-value", "csrf-token-value", "idempotency-key-value",
-		"session-cookie-value", "Bearer", "gradex_session",
+		"session-cookie-value", "Bearer", "alshimy_session",
 	} {
 		if strings.Contains(logs, leaked) {
 			t.Errorf("logs contain sensitive value %q", leaked)

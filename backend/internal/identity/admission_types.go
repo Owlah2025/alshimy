@@ -8,8 +8,8 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 )
 
 var (
@@ -23,7 +23,6 @@ type StudentRegistration struct {
 	Email       string
 	Password    config.Secret
 	Locale      Locale
-	PolicySetID string
 	RequestID   string
 }
 
@@ -34,7 +33,6 @@ type VerificationRequest struct {
 
 type AdmissionServiceOptions struct {
 	Pool        *pgxpool.Pool
-	Policies    PolicySetResolver
 	Compromised CompromisedRangeSource
 	Outbox      *outbox.Writer
 	// Sessions is required because proving a verification code authenticates

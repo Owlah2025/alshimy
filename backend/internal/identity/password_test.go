@@ -70,7 +70,7 @@ func TestPasswordMinimumIsEightCharacters(t *testing.T) {
 func TestShorterMinimumDidNotRelaxTheOtherRules(t *testing.T) {
 	for name, password := range map[string]string{
 		"common value at the new minimum":     "qwerty12",
-		"product name at the new minimum":     "gradex99",
+		"product name at the new minimum":     "alshimy99",
 		"common value well above the minimum": "letmein-please-now",
 		"over the maximum":                    strings.Repeat("x", MaxPasswordRunes+1),
 	} {
@@ -106,7 +106,7 @@ func TestValidatePasswordRejectsCommonValues(t *testing.T) {
 		"mypasswordisgreat",
 		"Password123456789",
 		"qwertyuiopasdfghjkl",
-		"gradexadministrator",
+		"alshimyadministrator",
 	} {
 		t.Run(password, func(t *testing.T) {
 			err := ValidatePassword(password)

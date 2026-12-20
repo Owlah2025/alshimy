@@ -19,7 +19,7 @@ import type { VerificationChallenge } from "@/lib/api/identity";
  * meaningful for one tab for a few minutes, and it should not outlive the
  * browsing session or leak into another one.
  */
-const storagePrefix = "gradex.verification.";
+const storagePrefix = "alshimy.verification.";
 
 /** The query parameter that names the challenge across the navigation. */
 export const challengeParameter = "challenge";

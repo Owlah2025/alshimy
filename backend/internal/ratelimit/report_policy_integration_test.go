@@ -103,7 +103,7 @@ func TestRedisReportPolicyEnforcesFivePerHourPerStudent(t *testing.T) {
 	}
 
 	// The stored key names nothing: not the Student, not a Course, not a target.
-	if !strings.HasPrefix(key, "gradex:rl:learning-report-v1:identifier:") {
+	if !strings.HasPrefix(key, "alshimy:rl:learning-report-v1:identifier:") {
 		t.Fatalf("report key escaped the limiter namespace: %q", key)
 	}
 	if strings.Contains(key, studentA) {

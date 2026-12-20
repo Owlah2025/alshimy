@@ -27,16 +27,6 @@ type SecurityEventRequest struct {
 	Evidence  map[string]any
 }
 
-func WriteSecurityEvent(ctx context.Context, tx pgx.Tx, request SecurityEventRequest) error {
-	return appendIdentitySecurityEvent(ctx, tx, securityEventAppend{
-		eventType: request.EventType,
-		accountID: request.AccountID,
-		revision:  request.Revision,
-		requestID: request.RequestID,
-		evidence:  request.Evidence,
-	})
-}
-
 func appendIdentitySecurityEvent(
 	ctx context.Context,
 	tx pgx.Tx,

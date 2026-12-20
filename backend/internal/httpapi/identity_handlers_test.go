@@ -12,9 +12,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Owlah2025/gradex/backend/internal/auth"
-	"github.com/Owlah2025/gradex/backend/internal/identity"
-	"github.com/Owlah2025/gradex/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
 )
 
 type fakeAdmissionService struct {
@@ -48,7 +47,7 @@ func (f *fakeAdmissionService) ResendEmailVerificationOTP(
 }
 
 func (f *fakeAdmissionService) VerifyEmailOTP(
-	context.Context, string, string, string, identity.DeviceContext,
+	context.Context, string, string, string,
 ) (identity.SessionGrant, error) {
 	return f.grant, f.codeErr
 }
@@ -85,16 +84,8 @@ func (f *fakeRecoveryService) CompletePasswordReset(
 
 func admissionHandlerRouter(t *testing.T, service *fakeAdmissionService) *gin.Engine {
 	t.Helper()
-	english, arabic := identityPolicySets()
-	policies, err := identity.NewStaticPolicySetResolver(english, arabic)
-	if err != nil {
-		t.Fatalf("constructing policies: %v", err)
-	}
-	handlers := &identityHandlers{
-		service: service, recovery: &fakeRecoveryService{}, policies: policies,
-	}
+	handlers := &identityHandlers{service: service, recovery: &fakeRecoveryService{}}
 	router := gin.New()
-	router.GET("/policy", handlers.currentPolicySet)
 	router.POST("/register", func(c *gin.Context) {
 		var request studentRegistrationRequest
 		if bindStrictJSON(c, &request, registrationBodyLimit) {
@@ -120,32 +111,6 @@ func admissionHandlerRouter(t *testing.T, service *fakeAdmissionService) *gin.En
 		}
 	})
 	return router
-}
-
-func identityPolicySets() (identity.RegistrationPolicySet, identity.RegistrationPolicySet) {
-	policies := []identity.RegistrationPolicy{
-		{
-			Kind: identity.PolicyPrivacyNotice, Version: "privacy-v1",
-			Label: "Privacy", URL: "/legal/privacy",
-		},
-		{
-			Kind: identity.PolicyTermsOfService, Version: "terms-v1",
-			Label: "Terms", URL: "/legal/terms",
-		},
-	}
-	english := identity.RegistrationPolicySet{
-		ID: "registration-v1", Version: "set-v1", EffectiveDate: "2026-08-09",
-		MinimumAge: 18, PrimaryLocale: identity.LocaleArabic, Locale: identity.LocaleEnglish,
-		Policies: append([]identity.RegistrationPolicy(nil), policies...),
-	}
-	arabic := identity.RegistrationPolicySet{
-		ID: "registration-v1", Version: "set-v1", EffectiveDate: "2026-08-09",
-		MinimumAge: 18, PrimaryLocale: identity.LocaleArabic, Locale: identity.LocaleArabic,
-		Policies: append([]identity.RegistrationPolicy(nil), policies...),
-	}
-	arabic.Policies[0].Label = "الخصوصية"
-	arabic.Policies[1].Label = "الشروط"
-	return english, arabic
 }
 
 // BR-001: hidden registration and resend outcomes share one acknowledgment
@@ -174,8 +139,7 @@ func TestAdmissionAcknowledgmentsAreFixedAndNoStore(t *testing.T) {
 		"registration": {
 			path: "/register",
 			body: `{"display_name":"Nora Ahmed","email":"student@example.com",` +
-				`"password":"correct horse battery staple","locale":"en",` +
-				`"policy_set_id":"registration-v1"}`,
+				`"password":"correct horse battery staple","locale":"ar"}`,
 			wantCode: "REGISTRATION_REQUEST_ACCEPTED",
 		},
 		"verification request": {
@@ -245,8 +209,7 @@ func TestAdmissionAcknowledgmentsAreFixedAndNoStore(t *testing.T) {
 // that differ only in ways an attacker already controls or already knows.
 func TestRegistrationAcknowledgmentDoesNotDistinguishAKnownAddress(t *testing.T) {
 	body := `{"display_name":"Nora Ahmed","email":"student@example.com",` +
-		`"password":"correct horse battery staple","locale":"en",` +
-		`"policy_set_id":"registration-v1"}`
+		`"password":"correct horse battery staple","locale":"ar"}`
 	shapes := make([]string, 0, 2)
 	for _, challenge := range []identity.VerificationChallenge{
 		{
@@ -304,20 +267,6 @@ func TestVerificationConsumptionReturnsSuccessWithoutSession(t *testing.T) {
 	}
 }
 
-func TestFailedVerificationCodeDoesNotWriteADeviceCookie(t *testing.T) {
-	request := httptest.NewRequest(http.MethodPost, "/verify-code", strings.NewReader(
-		`{"challenge_id":"00000000-0000-4000-8000-000000000001","code":"123456"}`,
-	))
-	request.Header.Set("Content-Type", "application/json")
-	response := httptest.NewRecorder()
-	admissionHandlerRouter(t, &fakeAdmissionService{codeErr: identity.ErrOTPInvalid}).ServeHTTP(response, request)
-	for _, cookie := range response.Result().Cookies() {
-		if cookie.Name == auth.DeviceCookieName {
-			t.Fatal("failed verification wrote a device cookie")
-		}
-	}
-}
-
 func TestAdmissionDomainErrorsMapToSafeProblemClasses(t *testing.T) {
 	tests := map[string]struct {
 		service    *fakeAdmissionService
@@ -326,20 +275,11 @@ func TestAdmissionDomainErrorsMapToSafeProblemClasses(t *testing.T) {
 		wantStatus int
 		wantCode   string
 	}{
-		"stale policy": {
-			service: &fakeAdmissionService{registerErr: identity.ErrPolicySetStale},
-			path:    "/register",
-			body: `{"display_name":"Nora Ahmed","email":"student@example.com",` +
-				`"password":"correct horse battery staple","locale":"en",` +
-				`"policy_set_id":"old-v1"}`,
-			wantStatus: http.StatusUnprocessableEntity, wantCode: "VALIDATION_FAILED",
-		},
 		"credential dependency": {
 			service: &fakeAdmissionService{registerErr: identity.ErrAdmissionUnavailable},
 			path:    "/register",
 			body: `{"display_name":"Nora Ahmed","email":"student@example.com",` +
-				`"password":"correct horse battery staple","locale":"en",` +
-				`"policy_set_id":"registration-v1"}`,
+				`"password":"correct horse battery staple","locale":"ar"}`,
 			wantStatus: http.StatusServiceUnavailable, wantCode: "REGISTRATION_UNAVAILABLE",
 		},
 		"delivery admission": {
@@ -375,34 +315,6 @@ func TestAdmissionDomainErrorsMapToSafeProblemClasses(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestCurrentPolicySetNegotiatesArabicAndRejectsUnsupportedLanguage(t *testing.T) {
-	t.Run("Arabic", func(t *testing.T) {
-		request := httptest.NewRequest(http.MethodGet, "/policy", nil)
-		request.Header.Set("Accept-Language", "ar")
-		response := httptest.NewRecorder()
-		admissionHandlerRouter(t, &fakeAdmissionService{}).ServeHTTP(response, request)
-		if response.Code != http.StatusOK || response.Header().Get("Content-Language") != "ar" ||
-			!strings.Contains(response.Body.String(), "الخصوصية") ||
-			!strings.Contains(response.Body.String(), `"version":"set-v1"`) ||
-			!strings.Contains(response.Body.String(), `"effective_date":"2026-08-09"`) {
-			t.Fatalf("Arabic policy response = %d %q", response.Code, response.Body.String())
-		}
-		if response.Header().Get("Cache-Control") != "no-store" ||
-			response.Header().Get("Vary") != "Accept-Language" {
-			t.Fatalf("Arabic policy cache headers = %#v", response.Header())
-		}
-	})
-	t.Run("unsupported", func(t *testing.T) {
-		request := httptest.NewRequest(http.MethodGet, "/policy", nil)
-		request.Header.Set("Accept-Language", "fr")
-		response := httptest.NewRecorder()
-		admissionHandlerRouter(t, &fakeAdmissionService{}).ServeHTTP(response, request)
-		if response.Code != http.StatusNotAcceptable {
-			t.Fatalf("status = %d, want 406", response.Code)
-		}
-	})
 }
 
 var _ admissionCommands = (*fakeAdmissionService)(nil)

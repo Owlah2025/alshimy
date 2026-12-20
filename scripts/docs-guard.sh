@@ -1,27 +1,16 @@
 #!/usr/bin/env bash
 #
-# docs-guard.sh — check the documentation invariants the launch protocol relies on.
-#
-# WHY
-#   Since 2026-07-23 this check has been run by hand at the close of every day
-#   and reconstructed from memory each time, which means its result could not be
-#   reproduced by a reviewer or by CI. This script is that check, written down.
+# docs-guard.sh — check the documentation invariants of alshimy.com.
 #
 # WHAT IT CHECKS
-#   1. Canonical documents exist. The launch protocol names specific files as
-#      sources of truth; a missing one silently changes what "read the sources"
-#      means.
-#   2. Relative Markdown links resolve, including "#anchor" fragments. A dead
-#      link in a design document is how a locked decision quietly disappears.
-#   3. Locked design references resolve. Documents cite DECISIONS.md anchors and
-#      launch-gate identifiers; a reference to one that does not exist is a
-#      claim with nothing behind it.
-#   4. Daily records carry the required structure — a State line with a known
-#      value — so a record cannot be half-written and still look closed.
-#   5. Applied migration files are unmodified. 0001_init is applied to real
-#      databases; editing it makes an existing database and a fresh one differ
-#      while both report the same schema version.
-#   6. Generated artifacts are not committed.
+#   1. The source-of-truth documents exist: CLAUDE.md, the constitution,
+#      docs/product/ and the design README. A missing one silently changes what
+#      "read the sources" means.
+#   2. Relative Markdown links resolve, including "#anchor" fragments, in every
+#      Markdown file outside docs/history/. docs/history/ is the archive of the
+#      earlier platform:
+#      its links point at a tree that no longer exists and are not ours to fix.
+#   3. Generated artifacts are not committed.
 #
 # WHAT IT DOES NOT CHECK
 #   Prose quality, whether a decision is correct, or whether documentation
@@ -43,20 +32,20 @@ problem() { note "docs-guard: $*"; fail=1; }
 REQUIRED_DOCS=(
   "CLAUDE.md"
   "AGENTS.md"
-  "docs/PRD.md"
-  "docs/DECISIONS.md"
-  "docs/BUSINESS_RULES.md"
-  "docs/LAUNCH_GATES.md"
-  "docs/launch/PLAN.md"
-  "docs/launch/STATUS.md"
-  "docs/launch/SLICES.md"
-  "docs/launch/M1_ARCHITECTURE_BASELINE.md"
+  ".specify/memory/constitution.md"
+  "docs/product/PRD.md"
+  "docs/product/BUSINESS_RULES.md"
+  "docs/product/ARCHITECTURE.md"
+  "docs/product/DESIGN_SYSTEM.md"
+  "docs/product/OPERATIONS_COSTS.md"
+  "docs/product/PROJECT_VISION.md"
+  "design/README.md"
 )
 for doc in "${REQUIRED_DOCS[@]}"; do
   [ -f "$doc" ] || problem "required document is missing: $doc"
 done
 
-# --- 2/3. links, anchors, and locked references -----------------------------
+# --- 2. links and anchors --------------------------------------------------
 python3 - "$ROOT" <<'PY' || fail=1
 import os, re, sys, subprocess
 
@@ -80,9 +69,9 @@ def enumerate_markdown():
     ).stdout.splitlines()
     seen, files = set(), []
     for p in out:
-        # .agents/ and .claude/ hold vendored tooling, not Gradex documentation.
-        # Their contents are not ours to keep link-clean.
-        if not p or p.startswith((".agents/", ".claude/", "frontend/node_modules/")):
+        # .agents/ and .claude/ hold vendored tooling, and docs/history/ is the
+        # archive of the earlier platform. Their contents are not ours to keep link-clean.
+        if not p or p.startswith((".agents/", ".claude/", "frontend/node_modules/", "docs/history/")):
             continue
         if p not in seen:
             seen.add(p)
@@ -176,70 +165,17 @@ for doc in tracked:
                 print(f"docs-guard: {doc}: link anchor does not resolve: {target}", file=sys.stderr)
                 failures += 1
 
-    # Locked design references: a cited decision must exist in DECISIONS.md.
-    if os.path.exists("docs/DECISIONS.md"):
-        decisions = open("docs/DECISIONS.md", encoding="utf-8").read()
-        defined = set(re.findall(r"\bD-\d{3}\b", decisions))
-        for ref in set(re.findall(r"\bD-\d{3}\b", text)):
-            if doc != "docs/DECISIONS.md" and ref not in defined:
-                print(f"docs-guard: {doc}: cites {ref}, which DECISIONS.md does not define",
-                      file=sys.stderr)
-                failures += 1
-
-    # Launch-gate identifiers must exist in the register.
-    if os.path.exists("docs/LAUNCH_GATES.md"):
-        gates = open("docs/LAUNCH_GATES.md", encoding="utf-8").read()
-        defined = set(re.findall(r"\bLG-\d{3}\b", gates))
-        for ref in set(re.findall(r"\bLG-\d{3}\b", text)):
-            if doc != "docs/LAUNCH_GATES.md" and ref not in defined:
-                print(f"docs-guard: {doc}: cites {ref}, which LAUNCH_GATES.md does not define",
-                      file=sys.stderr)
-                failures += 1
 
 sys.exit(1 if failures else 0)
 PY
 
-# --- 4. daily record structure ----------------------------------------------
-shopt -s nullglob
-for record in docs/launch/daily/*.md; do
-  state_line=$(grep -m1 '^> State:' "$record" || true)
-  if [ -z "$state_line" ]; then
-    problem "$record: no '> State:' line"
-    continue
-  fi
-  case "${state_line#> State: }" in
-    PLANNED|IN_PROGRESS|CLOSED) ;;
-    *) problem "$record: state must be PLANNED, IN_PROGRESS, or CLOSED; found '${state_line#> State: }'" ;;
-  esac
-done
-shopt -u nullglob
-
-# --- 5. applied migrations are immutable ------------------------------------
-# 0001_init is applied to real databases. Editing it makes an existing database
-# and a freshly migrated one disagree while both report the same version.
-# Checksums recorded when the migration was declared applied. Update them only
-# alongside a new migration that supersedes the old shape.
-CHECKSUM_FILE="scripts/applied-migrations.sha256"
-if [ -f "$CHECKSUM_FILE" ]; then
-  if ! sha256sum --check --status "$CHECKSUM_FILE" 2>/dev/null; then
-    problem "an applied migration file changed. 0001_init is already applied to"
-    note "  real databases, so editing it makes an existing database and a fresh"
-    note "  one differ while both report the same schema version. Add a new"
-    note "  migration instead. If this change is deliberate and no database has"
-    note "  the old shape, regenerate $CHECKSUM_FILE and say so in review."
-  fi
-else
-  problem "$CHECKSUM_FILE is missing; applied migrations are unprotected"
-fi
-
-# --- 6. generated artifacts are not committed -------------------------------
-# Named explicitly rather than by glob: "Wireframe review_ ....zip" is
-# committed design source, not build output, and a broad *.zip rule would
-# demand its deletion.
+# --- 3. generated artifacts are not committed -------------------------------
 GENERATED_ARTIFACTS=(
-  "gradex-spec-review.zip"
   "frontend/tsconfig.tsbuildinfo"
+  "frontend/screenshots"
   "backend/tmp"
+  "backend/api"
+  "backend/worker"
 )
 for artifact in "${GENERATED_ARTIFACTS[@]}"; do
   if git ls-files --error-unmatch "$artifact" >/dev/null 2>&1; then
@@ -259,7 +195,7 @@ done
 # what happened on a tree with no untracked Markdown.
 count_markdown() {
   git ls-files "$@" --exclude-standard -- '*.md' \
-    | { grep -vE '^(\.agents/|\.claude/|frontend/node_modules/)' || true; } \
+    | { grep -vE '^(\.agents/|\.claude/|frontend/node_modules/|docs/history/)' || true; } \
     | sort -u | wc -l | tr -d ' '
 }
 

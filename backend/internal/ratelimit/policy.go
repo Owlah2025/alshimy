@@ -152,42 +152,6 @@ func StudentPurchaseRequestsPolicy() Policy {
 	}
 }
 
-// CourseAnnouncementPolicy limits authenticated Instructor broadcasts without
-// making a burst of legitimate course updates indistinguishable from abuse.
-// The identifier is the Instructor Account and the source-address rule keeps a
-// shared campus network from becoming an unbounded write source.
-func CourseAnnouncementPolicy() Policy {
-	return Policy{
-		ID:       "course-announcements-v1",
-		Category: "CONTENT_MANAGEMENT",
-		Endpoint: "course-announcements",
-		Window:   time.Hour,
-		Rules: []Rule{
-			{Dimension: DimensionIdentifier, Limit: 30, LocalLimit: 30},
-			{Dimension: DimensionSourceAddr, Limit: 120, LocalLimit: 120},
-			{Dimension: DimensionGlobal, Limit: 5000, LocalLimit: 5000},
-		},
-		LocalMaxKeys: 8192,
-		FailClosed:   true,
-	}
-}
-
-func DevelopmentPolicySetReadPolicy() Policy {
-	return Policy{
-		ID:       "registration-policy-set-v1",
-		Category: "PUBLIC_IDENTITY_READ",
-		Endpoint: "registration-policy-set",
-		Window:   time.Minute,
-		Rules: []Rule{
-			{Dimension: DimensionEndpoint, Limit: 120, LocalLimit: 12},
-			{Dimension: DimensionNetwork, Limit: 60, LocalLimit: 8},
-			{Dimension: DimensionAnonymous, Limit: 30, LocalLimit: 4},
-			{Dimension: DimensionGlobal, Limit: 600, LocalLimit: 30},
-		},
-		LocalMaxKeys: 4096,
-	}
-}
-
 func DevelopmentAnonymousBootstrapPolicy() Policy {
 	return Policy{
 		ID:       "anonymous-session-bootstrap-v1",
@@ -319,25 +283,6 @@ func ProductionLoginPolicy() Policy {
 	}
 }
 
-// StaffInvitationPolicy protects the shared staff invitation boundary. Creation
-// is admin-only; preview and completion are anonymous and need the tighter
-// identifier and network limits that prevent bearer brute-forcing.
-func StaffInvitationPolicy(endpoint string) Policy {
-	return Policy{
-		ID:       endpoint + "-v1",
-		Category: "STAFF_LIFECYCLE",
-		Endpoint: endpoint,
-		Window:   time.Minute,
-		Rules: []Rule{
-			{Dimension: DimensionEndpoint, Limit: 20, LocalLimit: 3},
-			{Dimension: DimensionIdentifier, Limit: 5, LocalLimit: 2},
-			{Dimension: DimensionNetwork, Limit: 10, LocalLimit: 2},
-			{Dimension: DimensionGlobal, Limit: 60, LocalLimit: 8},
-		},
-		LocalMaxKeys: 4096,
-	}
-}
-
 // ProtectedLearningReportsPerHour is FR-032's report-submission ceiling. It is
 // deliberately separate from the duplicate constraint, which is a database
 // index: a limit alone permits five identical reports about one Lesson, and a
@@ -390,104 +335,6 @@ const (
 	// so the two ceilings are comparable.
 	playbackIssuanceWindow = 10 * time.Minute
 )
-
-// ProtectedLearningPlaybackPolicy bounds one Student's playback issuances
-// (FR-017, BR-102, R-04).
-//
-// The authenticated Account is the whole key. Adding the Lesson would let one
-// Student open a fresh quota per Lesson, which is exactly the Lesson-hopping
-// extraction this limit bounds; adding the session would let the quota reset by
-// signing in again. Nothing from the request body or path contributes, and the
-// decision runs before authorization, so quota state never becomes an
-// authorization input and never reveals entitlement state.
-//
-// The local fallback carries the identical limit, so a Redis outage narrows the
-// quota's scope to one process but never widens it.
-func ProtectedLearningPlaybackPolicy() Policy {
-	return Policy{
-		ID:       "learning-playback-v1",
-		Category: "PROTECTED_LEARNING",
-		Endpoint: "learning-playback",
-		Window:   playbackIssuanceWindow,
-		Rules: []Rule{{
-			Dimension:  DimensionIdentifier,
-			Limit:      ProtectedLearningPlaybackIssuancesPer10Min,
-			LocalLimit: ProtectedLearningPlaybackIssuancesPer10Min,
-		}},
-		LocalMaxKeys: 8192,
-		// FR-017 requires a decided ceiling before any issuance. A local in-process
-		// fallback cannot decide a shared quota, so an undecidable ceiling must refuse
-		// rather than approximate: playback fails closed like learning-progress-source.
-		FailClosed: true,
-	}
-}
-
-// ProtectedLearningPlaybackSourcePolicy bounds playback issuance per network
-// source, independently of any Student (FR-017, BR-102, D-071).
-//
-// Keyed on the source-address dimension alone, so it cannot collide with the
-// identifier-keyed Student policy even for the same request: the two live under
-// different endpoints and different dimensions.
-func ProtectedLearningPlaybackSourcePolicy() Policy {
-	return Policy{
-		ID:       "learning-playback-source-v1",
-		Category: "PROTECTED_LEARNING",
-		Endpoint: "learning-playback-source",
-		Window:   playbackIssuanceWindow,
-		Rules: []Rule{{
-			Dimension:  DimensionSourceAddr,
-			Limit:      ProtectedLearningPlaybackSourceIssuancesPer10Min,
-			LocalLimit: ProtectedLearningPlaybackSourceIssuancesPer10Min,
-		}},
-		LocalMaxKeys: 8192,
-		// FR-017 requires a decided ceiling before any issuance. A local in-process
-		// fallback cannot decide a shared quota, so an undecidable ceiling must refuse
-		// rather than approximate: playback fails closed like learning-progress-source.
-		FailClosed: true,
-	}
-}
-
-// ProtectedLearningMaterialDownloadPolicy applies D-071's established
-// protected-signing Student ceiling to Resource and Lab Material downloads.
-// A download is another short-lived private-object capability, so it must not
-// become an unbounded bypass around the already-bounded video issuance path.
-// The authenticated Account is intentionally the whole key: including Course,
-// Lesson, or material identity would let a collector reset its quota by
-// walking the catalogue.
-func ProtectedLearningMaterialDownloadPolicy() Policy {
-	return Policy{
-		ID:       "learning-material-download-v1",
-		Category: "PROTECTED_LEARNING",
-		Endpoint: "learning-material-download",
-		Window:   playbackIssuanceWindow,
-		Rules: []Rule{{
-			Dimension:  DimensionIdentifier,
-			Limit:      ProtectedLearningPlaybackIssuancesPer10Min,
-			LocalLimit: ProtectedLearningPlaybackIssuancesPer10Min,
-		}},
-		LocalMaxKeys: 8192,
-		FailClosed:   true,
-	}
-}
-
-// ProtectedLearningMaterialDownloadSourcePolicy applies the matching D-071
-// source-address ceiling before the Student ceiling. It keeps shared-campus
-// use viable while bounding bulk private-download issuance from one network.
-func ProtectedLearningMaterialDownloadSourcePolicy() Policy {
-	return Policy{
-		ID:       "learning-material-download-source-v1",
-		Category: "PROTECTED_LEARNING",
-		Endpoint: "learning-material-download-source",
-		Window:   playbackIssuanceWindow,
-		Rules: []Rule{{
-			Dimension:  DimensionSourceAddr,
-			Limit:      ProtectedLearningPlaybackSourceIssuancesPer10Min,
-			LocalLimit: ProtectedLearningPlaybackSourceIssuancesPer10Min,
-		}},
-		LocalMaxKeys: 8192,
-		FailClosed:   true,
-	}
-}
 
 // PublicPreviewPolicy budgets anonymous signing by the trusted source address
 // before any storage URL is issued. The Course or Asset identifier is never a

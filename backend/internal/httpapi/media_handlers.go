@@ -8,11 +8,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Owlah2025/gradex/backend/internal/auth"
-	"github.com/Owlah2025/gradex/backend/internal/identity"
-	"github.com/Owlah2025/gradex/backend/internal/logging"
-	"github.com/Owlah2025/gradex/backend/internal/media"
-	"github.com/Owlah2025/gradex/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/auth"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/logging"
+	"github.com/Owlah2025/alshimy/backend/internal/media"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
 )
 
 const mediaRequestBodyLimit int64 = 64 * 1024
@@ -23,9 +23,8 @@ type mediaHandlers struct {
 
 type mediaUploadBody struct {
 	ClientRequestID string          `json:"client_request_id"`
-	CourseID        string          `json:"course_id" binding:"required"`
-	RevisionID      string          `json:"revision_id"`
-	LessonID        string          `json:"lesson_id"`
+	OwnerKind       string          `json:"owner_kind"`
+	OwnerID         string          `json:"owner_id"`
 	LogicalAssetID  string          `json:"logical_asset_id"`
 	Kind            media.AssetKind `json:"kind" binding:"required"`
 	ContentType     string          `json:"content_type" binding:"required"`
@@ -58,9 +57,6 @@ func mountMediaRoutes(v1 *gin.RouterGroup, foundation *MediaFoundation, sessionF
 		mountMediaEnhancementRetryRoute(content, h, sessionFoundation, authenticator, principals, logger)
 	}
 	mountMediaCatalogueRoutes(content, h, authenticator, principals, logger)
-	if foundation.delivery != nil {
-		mountMediaDeliveryRoutes(content, foundation, authenticator, principals, logger)
-	}
 }
 
 func mountMediaCatalogueRoutes(content *gin.RouterGroup, h *mediaHandlers, authenticator auth.Authenticator, principals identity.PrincipalResolver, logger *logging.Logger) {
@@ -86,7 +82,7 @@ func mountMediaUploadRoutes(content *gin.RouterGroup, h *mediaHandlers, sessions
 	uploads.Use(
 		requireAuth(authenticator),
 		requireCapability(principals, logger, identity.CapContentManagement),
-		requireRole(identity.RoleInstructor),
+		requireRole(identity.RoleAdmin),
 	)
 	uploads.POST("", strictJSONMiddleware(func() any { return &mediaUploadBody{} }, mediaRequestBodyLimit), h.beginUpload)
 	uploads.POST("/:id/completions", strictJSONMiddleware(func() any { return &mediaCompletionBody{} }, mediaRequestBodyLimit), h.completeUpload)
@@ -105,7 +101,7 @@ func mountMediaUploadRoutes(content *gin.RouterGroup, h *mediaHandlers, sessions
 				c.Next()
 				return
 			}
-			view, err := sessions.repository.Resolve(c.Request.Context(), identity.SessionResolutionRequest{CredentialDigest: c.GetString(sessionCredentialDigestContextKey), DeviceCredentialDigest: auth.DeviceCredentialDigest(c.Request), UseKind: identity.UseStateChanging})
+			view, err := sessions.repository.Resolve(c.Request.Context(), identity.SessionResolutionRequest{CredentialDigest: c.GetString(sessionCredentialDigestContextKey), UseKind: identity.UseStateChanging})
 			if err != nil {
 				writeProblem(c, problem.Unauthenticated())
 				return
@@ -117,7 +113,7 @@ func mountMediaUploadRoutes(content *gin.RouterGroup, h *mediaHandlers, sessions
 			c.Next()
 		})
 	}
-	mp.Use(requireAuth(authenticator), requireCapability(principals, logger, identity.CapContentManagement), requireRole(identity.RoleInstructor))
+	mp.Use(requireAuth(authenticator), requireCapability(principals, logger, identity.CapContentManagement), requireRole(identity.RoleAdmin))
 	mp.POST("/multipart", strictJSONMiddleware(func() any { return &mediaUploadBody{} }, mediaRequestBodyLimit), h.beginMultipartUpload)
 	mp.GET("/:id/multipart", h.getMultipartUpload)
 	mp.GET("/:id/multipart/verification", h.getMultipartVerification)
@@ -161,7 +157,7 @@ func mountMediaEnhancementRetryRoute(content *gin.RouterGroup, h *mediaHandlers,
 func (h *mediaHandlers) beginUpload(c *gin.Context) {
 	body := c.MustGet(strictJSONBodyContextKey).(*mediaUploadBody)
 	ticket, err := h.service.BeginUpload(c.Request.Context(), media.UploadRequest{
-		OwnerAccountID: c.GetString(ctxUserIDKey), CourseID: body.CourseID, RevisionID: body.RevisionID, LessonID: body.LessonID,
+		OwnerAccountID: c.GetString(ctxUserIDKey), OwnerKind: body.OwnerKind, OwnerID: body.OwnerID,
 		LogicalAssetID: body.LogicalAssetID, Kind: body.Kind,
 		ContentType: body.ContentType, SizeBytes: body.SizeBytes,
 	})
@@ -181,7 +177,7 @@ func (h *mediaHandlers) beginUpload(c *gin.Context) {
 func (h *mediaHandlers) beginCatalogueLoad(c *gin.Context) {
 	body := c.MustGet(strictJSONBodyContextKey).(*mediaUploadBody)
 	ticket, err := h.service.BeginCatalogueLoad(c.Request.Context(), media.CatalogueLoadRequest{
-		AdminAccountID: c.GetString(ctxUserIDKey), CourseID: body.CourseID, LessonID: body.LessonID,
+		AdminAccountID: c.GetString(ctxUserIDKey), OwnerKind: body.OwnerKind, OwnerID: body.OwnerID,
 		LogicalAssetID: body.LogicalAssetID, Kind: body.Kind, ContentType: body.ContentType, SizeBytes: body.SizeBytes,
 	})
 	if err != nil {
@@ -357,7 +353,7 @@ func (h *mediaHandlers) beginMultipartUpload(c *gin.Context) {
 	body := c.MustGet(strictJSONBodyContextKey).(*mediaUploadBody)
 	ticket, err := h.service.BeginMultipartUpload(c.Request.Context(), media.UploadRequest{
 		ClientRequestID: body.ClientRequestID,
-		OwnerAccountID:  c.GetString(ctxUserIDKey), CourseID: body.CourseID, RevisionID: body.RevisionID, LessonID: body.LessonID,
+		OwnerAccountID:  c.GetString(ctxUserIDKey), OwnerKind: body.OwnerKind, OwnerID: body.OwnerID,
 		LogicalAssetID: body.LogicalAssetID, Kind: body.Kind,
 		ContentType: body.ContentType, SizeBytes: body.SizeBytes,
 	})

@@ -14,25 +14,12 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Owlah2025/gradex/backend/internal/auth"
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/identity"
-	"github.com/Owlah2025/gradex/backend/internal/logging"
-	"github.com/Owlah2025/gradex/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/auth"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/logging"
+	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 )
-
-func TestDeviceLimitInvariantHasDistinctSafeProblemCode(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	recorder := httptest.NewRecorder()
-	context, _ := gin.CreateTestContext(recorder)
-	context.Request = httptest.NewRequest(http.MethodPost, "/api/v1/session", nil)
-	writeSessionError(context, identity.ErrDeviceLimitInvariantViolation)
-	if recorder.Code != http.StatusInternalServerError ||
-		!strings.Contains(recorder.Body.String(), "DEVICE_LIMIT_INVARIANT_VIOLATION") ||
-		strings.Contains(recorder.Body.String(), "trusted_count") {
-		t.Fatalf("over-limit problem = status %d body %s", recorder.Code, recorder.Body.String())
-	}
-}
 
 type fakeSessionRepository struct {
 	loginGrant  identity.SessionGrant
@@ -111,7 +98,6 @@ func sessionFixture() (
 			Generation:        1,
 			IdleExpiresAt:     time.Date(2026, 8, 1, 12, 0, 0, 0, time.UTC),
 			AbsoluteExpiresAt: time.Date(2026, 8, 30, 12, 0, 0, 0, time.UTC),
-			DeviceTrust:       identity.DeviceTrustEstablished,
 		},
 		config.NewSecret(base64.RawURLEncoding.EncodeToString(credentialBytes)),
 		config.NewSecret(base64.RawURLEncoding.EncodeToString(csrfBytes))
@@ -139,7 +125,7 @@ func mountedSessionRouterWithPolicies(
 		t.Fatalf("constructing limiter: %v", err)
 	}
 	foundation, err := NewSessionFoundation(SessionFoundationOptions{
-		PublicOrigin:        "https://gradex.example",
+		PublicOrigin:        "https://alshimy.example",
 		CookieSigningKey:    bytes.Repeat([]byte("a"), 32),
 		AnonymousCSRFKey:    bytes.Repeat([]byte("b"), 32),
 		AnonymousSessionTTL: time.Hour,
@@ -160,7 +146,7 @@ func mountedSessionRouterWithPolicies(
 			AccountID: "user-1", Role: identity.RoleStudent,
 			Status: identity.StatusActive, CredentialState: identity.CredentialActive,
 		}},
-		logging.New(&syncBuffer{}, "gradex-api-test", "development", logging.LevelFromString("info")),
+		logging.New(&syncBuffer{}, "alshimy-api-test", "development", logging.LevelFromString("info")),
 	)
 	return router
 }
@@ -177,7 +163,7 @@ func admittedLoginRequest(
 		strings.NewReader(`{"email":"student@example.com","password":"correct password"}`),
 	)
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Origin", "https://gradex.example")
+	request.Header.Set("Origin", "https://alshimy.example")
 	request.Header.Set(csrfHeaderName, csrf)
 	request.AddCookie(cookie)
 	return request
@@ -216,26 +202,6 @@ func TestSessionLoginCommitsBeforeHardenedCookieAndClearsAnonymousCookie(t *test
 	}
 	if anonymous == nil || anonymous.MaxAge >= 0 {
 		t.Fatalf("anonymous cookie was not expired after commit: %#v", anonymous)
-	}
-}
-
-func TestStaffLoginDoesNotWriteADeviceCookie(t *testing.T) {
-	session, credential, csrf := sessionFixture()
-	session.Role = identity.RoleInstructor
-	repository := &fakeSessionRepository{loginGrant: identity.SessionGrant{
-		Session: session, Credential: credential, CSRFToken: csrf,
-		Device: &identity.DeviceAdmissionResult{TrustState: identity.DeviceTrustNotApplicable},
-	}}
-	router := mountedSessionRouter(t, repository, admissionRateStore{allowed: true})
-	response := httptest.NewRecorder()
-	router.ServeHTTP(response, admittedLoginRequest(t, router))
-	if response.Code != http.StatusCreated {
-		t.Fatalf("login response = %d: %s", response.Code, response.Body.String())
-	}
-	for _, cookie := range response.Result().Cookies() {
-		if cookie.Name == auth.DeviceCookieName {
-			t.Fatal("staff login wrote a Student device cookie")
-		}
 	}
 }
 
@@ -282,7 +248,7 @@ func TestSessionMutationRejectsOriginAndCSRFFailureBeforeRepository(t *testing.T
 	}
 
 	request = httptest.NewRequest(http.MethodPost, "/api/v1/session-renewals", nil)
-	request.Header.Set("Origin", "https://gradex.example")
+	request.Header.Set("Origin", "https://alshimy.example")
 	request.Header.Set(csrfHeaderName, "malformed")
 	request.AddCookie(&http.Cookie{Name: auth.SessionCookieName, Value: credential.Expose()})
 	response = httptest.NewRecorder()
@@ -374,7 +340,7 @@ func passwordChangeHTTPRequest(
 		http.MethodPost, "/api/v1/password-changes", strings.NewReader(body),
 	)
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Origin", "https://gradex.example")
+	request.Header.Set("Origin", "https://alshimy.example")
 	request.Header.Set(csrfHeaderName, csrf.Expose())
 	request.AddCookie(&http.Cookie{
 		Name: auth.SessionCookieName, Value: credential.Expose(),
@@ -619,7 +585,7 @@ func authenticatedMutationRequest(
 	csrf config.Secret,
 ) *http.Request {
 	request := httptest.NewRequest(method, path, nil)
-	request.Header.Set("Origin", "https://gradex.example")
+	request.Header.Set("Origin", "https://alshimy.example")
 	request.Header.Set(csrfHeaderName, csrf.Expose())
 	request.AddCookie(&http.Cookie{
 		Name: auth.SessionCookieName, Value: credential.Expose(),

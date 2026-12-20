@@ -5,7 +5,6 @@ package httpapi
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -21,47 +20,15 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/auth"
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/identity"
-	"github.com/Owlah2025/gradex/backend/internal/logging"
-	"github.com/Owlah2025/gradex/backend/internal/outbox"
-	"github.com/Owlah2025/gradex/backend/internal/problem"
-	"github.com/Owlah2025/gradex/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/auth"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/logging"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 )
 
 const httpSessionPassword = "correct session login passphrase 9"
-
-// testDeviceAuthority is the trusted-device authority a Student session cannot
-// be created without.
-//
-// D-109 made device admission part of the login transaction: a successful
-// password login trusts the browser's credential and binds the new family as
-// TRUSTED in the same transaction. SessionRepository.admitDevice therefore fails
-// closed with ErrDeviceTrustUnavailable when no device authority is wired, and
-// insertSessionFamily refuses a Student family that carries no established
-// trust. That is deliberate — a Student session with no device binding would
-// reach protected playback with nothing to bind the lease to — so a fixture that
-// omits the authority is not testing a relaxed configuration, it is testing a
-// configuration production refuses to run. cmd/api wires exactly this through
-// AttachDevices; these routers wire it at construction.
-func testDeviceAuthority(t *testing.T, pool *pgxpool.Pool) *identity.DeviceService {
-	t.Helper()
-	writer, err := outbox.NewWriter("test-v1", bytes.Repeat([]byte{0x42}, 32))
-	if err != nil {
-		t.Fatalf("constructing device outbox writer: %v", err)
-	}
-	devices, err := identity.NewDeviceService(identity.DeviceServiceOptions{
-		Pool: pool, Outbox: writer,
-		Policy: identity.DevicePolicy{TrustedDeviceLimit: 2, ReplacementCooldown: 24 * time.Hour},
-		Pepper: config.NewSecret(string(bytes.Repeat([]byte{0x71}, 32))),
-		OTPTTL: 10 * time.Minute, Now: time.Now, Random: rand.Reader,
-	})
-	if err != nil {
-		t.Fatalf("constructing device authority: %v", err)
-	}
-	return devices
-}
 
 func realSessionRouter(t *testing.T, pool *pgxpool.Pool) *gin.Engine {
 	t.Helper()
@@ -79,10 +46,9 @@ func realSessionRouterWithScreening(
 	t.Helper()
 	cfg, err := config.LoadFrom(config.MapLookup(map[string]string{
 		"APP_ENV": "development", "REDIS_ADDR": "localhost:6379",
-		"S3_ENDPOINT": "http://localhost:9000", "S3_BUCKET": "gradex-test",
+		"S3_ENDPOINT": "http://localhost:9000", "S3_BUCKET": "alshimy-test",
 	}), config.MapSecretResolver{
-		"DATABASE_URL": "postgres://x", "S3_ACCESS_KEY": "a",
-		"S3_SECRET_KEY": "b", "PLAYBACK_TOKEN_SECRET": "c",
+		"DATABASE_URL": "postgres://x", "S3_ACCESS_KEY": "a", "S3_SECRET_KEY": "b",
 	})
 	if err != nil {
 		t.Fatalf("loading session settings: %v", err)
@@ -90,7 +56,6 @@ func realSessionRouterWithScreening(
 	repository, err := identity.NewSessionRepository(identity.SessionRepositoryOptions{
 		Pool: pool, Settings: cfg.Sessions(),
 		CSRFKey: bytes.Repeat([]byte{0x61}, 32), Now: time.Now,
-		Devices: testDeviceAuthority(t, pool),
 	})
 	if err != nil {
 		t.Fatalf("constructing session repository: %v", err)
@@ -104,7 +69,7 @@ func realSessionRouterWithScreening(
 		t.Fatalf("constructing limiter: %v", err)
 	}
 	foundation, err := NewSessionFoundation(SessionFoundationOptions{
-		PublicOrigin:        "https://gradex.example",
+		PublicOrigin:        "https://alshimy.example",
 		CookieSigningKey:    bytes.Repeat([]byte("a"), 32),
 		AnonymousCSRFKey:    bytes.Repeat([]byte("b"), 32),
 		AnonymousSessionTTL: time.Hour,
@@ -125,7 +90,7 @@ func realSessionRouterWithScreening(
 	mountSessionRoutes(
 		router.Group("/api/v1"), foundation,
 		foundation.authenticator, identity.NewDBPrincipalResolver(pool),
-		logging.New(io.Discard, "gradex-api-test", "development", logging.LevelFromString("info")),
+		logging.New(io.Discard, "alshimy-api-test", "development", logging.LevelFromString("info")),
 	)
 	return router
 }
@@ -186,7 +151,7 @@ func postSessionLogin(
 		strings.NewReader(`{"email":`+quotedJSON(email)+`,"password":`+quotedJSON(password)+`}`),
 	)
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Origin", "https://gradex.example")
+	request.Header.Set("Origin", "https://alshimy.example")
 	request.Header.Set(csrfHeaderName, csrf)
 	request.AddCookie(cookie)
 	response := httptest.NewRecorder()
@@ -237,7 +202,7 @@ func TestSessionHiddenLoginStatesHaveEquivalentHTTPContract(t *testing.T) {
 		if response.status != http.StatusUnauthorized ||
 			response.contentType != problem.ContentType ||
 			response.cacheControl != "no-store" ||
-			response.challenge != `GradexSession realm="gradex-web"` ||
+			response.challenge != `AlshimySession realm="alshimy-web"` ||
 			len(response.setCookie) != 0 {
 			t.Fatalf("hidden response %d differs: %+v", i, response)
 		}
@@ -446,7 +411,7 @@ func postPasswordChange(
 		http.MethodPost, "/api/v1/password-changes", strings.NewReader(body),
 	)
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Origin", "https://gradex.example")
+	request.Header.Set("Origin", "https://alshimy.example")
 	request.Header.Set(csrfHeaderName, csrf)
 	request.AddCookie(cookie)
 	return serveSessionRequest(router, request)
@@ -543,32 +508,32 @@ func TestRestrictedAdminChangesItsPasswordAndBecomesActive(t *testing.T) {
 	}
 }
 
-// The same lifecycle applies to an Instructor, so a staff account created in a
+// The same lifecycle applies to a student, so an account placed in a
 // restricted state is not stranded either.
-func TestRestrictedInstructorFollowsTheSamePasswordChangeLifecycle(t *testing.T) {
+func TestRestrictedStudentFollowsTheSamePasswordChangeLifecycle(t *testing.T) {
 	pool := freshHTTPAdmissionPool(t)
-	accountID := insertRestrictedHTTPAccount(t, pool, "restricted-instructor@example.com", identity.RoleInstructor)
+	accountID := insertRestrictedHTTPAccount(t, pool, "restricted-student@example.com", identity.RoleStudent)
 	router := realSessionRouter(t, pool)
 
-	login := postSessionLogin(t, router, "restricted-instructor@example.com", httpSessionPassword)
+	login := postSessionLogin(t, router, "restricted-student@example.com", httpSessionPassword)
 	if login.status != http.StatusCreated ||
 		!strings.Contains(string(login.body), `"password_change_required":true`) {
-		t.Fatalf("restricted Instructor login = %d: %s", login.status, login.body)
+		t.Fatalf("restricted student login = %d: %s", login.status, login.body)
 	}
 	changed := postPasswordChange(
 		router,
 		authenticatedCookie(t, login.setCookie),
 		csrfFromSessionResponse(t, login.body),
 		httpSessionPassword,
-		"an instructor replacement passphrase 4",
+		"a teacher replacement passphrase 4",
 	)
 	if changed.Code != http.StatusOK {
-		t.Fatalf("Instructor password change = %d: %s", changed.Code, changed.Body.String())
+		t.Fatalf("student password change = %d: %s", changed.Code, changed.Body.String())
 	}
 	if state := credentialStateOf(t, pool, accountID); state != "ACTIVE" {
-		t.Fatalf("Instructor credential state = %q, want ACTIVE", state)
+		t.Fatalf("student credential state = %q, want ACTIVE", state)
 	}
-	if !strings.Contains(changed.Body.String(), `"role":"INSTRUCTOR"`) {
+	if !strings.Contains(changed.Body.String(), `"role":"STUDENT"`) {
 		t.Fatalf("the rotated session lost its role: %s", changed.Body.String())
 	}
 }
@@ -755,7 +720,7 @@ func sessionRequest(
 	request := httptest.NewRequest(method, path, nil)
 	request.AddCookie(cookie)
 	if method != http.MethodGet {
-		request.Header.Set("Origin", "https://gradex.example")
+		request.Header.Set("Origin", "https://alshimy.example")
 		request.Header.Set(csrfHeaderName, csrf)
 	}
 	return request

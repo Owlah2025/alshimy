@@ -13,7 +13,7 @@ import (
 
 // Durable processing progress (D-098).
 //
-// Before this, an Instructor whose upload had finished saw only PROCESSING for
+// Before this, an admin whose upload had finished saw only PROCESSING for
 // as long as the transcode took, and a page reload lost even that. These tests
 // hold the persisted observation to the properties the UI depends on: bounded,
 // monotonic within an attempt, scoped to its own asset, reset by a retry,
@@ -200,7 +200,7 @@ func TestProcessingProgressIsThrottledClampedAndMonotonic(t *testing.T) {
 				t.Errorf("throttled percent = %v, want 10", row.percent)
 			}
 
-			// A backwards report never moves the Instructor's bar back.
+			// A backwards report never moves the admin's bar back.
 			sink.Progress(ctx, StageTranscoding, 3)
 			if row = readProgress(t, f, object.AssetVersionID); row.percent == nil || *row.percent != 10 {
 				t.Errorf("percent after a backwards report = %v, want it held at 10", row.percent)
@@ -261,7 +261,7 @@ func TestProcessingFailureIsRepresentedAsFailedNotAsProgress(t *testing.T) {
 		t.Fatalf("percent after failure = %v, want the last measured 63", row.percent)
 	}
 
-	status, err := f.service.GetStatus(f.ctx, versionID, Viewer{AccountID: f.instructorID, Role: "INSTRUCTOR"})
+	status, err := f.service.GetStatus(f.ctx, versionID, Viewer{AccountID: f.uploaderID, Role: "ADMIN"})
 	if err != nil {
 		t.Fatalf("GetStatus: %v", err)
 	}
@@ -296,7 +296,7 @@ func TestRetryClearsTheAbandonedAttemptsProgress(t *testing.T) {
 	if row.stage != nil || row.percent != nil || row.updatedAt != nil || row.token != nil {
 		t.Fatalf("retry left the abandoned attempt's observation behind: %+v", row)
 	}
-	status, err := f.service.GetStatus(f.ctx, versionID, Viewer{AccountID: f.instructorID, Role: "INSTRUCTOR"})
+	status, err := f.service.GetStatus(f.ctx, versionID, Viewer{AccountID: f.uploaderID, Role: "ADMIN"})
 	if err != nil {
 		t.Fatalf("GetStatus after retry: %v", err)
 	}
@@ -390,7 +390,7 @@ func TestStatusReadCarriesMidFlightProgressOnlyToEntitledViewers(t *testing.T) {
 		t.Fatalf("state = %s, want the attempt still PROCESSING", got)
 	}
 
-	owner, err := f.service.GetStatus(f.ctx, versionID, Viewer{AccountID: f.instructorID, Role: "INSTRUCTOR"})
+	owner, err := f.service.GetStatus(f.ctx, versionID, Viewer{AccountID: f.uploaderID, Role: "ADMIN"})
 	if err != nil {
 		t.Fatalf("GetStatus as the owner: %v", err)
 	}
@@ -413,16 +413,19 @@ func TestStatusReadCarriesMidFlightProgressOnlyToEntitledViewers(t *testing.T) {
 	}
 
 	// Progress is asset state, so it sits behind exactly the authorization the
-	// asset itself sits behind. Another Instructor learns nothing at all.
+	// asset itself sits behind. A signed-in student, even one claiming the
+	// admin role, learns nothing at all.
 	strangerID := uuid.NewString()
 	if _, err := f.pool.Exec(f.ctx, `
-		INSERT INTO accounts (id, normalized_email, email, role, status, display_name, locale, email_verified_at)
-		VALUES ($1::uuid, $2, $2, 'INSTRUCTOR', 'ACTIVE', 'Other Instructor', 'en', now())
+		INSERT INTO accounts (id, normalized_email, email, role, status, display_name, email_verified_at)
+		VALUES ($1::uuid, $2, $2, 'STUDENT', 'ACTIVE', 'Student', now())
 	`, strangerID, strangerID+"@example.test"); err != nil {
-		t.Fatalf("seeding another instructor: %v", err)
+		t.Fatalf("seeding a student: %v", err)
 	}
-	if _, err := f.service.GetStatus(f.ctx, versionID, Viewer{AccountID: strangerID, Role: "INSTRUCTOR"}); !errors.Is(err, ErrNotAuthorized) {
-		t.Fatalf("GetStatus as another Instructor = %v, want ErrNotAuthorized", err)
+	for _, role := range []string{"ADMIN", "STUDENT"} {
+		if _, err := f.service.GetStatus(f.ctx, versionID, Viewer{AccountID: strangerID, Role: role}); !errors.Is(err, ErrNotAuthorized) {
+			t.Fatalf("GetStatus as a student claiming %s = %v, want ErrNotAuthorized", role, err)
+		}
 	}
 	if _, err := f.service.GetStatus(f.ctx, versionID, Viewer{AccountID: uuid.NewString(), Role: "STUDENT"}); !errors.Is(err, ErrNotAuthorized) {
 		t.Fatalf("GetStatus as a Student = %v, want ErrNotAuthorized", err)

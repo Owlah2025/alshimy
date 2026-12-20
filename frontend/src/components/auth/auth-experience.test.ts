@@ -3,8 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
-import { en } from "../../lib/i18n/dictionaries/en";
-import { ar } from "../../lib/i18n/dictionaries/ar";
+import { strings } from "../../lib/strings";
 import { passwordMinimum } from "../../lib/identity/validation";
 
 /**
@@ -12,8 +11,8 @@ import { passwordMinimum } from "../../lib/identity/validation";
  *
  * Most of what matters here cannot be proved by rendering: that a password is
  * never written to storage, that a server's refusal code never reaches a
- * reader, that two languages come from the dictionary rather than from a
- * conditional buried in a component. Those are properties of the shipped
+ * reader, that the copy comes from the strings module rather than from a
+ * literal buried in a component. Those are properties of the shipped
  * source, so that is what these assert.
  */
 
@@ -35,16 +34,12 @@ const RECOVERY_RESET = "components/auth/recovery-reset-form.tsx";
 const SHELL = "components/auth/auth-shell.tsx";
 const PASSWORD_INPUT = "components/ui/password-input.tsx";
 const SIGN_OUT = "components/layout/sign-out-button.tsx";
-const STAFF_INVITE = "components/staff/staff-invitation-acceptance.tsx";
-const ACCESS_PAGE = "app/[locale]/access/page.tsx";
-const PROFILE_FORM = "components/learning/academic-profile-form.tsx";
 
 const CREDENTIAL_SURFACES = [
   LOGIN,
   REGISTER,
   PASSWORD_CHANGE,
   RECOVERY_RESET,
-  STAFF_INVITE,
 ];
 
 const TOUCHED_SURFACES = [
@@ -52,8 +47,6 @@ const TOUCHED_SURFACES = [
   RECOVERY_REQUEST,
   SHELL,
   SIGN_OUT,
-  ACCESS_PAGE,
-  PROFILE_FORM,
 ];
 
 /** Strips attribute bindings, leaving what a reader would actually see. */
@@ -165,8 +158,7 @@ test("a refusal reaches the reader as a sentence, never as a server code", () =>
     else if (node && typeof node === "object")
       Object.values(node as Record<string, unknown>).forEach(walk);
   };
-  walk(en.auth);
-  walk(ar.auth);
+  walk(strings.auth);
   for (const value of leaves) {
     assert.ok(
       !/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(value.trim()),
@@ -198,15 +190,14 @@ test("registration collects only what the registration contract takes", () => {
     source.indexOf("await registerStudent({"),
     source.indexOf("});", source.indexOf("await registerStudent({")),
   );
-  // Exactly the contract: a name, an email, a password, the reader's language,
-  // and which policy set they accepted. Nothing collected "because other
-  // products collect it".
+  // Exactly the contract: a name, an email, a password and the account's
+  // language. Nothing collected "because other products collect it", and no
+  // policy set: the site asks for no terms acceptance at sign-up.
   for (const field of [
     "display_name",
     "email",
     "password",
     "locale",
-    "policy_set_id",
   ]) {
     assert.ok(body.includes(field), `registration stopped sending ${field}`);
   }
@@ -218,62 +209,13 @@ test("registration collects only what the registration contract takes", () => {
     "university",
     "program_id",
     "institution_id",
+    "policy_set_id",
   ]) {
     assert.ok(
       !body.includes(invented),
       `registration invented a ${invented} field the contract does not take`,
     );
   }
-});
-
-test("registration never claims a browsing preference was saved to the account", () => {
-  const source = readSource(REGISTER);
-  // The public catalogue names academic entities by slug and the profile route
-  // takes internal identifiers. There is no contract joining them, so signup
-  // must not pretend to have bound one.
-  for (const forbidden of [
-    "saveAcademicProfile",
-    "adoptProfile",
-    "institutionSlug",
-    "programSlug",
-  ]) {
-    assert.ok(
-      !source.includes(forbidden),
-      `registration touches ${forbidden}, binding a browsing preference to a real account`,
-    );
-  }
-});
-
-test("signing in or registering never discards the browsing preference", () => {
-  // The academic context a visitor set before they had an account is browser
-  // state, and authenticating is not a reason to forget it. This is what keeps
-  // the later profile confirmation continuous rather than a fresh start.
-  for (const surface of [LOGIN, REGISTER, SIGN_OUT]) {
-    const source = readSource(surface);
-    for (const forbidden of ["clearAcademicContext", "clearAnonymous", "setAnonymous"]) {
-      assert.ok(
-        !source.includes(forbidden),
-        `${surface} clears the visitor's academic browsing preference`,
-      );
-    }
-  }
-});
-
-test("a mid-form link to the terms does not cost the reader the form", () => {
-  const source = readSource(REGISTER);
-  const anchor = source.slice(
-    source.indexOf("href={policy.url}") - 240,
-    source.indexOf("href={policy.url}") + 160,
-  );
-  assert.ok(anchor.includes('target="_blank"'), "the policy link navigates in place");
-  assert.ok(
-    anchor.includes('rel="noopener noreferrer"'),
-    "the policy link opens a new tab without severing the opener",
-  );
-  assert.ok(
-    source.includes("opensInNewTab"),
-    "the new tab is not announced to a screen reader",
-  );
 });
 
 test("the password reveal is a named, keyboard-operable control with state", () => {
@@ -291,43 +233,35 @@ test("the password reveal is a named, keyboard-operable control with state", () 
   );
   assert.ok(
     source.includes("showPassword") && source.includes("hidePassword"),
-    "the reveal names itself from something other than the dictionary",
+    "the reveal names itself from something other than the strings module",
   );
 });
 
-test("no touched auth or account surface writes its copy inline in two languages", () => {
+test("no touched auth or account surface branches its copy on a language", () => {
   /**
-   * The thing being forbidden is a *sentence* chosen by a locale check —
-   * prose that exists in the component instead of the dictionary, where
-   * nothing can check that both languages are present, that they are not the
-   * same string twice, or that they use the vocabulary the product settled on.
-   *
-   * Choosing `name_ar` over `name_en` on a record the server sent is a
-   * different act and stays allowed: that copy is the catalogue's, not ours.
-   * So the match is on a conditional whose branches are string literals.
+   * The site is Arabic only. A sentence chosen by a language check is a second
+   * language creeping back in, outside the strings module where nothing can
+   * check it. So the match is on a conditional whose branches are string
+   * literals.
    */
   const inlineCopy =
     /(?:locale\s*===\s*"ar"|isAr)\s*\?\s*["'`][^"'`]*["'`]\s*:\s*["'`][^"'`]*["'`]/g;
   for (const surface of TOUCHED_SURFACES) {
     const found = readSource(surface).match(inlineCopy) ?? [];
-    assert.deepEqual(
-      found,
-      [],
-      `${surface} writes reader-facing copy inline instead of in the dictionary`,
-    );
+    assert.deepEqual(found, [], `${surface} chooses reader-facing copy by language`);
   }
 });
 
 test("the auth shell speaks to the audience in front of it", () => {
   const source = readSource(SHELL);
-  for (const audience of ["student", "staff", "session"]) {
+  for (const audience of ["student", "session"]) {
     assert.ok(
-      en.auth.shell[audience as "student"] !== undefined,
-      `the dictionary has no ${audience} panel`,
+      strings.auth.shell[audience as "student"] !== undefined,
+      `the strings module has no ${audience} panel`,
     );
   }
   assert.ok(
-    source.includes("t.auth.shell[audience]"),
+    source.includes("strings.auth.shell[audience]"),
     "the shell no longer selects its panel by audience",
   );
   // A lit step marker is a colour difference on a decorative list.
@@ -335,30 +269,10 @@ test("the auth shell speaks to the audience in front of it", () => {
     source.includes("currentStep"),
     "the current step is conveyed by colour alone",
   );
-  const staffInvite = readSource(STAFF_INVITE);
+  const passwordChange = readSource("app/(auth)/auth/password-change/page.tsx");
   assert.ok(
-    staffInvite.includes('audience="staff"'),
-    "a staff invitee is still told they are creating a Student account",
-  );
-});
-
-test("the staff invitation names which of the four refusals it received", () => {
-  const source = readSource(STAFF_INVITE);
-  // The preview route answers with a state. Each one has a different next
-  // action for the reader, and collapsing them made them guess.
-  for (const state of ["CONSUMED", "EXPIRED", "REVOKED", "SUPERSEDED"]) {
-    assert.ok(source.includes(state), `the invitation screen cannot report ${state}`);
-    assert.ok(
-      en.auth.staffInvitation[
-        `${state.toLowerCase()}Title` as "consumedTitle"
-      ] !== undefined,
-      `no copy exists for a ${state} invitation`,
-    );
-  }
-  // A page opened without a link at all is not a refused invitation.
-  assert.ok(
-    source.includes('kind: "missing"') && source.includes("missingTitle"),
-    "an invitation link that was never presented is described as an invalid one",
+    passwordChange.includes('audience="session"'),
+    "a signed-in visitor changing a password is told they are creating an account",
   );
 });
 
@@ -385,9 +299,9 @@ test("a required password change offers no way around itself", () => {
 
 test("the required notice is shown only when a change is actually required", () => {
   const form = readSource(PASSWORD_CHANGE);
-  const page = readSource("app/(auth)/password-change/page.tsx");
+  const page = readSource("app/(auth)/auth/password-change/page.tsx");
   assert.ok(
-    /\{required \?\s*\(\s*<Alert tone="info" title=\{t\.auth\.passwordChange\.requiredTitle\}/s.test(
+    /\{required \?\s*\(\s*<Alert tone="info" title=\{strings\.auth\.passwordChange\.requiredTitle\}/s.test(
       form,
     ),
     "every visitor is told their account cannot continue without a password change",
@@ -418,80 +332,30 @@ test("signing out drops local state even when there is no token to spend", () =>
   assert.ok(finallyBlock.includes("router.push"), "sign out lands nowhere");
 });
 
-test("signing out drops the account's academic profile with the account", () => {
-  const provider = readSource("components/academic/academic-context-provider.tsx");
-  // The profile is held above the page. If it survived sign-out it would go on
-  // outranking the browsing preference for a visitor who no longer has it —
-  // on a shared machine, for the next person.
-  const gate = provider.slice(
-    provider.indexOf('if (sessionResolution !== "AUTHENTICATED")'),
-    provider.indexOf('if (sessionResolution !== "AUTHENTICATED")') + 500,
-  );
-  assert.ok(gate.includes("setProfile(null)"), "a stale profile survives sign-out");
-  assert.ok(
-    gate.includes("setProfileRead(false)"),
-    "the profile is dropped but still reported as read",
-  );
-});
-
-test("the account surface offers only what the product implements", () => {
-  const source = readSource("components/learning/account-summary.tsx");
-  // The session view carries a display name and a role. There is no email on
-  // it, and a labelled box with nothing behind it is worse than no box.
-  assert.ok(source.includes("display_name"), "the account surface names nobody");
-  assert.ok(
-    source.includes("/password-change"),
-    "changing a password still has no route through the product",
-  );
-  for (const invented of ["email", "phone", "notifications", "delete", "export"]) {
-    assert.ok(
-      !new RegExp(`t\\.account\\.${invented}`).test(source),
-      `the account surface offers ${invented}, which has no route behind it`,
-    );
-  }
-  const text = jsxTextOf(source);
-  assert.ok(!/\{\s*session\.role\s*\}/.test(text), "the raw role enum is rendered");
-});
-
 test("every screen that asks for a password states the rule before enforcing it", () => {
-  for (const surface of [REGISTER, PASSWORD_CHANGE, RECOVERY_RESET, STAFF_INVITE]) {
+  for (const surface of [REGISTER, PASSWORD_CHANGE, RECOVERY_RESET]) {
     const source = readSource(surface);
     assert.ok(
-      /hint=\{(t\.auth\.common\.passwordRule|text\.invalidPassword)\}/.test(source),
+      /hint=\{strings\.auth\.common\.passwordRule\}/.test(source),
       `${surface} refuses a password by a rule it never showed`,
     );
   }
-  // One statement of the rule, in one place, in both languages, and stating the
-  // number the client actually enforces rather than a literal that can rot away
-  // from it. D-100 moved that number once already.
-  for (const [language, rule] of [
-    ["English", en.auth.common.passwordRule],
-    ["Arabic", ar.auth.common.passwordRule],
-  ] as const) {
-    assert.ok(
-      rule.includes(String(passwordMinimum)),
-      `the ${language} password rule does not state the enforced minimum length`,
-    );
-  }
-  assert.notEqual(
-    ar.auth.common.passwordRule,
-    en.auth.common.passwordRule,
-    "the Arabic password rule is the English one",
+  // One statement of the rule, in one place, stating the number the client
+  // actually enforces rather than a literal that can rot away from it. D-100
+  // moved that number once already.
+  assert.ok(
+    strings.auth.common.passwordRule.includes(String(passwordMinimum)),
+    "the password rule does not state the enforced minimum length",
   );
   assert.match(
-    en.auth.common.passwordRule,
-    /No numbers or symbols are required/,
-    "the English password hint still implies a composition rule",
-  );
-  assert.match(
-    ar.auth.common.passwordRule,
+    strings.auth.common.passwordRule,
     /لا يُشترط إضافة أرقام أو رموز/,
-    "the Arabic password hint still implies a composition rule",
+    "the password hint implies a composition rule",
   );
 });
 
 test("a password field can be read back on every screen that asks for one", () => {
-  for (const surface of [LOGIN, REGISTER, PASSWORD_CHANGE, RECOVERY_RESET, STAFF_INVITE]) {
+  for (const surface of [LOGIN, REGISTER, PASSWORD_CHANGE, RECOVERY_RESET]) {
     const source = readSource(surface);
     assert.ok(
       source.includes("PasswordInput"),

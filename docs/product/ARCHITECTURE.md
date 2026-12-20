@@ -27,25 +27,40 @@
 
 ## 2. Gradex reuse map
 
-| Area | Decision | Notes |
-|---|---|---|
-| Monorepo layout, Go/Gin API, Next.js app, Postgres + migrations | **Take** | Rename the module and brand |
-| Auth & sessions | **Take + adapt** | Add the 6-digit email code at signup and reset (`BR-A1`, `BR-A4`) **[CHECK]** whether OTP exists |
-| RBAC | **Take + simplify** | Two roles only: `admin` (max 4, all equal) and `student` (`BR-A6`) |
-| Admin shell / layout | **Take** | RTL, mobile-first answering and approval screens |
-| Signed-URL uploads to R2 | **Take** | Multipart for large videos |
-| HLS transcoding pipeline + player | **Take, remove protection** | Drop signed/tokenized playback; serve from the public bucket (`BR-C6`) |
-| Audit logging, soft-delete | **Take** | `BR-G5`, `BR-G6` |
-| Admin analytics | **Take (minimal)** | Counters only in MVP |
-| go-sqlmock test patterns, CI, Docker Compose, Caddy | **Take** | |
-| Payments (MyFatoorah Webhook V2, KNET) | **Drop** | Everything is free |
-| Enrollment / purchase gating, marketplace, instructors, revenue | **Drop** | |
-| EN locale / bilingual UI | **Drop** | Keep RTL + Arabic strings (keep the i18n lib with one locale if it's cheap) |
-| GCC compliance flows (export, consent) | **Drop** | Keep soft-delete |
-| Quiz / exam module | **Build** (checked 2026-12-18: Gradex has none) | §4 tables |
-| PDF generation | **Build** (checked 2026-12-18: Gradex has none) | Gotenberg (§7) |
-| Background job queue | **Take** (checked 2026-12-18) | Gradex `internal/queue`: asynq on Redis, with its `worker` binary and outbox |
-| **New:** YouTube import/sync/live, Q&A + Telegram bot, awards + verify, schedule, audio player, search | **Build** | |
+Status after feature 001 (foundation shell, 2026-12-19): **done** means 001 carried the decision
+out; **later** means the spec named in the notes does it.
+
+| Area | Decision | Notes | Status after 001 |
+|---|---|---|---|
+| Monorepo layout, Go/Gin API, Next.js app, Postgres + migrations | **Take** | Rename the module and brand | done: module `github.com/Owlah2025/alshimy/backend`, one baseline migration `0001_baseline` |
+| Auth & sessions | **Take + adapt** | Add the 6-digit email code at signup and reset (`BR-A1`, `BR-A4`) **[CHECK]** whether OTP exists | done: Gradex had the email code; kept with sessions, recovery and the compromised-password check. Policy-set acceptance at sign-up removed |
+| RBAC | **Take + simplify** | Two roles only: `admin` (max 4, all equal) and `student` (`BR-A6`) | done: roles `ADMIN` and `STUDENT` only (stored upper-case); the max-4 rule is spec 002 |
+| Admin shell / layout | **Take** | RTL, mobile-first answering and approval screens | done: new sidebar per the AdminSidebar artboard, gated by `GET /api/v1/admin/ping` |
+| Signed-URL uploads to R2 | **Take** | Multipart for large videos | done: kept, owner reference is now `owner_kind`/`owner_id`, admin-only uploads |
+| HLS transcoding pipeline + player | **Take, remove protection** | Drop signed/tokenized playback; serve from the public bucket (`BR-C6`) | done for protection: the protected delivery layer is deleted; public delivery and the player are spec 003 |
+| Audit logging, soft-delete | **Take** | `BR-G5`, `BR-G6` | done: `internal/admin/audit.go` kept |
+| Admin analytics | **Take (minimal)** | Counters only in MVP | later: Gradex analytics deleted with its catalogue; counters come with the dashboard spec |
+| go-sqlmock test patterns, CI, Docker Compose, Caddy | **Take** | | done: CI rewritten, compose runs the whole stack (`docs/LOCAL_DEVELOPMENT.md`) |
+| Payments (MyFatoorah Webhook V2, KNET) | **Drop** | Everything is free | done |
+| Enrollment / purchase gating, marketplace, instructors, revenue | **Drop** | | done |
+| EN locale / bilingual UI | **Drop** | Keep RTL + Arabic strings (keep the i18n lib with one locale if it's cheap) | done: one Arabic string module, no i18n library; `/en` answers 404 |
+| GCC compliance flows (export, consent) | **Drop** | Keep soft-delete | done |
+| Quiz / exam module | **Build** (checked 2026-12-18: Gradex has none) | §4 tables | later |
+| PDF generation | **Build** (checked 2026-12-18: Gradex has none) | Gotenberg (§7) | later |
+| Background job queue | **Take** (checked 2026-12-18) | Gradex `internal/queue`: asynq on Redis, with its `worker` binary and outbox | done: kept |
+| **New:** YouTube import/sync/live, Q&A + Telegram bot, awards + verify, schedule, audio player, search | **Build** | | later |
+
+### 2.1 What 001 kept
+
+- Backend packages: `admin` (audit), `auth`, `config`, `db`, `email`, `health`, `httpapi`,
+  `identity`, `logging`, `media`, `outbox`, `problem`, `queue`, `ratelimit`, `requestid`, `storage`.
+- Backend commands: `api`, `worker`, `migrate`, `migrate-to-version`, `bootstrap-admin`,
+  `email-preview`, `email-preflight`, `enhancement-drain`, `storage-fixture`, `e2e-seed`.
+- Frontend: `components/{auth,brand,common,layout,media,ui}`, `lib/{api,formatters,identity}`,
+  `config/site.ts`, `lib/strings.ts`; routes per `specs/001-foundation-shell/contracts/ui-routes.md`.
+- Deleted: academic, access, catalog, catalogue, contact, entitlement, instructor, learning,
+  playback, payments and their routes, tables, commands, scripts and tests (the list is in
+  `specs/001-foundation-shell/review-notes.md`).
 
 ## 3. Components
 
@@ -264,6 +279,7 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
   - ≥ 2 vCPU / 4 GB RAM for audio + YouTube-only content.
   - 4 vCPU / 8 GB recommended if R2 video transcoding and Chromium share the box.
 - **Environments:** production + local dev (staging later).
+- **Object storage outside production** [DECIDED 2026-12-19]: local dev and CI use `pgsty/minio` (a maintained build of MinIO that ships the `mc` client) as an S3 stand-in. Production stays on Cloudflare R2.
 - **CI** (from Gradex): test → build images → deploy over SSH (`compose pull && up -d`).
 - **Hostnames:**
   - `alshimy.com` → web, with `/api/*` → api.

@@ -13,8 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/Owlah2025/gradex/backend/internal/identity"
-	"github.com/Owlah2025/gradex/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 )
 
 type admissionRateStore struct {
@@ -42,11 +41,6 @@ func mountedAdmissionRouterWithObserver(
 	observe func(*gin.Context),
 ) *gin.Engine {
 	t.Helper()
-	english, arabic := identityPolicySets()
-	policies, err := identity.NewStaticPolicySetResolver(english, arabic)
-	if err != nil {
-		t.Fatalf("constructing policy resolver: %v", err)
-	}
 	limiter, err := ratelimit.New(store, bytes.Repeat([]byte{0x31}, 32), time.Second)
 	if err != nil {
 		t.Fatalf("constructing limiter: %v", err)
@@ -55,26 +49,21 @@ func mountedAdmissionRouterWithObserver(
 	for _, endpoint := range []string{
 		"student-registrations", "email-verification-requests", "email-verifications",
 		"email-verification-codes", "email-verification-code-resends",
-		"me-purchase-requests",
 		"password-reset-requests", "password-resets",
 	} {
 		policy := ratelimit.DevelopmentAdmissionPolicy(endpoint)
 		policy.LocalMaxKeys = localMaxKeys
 		endpointPolicies[endpoint] = policy
 	}
-	readPolicy := ratelimit.DevelopmentPolicySetReadPolicy()
-	readPolicy.LocalMaxKeys = localMaxKeys
-	endpointPolicies[readPolicy.Endpoint] = readPolicy
 	bootstrapPolicy := ratelimit.DevelopmentAnonymousBootstrapPolicy()
 	bootstrapPolicy.LocalMaxKeys = localMaxKeys
 	endpointPolicies[bootstrapPolicy.Endpoint] = bootstrapPolicy
 
 	foundation, err := NewAdmissionFoundation(AdmissionFoundationOptions{
-		PublicOrigin:        "https://gradex.example",
+		PublicOrigin:        "https://alshimy.example",
 		CookieSigningKey:    bytes.Repeat([]byte("a"), 32),
 		CSRFKey:             bytes.Repeat([]byte("b"), 32),
 		AnonymousSessionTTL: time.Hour,
-		Policies:            policies,
 		Service:             &fakeAdmissionService{},
 		Limiter:             limiter,
 		EndpointPolicies:    endpointPolicies,
@@ -126,13 +115,12 @@ func admittedRegistrationRequest(
 	t.Helper()
 	cookie, csrf := bootstrapAdmissionBrowser(t, router)
 	body := `{"display_name":"Nora Ahmed","email":"student@example.com",` +
-		`"password":"correct horse battery staple","locale":"en",` +
-		`"policy_set_id":"registration-v1"}`
+		`"password":"correct horse battery staple","locale":"ar"}`
 	request := httptest.NewRequest(
 		http.MethodPost, "/api/v1/student-registrations", strings.NewReader(body),
 	)
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Origin", "https://gradex.example")
+	request.Header.Set("Origin", "https://alshimy.example")
 	request.Header.Set(csrfHeaderName, csrf)
 	request.AddCookie(cookie)
 	return request

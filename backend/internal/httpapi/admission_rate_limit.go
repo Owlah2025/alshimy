@@ -8,9 +8,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/Owlah2025/gradex/backend/internal/identity"
-	"github.com/Owlah2025/gradex/backend/internal/problem"
-	"github.com/Owlah2025/gradex/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 )
 
 const limiterOutcomeContextKey = "limiterOutcome"
@@ -58,19 +58,6 @@ func registrationIdentifier(c *gin.Context) string {
 func verificationRequestIdentifier(c *gin.Context) string {
 	request := c.MustGet(strictJSONBodyContextKey).(*verificationRequestBody)
 	return rateLimitEmailIdentifier(request.Email)
-}
-
-// authenticatedPurchaseIdentifier budgets purchase requests per Account.
-//
-// The public route this replaces keyed on a claimed email address, which was
-// the best available identity when anyone could ask. Now that the caller is
-// authenticated, the Account is both stronger and cheaper: it cannot be varied
-// by spelling, and it is the thing the operational budget actually protects.
-func authenticatedPurchaseIdentifier(c *gin.Context) string {
-	if accountID := c.GetString(ctxUserIDKey); accountID != "" {
-		return accountID
-	}
-	return "unidentified-purchase-requester"
 }
 
 // passwordResetIdentifier keys the limiter on the normalized address, exactly

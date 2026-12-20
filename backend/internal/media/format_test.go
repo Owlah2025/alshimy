@@ -24,7 +24,7 @@ type zipEntry struct {
 }
 
 // unsupportedCompressor lets a test emit an entry that declares a compression
-// method Gradex does not support. archive/zip refuses to write one otherwise,
+// method Alshimy does not support. archive/zip refuses to write one otherwise,
 // and the refusal under test happens before any entry is opened.
 type unsupportedCompressor struct{ io.Writer }
 

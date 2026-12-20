@@ -8,70 +8,60 @@ RUN go mod download
 
 COPY . .
 
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gradex-api ./cmd/api \
-    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gradex-worker ./cmd/worker \
-    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gradex-migrate ./cmd/migrate \
-    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gradex-device-cutover ./cmd/device-cutover \
-    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gradex-enhancement-drain ./cmd/enhancement-drain \
-    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gradex-contact-reminder ./cmd/contact-reminder
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-api ./cmd/api \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-worker ./cmd/worker \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-migrate ./cmd/migrate \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-enhancement-drain ./cmd/enhancement-drain
 
 FROM build AS proof-build
 
-RUN CGO_ENABLED=0 go test -c -trimpath -o /out/gradex-e2e-seed ./cmd/e2e-seed \
-    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gradex-storage-fixture ./cmd/storage-fixture \
-    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gradex-bootstrap-admin ./cmd/bootstrap-admin
+RUN CGO_ENABLED=0 go test -c -trimpath -o /out/alshimy-e2e-seed ./cmd/e2e-seed \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-storage-fixture ./cmd/storage-fixture \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-bootstrap-admin ./cmd/bootstrap-admin
 
 FROM alpine:3.22.5 AS runtime-base
 
-ARG GRADEX_REVISION=unknown
-LABEL org.opencontainers.image.revision=$GRADEX_REVISION
+ARG ALSHIMY_REVISION=unknown
+LABEL org.opencontainers.image.revision=$ALSHIMY_REVISION
 
 RUN apk add --no-cache ca-certificates ffmpeg tzdata \
-    && addgroup -S gradex \
-    && adduser -S -G gradex gradex
+    && addgroup -S alshimy \
+    && adduser -S -G alshimy alshimy
 
 WORKDIR /app
 
-USER gradex
+USER alshimy
 
 FROM runtime-base AS proof
 
-ARG GRADEX_REVISION=unknown
-LABEL org.opencontainers.image.revision=$GRADEX_REVISION
+ARG ALSHIMY_REVISION=unknown
+LABEL org.opencontainers.image.revision=$ALSHIMY_REVISION
 
-COPY --from=proof-build /out/gradex-e2e-seed /usr/local/bin/gradex-e2e-seed
-COPY --from=proof-build /out/gradex-storage-fixture /usr/local/bin/gradex-storage-fixture
+COPY --from=proof-build /out/alshimy-e2e-seed /usr/local/bin/alshimy-e2e-seed
+COPY --from=proof-build /out/alshimy-storage-fixture /usr/local/bin/alshimy-storage-fixture
 # The Administrator bootstrap lives only in this explicitly selected proof
-# target, never in the default runtime image. Two of the four LG-018 acceptance
-# journeys are Admin actions, and the disposable stack keeps PostgreSQL off the
-# host, so the command has to run inside the Compose network. It reads its
+# target, never in the default runtime image. The disposable stack keeps
+# PostgreSQL off the host, so the command has to run inside the Compose network. It reads its
 # passphrase from BOOTSTRAP_ADMIN_PASSWORD, refuses a second Administrator, and
 # has no password flag.
-COPY --from=proof-build /out/gradex-bootstrap-admin /usr/local/bin/gradex-bootstrap-admin
+COPY --from=proof-build /out/alshimy-bootstrap-admin /usr/local/bin/alshimy-bootstrap-admin
 COPY --from=build /src/internal/db/migrations ./internal/db/migrations
 
-ENTRYPOINT ["gradex-e2e-seed"]
+ENTRYPOINT ["alshimy-e2e-seed"]
 
 FROM runtime-base AS runtime
 
-ARG GRADEX_REVISION=unknown
-LABEL org.opencontainers.image.revision=$GRADEX_REVISION
+ARG ALSHIMY_REVISION=unknown
+LABEL org.opencontainers.image.revision=$ALSHIMY_REVISION
 
-COPY --from=build /out/gradex-api /usr/local/bin/gradex-api
-COPY --from=build /out/gradex-worker /usr/local/bin/gradex-worker
-COPY --from=build /out/gradex-migrate /usr/local/bin/gradex-migrate
-COPY --from=build /out/gradex-device-cutover /usr/local/bin/gradex-device-cutover
-# The read-only enhancement drain proof. It belongs in the runtime image, not the
-# proof image: a supervised 42 -> 41 rollback has to ask Redis and PostgreSQL —
-# both reachable only inside the Compose network — whether any schema-42
-# enhancement work survives, and it must be available on the production host at
-# exactly the candidate revision performing the rollback. It writes nothing.
-COPY --from=build /out/gradex-enhancement-drain /usr/local/bin/gradex-enhancement-drain
-# D-118 operator command: queues the one-off WhatsApp contact reminder email.
-# Dry run by default; it writes only outbox and audit rows, never Student data.
-COPY --from=build /out/gradex-contact-reminder /usr/local/bin/gradex-contact-reminder
+COPY --from=build /out/alshimy-api /usr/local/bin/alshimy-api
+COPY --from=build /out/alshimy-worker /usr/local/bin/alshimy-worker
+COPY --from=build /out/alshimy-migrate /usr/local/bin/alshimy-migrate
+# The read-only enhancement drain check: it reports whether any media
+# enhancement work is still queued. It writes nothing.
+COPY --from=build /out/alshimy-enhancement-drain /usr/local/bin/alshimy-enhancement-drain
 COPY --from=build /src/internal/db/migrations ./internal/db/migrations
 
 EXPOSE 8080
 
-CMD ["gradex-api"]
+CMD ["alshimy-api"]

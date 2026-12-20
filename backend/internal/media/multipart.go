@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/storage"
+	"github.com/Owlah2025/alshimy/backend/internal/storage"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
@@ -89,27 +89,27 @@ func loadMultipartSession(ctx context.Context, tx pgx.Tx, req MultipartSessionRe
 		return multipartSession{}, ErrNotAuthorized
 	}
 	var session multipartSession
-	var owner, courseOwner, role, status string
+	var owner, role, status string
 	err := tx.QueryRow(ctx, `
  SELECT ui.asset_version_id::text, COALESCE(ui.provider_upload_id,''), ui.expected_object_key,
  ui.expires_at, ui.multipart_status, ui.expected_content_type, ui.expected_size_bytes,
  COALESCE(ui.multipart_object_version,''), COALESCE(ui.multipart_manifest,''), COALESCE(ui.multipart_sha256,''),
  ui.completed_at IS NOT NULL, ui.expires_at <= now(), a.owner_account_id::text,
- c.owner_account_id::text, account.role, account.status
+ account.role, account.status
  FROM upload_intents ui JOIN media_asset_versions v ON v.id=ui.asset_version_id
- JOIN media_assets a ON a.id=v.logical_asset_id JOIN courses c ON c.id=a.course_id
+ JOIN media_assets a ON a.id=v.logical_asset_id
  JOIN accounts account ON account.id=a.owner_account_id
  WHERE ui.asset_version_id=$1::uuid AND ui.is_multipart
  FOR UPDATE OF ui`, req.AssetVersionID).Scan(&session.AssetVersionID, &session.UploadID, &session.StorageObjectKey,
 		&session.ExpiresAt, &session.Status, &session.contentType, &session.size, &session.objectVersion, &session.manifest,
-		&session.checksum, &session.completed, &session.expired, &owner, &courseOwner, &role, &status)
+		&session.checksum, &session.completed, &session.expired, &owner, &role, &status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return multipartSession{}, ErrNotFound
 	}
 	if err != nil {
 		return multipartSession{}, err
 	}
-	if owner != req.OwnerAccountID || courseOwner != owner || role != "INSTRUCTOR" || status != "ACTIVE" {
+	if owner != req.OwnerAccountID || role != "ADMIN" || status != "ACTIVE" {
 		return multipartSession{}, ErrNotAuthorized
 	}
 	session.PartSize = MultipartPartBytes
@@ -271,8 +271,8 @@ func (s *Service) GetMultipartCompletion(ctx context.Context, req MultipartSessi
 	var failure, contentType, status string
 	err := s.db.QueryRow(ctx, `SELECT v.state,ui.completed_at IS NOT NULL,ui.multipart_verification_error,COALESCE(ui.multipart_object_version,''),ui.expected_content_type,ui.multipart_status
 	 FROM upload_intents ui JOIN media_asset_versions v ON v.id=ui.asset_version_id JOIN media_assets a ON a.id=v.logical_asset_id
-	 JOIN courses c ON c.id=a.course_id JOIN accounts owner ON owner.id=a.owner_account_id
-	 WHERE ui.asset_version_id=$1::uuid AND ui.is_multipart AND a.owner_account_id=$2::uuid AND c.owner_account_id=$2::uuid AND owner.role='INSTRUCTOR' AND owner.status='ACTIVE'`, req.AssetVersionID, req.OwnerAccountID).Scan(&result.State, &result.Duplicate, &failure, &result.StorageObjectVersion, &contentType, &status)
+	 JOIN accounts owner ON owner.id=a.owner_account_id
+	 WHERE ui.asset_version_id=$1::uuid AND ui.is_multipart AND a.owner_account_id=$2::uuid AND owner.role='ADMIN' AND owner.status='ACTIVE'`, req.AssetVersionID, req.OwnerAccountID).Scan(&result.State, &result.Duplicate, &failure, &result.StorageObjectVersion, &contentType, &status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MultipartCompletionResult{}, ErrNotAuthorized
 	}

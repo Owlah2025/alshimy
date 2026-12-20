@@ -93,7 +93,7 @@ func TestReportPolicyKeysCarryOnlyTheAccountAndStayOpaque(t *testing.T) {
 	if first[0].Key == other[0].Key {
 		t.Fatal("two Students shared one report quota key")
 	}
-	if !strings.HasPrefix(first[0].Key, "gradex:rl:learning-report-v1:identifier:") {
+	if !strings.HasPrefix(first[0].Key, "alshimy:rl:learning-report-v1:identifier:") {
 		t.Fatalf("report key escaped the limiter namespace: %q", first[0].Key)
 	}
 	if strings.Contains(first[0].Key, reportPolicyStudentA) {

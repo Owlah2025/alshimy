@@ -27,8 +27,8 @@ func TestRedisStoreMakesAtomicLayeredAllowDenyDecision(t *testing.T) {
 	store := NewRedisStore(client)
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
 	entries := []Entry{
-		{Key: "gradex:rl:test-v1:endpoint:" + suffix, Limit: 1, Window: time.Minute},
-		{Key: "gradex:rl:test-v1:global:" + suffix, Limit: 10, Window: time.Minute},
+		{Key: "alshimy:rl:test-v1:endpoint:" + suffix, Limit: 1, Window: time.Minute},
+		{Key: "alshimy:rl:test-v1:global:" + suffix, Limit: 10, Window: time.Minute},
 	}
 	first, err := store.Decide(ctx, entries)
 	if err != nil || !first {
@@ -42,7 +42,7 @@ func TestRedisStoreMakesAtomicLayeredAllowDenyDecision(t *testing.T) {
 		t.Fatal("second decision allowed after endpoint quota was consumed")
 	}
 	for _, entry := range entries {
-		if !strings.HasPrefix(entry.Key, "gradex:rl:") {
+		if !strings.HasPrefix(entry.Key, "alshimy:rl:") {
 			t.Fatalf("test key escaped limiter namespace: %q", entry.Key)
 		}
 		t.Cleanup(func() { _ = client.Del(context.Background(), entry.Key).Err() })
@@ -59,10 +59,10 @@ func TestRedisConditionalChargingDoesNotDrainSharedCapacity(t *testing.T) {
 	}
 
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
-	identifier := Entry{Key: "gradex:rl:conditional-v1:identifier:" + suffix, Limit: 1, Window: time.Minute}
-	shared := Entry{Key: "gradex:rl:conditional-v1:global:" + suffix, Limit: 2, Window: time.Minute}
-	otherIdentifier := Entry{Key: "gradex:rl:conditional-v1:identifier-other:" + suffix, Limit: 1, Window: time.Minute}
-	thirdIdentifier := Entry{Key: "gradex:rl:conditional-v1:identifier-third:" + suffix, Limit: 1, Window: time.Minute}
+	identifier := Entry{Key: "alshimy:rl:conditional-v1:identifier:" + suffix, Limit: 1, Window: time.Minute}
+	shared := Entry{Key: "alshimy:rl:conditional-v1:global:" + suffix, Limit: 2, Window: time.Minute}
+	otherIdentifier := Entry{Key: "alshimy:rl:conditional-v1:identifier-other:" + suffix, Limit: 1, Window: time.Minute}
+	thirdIdentifier := Entry{Key: "alshimy:rl:conditional-v1:identifier-third:" + suffix, Limit: 1, Window: time.Minute}
 	store := NewRedisStore(client)
 	decisions := []struct {
 		entries []Entry
@@ -108,7 +108,7 @@ func TestRedisConditionalChargingIsAtomicUnderConcurrency(t *testing.T) {
 	}
 
 	suffix := fmt.Sprintf("%d", time.Now().UnixNano())
-	shared := Entry{Key: "gradex:rl:atomic-v1:global:" + suffix, Limit: 25, Window: time.Minute}
+	shared := Entry{Key: "alshimy:rl:atomic-v1:global:" + suffix, Limit: 25, Window: time.Minute}
 	store := NewRedisStore(client)
 	var wg sync.WaitGroup
 	type result struct {
@@ -118,7 +118,7 @@ func TestRedisConditionalChargingIsAtomicUnderConcurrency(t *testing.T) {
 	results := make(chan result, 100)
 	keys := make([]string, 0, 101)
 	for attempt := 0; attempt < 100; attempt++ {
-		identifierKey := fmt.Sprintf("gradex:rl:atomic-v1:identifier:%s:%d", suffix, attempt)
+		identifierKey := fmt.Sprintf("alshimy:rl:atomic-v1:identifier:%s:%d", suffix, attempt)
 		keys = append(keys, identifierKey)
 		wg.Add(1)
 		go func(key string) {
@@ -157,7 +157,7 @@ func TestRedisStoreHonorsTokenBucketBurst(t *testing.T) {
 		t.Fatalf("Redis is required for integration test: %v", err)
 	}
 
-	key := "gradex:rl:token-burst-v1:source:" + fmt.Sprintf("%d", time.Now().UnixNano())
+	key := "alshimy:rl:token-burst-v1:source:" + fmt.Sprintf("%d", time.Now().UnixNano())
 	entry := Entry{Key: key, Limit: 1, Window: time.Hour, Burst: 2}
 	store := NewRedisStore(client)
 	for attempt := 1; attempt <= 2; attempt++ {

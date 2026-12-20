@@ -25,7 +25,7 @@ func TestAssetVersionStateMachineAcceptsOnlyApprovedTransitions(t *testing.T) {
 		{StateScanFailed, StateQuarantined},
 		{StateScanError, StateQuarantined},
 		{StateProcessFailed, StateQuarantined},
-		// D-088 trusted validation. VALIDATED is reached only from quarantine,
+		// trusted-upload validation. VALIDATED is reached only from quarantine,
 		// and it is a distinct honest state rather than a scan outcome.
 		{StateQuarantined, StateValidated},
 		{StateValidated, StateProcessing},

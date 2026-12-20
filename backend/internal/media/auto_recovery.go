@@ -691,7 +691,7 @@ func appendAutoRecoveryAudit(
 		INSERT INTO audit_events (
 			actor_account_id, actor_role, actor_descriptor, action, module,
 			target_type, target_id, reason, metadata
-		) VALUES (NULL, 'SYSTEM', 'gradex-media-auto-recovery', $1, 'MEDIA_AND_ASSETS',
+		) VALUES (NULL, 'SYSTEM', 'alshimy-media-auto-recovery', $1, 'MEDIA_AND_ASSETS',
 		          'MEDIA_ASSET_VERSION', $2, $3, $4::jsonb)
 	`, action, assetVersionID, reason, encoded); err != nil {
 		return fmt.Errorf("writing automatic recovery audit evidence: %w", err)

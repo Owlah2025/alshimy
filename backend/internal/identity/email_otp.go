@@ -13,7 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
 // The Student email verification OTP.
@@ -39,7 +39,7 @@ const (
 
 	// emailOTPDomain separates this HMAC input space from every other use of
 	// the same pepper. A value derived here can never validate elsewhere.
-	emailOTPDomain = "gradex-student-email-verification-otp-v1"
+	emailOTPDomain = "alshimy-student-email-verification-otp-v1"
 
 	// EmailOTPMaxAttempts is the per-challenge guessing budget. Exhausting it
 	// makes the challenge terminal: the Student must request a new code, which
@@ -109,13 +109,10 @@ func (p EmailOTPPepper) digest(challengeID, code string) ([]byte, error) {
 
 // digestFor is the same derivation under an explicit purpose domain.
 //
-// A second consumer arrived — the trusted-device challenge — and it must not be
-// able to validate against an email-verification digest or vice versa. Rather
-// than mint a second OTP implementation with its own pepper, TTL, attempt
-// budget, and storage, the one implementation gains a domain parameter. The
-// existing caller passes the same constant it always did, so every digest
-// already in the database still verifies bit for bit, while a code recovered
-// from one purpose is worthless in the other.
+// A code issued under one purpose domain never validates under another, so a
+// later consumer (the password-reset code of spec 007) can share the pepper,
+// TTL, attempt budget and storage without a code recovered from one purpose
+// being worth anything in the other.
 func (p EmailOTPPepper) digestFor(domain, challengeID, code string) ([]byte, error) {
 	if !p.usable() {
 		return nil, ErrOTPUnavailable

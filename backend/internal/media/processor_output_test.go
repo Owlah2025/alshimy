@@ -818,7 +818,7 @@ func TestFinalFullTreeValidationExecutesBeforeMasterPublication(t *testing.T) {
 			// When the last rung's playlist is put, delete its segment from disk
 			// to trigger a full-tree validation failure before master publication.
 			if strings.HasSuffix(key, "240p/playlist.m3u8") {
-				matches, _ := filepath.Glob(filepath.Join(os.TempDir(), "gradex-media-hls-*", "240p", "segment000.ts"))
+				matches, _ := filepath.Glob(filepath.Join(os.TempDir(), "alshimy-media-hls-*", "240p", "segment000.ts"))
 				for _, m := range matches {
 					_ = os.Remove(m)
 				}

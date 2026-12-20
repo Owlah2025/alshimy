@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
 )
 
 // Bootstrap close condition 2, argv half: "the plaintext bootstrap password is
@@ -93,31 +93,23 @@ func TestParseFlagsRejectsPositionalArguments(t *testing.T) {
 func TestProductionBootstrapCompositionSelectsHIBP(t *testing.T) {
 	settings := map[string]string{
 		"APP_ENV":                               "production",
-		"PUBLIC_ORIGIN":                         "https://gradex.example",
-		"CORS_ALLOWED_ORIGINS":                  "https://gradex.example",
+		"PUBLIC_ORIGIN":                         "https://alshimy.example",
+		"CORS_ALLOWED_ORIGINS":                  "https://alshimy.example",
 		"CORS_ALLOW_CREDENTIALS":                "true",
-		"SALES_WHATSAPP_NUMBER":                 "15550000000",
 		"REDIS_ADDR":                            "redis:6379",
 		"REDIS_TLS_ENABLED":                     "true",
 		"S3_ENDPOINT":                           "https://storage.example",
-		"S3_BUCKET":                             "gradex-media",
+		"S3_BUCKET":                             "alshimy-media",
 		"AUTH_FAKE_MODE":                        "false",
 		"PASSWORD_SCREEN_MODE":                  "adapter",
 		"COMPROMISED_PASSWORD_ADAPTER_APPROVED": "true",
-		"LEGAL_IDENTITY_MODE":                   "public",
-		"LEGAL_OPERATOR_NAME":                   "Gradex Courses",
-		"LEGAL_REGISTRATION_NUMBER":             "KWT-REAL-123",
-		"LEGAL_REGISTERED_ADDRESS":              "Kuwait City, Kuwait",
-		"PRIVACY_EMAIL":                         "privacy@gradex.example",
-		"SUPPORT_EMAIL":                         "support@gradex.example",
-		"SECURITY_EMAIL":                        "security@gradex.example",
 	}
 	secrets := config.MapSecretResolver{
-		"DATABASE_URL":                 "postgres://gradex:pw@db:5432/gradex",
-		"REDIS_PASSWORD":               "redis-password",
-		"S3_ACCESS_KEY":                "access",
-		"S3_SECRET_KEY":                "secret",
-		"PLAYBACK_TOKEN_SECRET":        strings.Repeat("p", 32),
+		"DATABASE_URL":   "postgres://alshimy:pw@db:5432/alshimy",
+		"REDIS_PASSWORD": "redis-password",
+		"S3_ACCESS_KEY":  "access",
+		"S3_SECRET_KEY":  "secret",
+
 		"SESSION_CSRF_KEY":             strings.Repeat("s", 32),
 		"ANONYMOUS_COOKIE_SIGNING_KEY": strings.Repeat("a", 32),
 		"ANONYMOUS_CSRF_KEY":           strings.Repeat("b", 32),

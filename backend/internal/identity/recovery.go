@@ -11,13 +11,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 )
 
 const (
-	passwordResetTemplateContract          = "account-password-reset-v1"
-	passwordResetCompletedTemplateContract = "account-password-reset-completed-v1"
+	passwordResetTemplateContract = "account-password-reset-v1"
 
 	// minimumPasswordResetRequestDuration floors how long a reset request takes
 	// regardless of outcome. Non-enumeration is not achieved by returning the
@@ -42,14 +41,7 @@ type RecoveryService struct {
 	now         func() time.Time
 	random      io.Reader
 	randomMu    sync.Mutex
-	devices     *DeviceService
 }
-
-// AttachDevices wires recovery to the trusted-device authority after both
-// services have been constructed. Recovery remains usable without device
-// policy, while a composed Student runtime revokes both forms of remembered
-// browser authority in one transaction.
-func (s *RecoveryService) AttachDevices(devices *DeviceService) { s.devices = devices }
 
 type RecoveryServiceOptions struct {
 	Pool        *pgxpool.Pool
@@ -198,9 +190,8 @@ type recoverableAccount struct {
 //
 // Eligibility follows the authoritative Account and password-credential
 // lifecycle, not today's journey. Role is deliberately not part of the
-// predicate: restricting recovery to Students because the current slice is
-// Student-focused would leave an Instructor or Admin with no self-service path,
-// and role is not a property recovery needs to know.
+// predicate: restricting recovery to Students would leave an Admin with no
+// self-service path, and role is not a property recovery needs to know.
 //
 // A credential in CHANGE_REQUIRED is still recoverable. That state means the
 // holder must set a new password, which is exactly what recovery does, so
@@ -457,13 +448,6 @@ func (s *RecoveryService) CompletePasswordReset(
 		}
 		return fmt.Errorf("%w: credential screening", ErrAdmissionUnavailable)
 	}
-	// Reserved before the transaction opens, matching the request path: the
-	// only fallible entropy read must not happen while Account rows are locked.
-	reservation, err := s.outbox.ReserveProtectedPayload(ctx)
-	if err != nil {
-		return fmt.Errorf("%w: protected payload reservation", ErrDeliveryUnavailable)
-	}
-
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return fmt.Errorf("beginning password reset: %w", err)
@@ -478,7 +462,7 @@ func (s *RecoveryService) CompletePasswordReset(
 	if !secretValid {
 		return ErrTokenInvalid
 	}
-	account, eligible, err := lockRecoverableAccountByID(ctx, tx, accountID)
+	_, eligible, err := lockRecoverableAccountByID(ctx, tx, accountID)
 	if err != nil {
 		return err
 	}
@@ -498,15 +482,6 @@ func (s *RecoveryService) CompletePasswordReset(
 	if err != nil {
 		return err
 	}
-	var revokedDeviceIDs []string
-	if s.devices != nil {
-		revokedDeviceIDs, err = s.devices.RevokeAllForSecurityRecovery(
-			ctx, tx, accountID, revision, DeviceRevokedByReset, requestID, now,
-		)
-		if err != nil {
-			return err
-		}
-	}
 	if err := consumeResetSecret(ctx, tx, secretID, now); err != nil {
 		return err
 	}
@@ -525,37 +500,10 @@ func (s *RecoveryService) CompletePasswordReset(
 	); err != nil {
 		return err
 	}
-	if _, err := s.outbox.AppendReserved(ctx, tx, outbox.ReservedAppend{
-		Event: outbox.Event{
-			Type:              "identity.password_reset_completed",
-			SchemaVersion:     1,
-			SourceModule:      "IDENTITY_AND_ACCESS",
-			AggregateType:     "ACCOUNT",
-			AggregateID:       accountID,
-			AggregateRevision: revision,
-			CorrelationID:     requestID,
-			SafePayload: map[string]any{
-				"locale":            account.locale,
-				"template_contract": passwordResetCompletedTemplateContract,
-				"reset_at":          now,
-			},
-		},
-		// A completion notice carries no actionable secret, but the destination
-		// is PII, so it stays inside authenticated ciphertext.
-		Protected: outbox.NoticeDelivery{
-			Destination:      account.email,
-			Locale:           string(account.locale),
-			TemplateContract: passwordResetCompletedTemplateContract,
-		},
-		Reservation: reservation,
-	}); err != nil {
-		return fmt.Errorf("%w: %v", ErrDeliveryUnavailable, err)
-	}
+	// No completion email is sent: email is used only for the codes and
+	// answers BR-T1 lists. The security event above records the reset.
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("committing password reset: %w", err)
-	}
-	if s.devices != nil {
-		s.devices.ReleasePlaybackForDevices(ctx, accountID, revokedDeviceIDs)
 	}
 	return nil
 }

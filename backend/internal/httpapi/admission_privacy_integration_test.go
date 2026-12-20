@@ -21,16 +21,16 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
-	"github.com/Owlah2025/gradex/backend/internal/identity"
-	"github.com/Owlah2025/gradex/backend/internal/outbox"
-	"github.com/Owlah2025/gradex/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 )
 
 const (
-	httpAdmissionAdminDSN = "postgres://gradex:gradex@localhost:5432/postgres?sslmode=disable"
-	httpAdmissionDB       = "gradex_http_admission_test"
-	httpAdmissionDSN      = "postgres://gradex:gradex@localhost:5432/" + httpAdmissionDB + "?sslmode=disable"
+	httpAdmissionAdminDSN = "postgres://alshimy:alshimy@localhost:5432/postgres?sslmode=disable"
+	httpAdmissionDB       = "alshimy_http_admission_test"
+	httpAdmissionDSN      = "postgres://alshimy:alshimy@localhost:5432/" + httpAdmissionDB + "?sslmode=disable"
 )
 
 func freshHTTPAdmissionPool(t *testing.T) *pgxpool.Pool {
@@ -74,11 +74,6 @@ func realAdmissionRouter(
 	rateStore admissionRateStore,
 ) *gin.Engine {
 	t.Helper()
-	english, arabic := identityPolicySets()
-	policies, err := identity.NewStaticPolicySetResolver(english, arabic)
-	if err != nil {
-		t.Fatalf("constructing policies: %v", err)
-	}
 	compromised, err := identity.NewDeterministicCompromisedSource()
 	if err != nil {
 		t.Fatalf("constructing password source: %v", err)
@@ -95,10 +90,9 @@ func realAdmissionRouter(
 	// composed without the session authority.
 	privacyConfig, err := config.LoadFrom(config.MapLookup(map[string]string{
 		"APP_ENV": "development", "REDIS_ADDR": "localhost:6379",
-		"S3_ENDPOINT": "http://localhost:9000", "S3_BUCKET": "gradex-test",
+		"S3_ENDPOINT": "http://localhost:9000", "S3_BUCKET": "alshimy-test",
 	}), config.MapSecretResolver{
-		"DATABASE_URL": "postgres://x", "S3_ACCESS_KEY": "a",
-		"S3_SECRET_KEY": "b", "PLAYBACK_TOKEN_SECRET": "c",
+		"DATABASE_URL": "postgres://x", "S3_ACCESS_KEY": "a", "S3_SECRET_KEY": "b",
 	})
 	if err != nil {
 		t.Fatalf("loading admission privacy settings: %v", err)
@@ -111,7 +105,7 @@ func realAdmissionRouter(
 		t.Fatalf("constructing session repository: %v", err)
 	}
 	service, err := identity.NewAdmissionService(identity.AdmissionServiceOptions{
-		Pool: pool, Policies: policies, Compromised: compromised, Outbox: writer,
+		Pool: pool, Compromised: compromised, Outbox: writer,
 		Sessions:        sessions,
 		VerificationTTL: time.Hour,
 		EmailOTPTTL:     10 * time.Minute,
@@ -146,19 +140,16 @@ func realAdmissionRouter(
 	for _, endpoint := range []string{
 		"student-registrations", "email-verification-requests", "email-verifications",
 		"email-verification-codes", "email-verification-code-resends",
-		"me-purchase-requests",
 		"password-reset-requests", "password-resets",
 	} {
 		endpointPolicies[endpoint] = ratelimit.DevelopmentAdmissionPolicy(endpoint)
 	}
-	readPolicy := ratelimit.DevelopmentPolicySetReadPolicy()
-	endpointPolicies[readPolicy.Endpoint] = readPolicy
 	bootstrapPolicy := ratelimit.DevelopmentAnonymousBootstrapPolicy()
 	endpointPolicies[bootstrapPolicy.Endpoint] = bootstrapPolicy
 	foundation, err := NewAdmissionFoundation(AdmissionFoundationOptions{
-		PublicOrigin: "https://gradex.example", CookieSigningKey: bytes.Repeat([]byte("a"), 32),
+		PublicOrigin: "https://alshimy.example", CookieSigningKey: bytes.Repeat([]byte("a"), 32),
 		CSRFKey: bytes.Repeat([]byte("b"), 32), AnonymousSessionTTL: time.Hour,
-		Policies: policies, Service: service,
+		Service: service,
 		Limiter: limiter, EndpointPolicies: endpointPolicies,
 	})
 	if err != nil {
@@ -211,16 +202,12 @@ func realRecoveryOnlyRouter(
 		t.Fatalf("constructing limiter: %v", err)
 	}
 	policies := map[string]ratelimit.Policy{
-		// Closing public Student registration does not make a purchase request
-		// anonymous again, so this posture still composes the authenticated
-		// purchase policy and the foundation still requires it.
-		"me-purchase-requests":    ratelimit.StudentPurchaseRequestsPolicy(),
 		"password-reset-requests": ratelimit.DevelopmentAdmissionPolicy("password-reset-requests"),
 		"password-resets":         ratelimit.DevelopmentPasswordResetCompletionPolicy(),
 		"session-bootstrap":       ratelimit.DevelopmentAnonymousBootstrapPolicy(),
 	}
-	boundary, err := NewPurchaseAdmissionFoundation(PurchaseAdmissionFoundationOptions{
-		PublicOrigin: "https://gradex.example", CookieSigningKey: bytes.Repeat([]byte("a"), 32),
+	boundary, err := NewAnonymousBoundaryFoundation(AnonymousBoundaryOptions{
+		PublicOrigin: "https://alshimy.example", CookieSigningKey: bytes.Repeat([]byte("a"), 32),
 		CSRFKey: bytes.Repeat([]byte("b"), 32), AnonymousSessionTTL: time.Hour,
 		Limiter: limiter, EndpointPolicies: policies,
 	})
@@ -267,7 +254,6 @@ func TestRecoveryFoundationWorksForEligibleRolesWithRegistrationDisabled(t *test
 		role  identity.Role
 	}{
 		{"recovery-admin@example.com", identity.RoleAdmin},
-		{"recovery-instructor@example.com", identity.RoleInstructor},
 		{"recovery-student@example.com", identity.RoleStudent},
 	} {
 		seedRecoverableRole(t, pool, account.email, account.role)
@@ -276,7 +262,6 @@ func TestRecoveryFoundationWorksForEligibleRolesWithRegistrationDisabled(t *test
 	cookie, csrf := bootstrapAdmissionBrowser(t, router)
 	for _, email := range []string{
 		"recovery-admin@example.com",
-		"recovery-instructor@example.com",
 		"recovery-student@example.com",
 	} {
 		response := postAdmission(router, "/api/v1/password-reset-requests", `{"email":"`+email+`"}`, cookie, csrf)
@@ -342,7 +327,7 @@ func postAdmission(
 ) privacyResponse {
 	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Origin", "https://gradex.example")
+	request.Header.Set("Origin", "https://alshimy.example")
 	request.Header.Set(csrfHeaderName, csrf)
 	request.AddCookie(cookie)
 	response := httptest.NewRecorder()
@@ -456,8 +441,7 @@ func TestAdmissionHiddenOutcomesAreHTTPEquivalent(t *testing.T) {
 	router := realAdmissionRouter(t, pool, admissionRateStore{allowed: true})
 	cookie, csrf := bootstrapAdmissionBrowser(t, router)
 	registration := `{"display_name":"Nora Ahmed","email":"Student@Example.com",` +
-		`"password":"correct horse battery staple","locale":"en",` +
-		`"policy_set_id":"registration-v1"}`
+		`"password":"correct horse battery staple","locale":"ar"}`
 	first := postAdmission(
 		router, "/api/v1/student-registrations", registration, cookie, csrf,
 	)
@@ -587,8 +571,7 @@ func registerAccountInState(
 ) {
 	t.Helper()
 	registration := `{"display_name":"Nora Ahmed","email":"` + email + `",` +
-		`"password":"correct horse battery staple","locale":"en",` +
-		`"policy_set_id":"registration-v1"}`
+		`"password":"correct horse battery staple","locale":"ar"}`
 	accepted := postAdmission(
 		router, "/api/v1/student-registrations", registration, cookie, csrf,
 	)

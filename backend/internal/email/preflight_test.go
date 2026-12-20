@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
-// The preflight is the only place Gradex asks the provider whether the sending
+// The preflight is the only place Alshimy asks the provider whether the sending
 // domain it is configured to send from is actually verified. Every answer it
 // can receive has to reach the operator as a distinct, actionable result.
 
@@ -38,18 +38,18 @@ func TestPreflightReportsVerifiedSendingDomain(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"object":"list","data":[
 			{"id":"1","name":"other.example.com","status":"pending","region":"eu-west-1"},
-			{"id":"2","name":"Notifications.Gradex.app","status":"verified","region":"eu-west-1"}
+			{"id":"2","name":"Notifications.Alshimy.app","status":"verified","region":"eu-west-1"}
 		]}`))
 	})
 
-	status, err := inspector.Inspect(context.Background(), "no-reply@notifications.gradex.app")
+	status, err := inspector.Inspect(context.Background(), "no-reply@notifications.alshimy.app")
 	if err != nil {
 		t.Fatalf("Inspect: %v", err)
 	}
 	if !status.Verified || !status.Known {
 		t.Fatalf("status = %+v, want a known verified domain", status)
 	}
-	if status.Domain != "notifications.gradex.app" || status.Status != "verified" || status.Region != "eu-west-1" {
+	if status.Domain != "notifications.alshimy.app" || status.Status != "verified" || status.Region != "eu-west-1" {
 		t.Fatalf("unexpected status detail: %+v", status)
 	}
 	if method != http.MethodGet {
@@ -67,9 +67,9 @@ func TestPreflightSeparatesUnverifiedFromAbsentDomains(t *testing.T) {
 		wantKnown  bool
 		wantStatus string
 	}{
-		{"pending verification", `{"data":[{"name":"notifications.gradex.app","status":"pending"}]}`, true, "pending"},
-		{"verification failed", `{"data":[{"name":"notifications.gradex.app","status":"failed"}]}`, true, "failed"},
-		{"not started", `{"data":[{"name":"notifications.gradex.app","status":"not_started"}]}`, true, "not_started"},
+		{"pending verification", `{"data":[{"name":"notifications.alshimy.app","status":"pending"}]}`, true, "pending"},
+		{"verification failed", `{"data":[{"name":"notifications.alshimy.app","status":"failed"}]}`, true, "failed"},
+		{"not started", `{"data":[{"name":"notifications.alshimy.app","status":"not_started"}]}`, true, "not_started"},
 		{"absent from the account", `{"data":[{"name":"someone-else.example","status":"verified"}]}`, false, "absent"},
 		{"empty account", `{"data":[]}`, false, "absent"},
 	}
@@ -78,7 +78,7 @@ func TestPreflightSeparatesUnverifiedFromAbsentDomains(t *testing.T) {
 			inspector, _ := inspectorAgainst(t, func(w http.ResponseWriter, _ *http.Request) {
 				_, _ = w.Write([]byte(test.body))
 			})
-			status, err := inspector.Inspect(context.Background(), "no-reply@notifications.gradex.app")
+			status, err := inspector.Inspect(context.Background(), "no-reply@notifications.alshimy.app")
 			if err != nil {
 				t.Fatalf("Inspect: %v", err)
 			}
@@ -113,7 +113,7 @@ func TestPreflightFailuresNeverEchoProviderBodyOrKey(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			inspector, _ := inspectorAgainst(t, test.handler)
-			_, err := inspector.Inspect(context.Background(), "no-reply@notifications.gradex.app")
+			_, err := inspector.Inspect(context.Background(), "no-reply@notifications.alshimy.app")
 			if err == nil {
 				t.Fatal("Inspect succeeded on a provider failure")
 			}
@@ -158,13 +158,13 @@ func TestRetryBudgetStaysInsideProviderIdempotencyWindow(t *testing.T) {
 }
 
 func TestSenderDomainRejectsAddressesWithoutADomain(t *testing.T) {
-	for _, address := range []string{"", "no-reply", "@gradex.app", "no-reply@"} {
+	for _, address := range []string{"", "no-reply", "@alshimy.app", "no-reply@"} {
 		if _, err := SenderDomain(address); err == nil {
 			t.Fatalf("address %q was accepted", address)
 		}
 	}
-	domain, err := SenderDomain("No-Reply@Notifications.Gradex.App")
-	if err != nil || domain != "notifications.gradex.app" {
+	domain, err := SenderDomain("No-Reply@Notifications.Alshimy.App")
+	if err != nil || domain != "notifications.alshimy.app" {
 		t.Fatalf("SenderDomain = %q, %v", domain, err)
 	}
 }

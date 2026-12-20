@@ -10,7 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
 func pool(t *testing.T) (*pgxpool.Pool, context.Context) {
@@ -58,8 +58,7 @@ func TestResolvedBootstrapAdminIsRestrictedByPolicy(t *testing.T) {
 	}
 
 	for _, c := range []Capability{
-		CapAdminOperations, CapFinancialOperations, CapSecurityOperations,
-		CapRetentionOperations, CapProviderOperations, CapContentManagement,
+		CapAdminOperations, CapSecurityOperations, CapContentManagement,
 	} {
 		if d := Authorize(principal, c); d.Allowed {
 			t.Errorf("the freshly bootstrapped Admin was allowed %s", c)
@@ -110,18 +109,12 @@ func TestCompletedPasswordChangeUnlocksNormalAdminAuthority(t *testing.T) {
 		CapPasswordChange,
 		CapSessionTerminate,
 		CapAdminOperations,
-		CapFinancialOperations,
 		CapSecurityOperations,
-		CapRetentionOperations,
-		CapProviderOperations,
 		CapContentManagement,
 	} {
 		if decision := Authorize(after, capability); !decision.Allowed {
 			t.Errorf("normal Admin denied %s: %s", capability, decision.Reason)
 		}
-	}
-	if decision := Authorize(after, CapLearningAccess); decision.Allowed {
-		t.Error("normal Admin received ambient Student learning access")
 	}
 }
 
@@ -165,7 +158,7 @@ func TestAccountWithoutCredentialResolvesRestricted(t *testing.T) {
 	var accountID string
 	if err := conn.QueryRow(ctx,
 		`INSERT INTO accounts (normalized_email, email, role, status, display_name)
-		 VALUES ('nocred@gradex.example', 'nocred@gradex.example', 'INSTRUCTOR', 'ACTIVE', 'No Credential')
+		 VALUES ('nocred@alshimy.example', 'nocred@alshimy.example', 'ADMIN', 'ACTIVE', 'No Credential')
 		 RETURNING id::text`,
 	).Scan(&accountID); err != nil {
 		t.Fatalf("inserting: %v", err)

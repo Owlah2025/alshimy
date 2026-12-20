@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/Owlah2025/gradex/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
 
 // PasswordChangeRequest is the complete input to a password change.
@@ -69,7 +69,7 @@ type PreparedPasswordChange struct {
 //
 // The caller selects the role-specific values from typed configuration. Keeping
 // them explicit here prevents Identity from silently applying one universal
-// lifetime to Student, Instructor, and Admin sessions.
+// lifetime to Student and Admin sessions.
 type PasswordChangePolicy struct {
 	RecentAuthWindow time.Duration
 	IdleExpiry       time.Duration

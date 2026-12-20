@@ -14,18 +14,17 @@ optional exams with certificates and ijazahs. Arabic only.
 | `specs/` | SpecKit features, one per milestone slice |
 | `backend/` | Go API and worker (inherited from Gradex) |
 | `frontend/` | Next.js 15 web app (inherited from Gradex) |
-| `docs/` (other files), `docs/history/` | Gradex's docs, specs and constitution — history only |
+| `docs/LOCAL_DEVELOPMENT.md` | Run the site locally, create the first admin, run the checks |
+| `docs/history/` | Gradex's docs, specs and constitution — history only |
 
 ## Starting point
 
-- Source: Gradex, through `Owlah2025/owlah-studio` at `76616d7` (Gradex
-  `v3/p2a-entitlement-live-binding` at `16a5c3d1`, 2026-12-11). Fresh history; no shared remote.
-- The first commit is that code unchanged. Feature `001` strips what this product does not use and
-  renames it; until then the code, module path and branding are still Gradex's.
+- Source: Gradex, through `Owlah2025/owlah-studio` at `76616d7` (Gradex commit `16a5c3d1`,
+  2026-12-11). Fresh history; no shared remote.
+- The first commit is that code unchanged. Feature `001` stripped what this product does not use and
+  renamed the rest to alshimy.
 
-## Local checks
+## Local development
 
-```bash
-cd backend && go build ./... && go test ./...
-cd frontend && npm ci && npm test && npx tsc --noEmit -p tsconfig.json
-```
+See [docs/LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md): start the stack with
+`cd backend && docker compose up -d --build`, create the first admin, and run the checks.

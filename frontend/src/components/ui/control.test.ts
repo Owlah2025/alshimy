@@ -3,37 +3,34 @@ import test from "node:test";
 import { controlClasses } from "./control";
 
 /**
- * The exact class list `Input` rendered before the three form controls were given a shared surface.
- * It is pinned here because the point of `control.tsx` is that `Input`, `Select` and `Textarea`
- * cannot drift apart again — and the cheapest way for that guarantee to be broken is for the
- * shared default to quietly stop matching the control every existing screen already uses.
+ * The field of the Tokens and Ask artboards (`design/prototype/Ask.dc.html`): 48px high, 14px
+ * inline padding, 1px input-coloured border, 8px corners, the card surface, 16px text, a focus
+ * outline 1px off the edge. Pinned here because the point of `control.ts` is that `Input`, `Select`
+ * and `Textarea` cannot drift apart, or away from the prototype.
  */
-const INPUT_BEFORE_CONSOLIDATION = [
+const PROTOTYPE_FIELD = [
   "h-12",
+  "px-[14px]",
   "w-full",
   "rounded-md",
   "border",
   "border-input",
   "bg-card",
-  "px-4",
+  "font-body",
   "text-base",
   "text-foreground",
-  "shadow-sm",
-  "outline-none",
-  "transition-[border-color,box-shadow]",
-  "placeholder:text-muted-foreground/75",
-  "focus-visible:border-primary",
+  "placeholder:text-muted-foreground",
   "focus-visible:ring-2",
   "focus-visible:ring-ring",
-  "focus-visible:ring-offset-2",
+  "focus-visible:ring-offset-1",
   "disabled:cursor-not-allowed",
-  "disabled:opacity-60",
 ];
 
-test("the default control surface still renders exactly what Input rendered before", () => {
+test("the default control is the prototype's field", () => {
   const classes = new Set(controlClasses("default").split(/\s+/));
-  const missing = INPUT_BEFORE_CONSOLIDATION.filter((name) => !classes.has(name));
-  assert.deepEqual(missing, [], "the shared default dropped a class existing screens depend on");
+  const missing = PROTOTYPE_FIELD.filter((name) => !classes.has(name));
+  assert.deepEqual(missing, [], "the default control no longer matches the prototype's field");
+  assert.ok(!classes.has("shadow-sm"), "the prototype's field has no shadow (§4)");
 });
 
 test("every control size keeps the focus ring and the token-based surface", () => {
@@ -45,12 +42,16 @@ test("every control size keeps the focus ring and the token-based surface", () =
   }
 });
 
+test("the compact control stays a 44px touch target", () => {
+  const classes = controlClasses("sm").split(/\s+/);
+  assert.ok(classes.includes("h-11"), "the sm control is shorter than a 44px touch target");
+});
+
 /**
- * 16px is the default; below 16px iOS Safari zooms the viewport when the field takes focus, which
- * on a filter row above a table leaves the reader scrolled sideways into a control they cannot see
- * the rest of. The operational density may be smaller than the default, but not smaller than this.
+ * Below `text-sm`, iOS Safari zooms the viewport when the field takes focus, which leaves the reader
+ * scrolled sideways into a control they cannot see the rest of.
  */
-test("the operational density does not go below the size iOS zooms at", () => {
+test("the compact control does not go below the size iOS zooms at", () => {
   const classes = controlClasses("sm").split(/\s+/);
   assert.ok(classes.includes("text-sm"), "the sm control must stay at text-sm");
   assert.ok(!classes.includes("text-xs"), "text-xs on an input triggers iOS focus zoom");

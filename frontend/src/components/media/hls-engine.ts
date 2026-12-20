@@ -1,9 +1,9 @@
 /**
- * Which engine plays an application-issued HLS manifest in this browser.
+ * Which engine plays an HLS manifest in this browser.
  *
  * Apple WebKit — Safari on macOS, and every browser on iPadOS and iOS — plays HLS natively through
  * AVFoundation, and that is the engine it is used with. hls.js 1.5+ also reports itself supported
- * there, through ManagedMediaSource, and choosing it first is what left iPad and iPhone Students on
+ * there, through ManagedMediaSource, and choosing it first is what left iPad and iPhone viewers on
  * a permanent buffering spinner with seeking that never landed: the OS pauses and evicts a
  * ManagedMediaSource buffer on its own schedule, and the element never recovered from it. The
  * native engine owns its own buffering and seeking on those devices, so it is preferred wherever it

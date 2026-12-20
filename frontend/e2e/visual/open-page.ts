@@ -1,0 +1,71 @@
+import { expect, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
+import { ADMIN } from "../session/principals";
+import { signInWithSeededSession } from "../session/sign-in";
+
+/**
+ * Shared by the review pictures (screenshots.spec.ts) and the layout baselines (baselines.spec.ts),
+ * so both photograph a page in exactly the same state: the clock is fixed, motion is reduced (the
+ * project), the stored theme is cleared so the project's colour scheme decides it, and the shot
+ * waits for the fonts. Admin pages are opened signed in as the seeded admin.
+ */
+export const FIXED_CLOCK = new Date("2026-12-18T09:00:00+02:00");
+
+/**
+ * A route ending in `#menu` means that page with the menu open (`/#menu`, the Menu artboard). The
+ * menu button exists only below 1024 px, so such a picture is taken at 390 px alone.
+ */
+const MENU_SUFFIX = "#menu";
+
+export function opensMenu(route: string): boolean {
+  return route.endsWith(MENU_SUFFIX);
+}
+
+function pathOf(route: string): string {
+  return opensMenu(route) ? route.slice(0, -MENU_SUFFIX.length) || "/" : route;
+}
+
+/** `/` → `home`, `/admin/settings` → `admin-settings`, `/#menu` → `home-menu`. */
+export function pageName(route: string): string {
+  const trimmed = pathOf(route).replace(/^\/+|\/+$/g, "");
+  const name = trimmed === "" ? "home" : trimmed.replace(/[^a-zA-Z0-9]+/g, "-");
+  return opensMenu(route) ? `${name}-menu` : name;
+}
+
+/** `home-390-light.png`: the name a picture of `route` has in this project. */
+export function pictureName(route: string, testInfo: TestInfo): string {
+  const viewport = testInfo.project.use.viewport!;
+  const theme = testInfo.project.use.colorScheme === "dark" ? "dark" : "light";
+  return `${pageName(route)}-${viewport.width}-${theme}.png`;
+}
+
+export async function openForPicture(context: BrowserContext, route: string): Promise<Page> {
+  const path = pathOf(route);
+  const page = path.startsWith("/admin") ? await signInWithSeededSession(context, ADMIN) : await context.newPage();
+  await page.clock.setFixedTime(FIXED_CLOCK);
+  // next-themes follows the device unless a choice is stored; store none, so the project's colour
+  // scheme decides the theme.
+  await page.addInitScript(() => window.localStorage.removeItem("alshimy-theme"));
+
+  const response = await page.goto(path, { waitUntil: "networkidle" });
+  expect(response?.status(), route).toBeLessThan(400);
+  if (opensMenu(route)) {
+    await page.getByTestId("menu-button").click();
+    const drawer = page.getByTestId("menu-drawer");
+    await expect(drawer).toBeVisible();
+    // Two runs gave different bytes until the shot waited for the drawer and its backdrop to finish
+    // opening, and the pointer left the menu button's spot (now an empty part of the drawer).
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+          .map((animation) => animation.finished.catch(() => undefined)),
+      ),
+    );
+    await page.mouse.move(195, 720);
+  }
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  return page;
+}

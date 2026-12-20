@@ -14,9 +14,9 @@ import (
 // ContentType is the media type every error response carries.
 const ContentType = "application/problem+json"
 
-// typeBase prefixes the Gradex-controlled absolute `type` URIs that are the
+// typeBase prefixes the Alshimy-controlled absolute `type` URIs that are the
 // canonical machine identifier for a problem.
-const typeBase = "https://api.gradex.com/problems/"
+const typeBase = "https://api.alshimy.com/problems/"
 
 // Location values for a validation violation that is not in the body.
 const (
@@ -121,31 +121,6 @@ func ValidationFailed() Problem {
 	return New(http.StatusUnprocessableEntity, "validation-failed",
 		"Request validation failed",
 		"One or more fields are invalid.")
-}
-
-func ExportTooLarge() Problem {
-	return New(http.StatusUnprocessableEntity, "export-too-large",
-		"Export limit reached",
-		"Narrow the filters; exports are limited to 5,000 rows.")
-}
-
-// LessonPreviewNeedsVideo reports the one authoring state anonymous Lesson
-// preview refuses: a Lesson marked publicly previewable that carries no video.
-//
-// It is reported rather than silently coerced to false. An Instructor who set the
-// control and was told nothing would reasonably believe they had published a
-// preview, and would find out only from a visitor who could not watch it.
-func LessonPreviewNeedsVideo() Problem {
-	return New(http.StatusUnprocessableEntity, "lesson-preview-needs-video",
-		"Lesson has no video to preview",
-		"Add a lesson video before allowing public preview.")
-}
-
-func SubmissionIncomplete(violations ...SubmissionViolation) Problem {
-	p := New(http.StatusUnprocessableEntity, "submission-incomplete",
-		"Course cannot be submitted", "")
-	p.SubmissionViolations = append([]SubmissionViolation(nil), violations...)
-	return p
 }
 
 // TokenInvalid deliberately collapses every unusable action-secret state.
@@ -335,7 +310,7 @@ func Internal(requestID string) Problem {
 func (p Problem) WithRequestID(id string) Problem {
 	p.RequestID = id
 	if id != "" {
-		p.Instance = "urn:gradex:problem:" + id
+		p.Instance = "urn:alshimy:problem:" + id
 	}
 	return p
 }
@@ -366,11 +341,11 @@ func Write(w http.ResponseWriter, p Problem) error {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 
 	// §2.3 requires the fixed first-party challenge on every browser-facing
-	// 401. GradexSession is an opaque-session challenge, not Basic or Bearer,
+	// 401. AlshimySession is an opaque-session challenge, not Basic or Bearer,
 	// so it does not prompt the browser for native credentials. The challenge
 	// never varies by hidden Account state.
 	if p.Status == http.StatusUnauthorized {
-		w.Header().Set("WWW-Authenticate", `GradexSession realm="gradex-web"`)
+		w.Header().Set("WWW-Authenticate", `AlshimySession realm="alshimy-web"`)
 	}
 
 	w.WriteHeader(p.Status)
@@ -428,16 +403,6 @@ func VerificationCodeResendTooSoon() Problem {
 		"A verification code was sent recently. Wait before requesting another.")
 }
 
-// PurchaseAccessAlreadyActive refuses a purchase request for a Course the
-// Student can already open. It is not a security refusal — the caller is
-// entitled — it prevents an Admin sales task that is satisfied before it is
-// created.
-func PurchaseAccessAlreadyActive() Problem {
-	return New(http.StatusConflict, "course-access-already-active",
-		"Access already active",
-		"You already have access to this Course.")
-}
-
 // Student trusted-device and protected-playback problems.
 //
 // These are deliberately specific where the rest of the protected surface is
@@ -449,80 +414,3 @@ func PurchaseAccessAlreadyActive() Problem {
 //
 // What they still never disclose is anything about the *other* device: not its
 // label, not its platform, not when it started watching, not where it is.
-
-// DeviceTrustRequired means this browser authenticated but has not completed
-// device trust, so it holds only the device self-service capabilities.
-func DeviceTrustRequired() Problem {
-	return New(http.StatusForbidden, "device-trust-required",
-		"Device verification required",
-		"Verify this device with the code sent to your email before continuing.")
-}
-
-// DeviceAdoptionRequired means a session that predates device policy must bind
-// its browser to a device before reaching protected learning.
-func DeviceAdoptionRequired() Problem {
-	return New(http.StatusForbidden, "device-adoption-required",
-		"Device verification required",
-		"Confirm this device to continue watching your courses.")
-}
-
-// DeviceLimitReached means the Account already holds its full set of trusted
-// devices and the caller did not nominate one to remove.
-func DeviceLimitReached() Problem {
-	return New(http.StatusConflict, "device-limit-reached",
-		"Device limit reached",
-		"Remove one of your trusted devices before adding this one.")
-}
-
-// DeviceLimitInvariantViolation is an internal, auditable policy corruption.
-// It must not invite the Student to remove a device or disclose the count.
-func DeviceLimitInvariantViolation() Problem {
-	return New(http.StatusInternalServerError, "device-limit-invariant-violation",
-		"Sign-in unavailable",
-		"Sign-in could not be completed. Contact support with the request ID.")
-}
-
-// DeviceReplacementCooldown means a device was replaced too recently.
-func DeviceReplacementCooldown() Problem {
-	return New(http.StatusConflict, "device-replacement-cooldown",
-		"Device change unavailable",
-		"You changed a device recently. Try again later, or contact support.")
-}
-
-// DeviceNotFound covers an unknown device, one already revoked, and one that
-// belongs to a different Account. One answer for all three so device
-// identifiers cannot be enumerated.
-func DeviceNotFound() Problem {
-	return New(http.StatusNotFound, "device-not-found",
-		"Device not found",
-		"This device is no longer on your account.")
-}
-
-// PlaybackActiveOnAnotherDevice is the account-sharing refusal.
-func PlaybackActiveOnAnotherDevice() Problem {
-	return New(http.StatusConflict, "playback-already-active-on-another-device",
-		"Already playing on another device",
-		"This account is currently playing a course on another device. "+
-			"Stop playback there or try again shortly.")
-}
-
-// PlaybackLeaseLost means the playback authority the caller presented is no
-// longer current: it expired, or a newer playback instance replaced it. The
-// player stops and asks for a fresh authorization rather than retrying.
-func PlaybackLeaseLost() Problem {
-	return New(http.StatusConflict, "playback-lease-lost",
-		"Playback stopped",
-		"This playback session is no longer active. Start the lesson again.")
-}
-
-// PlaybackCoordinationUnavailable is the fail-closed answer when the shared
-// playback authority cannot be reached.
-//
-// It is a 503 and not a denial: nothing about this Student, their entitlement,
-// or another device was decided. Allowing playback instead would silently turn
-// the concurrency control off for the duration of an outage.
-func PlaybackCoordinationUnavailable() Problem {
-	return New(http.StatusServiceUnavailable, "playback-coordination-unavailable",
-		"Playback temporarily unavailable",
-		"Playback cannot start right now. Try again shortly.")
-}
