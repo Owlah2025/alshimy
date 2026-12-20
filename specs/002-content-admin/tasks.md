@@ -24,7 +24,7 @@ weaken a security or authorization check or its test. Commit small, Conventional
 
 - [x] T001 Create branch `002-content-admin` from `main`; record baseline build/test results in `specs/002-content-admin/review-notes.md`
 - [x] T002 Add the public bucket: `S3_PUBLIC_BUCKET` and `PUBLIC_MEDIA_BASE_URL` in `backend/internal/config/config.go` (required in production, defaults for development), `backend/.env.example`, and a MinIO init step in `backend/docker-compose.yml` that creates the bucket with anonymous read; document both in `docs/LOCAL_DEVELOPMENT.md`
-- [ ] T003 [P] Generate test fixtures with ffmpeg and commit them: silent MP3s of 3 s and 60 s, a non-MP3 file renamed `.mp3`, a 1-page PDF, a PNG cover, in `backend/internal/media/testdata/` and `frontend/e2e/fixtures/`
+- [x] T003 [P] Generate test fixtures with ffmpeg and commit them: silent MP3s of 3 s and 60 s, a non-MP3 file renamed `.mp3`, a 1-page PDF, a PNG cover, in `backend/internal/media/testdata/` and `frontend/e2e/fixtures/`
 
 ---
 
