@@ -100,7 +100,7 @@ func (d *Dispatcher) dispatchEvent(ctx context.Context, eventID, eventType strin
 		return fmt.Errorf("media outbox event %s has invalid task payload", eventID)
 	}
 	options := []asynq.Option{asynq.MaxRetry(3), asynq.TaskID(eventID)}
-	if taskType == queue.TypeMediaTranscode {
+	if taskType == queue.TypeMediaTranscode || taskType == queue.TypeMediaPublish {
 		options = append(options, asynq.Timeout(d.processingTimeout))
 	}
 	_, err := d.queue.EnqueueContext(ctx, asynq.NewTask(taskType, payload, options...))
@@ -125,6 +125,8 @@ func queueTypeForEvent(eventType string) (string, bool) {
 		return queue.TypeMediaTranscode, true
 	case "media.enhancement_requested":
 		return queue.TypeMediaEnhancement, true
+	case "media.publish_requested":
+		return queue.TypeMediaPublish, true
 	default:
 		return "", false
 	}

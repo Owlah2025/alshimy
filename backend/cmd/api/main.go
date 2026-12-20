@@ -59,6 +59,8 @@ func main() {
 		Bucket:          cfg.S3Bucket(),
 		Region:          cfg.S3Region(),
 		UsePathStyle:    cfg.S3UsePathStyle(),
+		PublicBucket:    cfg.S3PublicBucket(),
+		PublicBaseURL:   cfg.PublicMediaBaseURL(),
 	})
 	if err != nil {
 		log.Fatalf("connecting to storage: %v", err)

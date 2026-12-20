@@ -250,6 +250,42 @@ func (f *mediaFixture) beginVideoUpload(eventVersion string) (CompleteUploadRequ
 	return f.beginUpload(KindVideo, eventVersion)
 }
 
+// beginUploadOfKind is beginUpload with explicit content, for the public kinds.
+func (f *mediaFixture) beginUploadOfKind(t *testing.T, kind AssetKind, contentType string, body []byte, eventVersion string) (CompleteUploadRequest, []byte) {
+	t.Helper()
+	ticket, err := f.service.BeginUpload(f.ctx, UploadRequest{
+		OwnerAccountID: f.uploaderID, OwnerKind: "series", OwnerID: f.ownerID, Kind: kind,
+		ContentType: contentType, SizeBytes: int64(len(body)),
+	})
+	if err != nil {
+		t.Fatalf("beginning %s upload: %v", kind, err)
+	}
+	key := fmt.Sprintf("quarantine/%s/%s/source", f.uploaderID, ticket.AssetVersionID)
+	f.store.put(key, eventVersion, body)
+	sum := sha256.Sum256(body)
+	return CompleteUploadRequest{
+		OwnerAccountID: f.uploaderID, AssetVersionID: ticket.AssetVersionID,
+		ProviderEventID: "upload-" + ticket.AssetVersionID, StorageObjectKey: key,
+		StorageObjectVersion: eventVersion, ContentType: contentType, SizeBytes: int64(len(body)),
+		SHA256Hex: hex.EncodeToString(sum[:]),
+	}, body
+}
+
+// scanningWorker returns a worker whose scanner always gives outcome.
+func (f *mediaFixture) scanningWorker(t *testing.T, outcome ScanOutcome) *Worker {
+	t.Helper()
+	scanner := mustScanner(t, integrationScannerFunc(func(_ context.Context, object ObjectVersion) (ScanObservation, error) {
+		return ScanObservation{AssetVersionID: object.AssetVersionID, StorageObjectVersion: object.StorageObjectVersion, Outcome: outcome, ScannerIdentity: "integration-scanner"}, nil
+	}))
+	worker, err := NewWorker(WorkerOptions{DB: f.pool, Scanner: scanner, Process: integrationProcessorFunc(func(context.Context, ObjectVersion) (TranscodeResult, error) {
+		return TranscodeResult{}, errors.New("no video processing expected")
+	}), Outbox: f.writer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return worker
+}
+
 func uploadBytesForKind(kind AssetKind) (string, []byte) {
 	if kind == KindVideo {
 		bytes := append([]byte{0, 0, 0, 24}, []byte("ftypisom")...)
@@ -267,24 +303,34 @@ func mediaState(t *testing.T, pool *pgxpool.Pool, versionID string) AssetVersion
 	return state
 }
 
-func TestPublicPreviewUploadIsStoredAsAPublicPreviewWithItsOwnerReference(t *testing.T) {
+// Audio, documents and images are stored PUBLIC (served from the public bucket
+// once READY); video stays PRIVATE. Every upload keeps its owner reference.
+func TestUploadsAreStoredWithTheirVisibilityAndOwnerReference(t *testing.T) {
 	f := newMediaFixture(t)
-	ticket, err := f.service.BeginUpload(f.ctx, UploadRequest{
-		OwnerAccountID: f.uploaderID, OwnerKind: "series", OwnerID: f.ownerID,
-		Kind: KindPreview, ContentType: "video/mp4", SizeBytes: 1024,
-	})
-	if err != nil {
-		t.Fatalf("beginning preview upload: %v", err)
-	}
-	var kind, visibility, ownerKind, ownerID string
-	err = f.pool.QueryRow(f.ctx, `
-		SELECT ma.kind::text, ma.visibility::text, ma.owner_kind, ma.owner_id::text
-		FROM media_asset_versions mav
-		JOIN media_assets ma ON ma.id = mav.logical_asset_id
-		WHERE mav.id = $1::uuid
-	`, ticket.AssetVersionID).Scan(&kind, &visibility, &ownerKind, &ownerID)
-	if err != nil || kind != string(KindPreview) || visibility != "PUBLIC_PREVIEW" || ownerKind != "series" || ownerID != f.ownerID {
-		t.Fatalf("stored preview kind=%q visibility=%q owner=%s/%s err=%v", kind, visibility, ownerKind, ownerID, err)
+	for kind, contentType := range map[AssetKind]string{
+		KindAudio: "audio/mpeg", KindDocument: "application/pdf", KindImage: "image/webp", KindVideo: "video/mp4",
+	} {
+		ticket, err := f.service.BeginUpload(f.ctx, UploadRequest{
+			OwnerAccountID: f.uploaderID, OwnerKind: "series", OwnerID: f.ownerID,
+			Kind: kind, ContentType: contentType, SizeBytes: 1024,
+		})
+		if err != nil {
+			t.Fatalf("beginning %s upload: %v", kind, err)
+		}
+		var storedKind, visibility, ownerKind, ownerID string
+		err = f.pool.QueryRow(f.ctx, `
+			SELECT ma.kind::text, ma.visibility::text, ma.owner_kind, ma.owner_id::text
+			FROM media_asset_versions mav
+			JOIN media_assets ma ON ma.id = mav.logical_asset_id
+			WHERE mav.id = $1::uuid
+		`, ticket.AssetVersionID).Scan(&storedKind, &visibility, &ownerKind, &ownerID)
+		want := "PRIVATE"
+		if kind.Public() {
+			want = "PUBLIC"
+		}
+		if err != nil || storedKind != string(kind) || visibility != want || ownerKind != "series" || ownerID != f.ownerID {
+			t.Fatalf("stored %s kind=%q visibility=%q owner=%s/%s err=%v", kind, storedKind, visibility, ownerKind, ownerID, err)
+		}
 	}
 
 	studentID := uuid.NewString()
@@ -295,15 +341,17 @@ func TestPublicPreviewUploadIsStoredAsAPublicPreviewWithItsOwnerReference(t *tes
 		t.Fatalf("seeding student: %v", err)
 	}
 	for name, request := range map[string]UploadRequest{
-		"half owner reference": {OwnerAccountID: f.uploaderID, OwnerKind: "series", Kind: KindPreview, ContentType: "video/mp4", SizeBytes: 1024},
-		"owner kind only id":   {OwnerAccountID: f.uploaderID, OwnerID: f.ownerID, Kind: KindPreview, ContentType: "video/mp4", SizeBytes: 1024},
-		"non-video preview":    {OwnerAccountID: f.uploaderID, OwnerKind: "series", OwnerID: f.ownerID, Kind: KindPreview, ContentType: "application/pdf", SizeBytes: 1024},
-		"student uploader":     {OwnerAccountID: studentID, OwnerKind: "series", OwnerID: f.ownerID, Kind: KindPreview, ContentType: "video/mp4", SizeBytes: 1024},
-		"unknown uploader":     {OwnerAccountID: uuid.NewString(), OwnerKind: "series", OwnerID: f.ownerID, Kind: KindPreview, ContentType: "video/mp4", SizeBytes: 1024},
+		"half owner reference": {OwnerAccountID: f.uploaderID, OwnerKind: "series", Kind: KindAudio, ContentType: "audio/mpeg", SizeBytes: 1024},
+		"owner kind only id":   {OwnerAccountID: f.uploaderID, OwnerID: f.ownerID, Kind: KindAudio, ContentType: "audio/mpeg", SizeBytes: 1024},
+		"pdf declared audio":   {OwnerAccountID: f.uploaderID, Kind: KindAudio, ContentType: "application/pdf", SizeBytes: 1024},
+		"docx document":        {OwnerAccountID: f.uploaderID, Kind: KindDocument, ContentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", SizeBytes: 1024},
+		"retired kind":         {OwnerAccountID: f.uploaderID, Kind: AssetKind("RESOURCE"), ContentType: "application/pdf", SizeBytes: 1024},
+		"student uploader":     {OwnerAccountID: studentID, Kind: KindAudio, ContentType: "audio/mpeg", SizeBytes: 1024},
+		"unknown uploader":     {OwnerAccountID: uuid.NewString(), Kind: KindAudio, ContentType: "audio/mpeg", SizeBytes: 1024},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := f.service.BeginUpload(f.ctx, request); err == nil {
-				t.Fatal("preview upload unexpectedly received an upload intent")
+				t.Fatal("the upload unexpectedly received an upload intent")
 			}
 		})
 	}
@@ -465,19 +513,19 @@ func TestD8AdminCatalogueModeIsExactVersionAuditedAndFailClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	contentType, bytes := uploadBytesForKind(KindResource)
+	contentType, bytes := uploadBytesForKind(KindDocument)
 	if _, err := catalogue.BeginUpload(f.ctx, UploadRequest{
-		OwnerAccountID: f.uploaderID, OwnerKind: "series", OwnerID: f.ownerID, Kind: KindResource, ContentType: contentType, SizeBytes: int64(len(bytes)),
+		OwnerAccountID: f.uploaderID, OwnerKind: "series", OwnerID: f.ownerID, Kind: KindDocument, ContentType: contentType, SizeBytes: int64(len(bytes)),
 	}); !errors.Is(err, ErrNotAuthorized) {
 		t.Fatalf("Direct upload in Admin catalogue mode error=%v, want %v", err, ErrNotAuthorized)
 	}
 	if _, err := catalogue.BeginCatalogueLoad(f.ctx, CatalogueLoadRequest{
-		AdminAccountID: f.studentID, OwnerKind: "series", OwnerID: f.ownerID, Kind: KindResource, ContentType: contentType, SizeBytes: int64(len(bytes)),
+		AdminAccountID: f.studentID, OwnerKind: "series", OwnerID: f.ownerID, Kind: KindDocument, ContentType: contentType, SizeBytes: int64(len(bytes)),
 	}); !errors.Is(err, ErrNotAuthorized) {
 		t.Fatalf("non-Admin catalogue load error=%v, want %v", err, ErrNotAuthorized)
 	}
 	ticket, err := catalogue.BeginCatalogueLoad(f.ctx, CatalogueLoadRequest{
-		AdminAccountID: f.adminID, OwnerKind: "series", OwnerID: f.ownerID, Kind: KindResource, ContentType: contentType, SizeBytes: int64(len(bytes)),
+		AdminAccountID: f.adminID, OwnerKind: "series", OwnerID: f.ownerID, Kind: KindDocument, ContentType: contentType, SizeBytes: int64(len(bytes)),
 	})
 	if err != nil {
 		t.Fatalf("beginning Admin catalogue load: %v", err)
@@ -509,9 +557,11 @@ func TestD8AdminCatalogueModeIsExactVersionAuditedAndFailClosed(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("recording exact out-of-band evidence: %v", err)
 	}
-	if got := mediaState(t, f.pool, ticket.AssetVersionID); got != StateReady {
-		t.Fatalf("catalogue asset state=%s, want READY only after exact evidence", got)
+	// A document is published only after the exact evidence (spec 002).
+	if got := mediaState(t, f.pool, ticket.AssetVersionID); got != StateScanPassed {
+		t.Fatalf("catalogue asset state=%s, want SCAN_PASSED after exact evidence", got)
 	}
+	publishNow(t, f, ticket.AssetVersionID)
 	var attempts, auditRows, scanEvents int
 	if err := f.pool.QueryRow(f.ctx, `SELECT count(*) FROM scan_attempts WHERE asset_version_id = $1::uuid AND storage_object_version = 'catalogue-v1' AND scanner_identity = 'out-of-band:vendor'`, ticket.AssetVersionID).Scan(&attempts); err != nil {
 		t.Fatal(err)
@@ -864,8 +914,8 @@ func TestD7ConcurrentAdminRetryCreatesOneNewScanWork(t *testing.T) {
 	}
 }
 
-func TestD7CleanProtectedNonVideoKindsBecomeReadyAfterExactVersionScan(t *testing.T) {
-	for _, kind := range []AssetKind{KindResource, KindLabMaterial} {
+func TestD7CleanPublicKindsAreScheduledForPublishingAfterExactVersionScan(t *testing.T) {
+	for _, kind := range []AssetKind{KindDocument} {
 		t.Run(string(kind), func(t *testing.T) {
 			f := newMediaFixture(t)
 			request, _ := f.beginUpload(kind, "object-"+strings.ToLower(string(kind)))
@@ -888,9 +938,10 @@ func TestD7CleanProtectedNonVideoKindsBecomeReadyAfterExactVersionScan(t *testin
 			if err != nil {
 				t.Fatalf("status: %v", err)
 			}
-			if status.State != StateReady || !status.Deliverable() || status.TrustedDurationMS != nil {
-				t.Fatalf("non-video status = %+v; want READY deliverable with no trusted video duration", status)
+			if status.State != StateScanPassed || status.Deliverable() {
+				t.Fatalf("non-video status = %+v; want SCAN_PASSED awaiting its public copy", status)
 			}
+			publishNow(t, f, request.AssetVersionID)
 			var transcodeEvents, renditions int
 			if err := f.pool.QueryRow(f.ctx, `SELECT count(*) FROM outbox_events WHERE event_type = 'media.transcode_requested' AND aggregate_id = $1::uuid`, request.AssetVersionID).Scan(&transcodeEvents); err != nil {
 				t.Fatal(err)
@@ -907,7 +958,7 @@ func TestD7CleanProtectedNonVideoKindsBecomeReadyAfterExactVersionScan(t *testin
 
 func TestD7NonVideoRetryReturnsThroughScanningToReady(t *testing.T) {
 	f := newMediaFixture(t)
-	request, _ := f.beginUpload(KindResource, "object-resource-retry")
+	request, _ := f.beginUpload(KindDocument, "object-resource-retry")
 	if _, err := f.service.CompleteUpload(f.ctx, request); err != nil {
 		t.Fatal(err)
 	}
@@ -941,9 +992,10 @@ func TestD7NonVideoRetryReturnsThroughScanningToReady(t *testing.T) {
 	if err := worker.scan(f.ctx, request.AssetVersionID, scanWorkID(t, f.pool, request.AssetVersionID, 1), false); err != nil {
 		t.Fatalf("passing non-video retry scan: %v", err)
 	}
-	if got := mediaState(t, f.pool, request.AssetVersionID); got != StateReady {
-		t.Fatalf("non-video retry state=%q, want READY", got)
+	if got := mediaState(t, f.pool, request.AssetVersionID); got != StateScanPassed {
+		t.Fatalf("non-video retry state=%q, want SCAN_PASSED", got)
 	}
+	publishNow(t, f, request.AssetVersionID)
 }
 
 func TestD7CommittedMediaOutboxDispatchesToRedis(t *testing.T) {

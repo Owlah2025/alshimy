@@ -67,6 +67,8 @@ func main() {
 		Bucket:          cfg.S3Bucket(),
 		Region:          cfg.S3Region(),
 		UsePathStyle:    cfg.S3UsePathStyle(),
+		PublicBucket:    cfg.S3PublicBucket(),
+		PublicBaseURL:   cfg.PublicMediaBaseURL(),
 	})
 	if err != nil {
 		exitWorker(logger, "storage_connect", logging.ErrorClassOf(err))
@@ -117,6 +119,9 @@ func main() {
 	}
 	worker, err := media.NewWorker(media.WorkerOptions{
 		DB: pool, Scanner: scanner, Process: processor, Outbox: writer,
+		// Validated audio, PDFs and covers are copied to the public bucket,
+		// and audio durations read with ffprobe (spec 002).
+		Publisher: storageClient, AudioProber: processor,
 		ProcessingTimeout:    cfg.MediaProcessingTimeout(),
 		TranscodeConcurrency: cfg.MediaTranscodeConcurrency(),
 		ObserveTranscode: func(observation media.TranscodeObservation) {

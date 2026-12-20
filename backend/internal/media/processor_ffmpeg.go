@@ -64,6 +64,7 @@ func NewFFmpegProcessor(store ProcessingStore, ffmpegPath, ffprobePath string, p
 type processorProbe struct {
 	Streams []struct {
 		CodecType string `json:"codec_type"`
+		CodecName string `json:"codec_name"`
 		Width     int    `json:"width"`
 		Height    int    `json:"height"`
 	} `json:"streams"`
@@ -412,6 +413,63 @@ func (p *FFmpegProcessor) uploadVerifiedHLSObject(ctx context.Context, outDir, p
 		return fmt.Errorf("%w: HLS output %s was not stored completely", ErrStorageUnavailable, relative)
 	}
 	return nil
+}
+
+// ProbeAudioDuration downloads the exact stored audio version, proves it still
+// has the checksum recorded at upload, and reads its duration with ffprobe
+// (spec 002, T009). A file ffprobe cannot read as MP3 audio returns
+// ErrAudioUnreadable; a storage fault returns ErrStorageUnavailable.
+func (p *FFmpegProcessor) ProbeAudioDuration(ctx context.Context, object ObjectVersion) (int, error) {
+	if !object.valid() {
+		return 0, ErrStaleScanEvidence
+	}
+	if err := p.verifyExpectedObject(ctx, object); err != nil {
+		return 0, err
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, p.processingTimeout)
+	defer cancel()
+	localPath, cleanup, err := p.store.DownloadToFileVersion(probeCtx, object.StorageObjectKey, object.StorageObjectVersion)
+	if err != nil {
+		return 0, fmt.Errorf("%w: downloading exact audio object: %v", ErrStorageUnavailable, err)
+	}
+	defer cleanup()
+	probe, err := p.probe(probeCtx, localPath)
+	if err != nil {
+		if probeCtx.Err() != nil {
+			return 0, classifyProcessorContext(probeCtx, err)
+		}
+		return 0, fmt.Errorf("%w: %v", ErrAudioUnreadable, err)
+	}
+	return audioDurationSeconds(probe)
+}
+
+// audioDurationSeconds accepts exactly one MP3 audio stream and no video, and
+// a positive duration, rounded to the nearest second.
+func audioDurationSeconds(probe processorProbe) (int, error) {
+	audio := 0
+	for _, stream := range probe.Streams {
+		switch stream.CodecType {
+		case "audio":
+			if stream.CodecName != "mp3" {
+				return 0, fmt.Errorf("%w: the audio stream is %q, not MP3", ErrAudioUnreadable, stream.CodecName)
+			}
+			audio++
+		case "video":
+			// An embedded cover picture is reported as a video stream by
+			// ffprobe; it is attached art, not playback, and is allowed.
+			if stream.Width <= 0 || stream.Height <= 0 {
+				return 0, fmt.Errorf("%w: unexpected video stream", ErrAudioUnreadable)
+			}
+		}
+	}
+	if audio != 1 {
+		return 0, fmt.Errorf("%w: expected one audio stream, found %d", ErrAudioUnreadable, audio)
+	}
+	seconds, err := strconv.ParseFloat(strings.TrimSpace(probe.Format.Duration), 64)
+	if err != nil || seconds <= 0 || seconds > 24*60*60 {
+		return 0, fmt.Errorf("%w: unreadable duration %q", ErrAudioUnreadable, probe.Format.Duration)
+	}
+	return int(seconds + 0.5), nil
 }
 
 func (p *FFmpegProcessor) probe(ctx context.Context, localPath string) (processorProbe, error) {

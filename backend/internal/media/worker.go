@@ -43,6 +43,11 @@ type Worker struct {
 	// deliberately.
 	autoRecoveryEnabled   bool
 	observeAutoRecoveryFn AutoRecoveryObserver
+
+	// publisher and audioProber run the publish step (publish.go). A worker
+	// built without them leaves publish work retrying, then failed.
+	publisher   PublicCopier
+	audioProber AudioDurationProber
 }
 
 // TranscodePhase identifies the bounded lifecycle observations emitted around
@@ -85,6 +90,11 @@ type WorkerOptions struct {
 	// set deliberately; tests set it explicitly.
 	AutoEnhancementRecoveryEnabled bool
 	ObserveAutoRecovery            AutoRecoveryObserver
+
+	// Publisher copies validated audio, PDFs and images to the public bucket,
+	// and AudioProber reads audio durations (spec 002).
+	Publisher   PublicCopier
+	AudioProber AudioDurationProber
 }
 
 func NewWorker(options WorkerOptions) (*Worker, error) {
@@ -141,6 +151,8 @@ func NewWorker(options WorkerOptions) (*Worker, error) {
 		autoRecoveryStateAvailable: options.AutoRecoveryStateAvailable,
 		autoRecoveryEnabled:        options.AutoEnhancementRecoveryEnabled,
 		observeAutoRecoveryFn:      options.ObserveAutoRecovery,
+		publisher:                  options.Publisher,
+		audioProber:                options.AudioProber,
 	}, nil
 }
 
@@ -185,7 +197,21 @@ func (w *Worker) Register(mux *asynq.ServeMux) error {
 	mux.HandleFunc(queue.TypeMediaScan, w.handleScanTask)
 	mux.HandleFunc(queue.TypeMediaTranscode, w.handleTranscodeTask)
 	mux.HandleFunc(queue.TypeMediaEnhancement, w.handleEnhancementTask)
+	mux.HandleFunc(queue.TypeMediaPublish, w.handlePublishTask)
 	return nil
+}
+
+func (w *Worker) handlePublishTask(ctx context.Context, task *asynq.Task) error {
+	work, err := decodePublishWork(task.Payload())
+	if err != nil {
+		return err
+	}
+	retried, _ := asynq.GetRetryCount(ctx)
+	maxRetry, known := asynq.GetMaxRetry(ctx)
+	finalAttempt := !known || retried >= maxRetry
+	publishCtx, cancel := context.WithTimeout(ctx, w.processingTimeout)
+	defer cancel()
+	return w.Publish(publishCtx, work.AssetVersionID, finalAttempt)
 }
 
 func (w *Worker) handleScanTask(ctx context.Context, task *asynq.Task) error {
@@ -493,6 +519,11 @@ func (w *Worker) applyScanState(ctx context.Context, tx pgx.Tx, version versionR
 		}
 		if commandTag.RowsAffected() != 1 {
 			return ErrConcurrentModification
+		}
+		// Audio, PDFs and images are made READY by the publish step, which
+		// copies the scanned bytes to the public bucket first (spec 002).
+		if version.Kind.Public() {
+			return appendPublishWork(ctx, tx, w.outbox, version.ID, "scan:"+evidence.attemptID)
 		}
 		commandTag, err = tx.Exec(ctx, `
 			UPDATE media_asset_versions

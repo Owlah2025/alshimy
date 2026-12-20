@@ -14,21 +14,31 @@ import (
 
 type AssetKind string
 
+// The kinds this site stores (spec 002, research R2). VIDEO and THUMBNAIL are
+// kept for spec 005; AUDIO, DOCUMENT and IMAGE are the content admin's files.
 const (
-	KindVideo       AssetKind = "VIDEO"
-	KindResource    AssetKind = "RESOURCE"
-	KindLabMaterial AssetKind = "LAB_MATERIAL"
-	KindPreview     AssetKind = "PREVIEW"
-	KindThumbnail   AssetKind = "THUMBNAIL"
+	KindVideo     AssetKind = "VIDEO"
+	KindAudio     AssetKind = "AUDIO"
+	KindDocument  AssetKind = "DOCUMENT"
+	KindImage     AssetKind = "IMAGE"
+	KindThumbnail AssetKind = "THUMBNAIL"
 )
 
 func (k AssetKind) Valid() bool {
 	switch k {
-	case KindVideo, KindResource, KindLabMaterial, KindPreview, KindThumbnail:
+	case KindVideo, KindAudio, KindDocument, KindImage, KindThumbnail:
 		return true
 	default:
 		return false
 	}
+}
+
+// Public reports whether a READY version of this kind is served from the
+// public bucket (BR-C6): lesson audio, PDFs and series covers. Each is copied
+// there only after its private copy passed validation (and a malware scan
+// where a scanner is configured).
+func (k AssetKind) Public() bool {
+	return k == KindAudio || k == KindDocument || k == KindImage
 }
 
 // OperatingMode makes the deployment's media-safety posture explicit.
@@ -37,10 +47,10 @@ func (k AssetKind) Valid() bool {
 // malware scanning. Admin catalogue mode disables ordinary upload and accepts
 // only an audited procedure with exact out-of-band scan evidence. Trusted
 // upload mode is the bounded launch profile: an ACTIVE admin may upload only
-// MP4 video, PDF/DOCX resources and an MP4 preview, which progress on
-// exact-version validation evidence instead of malware scanning. A trusted
-// preview still owes successful FFmpeg processing before READY. Everything
-// outside that profile stays scanner-gated in every mode.
+// MP4 video, MP3 audio, PDF documents and JPEG, PNG or WebP covers, which
+// progress on exact-version validation evidence instead of malware scanning.
+// Trusted video still owes successful FFmpeg processing before READY.
+// Everything outside that profile stays scanner-gated in every mode.
 type OperatingMode string
 
 const (
@@ -70,6 +80,9 @@ var (
 	ErrRetryScheduled         = errors.New("media retry scheduled")
 	ErrEnhancementNotEligible = errors.New("media enhancement retry is not eligible")
 	ErrEnhancementActive      = errors.New("media enhancement retry is already active")
+	// ErrAudioUnreadable means ffprobe could not read the stored file as MP3
+	// audio with a duration. It is a permanent outcome for these bytes.
+	ErrAudioUnreadable = fmt.Errorf("%w: audio unreadable", ErrInvalidMedia)
 
 	// ErrLeaseExpired is the refusal a worker receives when its work lease is no
 	// longer valid according to *database* time. It wraps ErrConcurrentModification
@@ -319,14 +332,12 @@ type ServiceOptions struct {
 	// off. Below schema 45 there is no scheduler state to suppress.
 	AutoRecoveryStateAvailable bool
 
-	// The D-011 per-bucket caps enforced under BR-068. Each is optional and
-	// falls back to the Default* value in limits.go; they are tunable
-	// implementation parameters, not deployment switches, so composition
+	// The per-kind file caps of spec 002 ([PROPOSAL] in the spec). Each is
+	// optional and falls back to the Default* value in limits.go; composition
 	// normally leaves them unset.
-	ResourceMaxBytes          int64
-	ResourceLessonMaxBytes    int64
-	LabMaterialMaxBytes       int64
-	LabMaterialLessonMaxBytes int64
+	AudioMaxBytes    int64
+	DocumentMaxBytes int64
+	ImageMaxBytes    int64
 
 	Now func() time.Time
 }

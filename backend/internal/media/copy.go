@@ -43,8 +43,8 @@ type CopyRequest struct {
 // the ordinary upload completion, so the copy is verified, validated or
 // scanned, and processed exactly like an upload before it can be READY.
 //
-// Only a READY video, resource or lab material of the same uploader is copied;
-// a preview or thumbnail is never.
+// Only a READY video, audio file, document or image of the same uploader is
+// copied; a thumbnail is never.
 func ScheduleCopyTx(ctx context.Context, tx pgx.Tx, request CopyRequest) (string, error) {
 	if strings.TrimSpace(request.TargetOwnerKind) == "" {
 		return "", fmt.Errorf("%w: copy target kind is required", ErrValidation)
@@ -64,7 +64,7 @@ func ScheduleCopyTx(ctx context.Context, tx pgx.Tx, request CopyRequest) (string
 		  LEFT JOIN upload_intents ui ON ui.asset_version_id = mav.id
 		 WHERE mav.id = $1::uuid AND mav.state = 'READY'
 		   AND ma.owner_account_id = $2::uuid AND ma.retired_at IS NULL
-		   AND ma.kind IN ('VIDEO', 'RESOURCE', 'LAB_MATERIAL')
+		   AND ma.kind IN ('VIDEO', 'AUDIO', 'DOCUMENT', 'IMAGE')
 		   AND mav.size_bytes > 0
 		   AND mav.storage_object_version NOT LIKE 'pending:%'
 		 FOR SHARE OF mav
@@ -81,10 +81,10 @@ func ScheduleCopyTx(ctx context.Context, tx pgx.Tx, request CopyRequest) (string
 	var assetID string
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO media_assets (kind, owner_account_id, owner_kind, owner_id, visibility)
-		SELECT $1::media_asset_kind, a.id, $3, $4::uuid, 'PROTECTED'
+		SELECT $1::media_asset_kind, a.id, $3, $4::uuid, $5::media_asset_visibility
 		  FROM accounts a WHERE a.id = $2::uuid AND a.role = 'ADMIN' AND a.status = 'ACTIVE'
 		RETURNING id::text
-	`, kind, request.OwnerAccountID, request.TargetOwnerKind, request.TargetOwnerID).Scan(&assetID); err != nil {
+	`, kind, request.OwnerAccountID, request.TargetOwnerKind, request.TargetOwnerID, visibilityForKind(kind)).Scan(&assetID); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return "", ErrNotAuthorized
 		}

@@ -10,7 +10,7 @@
 -- Media: kinds, visibility, public copy and duration.
 -- ---------------------------------------------------------------------------
 
--- The Gradex lesson buckets are replaced by the kinds this site stores. No
+-- The inherited lesson buckets are replaced by the kinds this site stores. No
 -- asset of an old kind may exist: renaming would silently relabel it.
 DO $$
 BEGIN

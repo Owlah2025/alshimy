@@ -48,31 +48,24 @@ func TestMultipartCreationResponseLossAndConcurrentRetryReuseOneIntent(t *testin
 	}
 }
 
-func TestMultipartOwnerQuotaAndCancelledQuotaReservations(t *testing.T) {
+// The per-lesson aggregate quota was an inherited rule and is gone (spec 002,
+// T006). A multipart upload is bounded by its kind's per-file cap, and a
+// cancelled one reaches the provider.
+func TestMultipartPerFileCapAndCancellation(t *testing.T) {
 	f, store, _ := newMultipartFixture(t)
-	ownLesson := uuid.NewString()
-	f.service.limits.resourceLessonMax = 8
-	req := UploadRequest{ClientRequestID: uuid.NewString(), OwnerAccountID: f.uploaderID, OwnerKind: "lesson", OwnerID: ownLesson, Kind: KindResource, ContentType: "application/pdf", SizeBytes: 8}
+	f.service.limits.documentMax = 8
+	req := UploadRequest{ClientRequestID: uuid.NewString(), OwnerAccountID: f.uploaderID, OwnerKind: "lesson", OwnerID: uuid.NewString(), Kind: KindDocument, ContentType: "application/pdf", SizeBytes: 9}
+	if _, err := f.service.BeginMultipartUpload(f.ctx, req); !errors.Is(err, ErrValidation) {
+		t.Fatalf("an oversized document = %v, want a validation refusal", err)
+	}
+	req.ClientRequestID = uuid.NewString()
+	req.SizeBytes = 8
 	first, err := f.service.BeginMultipartUpload(f.ctx, req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Another owner has its own quota.
-	other := req
-	other.ClientRequestID = uuid.NewString()
-	other.OwnerID = uuid.NewString()
-	if _, err := f.service.BeginMultipartUpload(f.ctx, other); err != nil {
-		t.Fatalf("another owner's quota: %v", err)
-	}
-	req.ClientRequestID = uuid.NewString()
-	if _, err := f.service.BeginMultipartUpload(f.ctx, req); !errors.Is(err, ErrValidation) {
-		t.Fatalf("quota overflow=%v", err)
-	}
 	if err := f.service.AbortMultipartUpload(f.ctx, MultipartSessionRequest{f.uploaderID, first.AssetVersionID}); err != nil {
 		t.Fatal(err)
-	}
-	if _, err := f.service.BeginMultipartUpload(f.ctx, req); err != nil {
-		t.Fatalf("cancelled reservation retained quota: %v", err)
 	}
 	if store.aborts != 1 {
 		t.Fatal("cancellation did not reach provider")
