@@ -23,6 +23,7 @@ func loadRedisSettings(
 		"CORS_ALLOWED_ORIGINS": "https://alshimy.example", "CORS_ALLOW_CREDENTIALS": "true",
 		"REDIS_ADDR": "redis.internal:6379", "REDIS_TLS_ENABLED": "true",
 		"S3_ENDPOINT": "https://storage.example", "S3_BUCKET": "alshimy-media",
+		"S3_PUBLIC_BUCKET": "alshimy-public", "PUBLIC_MEDIA_BASE_URL": "https://media.alshimy.example",
 	}
 	secrets := config.MapSecretResolver{
 		"DATABASE_URL": "postgres://alshimy:pw@db:5432/alshimy", "REDIS_PASSWORD": "redis-password-canary",

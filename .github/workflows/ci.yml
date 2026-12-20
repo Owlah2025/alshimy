@@ -153,6 +153,8 @@ jobs:
           REDIS_PASSWORD: ci-redis-password
           REDIS_TLS_ENABLED: "true"
           S3_ENDPOINT: https://storage.example
+          S3_PUBLIC_BUCKET: alshimy-public
+          PUBLIC_MEDIA_BASE_URL: https://media.alshimy.example
           PASSWORD_SCREEN_MODE: adapter
           COMPROMISED_PASSWORD_ADAPTER_APPROVED: "true"
           SESSION_CSRF_KEY: ci-session-csrf-key-for-the-refusal-check-only

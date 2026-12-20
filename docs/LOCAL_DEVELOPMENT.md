@@ -27,6 +27,14 @@ in `backend/docker-compose.yml` is a development fixture.
 | http://localhost:8080/readyz | API readiness |
 | http://localhost:8025 | Mailpit: every email the site sends, such as verification codes |
 | http://localhost:9001 | MinIO console (user and password `alshimyminio`); the image is `pgsty/minio`, a maintained MinIO build, for development and CI only |
+| http://localhost:9000/alshimy-public/… | The public media bucket: published audio, PDFs and covers, readable without a signature |
+
+MinIO holds two buckets. `alshimy-video` (`S3_BUCKET`) is private: every upload lands there first and
+is checked (size, real file type, checksum, and a malware scan where a scanner is configured). Only
+then does the worker copy the file to `alshimy-public` (`S3_PUBLIC_BUCKET`), under a random key, and
+the admin area shows it at `PUBLIC_MEDIA_BASE_URL` + that key. In production `S3_PUBLIC_BUCKET` is an
+R2 bucket with a custom domain and `PUBLIC_MEDIA_BASE_URL` is that domain over https; both are
+required there.
 
 Stop it with `docker compose down`; add `-v` to delete the database and the stored files too.
 
