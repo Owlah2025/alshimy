@@ -208,7 +208,7 @@ Shared conventions settled while drawing:
   thumb, as above (001).
 - Score picker for essay grading: a row of 40×40 buttons 0…max (`role=radio`); selected = navy fill.
 - Award serials: `ALS-IJ-YYYY-NNNNNN` (ijazah), `ALS-CE-YYYY-NNNNNN` (certificate); the QR opens `/verify/{serial}`.
-- Admin desktop layout: navy sidebar `flex: 1 1 248px`, content `flex: 999 1 560px`, so the sidebar stacks above the content on narrow screens.
+- Admin desktop layout: navy sidebar `flex: 1 1 248px`, content `flex: 999 1 560px`, from 1024px up. Below that, a navy bar as in the Admin artboard, with the sections behind a menu button at the start side (Ahmed, 2026-12-21; before, the sidebar stacked above the content).
 
 Every MVP screen in the PRD now has an artboard. Admin desktop screens not drawn on mobile (grading, exam builder, templates, settings) are desktop-only in MVP; the mobile admin covers questions, ijazah and live.
 

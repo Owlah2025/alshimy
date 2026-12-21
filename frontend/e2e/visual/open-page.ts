@@ -11,8 +11,8 @@ import { signInWithSeededSession } from "../session/sign-in";
 export const FIXED_CLOCK = new Date("2026-12-18T09:00:00+02:00");
 
 /**
- * A route ending in `#menu` means that page with the menu open (`/#menu`, the Menu artboard). The
- * menu button exists only below 1024 px, so such a picture is taken at 390 px alone.
+ * A route ending in `#menu` means that page with the menu open (`/#menu`, the Menu artboard, and
+ * `/admin#menu`, the admin sections). The menu button exists only below 1024 px, so such a picture is taken at 390 px alone.
  */
 const MENU_SUFFIX = "#menu";
 
@@ -61,8 +61,9 @@ export async function openForPicture(context: BrowserContext, route: string): Pr
   const response = await page.goto(path, { waitUntil: "networkidle" });
   expect(response?.status(), route).toBeLessThan(400);
   if (opensMenu(route)) {
-    await page.getByTestId("menu-button").click();
-    const drawer = page.getByTestId("menu-drawer");
+    const admin = path.startsWith("/admin");
+    await page.getByTestId(admin ? "admin-menu-button" : "menu-button").click();
+    const drawer = page.getByTestId(admin ? "admin-menu" : "menu-drawer");
     await expect(drawer).toBeVisible();
     // Two runs gave different bytes until the shot waited for the drawer and its backdrop to finish
     // opening, and the pointer left the menu button's spot (now an empty part of the drawer).

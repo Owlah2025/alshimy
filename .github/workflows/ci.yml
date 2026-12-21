@@ -395,7 +395,7 @@ jobs:
         run: |
           series=/admin/series/5e000000-0000-0000-0000-000000000001
           item=/admin/items/17e00000-0000-0000-0000-000000000001
-          paths="/ /#menu /series /admin /admin/settings /styleguide /auth/login"
+          paths="/ /#menu /series /admin /admin/settings /styleguide /auth/login /admin#menu"
           paths="$paths /admin/series /admin/series?tab=items /admin/series?tab=taxonomy /admin/series?tab=trash"
           paths="$paths /admin/series/new $series?lesson=4 $series/bulk-audio#files $item"
           paths="$paths /admin/settings?tab=admins /admin/settings?tab=channels /admin/settings?tab=questions"
@@ -407,9 +407,9 @@ jobs:
           (cd "$RUNNER_TEMP/shots-2" && find . -name '*.png' -type f | sort | xargs sha256sum) > "$RUNNER_TEMP/second.sha256"
           count="$(wc -l < "$RUNNER_TEMP/first.sha256")"
           echo "$count pictures per run"
-          # 17 pages x 4 cells, plus the open menu at 390 px light and dark.
-          if [ "$count" -ne 70 ]; then
-            echo "expected 70 pictures (17 pages x 4 cells + the open menu x 2), got $count" >&2
+          # 17 pages x 4 cells, plus the two open menus at 390 px light and dark.
+          if [ "$count" -ne 72 ]; then
+            echo "expected 72 pictures (17 pages x 4 cells + 2 open menus x 2), got $count" >&2
             exit 1
           fi
           if ! diff "$RUNNER_TEMP/first.sha256" "$RUNNER_TEMP/second.sha256"; then

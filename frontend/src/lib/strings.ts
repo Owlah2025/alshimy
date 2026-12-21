@@ -58,6 +58,9 @@ export const strings = {
   /** The admin layout: AdminSidebar artboard. */
   admin: {
     title: "لوحة التحكم",
+    badge: "أدمن",
+    menu: "أقسام لوحة التحكم",
+    closeMenu: "إغلاق القائمة",
     viewSite: "عرض الموقع",
     items: {
       dashboard: "الرئيسية",

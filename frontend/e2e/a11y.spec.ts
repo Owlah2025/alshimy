@@ -59,7 +59,7 @@ for (const scheme of ["light", "dark"] as const) {
         await page.goto(path);
         for (const viewport of [PHONE, DESKTOP]) {
           await page.setViewportSize(viewport);
-          await expect(page.getByTestId("admin-sidebar")).toBeVisible();
+          await expect(page.getByTestId(viewport === PHONE ? "admin-header" : "admin-sidebar")).toBeVisible();
           await expectNoViolations(page, `${path} at ${viewport.width}px, ${scheme}`);
           // A wide table scrolls inside its own box; the page itself never scrolls sideways.
           const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -125,4 +125,9 @@ test("header, bottom navigation and admin sidebar targets are at least 44px", as
   await admin.setViewportSize(DESKTOP);
   await admin.goto("/admin");
   await expectTargets(admin, "admin-sidebar");
+  await admin.setViewportSize(PHONE);
+  await expectTargets(admin, "admin-header");
+  await admin.getByTestId("admin-menu-button").click();
+  await expectTargets(admin, "admin-menu");
+  await expectNoViolations(admin, "the open admin menu at 390px");
 });

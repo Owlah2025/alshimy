@@ -58,7 +58,7 @@ export function DesktopHeader() {
           <Link
             href="/me"
             className={cn(
-              "flex h-[42px] items-center gap-1.5 rounded-md border border-input px-[14px] text-small font-medium text-foreground",
+              "flex h-[42px] items-center gap-1.5 rounded-md border border-input px-[14px] font-medium text-foreground",
               focus,
             )}
           >
@@ -68,7 +68,7 @@ export function DesktopHeader() {
           <Link
             href="/ask"
             className={cn(
-              "flex h-[42px] items-center rounded-md bg-primary px-4 text-small font-semibold text-primary-foreground",
+              "flex h-[42px] items-center rounded-md bg-primary px-4 font-semibold text-primary-foreground",
               focus,
               "focus-visible:ring-offset-2",
             )}
