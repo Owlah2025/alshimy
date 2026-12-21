@@ -95,6 +95,8 @@ export function activeDesktopItem(pathname: string): string | null {
 
 /** The admin sidebar item a path lights: the longest matching route, `/admin` itself last. */
 export function activeAdminItem(pathname: string): string | null {
+  // Standalone items are a tab of السلاسل والدروس (spec 002), so their editor lights it.
+  if (within(pathname, "/admin/items")) return "series";
   const match = adminItems
     .filter((item) => item.href !== "/admin" && within(pathname, item.href))
     .sort((a, b) => b.href.length - a.href.length)[0];

@@ -17,6 +17,7 @@ export function Field({
   error,
   required = false,
   optional = false,
+  compact = false,
   children,
   className,
 }: {
@@ -28,6 +29,8 @@ export function Field({
   required?: boolean;
   /** Marks the label with «(اختياري)». */
   optional?: boolean;
+  /** The admin panels' smaller label: 13px, ink-600 (AdminContent artboard). */
+  compact?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -35,7 +38,10 @@ export function Field({
   const errorID = `${htmlFor}-error`;
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
-      <label htmlFor={htmlFor} className="font-body text-sm font-semibold text-foreground">
+      <label
+        htmlFor={htmlFor}
+        className={cn("font-body font-semibold", compact ? "text-[13px] text-nav-muted" : "text-sm text-foreground")}
+      >
         {label}
         {required ? (
           <span aria-hidden className="text-destructive">

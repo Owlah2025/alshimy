@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { passwordChangePath, withReturnTo } from "./return-to";
@@ -17,7 +18,8 @@ function apiOrigin(): string {
   return (process.env.ALSHIMY_API_ORIGIN ?? "http://127.0.0.1:8080").replace(/\/$/, "");
 }
 
-async function apiRequest(path: string, cookieHeader: string): Promise<Response> {
+/** One GET to the API with the visitor's own cookies. */
+export async function apiRequest(path: string, cookieHeader: string): Promise<Response> {
   return fetch(`${apiOrigin()}/api/v1${path}`, {
     method: "GET",
     cache: "no-store",
@@ -57,9 +59,10 @@ async function owesPasswordChange(cookieHeader: string): Promise<boolean> {
  * A visitor with no session cookie is sent to sign in without asking, since the API could only
  * answer 401 (see `carriesSession`).
  *
- * The API stays the authorization boundary; this only decides what the browser is shown.
+ * The API stays the authorization boundary; this only decides what the browser is shown. The answer
+ * is kept for the one render, so the layout and the page ask once between them.
  */
-export async function requireAdmin(): Promise<void> {
+export const requireAdmin = cache(async (): Promise<void> => {
   const requested = (await headers()).get(pathnameHeader) ?? "/admin";
   const jar = (await cookies()).getAll();
   if (!carriesSession(jar.map((cookie) => cookie.name))) redirect(withReturnTo(signInPath, requested));
@@ -84,4 +87,4 @@ export async function requireAdmin(): Promise<void> {
     case "fault":
       throw new Error(`The admin check answered ${outcome.status}.`);
   }
-}
+});

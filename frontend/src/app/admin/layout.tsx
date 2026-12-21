@@ -22,7 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <div className="flex-[1_1_248px]">
         <AdminSidebar />
       </div>
-      <main id="main" tabIndex={-1} className="flex-[999_1_560px] px-4 py-8 focus:outline-none sm:px-8 lg:py-10">
+      <main id="main" tabIndex={-1} className="min-w-0 flex-[999_1_560px] px-4 py-8 focus:outline-none sm:px-8 lg:py-10">
         {children}
       </main>
     </div>

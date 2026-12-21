@@ -14,6 +14,8 @@ export type ApiProblem = {
   code: string;
   request_id?: string;
   errors?: ProblemViolation[];
+  /** With `IN_USE`: how many records still use the one that was to be deleted. */
+  usage_count?: number;
 };
 
 export class ProblemError extends Error {
