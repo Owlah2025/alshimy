@@ -178,7 +178,7 @@ export function UploadField({
                 target="_blank"
                 rel="noreferrer"
                 aria-label={copy.open(name)}
-                className="break-all hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="[overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <FileName name={name} />
               </a>
