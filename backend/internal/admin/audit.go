@@ -19,6 +19,8 @@ const (
 	AuditModuleMedia             = "MEDIA_AND_ASSETS"
 	AuditModuleNotifications     = "NOTIFICATIONS"
 	AuditModuleAudit             = "AUDIT"
+	AuditModuleContent           = "CONTENT"
+	AuditModuleSettings          = "SETTINGS"
 )
 
 // AuditEvent is one row of audit_events.

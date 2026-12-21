@@ -17,6 +17,7 @@ import (
 
 	"github.com/Owlah2025/alshimy/backend/internal/auth"
 	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/health"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
@@ -172,6 +173,15 @@ func authzRouterWithSessionAndAuthenticator(
 		t.Fatalf("creating media foundation: %v", err)
 	}
 
+	contentService, err := content.NewService(content.Options{DB: pool})
+	if err != nil {
+		t.Fatalf("creating content service: %v", err)
+	}
+	contentFoundation, err := NewContentFoundation(contentService)
+	if err != nil {
+		t.Fatalf("creating content foundation: %v", err)
+	}
+
 	var routeAuthenticator auth.Authenticator = sessionFoundation.authenticator
 	if authenticator != nil {
 		routeAuthenticator = authenticator
@@ -181,6 +191,7 @@ func authzRouterWithSessionAndAuthenticator(
 		WithAdmissionFoundation(admissionFoundation),
 		WithRecoveryFoundation(recoveryFoundation),
 		WithMediaFoundation(mediaFoundation),
+		WithContentFoundation(contentFoundation),
 	)
 	if err != nil {
 		t.Fatalf("router: %v", err)

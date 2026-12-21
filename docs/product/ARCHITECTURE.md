@@ -220,7 +220,7 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
    - Output to `alshimy-media/video/{asset_id}/`.
    - Originals are kept in `alshimy-private/originals/` unless storage becomes significant [PROPOSAL, depends on OQ-3].
 3. **Audio extraction** (`BR-C7`): ffmpeg → MP3, mono, 64 kbps (speech) → `alshimy-media/audio/…`.
-4. **Uploaded MP3s:** kept as-is if ≤ 128 kbps; otherwise re-encoded to 64–96 kbps mono [PROPOSAL].
+4. **Uploaded MP3s:** published exactly as uploaded, at any bitrate [DECIDED by Ahmed, 2026-12-21]. Re-encoding files above 128 kbps to 64–96 kbps mono is **deferred** to a later slice.
 5. **Voice answers:**
    - `MediaRecorder` gives webm/opus (Chrome/Android) or mp4/aac (iOS Safari).
    - ffmpeg → **OGG/Opus** (Telegram `sendVoice`) + M4A/MP3 (web player).

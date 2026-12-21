@@ -78,5 +78,36 @@ POST /api/v1/admin/uploads/:id/retry-enhancements
 POST /api/v1/admin/uploads/:id/out-of-band-scan-evidence
 POST /api/v1/admin/uploads/catalogue-loads
 POST /api/v1/admin/uploads/catalogue-loads/:id/completions
+GET /api/v1/admin/categories
+POST /api/v1/admin/categories
+PATCH /api/v1/admin/categories/:id
+DELETE /api/v1/admin/categories/:id
+POST /api/v1/admin/categories/order
+GET /api/v1/admin/item-types
+POST /api/v1/admin/item-types
+PATCH /api/v1/admin/item-types/:id
+DELETE /api/v1/admin/item-types/:id
+POST /api/v1/admin/item-types/order
+GET /api/v1/admin/series
+POST /api/v1/admin/series
+GET /api/v1/admin/series/:id
+PATCH /api/v1/admin/series/:id
+POST /api/v1/admin/series/:id/state
+DELETE /api/v1/admin/series/:id
+POST /api/v1/admin/series/:id/restore
+POST /api/v1/admin/series/:id/lessons
+POST /api/v1/admin/series/:id/lessons/swap
+GET /api/v1/admin/items
+POST /api/v1/admin/items
+GET /api/v1/admin/items/:id
+PATCH /api/v1/admin/items/:id
+POST /api/v1/admin/items/:id/state
+DELETE /api/v1/admin/items/:id
+POST /api/v1/admin/items/:id/restore
+POST /api/v1/admin/items/:id/attachments
+POST /api/v1/admin/items/:id/attachments/order
+PATCH /api/v1/admin/attachments/:id
+DELETE /api/v1/admin/attachments/:id
+GET /api/v1/admin/trash
 ```
 <!-- routes:end -->

@@ -239,6 +239,10 @@ ALTER TABLE public.media_asset_versions
     DROP COLUMN public_key,
     DROP COLUMN duration_sec;
 
+DROP INDEX IF EXISTS public.media_assets_retired_files;
+ALTER TABLE public.media_assets
+    DROP CONSTRAINT media_assets_files_deleted_after_retired,
+    DROP COLUMN files_deleted_at;
 ALTER TABLE public.media_assets DROP CONSTRAINT media_assets_visibility_by_kind;
 ALTER TYPE public.media_asset_visibility RENAME VALUE 'PUBLIC' TO 'PUBLIC_PREVIEW';
 ALTER TYPE public.media_asset_visibility RENAME VALUE 'PRIVATE' TO 'PROTECTED';

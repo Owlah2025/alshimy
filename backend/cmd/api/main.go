@@ -14,6 +14,7 @@ import (
 
 	"github.com/Owlah2025/alshimy/backend/internal/auth"
 	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/db"
 	"github.com/Owlah2025/alshimy/backend/internal/health"
 	"github.com/Owlah2025/alshimy/backend/internal/httpapi"
@@ -90,7 +91,18 @@ func main() {
 	if err != nil {
 		log.Fatalf("building media foundation: %v", err)
 	}
-	routerOptions = append(routerOptions, httpapi.WithMediaFoundation(mediaFoundation))
+	contentService, err := content.NewService(content.Options{DB: pool, PublicURL: storageClient.PublicURL})
+	if err != nil {
+		log.Fatalf("building content service: %v", err)
+	}
+	contentFoundation, err := httpapi.NewContentFoundation(contentService)
+	if err != nil {
+		log.Fatalf("building content foundation: %v", err)
+	}
+	routerOptions = append(routerOptions,
+		httpapi.WithMediaFoundation(mediaFoundation),
+		httpapi.WithContentFoundation(contentFoundation),
+	)
 
 	var authenticator auth.Authenticator
 	if cfg.AuthFakeMode() {

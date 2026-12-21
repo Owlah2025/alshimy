@@ -3,7 +3,9 @@
 Base path `/api/v1`. JSON; errors as problem+json with Gradex's codes. Every `/admin/...` route
 requires a session and the `CONTENT_MANAGEMENT` capability (settings and admins:
 `ADMIN_OPERATIONS`); a student gets 403 `ROLE_LACKS_CAPABILITY`, a signed-out caller 401 (FR-020).
-Writes take `If-Match: <version>` and answer 409 `EDIT_CONFLICT` on a mismatch (FR-010). Every write
+Changes to one existing record (`PATCH`, `DELETE`, state, restore) take `If-Match: <version>`; a
+mismatch answers 409 `EDIT_CONFLICT`, a missing header 422 (FR-010). An order lists every id once,
+or answers 409. Every write
 is audited (FR-019). The builder adds each route to the frozen list in
 `specs/001-foundation-shell/contracts/http-api.md`'s router test.
 
@@ -12,8 +14,8 @@ is audited (FR-019). The builder adds each route to the frozen list in
 | Method and path | Purpose |
 |---|---|
 | `GET /admin/categories` · `POST /admin/categories` | list (with usage counts) · create |
-| `PATCH /admin/categories/:id` · `DELETE /admin/categories/:id` | rename, reorder · delete (409 `IN_USE` with count) |
-| `POST /admin/categories/order` | set the whole order |
+| `PATCH /admin/categories/:id` · `DELETE /admin/categories/:id` | rename, change the address name · delete (409 `IN_USE` with `usage_count`; deleted content that can still be restored counts) |
+| `POST /admin/categories/order` | `{ids}`: set the whole order |
 | same five for `/admin/item-types` | standalone item types |
 
 ## Series and lessons
@@ -27,19 +29,25 @@ is audited (FR-019). The builder adds each route to the frozen list in
 | `POST /admin/series/:id/state` | `{state, hidden_reason?}` publish / hide / draft |
 | `DELETE /admin/series/:id` · `POST /admin/series/:id/restore` | soft delete with its lessons · restore |
 | `POST /admin/series/:id/lessons` | create a lesson |
-| `POST /admin/series/:id/lessons/swap` | `{a, b}` swap two numbers |
+| `POST /admin/series/:id/lessons/swap` | `{a: {id, version}, b: {id, version}}` swap the numbers of two lessons |
 
 ## Items (lessons and standalone)
 
 | Method and path | Purpose |
 |---|---|
-| `GET /admin/items?kind=standalone&type=&category=&state=` | standalone list, newest first |
+| `GET /admin/items?kind=standalone&type=&category=&state=&page=` | standalone list, newest first, 50 a page with `total` |
 | `POST /admin/items` | create a standalone item |
 | `GET /admin/items/:id` · `PATCH /admin/items/:id` | read · edit (number, title, date, description, video source + YouTube link, audio asset) |
 | `POST /admin/items/:id/state` | publish / hide / draft (422 `NO_PLAYABLE_MEDIA` per `BR-C3`) |
-| `DELETE /admin/items/:id` · `POST /admin/items/:id/restore` | soft delete · restore |
+| `DELETE /admin/items/:id` · `POST /admin/items/:id/restore` | soft delete · restore (409 `SERIES_DELETED` while a lesson's series is deleted) |
 | `POST /admin/items/:id/attachments` · `PATCH /admin/attachments/:id` · `DELETE /admin/attachments/:id` · `POST /admin/items/:id/attachments/order` | PDFs |
 | `GET /admin/trash` | deleted series and items within 30 days |
+
+Files are attached by id: `cover_asset_id`, `matn_asset_id`, `audio_asset_id` in a create or edit
+(`null` removes), `asset_id` for an attachment. A refused field is a 422 with `#/<field>` and one of
+`REQUIRED`, `INVALID_VALUE`, `TOO_LONG`, `SLUG_TAKEN`, `NUMBER_TAKEN`, `UNKNOWN_REFERENCE`,
+`NOT_A_YOUTUBE_VIDEO`, `VIDEO_SOURCE_NOT_AVAILABLE` (R2 before spec 005), `FILE_NOT_ATTACHABLE` (not
+finished, wrong kind, or used elsewhere).
 
 ## Uploads (adapted from the kept media endpoints)
 

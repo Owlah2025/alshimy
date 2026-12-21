@@ -98,6 +98,9 @@ func NewRouter(
 		if routerConfig.media != nil {
 			mountUploadRoutes(admin, routerConfig.media, boundary)
 		}
+		if routerConfig.content != nil {
+			mountContentRoutes(admin, routerConfig.content, boundary)
+		}
 	}
 
 	return r, nil
@@ -201,6 +204,7 @@ type routerOptions struct {
 	recovery             *RecoveryFoundation
 	sessions             *SessionFoundation
 	media                *MediaFoundation
+	content              *ContentFoundation
 }
 
 // RouterOption adds a validated optional product boundary to the router.

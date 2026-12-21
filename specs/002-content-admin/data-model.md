@@ -37,6 +37,7 @@ Migration `backend/internal/db/migrations/0002_content.up.sql` (+ `.down.sql`). 
 | `media_asset_kind` | becomes `VIDEO, AUDIO, DOCUMENT, IMAGE, THUMBNAIL` (old `RESOURCE`, `LAB_MATERIAL`, `PREVIEW` dropped; no rows exist) |
 | `media_asset_visibility` | becomes `PRIVATE, PUBLIC`; `media_assets_preview_visibility` check dropped |
 | `media_asset_versions` | add `duration_sec int?`, `public_key text?` (the public-bucket key once copied), `original_filename text?` (the name on the admin's device, shown in the editor; a label only) |
+| `media_assets` | add `files_deleted_at`: a file that is replaced, removed or purged is retired (`retired_at`); its stored objects are deleted 30 days later and that is recorded here. A finished upload nobody attached is retired the same way |
 | `media_assets.owner_kind` | values used: `series_cover`, `series_matn`, `item_audio`, `item_attachment` |
 
 ## Settings and admins
@@ -48,7 +49,10 @@ Migration `backend/internal/db/migrations/0002_content.up.sql` (+ `.down.sql`). 
 
 ## Audit
 
-`audit_module` gains `CONTENT` and `SETTINGS`. Event kinds (free text): `category.*`,
-`item_type.*`, `series.created|updated|published|hidden|deleted|restored`,
-`item.created|updated|published|hidden|deleted|restored`, `attachment.*`, `asset.attached`,
-`settings.updated`, `admin.added|activated|removed` (FR-019).
+`audit_module` gains `CONTENT` and `SETTINGS`. The action names follow the log's own format
+(upper case): `CATEGORY_*` and `ITEM_TYPE_*` (`CREATED|UPDATED|REORDERED|DELETED`),
+`SERIES_CREATED|UPDATED|PUBLISHED|HIDDEN|UNPUBLISHED|DELETED|RESTORED`, the same set for `LESSON_*`
+and for `ITEM_*` (standalone), `ATTACHMENT_CREATED|UPDATED|REORDERED|DELETED`, `ASSET_ATTACHED`
+(recorded on the file, beside the event of the record that took it), `CONTENT_PURGED` (by the
+system), `SETTINGS_UPDATED`, `ADMIN_ADDED|ACTIVATED|REMOVED` (FR-019). Each edit records the old and
+new value of every changed field; long text is only named.

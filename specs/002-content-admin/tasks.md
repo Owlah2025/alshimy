@@ -51,14 +51,14 @@ weaken a security or authorization check or its test. Commit small, Conventional
 
 ### Tests
 
-- [ ] T014 [P] [US1] Integration tests in `backend/internal/content/service_test.go`: علم CRUD and in-use refusal; series create/edit/publish; lesson number unique per series; publish refused without media (422 `NO_PLAYABLE_MEDIA`); audio attach copies duration; 409 `EDIT_CONFLICT` on a stale version; one audit event per write naming the admin
+- [x] T014 [P] [US1] Integration tests in `backend/internal/content/service_integration_test.go`: علم CRUD and in-use refusal; series create/edit/publish; lesson number unique per series; publish refused without media (422 `NO_PLAYABLE_MEDIA`); audio attach copies duration; 409 `EDIT_CONFLICT` on a stale version; one audit event per write naming the admin
 - [ ] T015 [P] [US1] `frontend/e2e/admin-series.spec.ts`: as admin create a علم, a series, three lessons, upload the 3 s MP3 to each, publish; publishing an empty lesson shows the refusal
 
 ### Implementation
 
-- [ ] T016 [US1] `backend/internal/content/` store and service for categories (create, rename, order, delete-if-unused) and series (create, edit, state changes, `published_at`)
-- [ ] T017 [US1] Lessons in the same service: create in a series, edit, number uniqueness, state changes with the publish rule, attach/replace/remove audio (owner `item_audio`, duration copied)
-- [ ] T018 [US1] `backend/internal/httpapi/content_handlers.go`: categories, series, lessons, item state routes from contracts/http-api.md with `If-Match` handling; register in `router.go`
+- [x] T016 [US1] `backend/internal/content/` store and service for categories (create, rename, order, delete-if-unused) and series (create, edit, state changes, `published_at`)
+- [x] T017 [US1] Lessons in the same service: create in a series, edit, number uniqueness, state changes with the publish rule, attach/replace/remove audio (owner `item_audio`, duration copied)
+- [x] T018 [US1] `backend/internal/httpapi/content_handlers.go`: categories, series, lessons, item state routes from contracts/http-api.md with `If-Match` handling; register in `router.go`
 - [ ] T019 [P] [US1] `frontend/src/lib/api/content.ts` typed client and `frontend/src/lib/upload/use-upload.ts` (intent → single or multipart with 3 parallel parts, progress, resume from done parts, retry, status polling until ready), with `use-upload.test.ts` proving that a dropped part resumes without re-sending finished parts (SC-002)
 - [ ] T020 [P] [US1] `frontend/src/components/admin/upload-field.tsx`: file name, size, progress bar, ready / failed + retry states — artboard AdminContent (R2 box styles)
 - [ ] T021 [US1] `frontend/src/app/admin/series/page.tsx` + `components/admin/series-table.tsx`: tabs سلاسل · مواد مفردة · علوم · المحذوفات, series table with filters and إضافة سلسلة — AdminImport table pattern (design decision)
@@ -77,15 +77,15 @@ weaken a security or authorization check or its test. Commit small, Conventional
 
 ### Tests
 
-- [ ] T026 [P] [US2] Integration tests in `backend/internal/content/`: YouTube source set and cleared; R2 source refused until 005; attachments add/rename/order/remove, PDF only; series cover (IMAGE) and matn (DOCUMENT); hide keeps reason; series delete cascades to lessons and restore brings them back; purge after 30 days retires assets; swap two numbers
+- [x] T026 [P] [US2] Integration tests in `backend/internal/content/`: YouTube source set and cleared; R2 source refused until 005; attachments add/rename/order/remove, PDF only; series cover (IMAGE) and matn (DOCUMENT); hide keeps reason; series delete cascades to lessons and restore brings them back; purge after 30 days retires assets; swap two numbers
 - [ ] T027 [P] [US2] `frontend/e2e/admin-lesson-details.spec.ts`: paste each YouTube link form, attach a PDF, set a cover, hide a lesson, delete and restore a series
 
 ### Implementation
 
-- [ ] T028 [US2] Service: video source (youtube/none) with `youtube.go`; attachments CRUD and order (owner `item_attachment`); series cover and matn (owners `series_cover`, `series_matn`); hide with `manual` reason
-- [ ] T029 [US2] Service: soft delete with cascade, restore, `GET /admin/trash`; daily purge task on the asynq queue in `backend/internal/content/purge.go` registered in `cmd/worker`
-- [ ] T030 [US2] Service + route: `POST /admin/series/:id/lessons/swap`
-- [ ] T031 [US2] Handlers for T028–T030 in `content_handlers.go`
+- [x] T028 [US2] Service: video source (youtube/none) with `youtube.go`; attachments CRUD and order (owner `item_attachment`); series cover and matn (owners `series_cover`, `series_matn`); hide with `manual` reason
+- [x] T029 [US2] Service: soft delete with cascade, restore, `GET /admin/trash`; daily purge task on the asynq queue in `backend/internal/content/purge_task.go` registered in `cmd/worker`
+- [x] T030 [US2] Service + route: `POST /admin/series/:id/lessons/swap`
+- [x] T031 [US2] Handlers for T028–T030 in `content_handlers.go`
 - [ ] T032 [US2] `frontend/src/components/admin/source-segmented.tsx` — artboard AdminContent: يوتيوب (link field, "بيشتغل بمشغّل يوتيوب" note), رفع على R2 (visible, disabled, note "رفع الفيديو في مرحلة لاحقة" — design decision), بدون فيديو
 - [ ] T033 [US2] Attachments list in `lesson-panel.tsx` (+ إضافة PDF, rename, reorder, remove) and cover + matn fields in the series editor header area
 - [ ] T034 [US2] Trash tab `frontend/src/components/admin/trash-list.tsx` (item, kind, deleted by, days left, استرجاع) — design decision
@@ -107,10 +107,10 @@ weaken a security or authorization check or its test. Commit small, Conventional
 
 **Independent Test**: spec US4 scenarios.
 
-- [ ] T039 [P] [US4] Integration tests: standalone constraints (type, علم, slug, no number), item types CRUD/order/in-use, list filters newest first
+- [x] T039 [P] [US4] Integration tests: standalone constraints (type, علم, slug, no number), item types CRUD/order/in-use, list filters newest first
 - [ ] T040 [P] [US4] `frontend/e2e/admin-items.spec.ts`: create one item per type with audio, add a type, filter by type
-- [ ] T041 [US4] Service: item types CRUD and order; standalone items create/edit/list with filters
-- [ ] T042 [US4] Handlers: `/admin/item-types*`, `/admin/items*` (standalone)
+- [x] T041 [US4] Service: item types CRUD and order; standalone items create/edit/list with filters
+- [x] T042 [US4] Handlers: `/admin/item-types*`, `/admin/items*` (standalone)
 - [ ] T043 [US4] `frontend/src/app/admin/items/new/page.tsx`, `items/[id]/page.tsx` (lesson panel fields + type and علم, no number) and the مواد مفردة tab list in `series-table.tsx`
 - [ ] T044 [US4] Item types list in `taxonomy-lists.tsx`
 

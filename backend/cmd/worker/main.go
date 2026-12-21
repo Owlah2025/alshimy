@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/db"
 	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
@@ -168,6 +169,12 @@ func main() {
 		exitWorker(logger, "worker_registration", logging.ErrorClassOf(err))
 		return
 	}
+	contentService, err := content.NewService(content.Options{DB: pool})
+	if err != nil {
+		exitWorker(logger, "content_service_build", logging.ErrorClassOf(err))
+		return
+	}
+	contentService.RegisterPurge(mux, storageClient)
 	server := redisConnection.NewServer(queue.ServerOptions{
 		Logger: workerQueueLogger{logger: logger},
 		ErrorHandler: asynq.ErrorHandlerFunc(func(ctx context.Context, task *asynq.Task, err error) {
@@ -208,6 +215,8 @@ func main() {
 
 	thumbnailCleanupDone := make(chan struct{})
 	go func() { defer close(thumbnailCleanupDone); runThumbnailCleanup(ctx, pool, storageClient, logger) }()
+	purgeScheduleDone := make(chan struct{})
+	go func() { defer close(purgeScheduleDone); runPurgeSchedule(ctx, queueClient, logger) }()
 	dispatcherDone := make(chan struct{})
 	go func() {
 		defer close(dispatcherDone)
@@ -253,6 +262,7 @@ func main() {
 	<-autoRecoveryDone
 	<-emailDispatcherDone
 	<-thumbnailCleanupDone
+	<-purgeScheduleDone
 	logger.WorkerLifecycle(logging.WorkerStopped)
 }
 
@@ -397,6 +407,23 @@ func runMultipartCleanup(ctx context.Context, pool *pgxpool.Pool, store media.Ob
 			logger.WorkerFailed(logging.WorkerFailureEvent{
 				Operation: "multipart_abandonment_cleanup", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1,
 			})
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// runPurgeSchedule asks for today's content purge at start and then hourly; the
+// queue keeps one per day (spec 002, FR-009).
+func runPurgeSchedule(ctx context.Context, client *asynq.Client, logger *logging.Logger) {
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		if err := content.SchedulePurge(ctx, client, time.Now()); err != nil && !errors.Is(err, context.Canceled) {
+			logger.WorkerFailed(logging.WorkerFailureEvent{Operation: "content_purge_schedule", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1})
 		}
 		select {
 		case <-ctx.Done():

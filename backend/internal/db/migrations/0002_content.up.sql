@@ -37,6 +37,13 @@ ALTER TABLE public.media_assets ADD CONSTRAINT media_assets_visibility_by_kind C
     (kind IN ('AUDIO', 'DOCUMENT', 'IMAGE')) = (visibility = 'PUBLIC')
 );
 
+-- A file that was replaced, removed or purged with its content is retired; its
+-- stored objects are deleted 30 days later and that is recorded here (FR-009).
+ALTER TABLE public.media_assets
+    ADD COLUMN files_deleted_at timestamp with time zone,
+    ADD CONSTRAINT media_assets_files_deleted_after_retired CHECK (files_deleted_at IS NULL OR retired_at IS NOT NULL);
+CREATE INDEX media_assets_retired_files ON public.media_assets (retired_at) WHERE retired_at IS NOT NULL AND files_deleted_at IS NULL;
+
 ALTER TABLE public.media_asset_versions
     ADD COLUMN duration_sec integer,
     ADD COLUMN public_key text,

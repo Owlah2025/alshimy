@@ -1,0 +1,468 @@
+package content
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Owlah2025/alshimy/backend/internal/media"
+)
+
+// Item is a lesson of a series or a standalone lecture, sermon or admonition
+// (BR-C1). A lesson has SeriesID and Number; a standalone item has a type, a
+// علم and an address name.
+type Item struct {
+	ID             string       `json:"id"`
+	SeriesID       *string      `json:"series_id"`
+	Number         *int         `json:"number"`
+	ItemTypeID     *string      `json:"item_type_id"`
+	ItemTypeName   *string      `json:"item_type_name"`
+	CategoryID     *string      `json:"category_id"`
+	CategoryName   *string      `json:"category_name"`
+	Title          string       `json:"title"`
+	Slug           *string      `json:"slug"`
+	Description    string       `json:"description"`
+	RecordedAt     string       `json:"recorded_at"`
+	DurationSec    *int         `json:"duration_sec"`
+	VideoSource    string       `json:"video_source"`
+	YouTubeVideoID *string      `json:"youtube_video_id"`
+	YouTubeURL     *string      `json:"youtube_url"`
+	Audio          *File        `json:"audio"`
+	State          State        `json:"state"`
+	HiddenReason   *string      `json:"hidden_reason"`
+	PublishedAt    *time.Time   `json:"published_at"`
+	UpdatedAt      time.Time    `json:"updated_at"`
+	Version        int          `json:"version"`
+	Attachments    []Attachment `json:"attachments"`
+
+	audioID *string
+}
+
+func (i Item) target() string {
+	if i.SeriesID != nil {
+		return "LESSON"
+	}
+	return "ITEM"
+}
+
+// ItemInput is a new item or a partial edit. Number belongs to lessons; type,
+// علم and slug to standalone items.
+type ItemInput struct {
+	Number       Optional[int]    `json:"number"`
+	ItemTypeID   Optional[string] `json:"item_type_id"`
+	CategoryID   Optional[string] `json:"category_id"`
+	Slug         Optional[string] `json:"slug"`
+	Title        Optional[string] `json:"title"`
+	Description  Optional[string] `json:"description"`
+	RecordedAt   Optional[string] `json:"recorded_at"`
+	VideoSource  Optional[string] `json:"video_source"`
+	YouTubeURL   Optional[string] `json:"youtube_url"`
+	AudioAssetID Optional[string] `json:"audio_asset_id"`
+}
+
+const itemSQL = `SELECT i.id::text, i.series_id::text, i.number, i.item_type_id::text, t.name, i.category_id::text, c.name,
+	       i.title, i.slug, i.description, to_char(i.recorded_at, 'YYYY-MM-DD'), i.duration_sec, i.video_source,
+	       i.youtube_video_id, i.audio_asset_id::text, i.state, i.hidden_reason, i.published_at, i.updated_at, i.version
+	  FROM items i LEFT JOIN item_types t ON t.id = i.item_type_id LEFT JOIN categories c ON c.id = i.category_id `
+
+func scanItem(row pgx.CollectableRow) (Item, error) {
+	var i Item
+	err := row.Scan(&i.ID, &i.SeriesID, &i.Number, &i.ItemTypeID, &i.ItemTypeName, &i.CategoryID, &i.CategoryName,
+		&i.Title, &i.Slug, &i.Description, &i.RecordedAt, &i.DurationSec, &i.VideoSource,
+		&i.YouTubeVideoID, &i.audioID, &i.State, &i.HiddenReason, &i.PublishedAt, &i.UpdatedAt, &i.Version)
+	if i.YouTubeVideoID != nil {
+		address := YouTubeURL(*i.YouTubeVideoID)
+		i.YouTubeURL = &address
+	}
+	i.Attachments = []Attachment{}
+	return i, err
+}
+
+// items reads items with their audio and attachments.
+func (s *Service) items(ctx context.Context, db querier, where string, args ...any) ([]Item, error) {
+	items, err := collect(ctx, db, scanItem, itemSQL+`WHERE `+where, args...)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(items))
+	assets := make([]*string, 0, len(items))
+	for n, item := range items {
+		ids[n] = item.ID
+		assets = append(assets, item.audioID)
+	}
+	attachments, err := collect(ctx, db, scanAttachment, attachmentSQL+`WHERE item_id = ANY($1::uuid[]) ORDER BY sort_order, created_at, id`, ids)
+	if err != nil {
+		return nil, err
+	}
+	for n := range attachments {
+		assets = append(assets, &attachments[n].assetID)
+	}
+	files, err := s.files(ctx, db, assets...)
+	if err != nil {
+		return nil, err
+	}
+	byItem := map[string][]Attachment{}
+	for _, a := range attachments {
+		a.File = files.get(&a.assetID)
+		byItem[a.ItemID] = append(byItem[a.ItemID], a)
+	}
+	for n := range items {
+		items[n].Audio = files.get(items[n].audioID)
+		if own := byItem[items[n].ID]; own != nil {
+			items[n].Attachments = own
+		}
+	}
+	return items, nil
+}
+
+func (s *Service) GetItem(ctx context.Context, id string) (Item, error) {
+	if err := knownID(id); err != nil {
+		return Item{}, err
+	}
+	items, err := s.items(ctx, s.db, `i.id = $1::uuid AND i.deleted_at IS NULL`, id)
+	if err != nil {
+		return Item{}, err
+	}
+	if len(items) == 0 {
+		return Item{}, ErrNotFound
+	}
+	return items[0], nil
+}
+
+// ItemPageSize is how many standalone items one page of the admin list holds.
+const ItemPageSize = 50
+
+type ItemFilter struct {
+	ItemTypeID, CategoryID, State string
+	Page                          int
+}
+
+// ListStandalone lists live standalone items, newest first, and how many match.
+func (s *Service) ListStandalone(ctx context.Context, filter ItemFilter) ([]Item, int, error) {
+	const where = `i.series_id IS NULL AND i.deleted_at IS NULL
+		AND ($1 = '' OR i.item_type_id::text = $1) AND ($2 = '' OR i.category_id::text = $2) AND ($3 = '' OR i.state = $3)`
+	var total int
+	if err := s.db.QueryRow(ctx, `SELECT count(*) FROM items i WHERE `+where, filter.ItemTypeID, filter.CategoryID, filter.State).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("counting items: %w", err)
+	}
+	items, err := s.items(ctx, s.db, where+` ORDER BY i.recorded_at DESC, i.created_at DESC, i.id LIMIT $4 OFFSET $5`,
+		filter.ItemTypeID, filter.CategoryID, filter.State, ItemPageSize, max(filter.Page-1, 0)*ItemPageSize)
+	return items, total, err
+}
+
+const maxLessonNumber = 100000
+
+// apply merges an edit into the item and checks every field but the slug and
+// the audio file, which need the transaction.
+func (input ItemInput) apply(item *Item, creating bool) (err error) {
+	lesson := item.SeriesID != nil
+	if input.Title.Set || creating {
+		if item.Title, err = requiredText("title", input.Title.Value, maxTitle); err != nil {
+			return err
+		}
+	}
+	if input.Description.Set {
+		if item.Description, err = description(input.Description.Value); err != nil {
+			return err
+		}
+	}
+	if input.RecordedAt.Set || creating {
+		if input.RecordedAt.Value == "" {
+			return &FieldError{"recorded_at", CodeRequired}
+		}
+		date, err := time.Parse(time.DateOnly, input.RecordedAt.Value)
+		if err != nil || date.Year() < 1900 || date.Year() > 2200 {
+			return &FieldError{"recorded_at", CodeInvalid}
+		}
+		item.RecordedAt = input.RecordedAt.Value
+	}
+	if input.Number.Set || (creating && lesson) {
+		if !lesson {
+			return &FieldError{"number", CodeInvalid}
+		}
+		if !input.Number.Set || input.Number.Null {
+			return &FieldError{"number", CodeRequired}
+		}
+		if input.Number.Value < 0 || input.Number.Value > maxLessonNumber {
+			return &FieldError{"number", CodeInvalid}
+		}
+		number := input.Number.Value
+		item.Number = &number
+	}
+	for _, reference := range []struct {
+		field  string
+		value  Optional[string]
+		target **string
+	}{{"item_type_id", input.ItemTypeID, &item.ItemTypeID}, {"category_id", input.CategoryID, &item.CategoryID}} {
+		if !reference.value.Set && (lesson || !creating) {
+			continue
+		}
+		if lesson {
+			return &FieldError{reference.field, CodeInvalid}
+		}
+		if err := validID(reference.field, reference.value.Value); err != nil {
+			return err
+		}
+		id := reference.value.Value
+		*reference.target = &id
+	}
+	if lesson && input.Slug.Set {
+		return &FieldError{"slug", CodeInvalid}
+	}
+	return input.applyVideo(item)
+}
+
+// applyVideo holds BR-C4: one source per item. R2 video arrives with spec 005,
+// so it is refused here. Choosing none clears the stored link.
+func (input ItemInput) applyVideo(item *Item) error {
+	if input.VideoSource.Set {
+		switch input.VideoSource.Value {
+		case "none", "youtube":
+			item.VideoSource = input.VideoSource.Value
+		case "r2":
+			return &FieldError{"video_source", CodeSourceLater}
+		default:
+			return &FieldError{"video_source", CodeInvalid}
+		}
+	}
+	if item.VideoSource != "youtube" {
+		item.YouTubeVideoID = nil
+		return nil
+	}
+	if input.YouTubeURL.Set {
+		if strings.TrimSpace(input.YouTubeURL.Value) == "" {
+			return &FieldError{"youtube_url", CodeRequired}
+		}
+		id, err := ParseYouTubeID(input.YouTubeURL.Value)
+		if err != nil {
+			return &FieldError{"youtube_url", CodeNotYouTube}
+		}
+		item.YouTubeVideoID = &id
+	}
+	if item.YouTubeVideoID == nil {
+		return &FieldError{"youtube_url", CodeRequired}
+	}
+	return nil
+}
+
+func itemSlugTaken(ctx context.Context, tx pgx.Tx, exceptID string) func(string) (bool, error) {
+	return func(slug string) (bool, error) {
+		return exists(ctx, tx, `SELECT 1 FROM items WHERE slug = $1 AND series_id IS NULL AND deleted_at IS NULL AND id::text <> $2`, slug, exceptID)
+	}
+}
+
+// CreateLesson adds a draft lesson to a live series.
+func (s *Service) CreateLesson(ctx context.Context, actor Actor, seriesID string, input ItemInput) (Item, error) {
+	if err := knownID(seriesID); err != nil {
+		return Item{}, err
+	}
+	return s.createItem(ctx, actor, Item{SeriesID: &seriesID}, input)
+}
+
+// CreateStandalone adds a draft standalone item.
+func (s *Service) CreateStandalone(ctx context.Context, actor Actor, input ItemInput) (Item, error) {
+	return s.createItem(ctx, actor, Item{}, input)
+}
+
+func (s *Service) createItem(ctx context.Context, actor Actor, item Item, input ItemInput) (Item, error) {
+	err := s.write(ctx, func(tx pgx.Tx) error {
+		if item.SeriesID != nil {
+			// Deleting the series locks this row, so a lesson cannot slip into a
+			// series that is being deleted.
+			if _, err := one(ctx, tx, pgx.RowTo[string], `SELECT id::text FROM series WHERE id = $1::uuid AND deleted_at IS NULL FOR SHARE`, *item.SeriesID); err != nil {
+				return err
+			}
+		}
+		item.VideoSource = "none"
+		if err := input.apply(&item, true); err != nil {
+			return err
+		}
+		if item.SeriesID == nil {
+			slug, err := chooseSlug(input.Slug, item.Title, "مادة", itemSlugTaken(ctx, tx, ""))
+			if err != nil {
+				return err
+			}
+			item.Slug = &slug
+		}
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO items (series_id, number, item_type_id, category_id, title, slug, description, recorded_at,
+			                   video_source, youtube_video_id, created_by, updated_by)
+			VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8::date, $9, $10, $11::uuid, $11::uuid)
+			RETURNING id::text
+		`, item.SeriesID, item.Number, item.ItemTypeID, item.CategoryID, item.Title, item.Slug, item.Description,
+			item.RecordedAt, item.VideoSource, item.YouTubeVideoID, actor.AccountID).Scan(&item.ID); err != nil {
+			return fmt.Errorf("creating item: %w", err)
+		}
+		audio, err := s.swapFile(ctx, tx, actor, "audio_asset_id", nil, input.AudioAssetID, media.KindAudio, ownerItemAudio, item.ID)
+		if err != nil {
+			return err
+		}
+		if audio.changed {
+			if _, err := tx.Exec(ctx, `UPDATE items SET audio_asset_id = $2::uuid, duration_sec = $3 WHERE id = $1::uuid`, item.ID, audio.id, audio.duration); err != nil {
+				return fmt.Errorf("storing the audio: %w", err)
+			}
+		}
+		metadata := map[string]any{"title": item.Title}
+		if item.SeriesID != nil {
+			metadata["series_id"], metadata["number"] = *item.SeriesID, *item.Number
+		}
+		return s.audit(ctx, tx, actor, item.target()+"_CREATED", item.target(), item.ID, 1, metadata)
+	})
+	if err != nil {
+		return Item{}, err
+	}
+	return s.GetItem(ctx, item.ID)
+}
+
+// lockItem reads a live item for a change and refuses a stale version.
+func lockItem(ctx context.Context, tx pgx.Tx, id string, version int) (Item, error) {
+	if err := knownID(id); err != nil {
+		return Item{}, err
+	}
+	item, err := one(ctx, tx, scanItem, itemSQL+`WHERE i.id = $1::uuid AND i.deleted_at IS NULL FOR UPDATE OF i`, id)
+	if err != nil {
+		return Item{}, err
+	}
+	if item.Version != version {
+		return Item{}, ErrEditConflict
+	}
+	return item, nil
+}
+
+func (s *Service) UpdateItem(ctx context.Context, actor Actor, id string, version int, input ItemInput) (Item, error) {
+	err := s.write(ctx, func(tx pgx.Tx) error {
+		before, err := lockItem(ctx, tx, id, version)
+		if err != nil {
+			return err
+		}
+		after := before
+		if err := input.apply(&after, false); err != nil {
+			return err
+		}
+		if input.Slug.Set {
+			slug, err := chooseSlug(input.Slug, after.Title, "مادة", itemSlugTaken(ctx, tx, id))
+			if err != nil {
+				return err
+			}
+			after.Slug = &slug
+		}
+		audio, err := s.swapFile(ctx, tx, actor, "audio_asset_id", before.audioID, input.AudioAssetID, media.KindAudio, ownerItemAudio, id)
+		if err != nil {
+			return err
+		}
+		if audio.changed {
+			after.audioID, after.DurationSec = audio.id, audio.duration
+		}
+		// Taking the last playable medium off a published lesson is refused, as
+		// publishing it without one is (BR-C3).
+		if after.State == StatePublished && after.VideoSource == "none" && after.audioID == nil {
+			return ErrNoPlayableMedia
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE items SET number = $2, item_type_id = $3::uuid, category_id = $4::uuid, title = $5, slug = $6, description = $7,
+			       recorded_at = $8::date, video_source = $9, youtube_video_id = $10, audio_asset_id = $11::uuid, duration_sec = $12,
+			       updated_by = $13::uuid, updated_at = now(), version = version + 1
+			 WHERE id = $1::uuid
+		`, id, after.Number, after.ItemTypeID, after.CategoryID, after.Title, after.Slug, after.Description, after.RecordedAt,
+			after.VideoSource, after.YouTubeVideoID, after.audioID, after.DurationSec, actor.AccountID); err != nil {
+			return fmt.Errorf("updating item: %w", err)
+		}
+		diff := changes{}
+		diff.add("title", before.Title, after.Title)
+		diff.add("slug", value(before.Slug), value(after.Slug))
+		diff.text("description", before.Description, after.Description)
+		diff.add("recorded_at", before.RecordedAt, after.RecordedAt)
+		diff.add("item_type_id", value(before.ItemTypeID), value(after.ItemTypeID))
+		diff.add("category_id", value(before.CategoryID), value(after.CategoryID))
+		diff.add("video_source", before.VideoSource, after.VideoSource)
+		diff.add("youtube_video_id", value(before.YouTubeVideoID), value(after.YouTubeVideoID))
+		diff.add("audio_asset_id", value(before.audioID), value(after.audioID))
+		if before.Number != nil {
+			diff.add("number", *before.Number, *after.Number)
+		}
+		return s.audit(ctx, tx, actor, before.target()+"_UPDATED", before.target(), id, version+1, map[string]any{"changes": diff})
+	})
+	if err != nil {
+		return Item{}, err
+	}
+	return s.GetItem(ctx, id)
+}
+
+func (s *Service) SetItemState(ctx context.Context, actor Actor, id string, version int, to State) (Item, error) {
+	err := s.write(ctx, func(tx pgx.Tx) error {
+		before, err := lockItem(ctx, tx, id, version)
+		if err != nil || before.State == to {
+			return err
+		}
+		if err := checkTransition(before.State, to); err != nil {
+			return err
+		}
+		if to == StatePublished && before.VideoSource == "none" && before.audioID == nil {
+			return ErrNoPlayableMedia
+		}
+		if err := setState(ctx, tx, "items", id, to, actor); err != nil {
+			return err
+		}
+		return s.audit(ctx, tx, actor, before.target()+"_"+stateActions[to], before.target(), id, version+1,
+			map[string]any{"title": before.Title, "from": before.State, "to": to})
+	})
+	if err != nil {
+		return Item{}, err
+	}
+	return s.GetItem(ctx, id)
+}
+
+// VersionedID names a record and the version the admin saw.
+type VersionedID struct {
+	ID      string `json:"id"`
+	Version int    `json:"version"`
+}
+
+// SwapLessons exchanges the numbers of two lessons of one series.
+func (s *Service) SwapLessons(ctx context.Context, actor Actor, seriesID string, a, b VersionedID) (Series, error) {
+	if a.ID == b.ID {
+		return Series{}, &FieldError{"b", CodeInvalid}
+	}
+	err := s.write(ctx, func(tx pgx.Tx) error {
+		// Lock in id order, so two swaps of the same pair cannot deadlock.
+		first, second := a, b
+		if second.ID < first.ID {
+			first, second = second, first
+		}
+		one, err := lockItem(ctx, tx, first.ID, first.Version)
+		if err != nil {
+			return err
+		}
+		two, err := lockItem(ctx, tx, second.ID, second.Version)
+		if err != nil {
+			return err
+		}
+		if value(one.SeriesID) != seriesID || value(two.SeriesID) != seriesID {
+			return ErrNotFound
+		}
+		if _, err := tx.Exec(ctx, `SET CONSTRAINTS items_lesson_number_unique DEFERRED`); err != nil {
+			return fmt.Errorf("deferring the lesson number check: %w", err)
+		}
+		for _, move := range []struct {
+			item Item
+			to   int
+		}{{one, *two.Number}, {two, *one.Number}} {
+			if _, err := tx.Exec(ctx, `UPDATE items SET number = $2, updated_by = $3::uuid, updated_at = now(), version = version + 1 WHERE id = $1::uuid`,
+				move.item.ID, move.to, actor.AccountID); err != nil {
+				return fmt.Errorf("swapping lesson numbers: %w", err)
+			}
+			if err := s.audit(ctx, tx, actor, "LESSON_UPDATED", "LESSON", move.item.ID, move.item.Version+1,
+				map[string]any{"changes": map[string]any{"number": []int{*move.item.Number, move.to}}, "swap": true}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return Series{}, err
+	}
+	return s.GetSeries(ctx, seriesID)
+}
