@@ -578,7 +578,7 @@ func activateStudent(
 	); err != nil {
 		return fmt.Errorf("consuming verification secret: %w", err)
 	}
-	return appendIdentitySecurityEvent(
+	if err := appendIdentitySecurityEvent(
 		ctx, tx, securityEventAppend{
 			eventType:      "STUDENT_EMAIL_VERIFIED",
 			accountID:      request.accountID,
@@ -590,5 +590,11 @@ func activateStudent(
 				"outcome_class":  "VERIFIED",
 			},
 		},
-	)
+	); err != nil {
+		return err
+	}
+	// BR-A6: an address waiting on the admins list becomes an admin once its
+	// owner has proved it.
+	_, err := activatePendingAdmin(ctx, tx, request.accountID, request.requestID, request.now)
+	return err
 }

@@ -24,6 +24,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/settings"
 )
 
 // fixedPrincipals returns one principal for every identifier, or an error.
@@ -182,6 +183,15 @@ func authzRouterWithSessionAndAuthenticator(
 		t.Fatalf("creating content foundation: %v", err)
 	}
 
+	settingsService, err := settings.NewService(pool)
+	if err != nil {
+		t.Fatalf("creating settings service: %v", err)
+	}
+	settingsFoundation, err := NewSettingsFoundation(settingsService)
+	if err != nil {
+		t.Fatalf("creating settings foundation: %v", err)
+	}
+
 	var routeAuthenticator auth.Authenticator = sessionFoundation.authenticator
 	if authenticator != nil {
 		routeAuthenticator = authenticator
@@ -192,6 +202,7 @@ func authzRouterWithSessionAndAuthenticator(
 		WithRecoveryFoundation(recoveryFoundation),
 		WithMediaFoundation(mediaFoundation),
 		WithContentFoundation(contentFoundation),
+		WithSettingsFoundation(settingsFoundation),
 	)
 	if err != nil {
 		t.Fatalf("router: %v", err)
@@ -255,6 +266,9 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 	"POST /api/v1/password-reset-requests":         {Method: http.MethodPost, Path: "/api/v1/password-reset-requests", Class: ClassAnonymous},
 	"POST /api/v1/password-resets":                 {Method: http.MethodPost, Path: "/api/v1/password-resets", Class: ClassAnonymous},
 	"POST /api/v1/sessions":                        {Method: http.MethodPost, Path: "/api/v1/sessions", Class: ClassAnonymous},
+
+	// What the header, menu and footer print on every public page (spec 002).
+	"GET /api/v1/site-settings": {Method: http.MethodGet, Path: "/api/v1/site-settings", Class: ClassAnonymous},
 
 	"GET /api/v1/session":           {Method: http.MethodGet, Path: "/api/v1/session", Class: ClassAuthenticatedSessionLifecycle},
 	"POST /api/v1/session-renewals": {Method: http.MethodPost, Path: "/api/v1/session-renewals", Class: ClassAuthenticatedSessionLifecycle},

@@ -160,6 +160,15 @@ func TestBootstrapCreatesTheAdministrator(t *testing.T) {
 	if auditCount != 1 {
 		t.Fatalf("expected exactly 1 audit event, got %d", auditCount)
 	}
+
+	// The first admin is on the admins list (BR-A6).
+	var listed int
+	if err := conn.QueryRow(ctx,
+		`SELECT count(*) FROM admin_entries WHERE account_id = $1::uuid AND status = 'active' AND email = $2`,
+		result.AccountID, normalizedEmail,
+	).Scan(&listed); err != nil || listed != 1 {
+		t.Fatalf("the bootstrap Admin has %d active entries (%v), want 1", listed, err)
+	}
 }
 
 // Bootstrap close condition 1: bootstrap cannot complete twice — same

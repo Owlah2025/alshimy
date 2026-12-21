@@ -1,0 +1,306 @@
+//go:build integration
+
+package settings
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/golang-migrate/migrate/v4"
+	_ "github.com/golang-migrate/migrate/v4/database/postgres"
+	_ "github.com/golang-migrate/migrate/v4/source/file"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Owlah2025/alshimy/backend/internal/content"
+)
+
+const (
+	adminDSN = "postgres://alshimy:alshimy@localhost:5432/postgres?sslmode=disable"
+	dbName   = "alshimy_settings_test"
+	testDSN  = "postgres://alshimy:alshimy@localhost:5432/" + dbName + "?sslmode=disable"
+)
+
+type fixture struct {
+	*testing.T
+	ctx     context.Context
+	pool    *pgxpool.Pool
+	service *Service
+	actor   content.Actor
+}
+
+// newFixture starts from the migrated database with one active admin.
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	ctx := context.Background()
+	server, err := pgxpool.New(ctx, adminDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close()
+	for _, statement := range []string{
+		"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '" + dbName + "'",
+		"DROP DATABASE IF EXISTS " + dbName, "CREATE DATABASE " + dbName,
+	} {
+		if _, err := server.Exec(ctx, statement); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	_, file, _, _ := runtime.Caller(0)
+	m, err := migrate.New("file://"+filepath.ToSlash(filepath.Join(filepath.Dir(file), "../db/migrations")), testDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Up(); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = m.Close()
+	pool, err := pgxpool.New(ctx, testDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	service, err := NewService(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fixture{T: t, ctx: ctx, pool: pool, service: service}
+	f.actor = content.Actor{AccountID: f.account("first@example.test", "ADMIN", "ACTIVE"), CorrelationID: "test-request"}
+	f.exec(`INSERT INTO admin_entries (email, status, account_id, added_by, activated_at)
+		VALUES ('first@example.test', 'active', $1::uuid, $1::uuid, now())`, f.actor.AccountID)
+	return f
+}
+
+func (f *fixture) exec(sql string, args ...any) {
+	f.Helper()
+	if _, err := f.pool.Exec(f.ctx, sql, args...); err != nil {
+		f.Fatal(err)
+	}
+}
+
+func (f *fixture) account(email, role, status string) string {
+	f.Helper()
+	var id string
+	if err := f.pool.QueryRow(f.ctx, `INSERT INTO accounts (normalized_email, email, role, status, display_name, email_verified_at)
+		VALUES ($1, $1, $2, $3::account_status, 'اسم الاختبار', CASE WHEN $3::account_status = 'ACTIVE' THEN now() END) RETURNING id::text`, email, role, status).Scan(&id); err != nil {
+		f.Fatal(err)
+	}
+	return id
+}
+
+func (f *fixture) role(accountID string) string {
+	f.Helper()
+	var role string
+	if err := f.pool.QueryRow(f.ctx, `SELECT role::text FROM accounts WHERE id = $1::uuid`, accountID).Scan(&role); err != nil {
+		f.Fatal(err)
+	}
+	return role
+}
+
+func (f *fixture) add(email string) Admin {
+	f.Helper()
+	added, err := f.service.AddAdmin(f.ctx, f.actor, email)
+	if err != nil {
+		f.Fatalf("adding %s: %v", email, err)
+	}
+	return added
+}
+
+// audited proves one event per change, naming the admin who made it (BR-G6).
+func (f *fixture) audited(action string, want int) {
+	f.Helper()
+	var got int
+	if err := f.pool.QueryRow(f.ctx, `SELECT count(*) FROM audit_events WHERE action = $1 AND module = 'SETTINGS'
+		AND actor_account_id = $2::uuid AND actor_role = 'ADMIN' AND correlation_id = 'test-request'`, action, f.actor.AccountID).Scan(&got); err != nil {
+		f.Fatal(err)
+	}
+	if got != want {
+		f.Fatalf("%d %s events, want %d", got, action, want)
+	}
+}
+
+func text(value string) *string { return &value }
+
+func inputOf(v Settings) Input {
+	return Input{
+		SiteName: &v.SiteName, SheikhName: &v.SheikhName, SheikhShortName: &v.SheikhShortName, MosqueLine: &v.MosqueLine,
+		AboutText: &v.AboutText, YouTubeURL: v.YouTubeURL, FacebookURL: v.FacebookURL, TelegramURL: v.TelegramURL,
+		TelegramBotURL: v.TelegramBotURL,
+	}
+}
+
+func TestSiteSettings(t *testing.T) {
+	f := newFixture(t)
+	start, err := f.service.Get(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if start.AboutText != "" {
+		t.Fatal("the about text must start empty: it is the sheikh's to write (constitution VI)")
+	}
+
+	in := inputOf(start)
+	in.MosqueLine, in.YouTubeURL = text("  سطر المسجد الجديد "), text("https://www.youtube.com/@example")
+	saved, err := f.service.Update(f.ctx, f.actor, start.Version, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.MosqueLine != "سطر المسجد الجديد" || *saved.YouTubeURL != "https://www.youtube.com/@example" || saved.Version != start.Version+1 {
+		t.Fatalf("saved %+v", saved)
+	}
+	f.audited("SETTINGS_UPDATED", 1)
+
+	if _, err := f.service.Update(f.ctx, f.actor, start.Version, in); !errors.Is(err, content.ErrEditConflict) {
+		t.Fatalf("a stale save answered %v", err)
+	}
+	if again, err := f.service.Update(f.ctx, f.actor, saved.Version, in); err != nil || again.Version != saved.Version {
+		t.Fatalf("saving no change made version %d (%v)", again.Version, err)
+	}
+	f.audited("SETTINGS_UPDATED", 1)
+
+	in.YouTubeURL = text(" ")
+	if saved, err = f.service.Update(f.ctx, f.actor, saved.Version, in); err != nil || saved.YouTubeURL != nil {
+		t.Fatalf("a blank link was kept: %v (%v)", saved.YouTubeURL, err)
+	}
+
+	for name, refused := range map[string]struct {
+		change func(*Input)
+		field  string
+		code   string
+	}{
+		"http":          {func(in *Input) { in.YouTubeURL = text("http://youtube.com/@x") }, "youtube_url", CodeNotHTTPS},
+		"script":        {func(in *Input) { in.FacebookURL = text("javascript:alert(1)") }, "facebook_url", CodeNotHTTPS},
+		"no host":       {func(in *Input) { in.TelegramURL = text("https:///channel") }, "telegram_url", CodeNotHTTPS},
+		"plain word":    {func(in *Input) { in.TelegramBotURL = text("https://telegram") }, "telegram_bot_url", CodeNotHTTPS},
+		"user info":     {func(in *Input) { in.TelegramURL = text("https://t.me@evil.example/x") }, "telegram_url", CodeNotHTTPS},
+		"quote":         {func(in *Input) { in.TelegramURL = text(`https://t.me/"x`) }, "telegram_url", CodeNotHTTPS},
+		"empty name":    {func(in *Input) { in.SiteName = text("  ") }, "site_name", content.CodeRequired},
+		"missing about": {func(in *Input) { in.AboutText = nil }, "about_text", content.CodeRequired},
+		"long mosque":   {func(in *Input) { in.MosqueLine = text(strings.Repeat("م", 201)) }, "mosque_line", content.CodeTooLong},
+	} {
+		in := inputOf(saved)
+		refused.change(&in)
+		var field *content.FieldError
+		if _, err := f.service.Update(f.ctx, f.actor, saved.Version, in); !errors.As(err, &field) || field.Field != refused.field || field.Code != refused.code {
+			t.Errorf("%s: %v, want %s on %s", name, err, refused.code, refused.field)
+		}
+	}
+}
+
+func TestAdminsList(t *testing.T) {
+	f := newFixture(t)
+	student := f.account("student@example.test", "STUDENT", "ACTIVE")
+	unverified := f.account("unverified@example.test", "STUDENT", "PENDING_VERIFICATION")
+
+	if added := f.add(" Student@Example.test "); added.Status != "active" || added.Name == nil || f.role(student) != "ADMIN" {
+		t.Fatalf("an existing student was not promoted at once: %+v, %s", added, f.role(student))
+	}
+	// An address nobody has proved stays pending.
+	if added := f.add("unverified@example.test"); added.Status != "pending" || f.role(unverified) != "STUDENT" {
+		t.Fatalf("an unverified account was promoted: %+v", added)
+	}
+	if added := f.add("nobody@example.test"); added.Status != "pending" || added.Name != nil {
+		t.Fatalf("an unknown email: %+v", added)
+	}
+	f.audited("ADMIN_ADDED", 3)
+
+	var field *content.FieldError
+	if _, err := f.service.AddAdmin(f.ctx, f.actor, "nobody@example.test"); !errors.As(err, &field) || field.Code != CodeAlreadyListed {
+		t.Fatalf("a listed email was answered %v", err)
+	}
+	if _, err := f.service.AddAdmin(f.ctx, f.actor, "not-an-email"); !errors.As(err, &field) || field.Code != content.CodeInvalid {
+		t.Fatalf("a malformed email was answered %v", err)
+	}
+	if _, err := f.service.AddAdmin(f.ctx, f.actor, "fifth@example.test"); !errors.Is(err, ErrAdminLimit) {
+		t.Fatalf("a fifth admin was answered %v (BR-A6)", err)
+	}
+
+	list, err := f.service.ListAdmins(f.ctx, f.actor)
+	if err != nil || len(list) != 4 || !list[0].Self || list[1].Self {
+		t.Fatalf("list %+v (%v)", list, err)
+	}
+
+	if err := f.service.RemoveAdmin(f.ctx, f.actor, "first@example.test"); !errors.Is(err, ErrCannotRemoveSelf) {
+		t.Fatalf("removing oneself was answered %v", err)
+	}
+	if err := f.service.RemoveAdmin(f.ctx, f.actor, "student@example.test"); err != nil || f.role(student) != "STUDENT" {
+		t.Fatalf("removing an admin: %v, role %s", err, f.role(student))
+	}
+	if err := f.service.RemoveAdmin(f.ctx, f.actor, "nobody@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.service.RemoveAdmin(f.ctx, f.actor, "nobody@example.test"); !errors.Is(err, content.ErrNotFound) {
+		t.Fatalf("removing nobody was answered %v", err)
+	}
+	f.audited("ADMIN_REMOVED", 2)
+
+	// Whoever left the list cannot use a request that was already on its way.
+	gone := content.Actor{AccountID: student}
+	if _, err := f.service.AddAdmin(f.ctx, gone, "friend@example.test"); !errors.Is(err, ErrNotAdmin) {
+		t.Fatalf("a removed admin added someone: %v", err)
+	}
+	if err := f.service.RemoveAdmin(f.ctx, gone, "first@example.test"); !errors.Is(err, ErrNotAdmin) {
+		t.Fatalf("a removed admin removed someone: %v", err)
+	}
+}
+
+func TestAdminLimitHoldsUnderConcurrentRequests(t *testing.T) {
+	f := newFixture(t)
+	const requests = 12
+	errs := make([]error, requests)
+	var wait sync.WaitGroup
+	for i := range requests {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			_, errs[i] = f.service.AddAdmin(f.ctx, f.actor, fmt.Sprintf("admin%d@example.test", i))
+		}()
+	}
+	wait.Wait()
+	added := 0
+	for _, err := range errs {
+		if err == nil {
+			added++
+		} else if !errors.Is(err, ErrAdminLimit) {
+			t.Errorf("a refused add answered %v", err)
+		}
+	}
+	list, err := f.service.ListAdmins(f.ctx, f.actor)
+	if err != nil || added != MaxAdmins-1 || len(list) != MaxAdmins {
+		t.Fatalf("%d added, %d listed (%v)", added, len(list), err)
+	}
+	f.audited("ADMIN_ADDED", MaxAdmins-1)
+}
+
+// Two admins remove each other at the same moment: one of them stays.
+func TestTheSiteNeverLosesItsLastAdmin(t *testing.T) {
+	f := newFixture(t)
+	other := content.Actor{AccountID: f.account("second@example.test", "STUDENT", "ACTIVE")}
+	f.add("second@example.test")
+	var wait sync.WaitGroup
+	errs := make([]error, 2)
+	for i, removal := range []struct {
+		actor content.Actor
+		email string
+	}{{f.actor, "second@example.test"}, {other, "first@example.test"}} {
+		wait.Add(1)
+		go func() {
+			defer wait.Done()
+			errs[i] = f.service.RemoveAdmin(f.ctx, removal.actor, removal.email)
+		}()
+	}
+	wait.Wait()
+	var active int
+	if err := f.pool.QueryRow(f.ctx, `SELECT count(*) FROM admin_entries e JOIN accounts a ON a.id = e.account_id
+		WHERE e.status = 'active' AND a.role = 'ADMIN'`).Scan(&active); err != nil {
+		t.Fatal(err)
+	}
+	if active != 1 || (errs[0] == nil) == (errs[1] == nil) {
+		t.Fatalf("%d active admins left, errors %v", active, errs)
+	}
+}

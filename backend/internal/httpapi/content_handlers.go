@@ -13,6 +13,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/problem"
 	"github.com/Owlah2025/alshimy/backend/internal/requestid"
+	"github.com/Owlah2025/alshimy/backend/internal/settings"
 )
 
 const contentRequestBodyLimit int64 = 64 * 1024
@@ -319,6 +320,14 @@ func writeContentProblem(c *gin.Context, err error) {
 		writeProblem(c, problem.NoPlayableMedia())
 	case errors.Is(err, content.ErrSeriesDeleted):
 		writeProblem(c, problem.SeriesDeleted())
+	case errors.Is(err, settings.ErrAdminLimit):
+		writeProblem(c, problem.AdminLimit())
+	case errors.Is(err, settings.ErrCannotRemoveSelf):
+		writeProblem(c, problem.CannotRemoveSelf())
+	case errors.Is(err, settings.ErrLastAdmin):
+		writeProblem(c, problem.LastAdmin())
+	case errors.Is(err, settings.ErrNotAdmin):
+		writeProblem(c, problem.NotAuthorized())
 	case errors.Is(err, content.ErrStateTransition):
 		writeProblem(c, problem.UnsupportedStateTransition())
 	default:

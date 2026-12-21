@@ -276,6 +276,11 @@ func seedFixtures(ctx context.Context, pool *pgxpool.Pool) error {
 			return fmt.Errorf("insert credential %s: %w", account.email, err)
 		}
 	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO admin_entries (email, status, account_id, added_by, activated_at)
+		SELECT normalized_email, 'active', id, id, now() FROM accounts WHERE role = 'ADMIN'`); err != nil {
+		return fmt.Errorf("insert admins list: %w", err)
+	}
 	if err := seedContent(ctx, tx); err != nil {
 		return fmt.Errorf("seeding content: %w", err)
 	}

@@ -331,6 +331,15 @@ func Bootstrap(ctx context.Context, conn *pgx.Conn, req BootstrapRequest) (Boots
 		return BootstrapResult{}, fmt.Errorf("creating bootstrap credential: %w", err)
 	}
 
+	// The first admin opens the admins list (BR-A6, spec 002 research R8).
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO admin_entries (email, status, account_id, added_by, activated_at)
+		 VALUES ($1, 'active', $2::uuid, $2::uuid, now())`,
+		normalizedEmail, accountID,
+	); err != nil {
+		return BootstrapResult{}, fmt.Errorf("listing the bootstrap Admin: %w", err)
+	}
+
 	// Audit evidence, in the same transaction as the change it evidences
 	// (domain design §17). The metadata carries no credential material: the
 	// operation ID, the principal, and the normalized email are all values that

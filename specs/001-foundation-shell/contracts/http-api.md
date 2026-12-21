@@ -109,5 +109,11 @@ POST /api/v1/admin/items/:id/attachments/order
 PATCH /api/v1/admin/attachments/:id
 DELETE /api/v1/admin/attachments/:id
 GET /api/v1/admin/trash
+GET /api/v1/site-settings
+GET /api/v1/admin/site-settings
+PUT /api/v1/admin/site-settings
+GET /api/v1/admin/admins
+POST /api/v1/admin/admins
+DELETE /api/v1/admin/admins/:email
 ```
 <!-- routes:end -->

@@ -101,6 +101,12 @@ func NewRouter(
 		if routerConfig.content != nil {
 			mountContentRoutes(admin, routerConfig.content, boundary)
 		}
+		if routerConfig.settings != nil {
+			mountSettingsRoutes(admin, routerConfig.settings, boundary)
+		}
+	}
+	if routerConfig.settings != nil {
+		mountPublicSettingsRoute(v1, routerConfig.settings)
 	}
 
 	return r, nil
@@ -205,6 +211,7 @@ type routerOptions struct {
 	sessions             *SessionFoundation
 	media                *MediaFoundation
 	content              *ContentFoundation
+	settings             *SettingsFoundation
 }
 
 // RouterOption adds a validated optional product boundary to the router.

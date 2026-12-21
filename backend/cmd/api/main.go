@@ -24,6 +24,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 	"github.com/Owlah2025/alshimy/backend/internal/queue"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/settings"
 	"github.com/Owlah2025/alshimy/backend/internal/storage"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -99,9 +100,18 @@ func main() {
 	if err != nil {
 		log.Fatalf("building content foundation: %v", err)
 	}
+	settingsService, err := settings.NewService(pool)
+	if err != nil {
+		log.Fatalf("building settings service: %v", err)
+	}
+	settingsFoundation, err := httpapi.NewSettingsFoundation(settingsService)
+	if err != nil {
+		log.Fatalf("building settings foundation: %v", err)
+	}
 	routerOptions = append(routerOptions,
 		httpapi.WithMediaFoundation(mediaFoundation),
 		httpapi.WithContentFoundation(contentFoundation),
+		httpapi.WithSettingsFoundation(settingsFoundation),
 	)
 
 	var authenticator auth.Authenticator

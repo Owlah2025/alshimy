@@ -300,6 +300,27 @@ func InUse(count int) Problem {
 	return p
 }
 
+// AdminLimit refuses a fifth entry on the admins list (BR-A6).
+func AdminLimit() Problem {
+	return New(http.StatusConflict, "admin-limit",
+		"The admins list is full",
+		"The site has at most four admins. Remove one before adding another.")
+}
+
+// CannotRemoveSelf refuses an admin who removes their own entry (BR-A6).
+func CannotRemoveSelf() Problem {
+	return New(http.StatusConflict, "cannot-remove-self",
+		"You cannot remove yourself",
+		"Another admin has to remove you from the list.")
+}
+
+// LastAdmin refuses removing the only active admin (BR-A6).
+func LastAdmin() Problem {
+	return New(http.StatusConflict, "last-admin",
+		"The last admin stays",
+		"The site needs at least one active admin.")
+}
+
 // NoPlayableMedia refuses a published lesson or item with neither a video nor
 // an audio file (BR-C3).
 func NoPlayableMedia() Problem {

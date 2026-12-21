@@ -44,6 +44,16 @@ func realSessionRouterWithScreening(
 	compromised identity.CompromisedRangeSource,
 ) *gin.Engine {
 	t.Helper()
+	router, _ := realSessionRouterWithFoundation(t, pool, compromised)
+	return router
+}
+
+func realSessionRouterWithFoundation(
+	t *testing.T,
+	pool *pgxpool.Pool,
+	compromised identity.CompromisedRangeSource,
+) (*gin.Engine, *SessionFoundation) {
+	t.Helper()
 	cfg, err := config.LoadFrom(config.MapLookup(map[string]string{
 		"APP_ENV": "development", "REDIS_ADDR": "localhost:6379",
 		"S3_ENDPOINT": "http://localhost:9000", "S3_BUCKET": "alshimy-test",
@@ -92,7 +102,7 @@ func realSessionRouterWithScreening(
 		foundation.authenticator, identity.NewDBPrincipalResolver(pool),
 		logging.New(io.Discard, "alshimy-api-test", "development", logging.LevelFromString("info")),
 	)
-	return router
+	return router, foundation
 }
 
 func insertHTTPSessionAccount(
