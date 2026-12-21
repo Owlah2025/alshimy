@@ -1,12 +1,13 @@
 import { expect, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 import { ADMIN } from "../session/principals";
-import { signInWithSeededSession } from "../session/sign-in";
+import { ADMIN_PAGE_PACE_MS, signInWithSeededSession } from "../session/sign-in";
 
 /**
  * Shared by the review pictures (screenshots.spec.ts) and the layout baselines (baselines.spec.ts),
  * so both photograph a page in exactly the same state: the clock is fixed, motion is reduced (the
  * project), the stored theme is cleared so the project's colour scheme decides it, and the shot
- * waits for the fonts. Admin pages are opened signed in as the seeded admin.
+ * waits for the fonts. Admin pages are opened signed in as the seeded admin, paced to stay inside the
+ * API's session limit.
  */
 export const FIXED_CLOCK = new Date("2026-12-18T09:00:00+02:00");
 
@@ -52,6 +53,7 @@ export function pictureName(route: string, testInfo: TestInfo): string {
 
 export async function openForPicture(context: BrowserContext, route: string): Promise<Page> {
   const path = pathOf(route);
+  if (path.startsWith("/admin")) await new Promise((resolve) => setTimeout(resolve, ADMIN_PAGE_PACE_MS));
   const page = path.startsWith("/admin") ? await signInWithSeededSession(context, ADMIN) : await context.newPage();
   await page.clock.setFixedTime(FIXED_CLOCK);
   // next-themes follows the device unless a choice is stored; store none, so the project's colour

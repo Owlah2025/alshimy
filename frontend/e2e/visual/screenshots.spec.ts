@@ -2,7 +2,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { test } from "@playwright/test";
-import { ADMIN_PAGE_PACE_MS } from "../session/sign-in";
 import { openForPicture, opensMenu, pictureName } from "./open-page";
 
 /**
@@ -43,7 +42,6 @@ function outputDirectory(): string {
 for (const route of requestedPaths()) {
   test(`picture of ${route}`, async ({ context }, testInfo) => {
     test.skip(opensMenu(route) && testInfo.project.use.viewport!.width >= 1024, "the menu opens below 1024 px only");
-    if (route.startsWith("/admin")) await new Promise((resolve) => setTimeout(resolve, ADMIN_PAGE_PACE_MS));
     const page = await openForPicture(context, route);
     const directory = outputDirectory();
     fs.mkdirSync(directory, { recursive: true });
