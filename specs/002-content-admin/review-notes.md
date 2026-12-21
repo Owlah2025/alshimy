@@ -98,6 +98,7 @@ request the job commits them under `screenshots/`, so the links open once its fi
 
 | Screen | Pictures | Compared with |
 |---|---|---|
+| The admin menu, open | [390 light](screenshots/admin-menu-390-light.png), [390 dark](screenshots/admin-menu-390-dark.png) | [Admin.png](../../design/screens/Admin.png) (the bar), [AdminSidebar.png](../../design/screens/AdminSidebar.png) (the list) |
 | السلسلة, lesson 4 open | [1440 light](screenshots/admin-series-one-lesson-4-1440-light.png), [1440 dark](screenshots/admin-series-one-lesson-4-1440-dark.png), [390 light](screenshots/admin-series-one-lesson-4-390-light.png), [390 dark](screenshots/admin-series-one-lesson-4-390-dark.png) | [AdminContent.png](../../design/screens/AdminContent.png) |
 | الإعدادات: المديرين | [1440 light](screenshots/admin-settings-tab-admins-1440-light.png), [1440 dark](screenshots/admin-settings-tab-admins-1440-dark.png), [390 light](screenshots/admin-settings-tab-admins-390-light.png), [390 dark](screenshots/admin-settings-tab-admins-390-dark.png) | [AdminSettings.png](../../design/screens/AdminSettings.png) |
 | الإعدادات: عام | [1440 light](screenshots/admin-settings-1440-light.png), [1440 dark](screenshots/admin-settings-1440-dark.png), [390 light](screenshots/admin-settings-390-light.png), [390 dark](screenshots/admin-settings-390-dark.png) | [AdminSettings.png](../../design/screens/AdminSettings.png) and the prototype's عام tab |
@@ -126,7 +127,7 @@ Lighthouse, mobile, CI on `3f7ad84`: `/` performance 90, accessibility 100; `/ad
 | 5. Standalone items and taxonomy | `e2e/admin-items.spec.ts`; deleting a used علم is in `admin-series.spec.ts` | pass |
 | 6. Settings and admins | `e2e/admin-settings.spec.ts`; removing yourself and the last admin in `settings/settings_integration_test.go` and `httpapi/settings_integration_test.go` | pass |
 | 7. Permissions and audit | The two commands as written. The first named a test that does not exist, so its pattern was corrected | pass |
-| 8. Full checks and pictures | `gofmt`, `go vet`, `go test -race`, lint, typecheck, `npm test` (163) locally; the pictures and Lighthouse in CI | pass, except six baselines (see "Red until Ahmed accepts the phone screens") |
+| 8. Full checks and pictures | `gofmt`, `go vet`, `go test -race`, lint, typecheck, `npm test` (164) locally; the pictures and Lighthouse in CI | pass, except six baselines (see "Red until Ahmed accepts the phone screens") |
 
 The steps were run through the suites, not by hand. Nobody has tried the screens on a real phone, or
 uploads on a real R2 bucket: the bucket needs the CORS rule of `ARCHITECTURE.md` §5.4 first.
@@ -164,6 +165,10 @@ before the session had arrived. It now reads the session first, as the admin for
 
 `admin-access.spec.ts` counts these in the API's own log.
 
+No limit has to change for this feature. The limits stay shared, though: the admins still count as one
+network, and the student account pages (`/me`) will ask for the session on every load. The spec that
+opens those pages has to weigh the 120 a minute for the whole site with Ahmed.
+
 ## Design decisions (constitution II)
 
 Differences from the artboards:
@@ -171,6 +176,7 @@ Differences from the artboards:
 | Screen | Decision |
 |---|---|
 | All admin screens | Controls are 44px high where the artboards draw 34-42px (touch targets). Dark colours of the new tokens follow `DESIGN_SYSTEM.md`; the artboards are light only |
+| Tables on a phone (undrawn) | A table keeps its columns and scrolls sideways inside its own box, so on 390px the last columns (publishing, files, dates) are reached by swiping. The page itself never scrolls sideways |
 | All admin screens below 1024px | A navy bar like the header of `Admin.png`, with a menu button in place of its back arrow. It opens the sidebar's list from the start side. Asked for by Ahmed on 2026-12-21; before, the open list stood above every page. The question, ijazah and live tabs of `Admin.png` come with those features |
 | AdminContent | «بيانات السلسلة» was added beside the drawn actions; it opens the series' own fields (title, علم, cover, matn, address, state, delete) in the side panel |
 | AdminContent | «اختبار السلسلة» is disabled with «متاح مع الاختبارات» (spec 007); «رفع على R2» is shown disabled with a note (spec 005) |
