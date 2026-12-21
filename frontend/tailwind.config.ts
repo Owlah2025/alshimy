@@ -40,6 +40,7 @@ const config: Config = {
         heading: hsl("heading"),
         "nav-muted": hsl("nav-muted"),
         chevron: hsl("chevron"),
+        "table-line": hsl("table-line"),
         "on-navy": { muted: hsl("on-navy-muted"), border: hsl("on-navy-border") },
         badge: {
           ongoing: hsl("badge-ongoing"),
@@ -50,6 +51,8 @@ const config: Config = {
           "category-foreground": hsl("badge-category-foreground"),
           award: hsl("badge-award"),
           "award-foreground": hsl("badge-award-foreground"),
+          youtube: hsl("badge-youtube"),
+          "youtube-foreground": hsl("badge-youtube-foreground"),
         },
         // Brand ramp — DESIGN_SYSTEM.md §2.1.
         sh: {

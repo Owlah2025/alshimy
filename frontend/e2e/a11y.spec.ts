@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ADMIN } from "./session/principals";
-import { signInWithSeededSession } from "./session/sign-in";
+import { ADMIN, SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "./session/principals";
+import { ADMIN_PAGE_PACE_MS, signInWithSeededSession } from "./session/sign-in";
 
 /**
  * US1 — accessibility (SC-005): axe at WCAG 2.2 AA on the shell's pages in both themes, the skip
@@ -11,6 +11,20 @@ import { signInWithSeededSession } from "./session/sign-in";
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
+
+/** The admin area, and the pages spec 002 added to it, with the seeded content. */
+const ADMIN_PAGES = [
+  "/admin",
+  "/admin/series",
+  "/admin/series?tab=items",
+  "/admin/series?tab=taxonomy",
+  "/admin/series?tab=trash",
+  "/admin/series/new",
+  `/admin/series/${SEEDED_SERIES_ID}?lesson=4`,
+  `/admin/series/${SEEDED_SERIES_ID}/bulk-audio`,
+  "/admin/items/new",
+  `/admin/items/${SEEDED_ITEM_ID}`,
+];
 
 async function expectNoViolations(page: Page, label: string) {
   const result = await new AxeBuilder({ page }).withTags(WCAG).analyze();
@@ -32,15 +46,23 @@ for (const scheme of ["light", "dark"] as const) {
       });
     }
 
-    test("/admin signed in as the seeded admin has no WCAG 2.2 AA violations", async ({ context }) => {
-      const page = await signInWithSeededSession(context, ADMIN);
-      for (const viewport of [PHONE, DESKTOP]) {
-        await page.setViewportSize(viewport);
-        await page.goto("/admin");
-        await expect(page.getByTestId("admin-sidebar")).toBeVisible();
-        await expectNoViolations(page, `/admin at ${viewport.width}px, ${scheme}`);
-      }
-    });
+    for (const path of ADMIN_PAGES) {
+      test(`${path} signed in as the seeded admin has no WCAG 2.2 AA violations`, async ({ context }) => {
+        const page = await signInWithSeededSession(context, ADMIN);
+        // One load serves both widths, paced: each admin page costs several of the 60 session lookups
+        // a minute that the API allows one address.
+        await page.waitForTimeout(ADMIN_PAGE_PACE_MS);
+        await page.goto(path);
+        for (const viewport of [PHONE, DESKTOP]) {
+          await page.setViewportSize(viewport);
+          await expect(page.getByTestId("admin-sidebar")).toBeVisible();
+          await expectNoViolations(page, `${path} at ${viewport.width}px, ${scheme}`);
+          // A wide table scrolls inside its own box; the page itself never scrolls sideways.
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          expect(overflow, `${path} at ${viewport.width}px is as wide as the screen`).toBeLessThanOrEqual(0);
+        }
+      });
+    }
   });
 }
 

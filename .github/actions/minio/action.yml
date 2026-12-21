@@ -1,0 +1,20 @@
+name: Start MinIO
+description: >-
+  Real S3 storage on 127.0.0.1:9000 with the private and the public bucket, as docker-compose does
+  locally. A service container cannot be given MinIO's `server` command, so it runs as a plain
+  container on the runner's network. The image is pgsty/minio, a maintained MinIO build that also
+  ships mc (local and CI only; production uses Cloudflare R2).
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        docker run -d --name minio -p 9000:9000 \
+          -e MINIO_ROOT_USER=alshimyminio -e MINIO_ROOT_PASSWORD=alshimyminio \
+          pgsty/minio:latest server /data
+        for attempt in $(seq 1 30); do
+          curl -fsS http://localhost:9000/minio/health/ready && break
+          sleep 2
+        done
+        docker exec minio sh -c \
+          "mc alias set local http://127.0.0.1:9000 alshimyminio alshimyminio && mc mb -p local/alshimy-video && mc version enable local/alshimy-video && mc mb -p local/alshimy-public && mc anonymous set download local/alshimy-public"

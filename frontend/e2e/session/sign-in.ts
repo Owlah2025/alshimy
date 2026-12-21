@@ -42,6 +42,13 @@ export function issueSession(principal: SeededPrincipal): IssuedSession {
 }
 
 /**
+ * The wait before an admin page in a suite that opens many of them. Each one costs several session
+ * lookups, and the API allows 60 a minute from one address: the suites stay inside that limit rather
+ * than raise it.
+ */
+export const ADMIN_PAGE_PACE_MS = 2_500;
+
+/**
  * Signs a browser context in as a seeded account and opens a page in it. The page's session
  * rehydrator resolves the cookie against the real session route on load, so the browser holds its
  * CSRF token exactly as it would after signing in.

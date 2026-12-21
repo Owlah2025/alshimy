@@ -15,7 +15,6 @@ import {
   RUN_STATE_FILE_PATH,
   RunState,
 } from "../src/lib/api/e2e-infrastructure";
-import { startLocalMediaServer } from "../src/lib/api/e2e-media-server";
 import { apiOrigin, assertPortIsFree, frontendOrigin, runPort, API_PORT_ENV, FRONTEND_PORT_ENV } from "../src/lib/api/e2e-ports";
 
 const backendDir = path.resolve(__dirname, "../../backend");
@@ -116,10 +115,6 @@ export default async function globalSetup(config?: { workers?: number }) {
       },
     });
 
-    console.log("[E2E Setup] Starting local media server for HLS test fixture...");
-    const mediaServer = await startLocalMediaServer({ segmentFailureFile: process.env.ALSHIMY_E2E_SEGMENT_FAILURE_FILE });
-    console.log(`[E2E Setup] Local media server running at ${mediaServer.origin}`);
-
     console.log(`[E2E Setup] Starting Go API server on port ${port}...`);
     const env = {
       ...process.env,
@@ -128,10 +123,17 @@ export default async function globalSetup(config?: { workers?: number }) {
       APP_ENV: "development",
       SERVICE_ROLE: "api",
       REDIS_ADDR: "localhost:6379",
-      S3_ENDPOINT: mediaServer.origin,
-      S3_BUCKET: "alshimy-test",
+      // The development MinIO, for the API and the worker alike: an upload in a spec is a real one,
+      // from the browser's PUT to the published copy.
+      S3_ENDPOINT: process.env.ALSHIMY_E2E_S3_ENDPOINT || "http://127.0.0.1:9000",
+      S3_BUCKET: "alshimy-video",
+      S3_PUBLIC_BUCKET: "alshimy-public",
+      PUBLIC_MEDIA_BASE_URL: `${process.env.ALSHIMY_E2E_S3_ENDPOINT || "http://127.0.0.1:9000"}/alshimy-public`,
       S3_ACCESS_KEY: "alshimyminio",
       S3_SECRET_KEY: "alshimyminio",
+      S3_USE_PATH_STYLE: "true",
+      MEDIA_OPERATING_MODE: "SCANNER",
+      MEDIA_SCANNER_MODE: "DEVELOPMENT_NO_OP",
       AUTH_FAKE_MODE: "false",
       STUDENT_REGISTRATION_ENABLED: "true",
       PASSWORD_SCREEN_MODE: "deterministic",
@@ -170,7 +172,8 @@ export default async function globalSetup(config?: { workers?: number }) {
     for (const key of ["APP_ENV", "SERVICE_ROLE", "SESSION_CSRF_KEY", "ANONYMOUS_COOKIE_SIGNING_KEY",
       "ANONYMOUS_CSRF_KEY", "ADMISSION_LIMITER_HMAC_KEY",
       "OUTBOX_PROTECTED_PAYLOAD_KEY", "OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION", "REDIS_ADDR",
-      "S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY", "AUTH_FAKE_MODE",
+      "S3_ENDPOINT", "S3_BUCKET", "S3_PUBLIC_BUCKET", "PUBLIC_MEDIA_BASE_URL", "S3_ACCESS_KEY", "S3_SECRET_KEY",
+      "S3_USE_PATH_STYLE", "MEDIA_OPERATING_MODE", "MEDIA_SCANNER_MODE", "AUTH_FAKE_MODE",
       "STUDENT_REGISTRATION_ENABLED", "PASSWORD_SCREEN_MODE",
       // The seeder's verification query builds the production configuration
       // the same way the API does, and registration refuses to load without
@@ -194,21 +197,11 @@ export default async function globalSetup(config?: { workers?: number }) {
     // the row was written, so the run owns a worker whose SMTP target is the development Mailpit
     // instance. `EMAIL_PROVIDER=mailpit` is refused outside `APP_ENV=development` by configuration,
     // so this cannot select a development sender in production.
-    //
-    // Redis and object storage are the worker's other dependencies. The bucket check runs against
-    // the developer MinIO because the run-local media server serves fixture bytes rather than an S3
-    // API; no media work is exercised here, and the email dispatcher touches neither.
+    // The same worker checks and publishes what the admin specs upload.
     const workerEnv = {
       ...env,
       SERVICE_ROLE: "worker",
       PORT: String(port + 1),
-      S3_ENDPOINT: process.env.ALSHIMY_E2E_WORKER_S3_ENDPOINT || "http://127.0.0.1:9000",
-      S3_BUCKET: process.env.ALSHIMY_E2E_WORKER_S3_BUCKET || "alshimy-video",
-      S3_ACCESS_KEY: "alshimyminio",
-      S3_SECRET_KEY: "alshimyminio",
-      S3_USE_PATH_STYLE: "true",
-      MEDIA_OPERATING_MODE: "SCANNER",
-      MEDIA_SCANNER_MODE: "DEVELOPMENT_NO_OP",
       EMAIL_ENABLED: "true",
       EMAIL_PROVIDER: "mailpit",
       EMAIL_SMTP_ADDR: process.env.ALSHIMY_E2E_MAILPIT_SMTP || "127.0.0.1:1025",
@@ -216,7 +209,7 @@ export default async function globalSetup(config?: { workers?: number }) {
       EMAIL_FROM_NAME: "alshimy",
     };
 
-    console.log("[E2E Setup] Starting Go worker (transactional email dispatcher)...");
+    console.log("[E2E Setup] Starting Go worker (email and media)...");
     workerProcess = spawn(WORKER_BINARY_PATH, [], { env: workerEnv, stdio: "pipe" });
     if (!workerProcess.pid) {
       throw new Error("[E2E Setup] Failed to spawn Go worker process");

@@ -236,21 +236,7 @@ jobs:
         with:
           go-version-file: ${{ env.GO_VERSION_FILE }}
           cache-dependency-path: backend/go.sum
-      # A service container cannot be given MinIO's `server` command, so MinIO
-      # runs as a plain container on the runner's network. The image is
-      # pgsty/minio, a maintained MinIO build that also ships mc (local and CI
-      # only; production uses Cloudflare R2).
-      - name: Start MinIO with the test bucket
-        run: |
-          docker run -d --name minio -p 9000:9000 \
-            -e MINIO_ROOT_USER=alshimyminio -e MINIO_ROOT_PASSWORD=alshimyminio \
-            pgsty/minio:latest server /data
-          for attempt in $(seq 1 30); do
-            curl -fsS http://localhost:9000/minio/health/ready && break
-            sleep 2
-          done
-          docker exec minio sh -c \
-            "mc alias set local http://127.0.0.1:9000 alshimyminio alshimyminio && mc mb -p local/alshimy-video && mc version enable local/alshimy-video && mc mb -p local/alshimy-public && mc anonymous set download local/alshimy-public"
+      - uses: ./.github/actions/minio
       - name: Storage integration tests
         working-directory: backend
         # Real S3 behaviour: presigned PUT and GET, exact-version copies, and
@@ -310,12 +296,14 @@ jobs:
       - name: Install Playwright Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium
-      # The run-owned media fixture server generates its HLS fixture with ffmpeg.
+      # The worker reads the duration of an uploaded MP3 with ffprobe.
       - name: Install ffmpeg
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
-      # The kept auth suites, the layout, admin-access and accessibility suites.
+      # The admin suites upload real files.
+      - uses: ./.github/actions/minio
+      # The kept auth suites, the layout, admin and accessibility suites.
       - name: Playwright
         working-directory: frontend
         env:
@@ -389,7 +377,7 @@ jobs:
       - name: Install Playwright Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium
-      # The run-owned media fixture server generates its HLS fixture with ffmpeg.
+      # The worker reads the duration of an uploaded MP3 with ffprobe.
       - name: Install ffmpeg
         run: |
           sudo apt-get update
@@ -405,7 +393,11 @@ jobs:
           ALSHIMY_E2E_FRONTEND_MODE: production
           APP_ENV: development
         run: |
+          series=/admin/series/5e000000-0000-0000-0000-000000000001
+          item=/admin/items/17e00000-0000-0000-0000-000000000001
           paths="/ /#menu /series /admin /admin/settings /styleguide /auth/login"
+          paths="$paths /admin/series /admin/series?tab=items /admin/series?tab=taxonomy /admin/series?tab=trash"
+          paths="$paths /admin/series/new $series?lesson=4 $series/bulk-audio#files $item"
           ALSHIMY_SCREENSHOT_DIR="$RUNNER_TEMP/shots-1" npm run screenshots -- $paths
           ALSHIMY_SCREENSHOT_DIR="$RUNNER_TEMP/shots-2" npm run screenshots -- $paths
       - name: Compare the two runs
@@ -414,9 +406,9 @@ jobs:
           (cd "$RUNNER_TEMP/shots-2" && find . -name '*.png' -type f | sort | xargs sha256sum) > "$RUNNER_TEMP/second.sha256"
           count="$(wc -l < "$RUNNER_TEMP/first.sha256")"
           echo "$count pictures per run"
-          # 6 pages x 4 cells, plus the open menu at 390 px light and dark.
-          if [ "$count" -ne 26 ]; then
-            echo "expected 26 pictures (6 pages x 4 cells + the open menu x 2), got $count" >&2
+          # 14 pages x 4 cells, plus the open menu at 390 px light and dark.
+          if [ "$count" -ne 58 ]; then
+            echo "expected 58 pictures (14 pages x 4 cells + the open menu x 2), got $count" >&2
             exit 1
           fi
           if ! diff "$RUNNER_TEMP/first.sha256" "$RUNNER_TEMP/second.sha256"; then
@@ -548,7 +540,7 @@ jobs:
       - name: Install Playwright Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium
-      # The run-owned media fixture server generates its HLS fixture with ffmpeg.
+      # The worker reads the duration of an uploaded MP3 with ffprobe.
       - name: Install ffmpeg
         run: |
           sudo apt-get update

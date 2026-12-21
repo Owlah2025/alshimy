@@ -276,6 +276,9 @@ func seedFixtures(ctx context.Context, pool *pgxpool.Pool) error {
 			return fmt.Errorf("insert credential %s: %w", account.email, err)
 		}
 	}
+	if err := seedContent(ctx, tx); err != nil {
+		return fmt.Errorf("seeding content: %w", err)
+	}
 	return tx.Commit(ctx)
 }
 

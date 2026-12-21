@@ -16,17 +16,29 @@ export const FIXED_CLOCK = new Date("2026-12-18T09:00:00+02:00");
  */
 const MENU_SUFFIX = "#menu";
 
+/**
+ * A bulk-audio route ending in `#files` is photographed with these files chosen, one of each match
+ * state (spec 002, US3).
+ */
+const FILES_SUFFIX = "#files";
+const FILES = ["أبي شجاع 01.mp3", "أبي شجاع ٠٤.mp3", "abi-shuja-05.mp3", "abi-shuja-05-new.mp3", "تسجيل بدون رقم.mp3"];
+
 export function opensMenu(route: string): boolean {
   return route.endsWith(MENU_SUFFIX);
 }
 
 function pathOf(route: string): string {
-  return opensMenu(route) ? route.slice(0, -MENU_SUFFIX.length) || "/" : route;
+  return route.replace(/#.*$/, "") || "/";
 }
 
-/** `/` → `home`, `/admin/settings` → `admin-settings`, `/#menu` → `home-menu`. */
+const RECORD_ID = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g;
+
+/**
+ * `/` → `home`, `/admin/settings` → `admin-settings`, `/#menu` → `home-menu`; the seeded record of a
+ * path is `one`: `/admin/series/<id>?lesson=4` → `admin-series-one-lesson-4`.
+ */
 export function pageName(route: string): string {
-  const trimmed = pathOf(route).replace(/^\/+|\/+$/g, "");
+  const trimmed = pathOf(route).replace(RECORD_ID, "one").replace(/^\/+|\/+$/g, "");
   const name = trimmed === "" ? "home" : trimmed.replace(/[^a-zA-Z0-9]+/g, "-");
   return opensMenu(route) ? `${name}-menu` : name;
 }
@@ -63,6 +75,11 @@ export async function openForPicture(context: BrowserContext, route: string): Pr
       ),
     );
     await page.mouse.move(195, 720);
+  }
+  if (route.endsWith(FILES_SUFFIX)) {
+    const files = FILES.map((name) => ({ name, mimeType: "audio/mpeg", buffer: Buffer.alloc(1_500_000) }));
+    await page.getByTestId("drop-zone").locator('input[type="file"]').setInputFiles(files);
+    await expect(page.getByTestId("bulk-table").getByRole("row")).toHaveCount(FILES.length + 1);
   }
   await page.evaluate(async () => {
     await document.fonts.ready;

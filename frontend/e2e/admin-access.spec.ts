@@ -2,6 +2,9 @@ import { expect, test } from "@playwright/test";
 import { ADMIN, STUDENT } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";
 
+/** Built by spec 002; every other section is still its coming-soon page. */
+const built = new Set(["/admin/series"]);
+
 /**
  * US2 — who reaches the admin area (`contracts/ui-routes.md`). The server decides: the admin layout
  * asks `GET /api/v1/admin/ping` with the visitor's cookies before it renders anything.
@@ -49,7 +52,7 @@ for (const [path] of sections) {
   });
 }
 
-test("an admin gets the sidebar, and every section lands on its coming-soon page with that item active", async ({
+test("an admin gets the sidebar, and every section opens with that item active", async ({
   context,
 }) => {
   const page = await signInWithSeededSession(context, ADMIN);
@@ -63,7 +66,8 @@ test("an admin gets the sidebar, and every section lands on its coming-soon page
   for (const [path, label] of sections) {
     await sidebar.getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
-    await expect(page.getByTestId("coming-soon")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByTestId("coming-soon")).toHaveCount(built.has(path) ? 0 : 1);
     await expect(page.getByTestId("admin-sidebar").locator('[aria-current="page"]')).toHaveText(label);
   }
 
