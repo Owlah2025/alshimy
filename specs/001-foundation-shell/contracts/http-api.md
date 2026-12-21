@@ -44,6 +44,8 @@ Notes from the rebuild:
 - Gradex had no plain `GET /me`. The signed-in account (role, display name, whether a password
   change is required) comes from `GET /session`, which the frontend already uses.
 - `GET /admin/ping` shares the per-session `session-resolution` rate budget.
+- Spec 002 moved the `/media/...` endpoints under `/admin/uploads/...` (T012) and adds its own
+  routes here (`specs/002-content-admin/contracts/http-api.md`).
 
 <!-- routes:begin -->
 ```
@@ -63,20 +65,18 @@ POST /api/v1/email-verifications
 POST /api/v1/password-reset-requests
 POST /api/v1/password-resets
 GET /api/v1/admin/ping
-POST /api/v1/media/uploads
-POST /api/v1/media/uploads/:id/completions
-POST /api/v1/media/uploads/multipart
-GET /api/v1/media/uploads/:id/multipart
-GET /api/v1/media/uploads/:id/multipart/verification
-GET /api/v1/media/uploads/multipart/requests/:requestID
-POST /api/v1/media/uploads/:id/multipart/parts/:partNumber
-POST /api/v1/media/uploads/:id/multipart/completions
-DELETE /api/v1/media/uploads/:id/multipart
-GET /api/v1/media/assets/:id
-POST /api/v1/media/assets/:id/retries
-POST /api/v1/media/assets/:id/retry-enhancements
-POST /api/v1/media/catalogue-loads
-POST /api/v1/media/catalogue-loads/:id/completions
-POST /api/v1/media/assets/:id/out-of-band-scan-evidence
+POST /api/v1/admin/uploads
+GET /api/v1/admin/uploads/multipart/requests/:requestID
+GET /api/v1/admin/uploads/:id
+GET /api/v1/admin/uploads/:id/multipart
+GET /api/v1/admin/uploads/:id/multipart/verification
+POST /api/v1/admin/uploads/:id/multipart/parts/:partNumber
+POST /api/v1/admin/uploads/:id/multipart/completions
+DELETE /api/v1/admin/uploads/:id/multipart
+POST /api/v1/admin/uploads/:id/retry
+POST /api/v1/admin/uploads/:id/retry-enhancements
+POST /api/v1/admin/uploads/:id/out-of-band-scan-evidence
+POST /api/v1/admin/uploads/catalogue-loads
+POST /api/v1/admin/uploads/catalogue-loads/:id/completions
 ```
 <!-- routes:end -->

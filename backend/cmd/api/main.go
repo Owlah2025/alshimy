@@ -309,7 +309,7 @@ func buildMediaFoundation(
 	if err != nil {
 		return nil, err
 	}
-	return httpapi.NewMediaFoundation(httpapi.MediaFoundationOptions{Service: service})
+	return httpapi.NewMediaFoundation(httpapi.MediaFoundationOptions{Service: service, PublicURL: storageClient.PublicURL})
 }
 
 func buildAdmissionFoundation(

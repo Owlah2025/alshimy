@@ -259,45 +259,60 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 	// belongs with the other lifecycle routes. That it is genuinely reachable in
 	// that state is asserted by TestRestrictedPrincipalReachesOnlyThePasswordChangeRoute.
 	"POST /api/v1/password-changes": {Method: http.MethodPost, Path: "/api/v1/password-changes", Class: ClassAuthenticatedSessionLifecycle},
-
-	"GET /api/v1/admin/ping": {Method: http.MethodGet, Path: "/api/v1/admin/ping", Class: ClassCapabilityProtected},
-
-	"POST /api/v1/media/uploads":                                 {Method: http.MethodPost, Path: "/api/v1/media/uploads", Class: ClassCapabilityProtected},
-	"POST /api/v1/media/uploads/:id/completions":                 {Method: http.MethodPost, Path: "/api/v1/media/uploads/:id/completions", Class: ClassCapabilityProtected},
-	"POST /api/v1/media/uploads/multipart":                       {Method: http.MethodPost, Path: "/api/v1/media/uploads/multipart", Class: ClassCapabilityProtected},
-	"GET /api/v1/media/uploads/:id/multipart":                    {Method: http.MethodGet, Path: "/api/v1/media/uploads/:id/multipart", Class: ClassCapabilityProtected},
-	"GET /api/v1/media/uploads/:id/multipart/verification":       {Method: http.MethodGet, Path: "/api/v1/media/uploads/:id/multipart/verification", Class: ClassCapabilityProtected},
-	"GET /api/v1/media/uploads/multipart/requests/:requestID":    {Method: http.MethodGet, Path: "/api/v1/media/uploads/multipart/requests/:requestID", Class: ClassCapabilityProtected},
-	"POST /api/v1/media/uploads/:id/multipart/parts/:partNumber": {Method: http.MethodPost, Path: "/api/v1/media/uploads/:id/multipart/parts/:partNumber", Class: ClassCapabilityProtected},
-	"POST /api/v1/media/uploads/:id/multipart/completions":       {Method: http.MethodPost, Path: "/api/v1/media/uploads/:id/multipart/completions", Class: ClassCapabilityProtected},
-	"DELETE /api/v1/media/uploads/:id/multipart":                 {Method: http.MethodDelete, Path: "/api/v1/media/uploads/:id/multipart", Class: ClassCapabilityProtected},
-	"GET /api/v1/media/assets/:id":                               {Method: http.MethodGet, Path: "/api/v1/media/assets/:id", Class: ClassCapabilityProtected},
-	"POST /api/v1/media/assets/:id/retries":                      {Method: http.MethodPost, Path: "/api/v1/media/assets/:id/retries", Class: ClassCapabilityProtected},
-	"POST /api/v1/media/assets/:id/retry-enhancements":           {Method: http.MethodPost, Path: "/api/v1/media/assets/:id/retry-enhancements", Class: ClassCapabilityProtected},
-	"POST /api/v1/media/catalogue-loads":                         {Method: http.MethodPost, Path: "/api/v1/media/catalogue-loads", Class: ClassCapabilityProtected},
-	"POST /api/v1/media/catalogue-loads/:id/completions":         {Method: http.MethodPost, Path: "/api/v1/media/catalogue-loads/:id/completions", Class: ClassCapabilityProtected},
-	"POST /api/v1/media/assets/:id/out-of-band-scan-evidence":    {Method: http.MethodPost, Path: "/api/v1/media/assets/:id/out-of-band-scan-evidence", Class: ClassCapabilityProtected},
 }
 
+// adminRoutePrefix is where every admin route lives. A route under it is
+// protected by definition: the sweeps below cover it from the moment it is
+// mounted, without a row anyone could forget to write (FR-020, SC-005).
+const adminRoutePrefix = "/api/v1/admin/"
+
+func isAdminRoute(path string) bool { return strings.HasPrefix(path, adminRoutePrefix) }
+
 func derivedProtectedRoutes(r *gin.Engine) []struct{ method, path string } {
-	routes := r.Routes()
 	var result []struct{ method, path string }
-	for _, rt := range routes {
-		key := rt.Method + " " + rt.Path
-		entry, ok := expectedRouteMatrix[key]
-		if !ok {
+	for _, rt := range r.Routes() {
+		entry, classified := expectedRouteMatrix[rt.Method+" "+rt.Path]
+		if !isAdminRoute(rt.Path) && classified &&
+			(entry.Class == ClassAnonymous || entry.Class == ClassAuthenticatedSessionLifecycle) {
 			continue
 		}
-		if entry.Class == ClassAnonymous || entry.Class == ClassAuthenticatedSessionLifecycle {
-			continue
-		}
-		execPath := materializeRouteParameters(rt.Path, "route-99")
 		result = append(result, struct{ method, path string }{
 			method: rt.Method,
-			path:   execPath,
+			path:   materializeRouteParameters(rt.Path, "route-99"),
 		})
 	}
 	return result
+}
+
+// The sweeps are only as good as the list they walk: every mounted admin route
+// is on it, and so is a route nobody classified.
+func TestProtectedRouteSweepCoversEveryAdminRoute(t *testing.T) {
+	r, _ := authzRouter(t, fixedPrincipals{})
+	mounted := 0
+	for _, rt := range r.Routes() {
+		if isAdminRoute(rt.Path) {
+			mounted++
+		}
+	}
+	if mounted < 2 {
+		t.Fatalf("only %d admin routes are mounted; the sweeps would prove almost nothing", mounted)
+	}
+	if swept := len(derivedProtectedRoutes(r)); swept != mounted {
+		t.Fatalf("the sweeps cover %d routes and %d admin routes are mounted", swept, mounted)
+	}
+
+	open := func(c *gin.Context) { c.Status(http.StatusNoContent) }
+	r.POST("/api/v1/admin/forgotten/:id", open)
+	r.GET("/api/v1/forgotten", open)
+	found := make(map[string]bool)
+	for _, route := range derivedProtectedRoutes(r) {
+		found[route.method+" "+route.path] = true
+	}
+	for _, route := range []string{"POST /api/v1/admin/forgotten/route-99", "GET /api/v1/forgotten"} {
+		if !found[route] {
+			t.Errorf("a newly mounted %q would not be swept", route)
+		}
+	}
 }
 
 func TestAuthorizationMatrixMatchesMountedRouter(t *testing.T) {
@@ -308,7 +323,15 @@ func TestAuthorizationMatrixMatchesMountedRouter(t *testing.T) {
 	for _, rt := range routes {
 		key := rt.Method + " " + rt.Path
 		mountedMap[key] = true
-		if _, ok := expectedRouteMatrix[key]; !ok {
+		_, classified := expectedRouteMatrix[key]
+		if isAdminRoute(rt.Path) {
+			// An admin route is never given a class: a row could only weaken it.
+			if classified {
+				t.Fatalf("admin route %s has an authorization matrix row", key)
+			}
+			continue
+		}
+		if !classified {
 			t.Fatalf("mounted route %s has no authorization matrix row", key)
 		}
 	}
@@ -549,6 +572,56 @@ func TestSignedOutCallerIsDeniedOnEveryProtectedRoute(t *testing.T) {
 				t.Fatalf("status = %d, want 401 (body %s)", rec.Code, rec.Body.String())
 			}
 		})
+	}
+}
+
+// Every admin request that changes something is refused, before its handler,
+// when it does not come from the site's own pages: a foreign or missing Origin,
+// or a CSRF token that is missing, malformed or another session's. The caller
+// is an active admin, so nothing else can be the reason.
+func TestEveryAdminMutationRequiresOriginAndSessionCSRF(t *testing.T) {
+	admin := identity.Principal{
+		AccountID:       "11111111-1111-1111-1111-111111111111",
+		Role:            identity.RoleAdmin,
+		Status:          identity.StatusActive,
+		CredentialState: identity.CredentialActive,
+	}
+	anotherSessionsToken := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{0x42}, 32))
+	cases := []struct {
+		name   string
+		change func(*http.Request)
+		code   string
+	}{
+		{"missing origin", func(r *http.Request) { r.Header.Del("Origin") }, "ORIGIN_NOT_ALLOWED"},
+		{"foreign origin", func(r *http.Request) { r.Header.Set("Origin", "https://attacker.example") }, "ORIGIN_NOT_ALLOWED"},
+		{"missing token", func(r *http.Request) { r.Header.Del("X-CSRF-Token") }, "CSRF_FAILED"},
+		{"malformed token", func(r *http.Request) { r.Header.Set("X-CSRF-Token", "malformed") }, "CSRF_FAILED"},
+		{"another session's token", func(r *http.Request) { r.Header.Set("X-CSRF-Token", anotherSessionsToken) }, "CSRF_FAILED"},
+	}
+
+	r, _ := authzRouter(t, fixedPrincipals{principal: admin})
+	swept := 0
+	for _, route := range derivedProtectedRoutes(r) {
+		if route.method == http.MethodGet {
+			continue
+		}
+		swept++
+		for _, tc := range cases {
+			t.Run(route.method+" "+route.path+"/"+tc.name, func(t *testing.T) {
+				req := newAuthenticatedRequest(route.method, route.path, []byte(`{}`))
+				tc.change(req)
+				rec := do(r, req)
+				if rec.Code != http.StatusForbidden {
+					t.Fatalf("status = %d, want 403 (body %s)", rec.Code, rec.Body.String())
+				}
+				if p := assertProblemEnvelope(t, rec); p.Code != tc.code {
+					t.Errorf("code = %q, want %q", p.Code, tc.code)
+				}
+			})
+		}
+	}
+	if swept == 0 {
+		t.Fatal("no admin mutation was derived from the mounted router")
 	}
 }
 

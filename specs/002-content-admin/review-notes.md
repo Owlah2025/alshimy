@@ -27,12 +27,38 @@ PostgreSQL 16 and Redis 7.
 `internal/storage` needs a real S3 server (MinIO). The sandbox cannot download MinIO, so those tests
 run only in CI's Storage job, as in 001.
 
-## What could not run in the builder's sandbox
+## Two builder sessions
 
-- **Browsers.** There is no Chromium in the sandbox, so Playwright (the e2e, a11y and layout suites),
-  the screenshots and Lighthouse run only in CI on the pull request, as in 001.
-- **MinIO and Docker.** No Docker daemon and no MinIO download, so the real-S3 tests and the compose
-  stack run in CI only.
+The build started in one session (T001-T010) and continued in a second one from `3241fcd` (T011
+onwards). The second sandbox has a Chromium, and MinIO and Mailpit built from their Go sources, so
+from T011 on the real-S3 tests, the e2e suites and the pictures also run locally. There is still no
+Docker daemon: the compose stack and the images run in CI only.
+
+## Choices the reviewer should know about
+
+1. **`golang.org/x/text` is now a direct module** (T011). It was already built in through pgx; the
+   slug code uses its NFC composition. No module was added.
+2. **Uploads always go in parts** (T012). The contract allowed "single or multipart". One way is
+   simpler and safer: every upload can resume, and the existing multipart cleanup removes every
+   abandoned one (FR-015); a separate single-PUT route would have needed its own cleanup. The kept
+   single-PUT begin and completion routes are therefore not mounted; their service code stays for
+   the thumbnails of spec 005.
+3. **The admin boundary** (T012). Every new route under `/api/v1/admin/` is mounted through
+   `adminBoundary` in `backend/internal/httpapi/admin_routes.go`: Origin and session CSRF for every
+   request that is not a `GET`, then session, capability and admin role, and only then the body. The
+   kept `POST /media/uploads` and its completion had no CSRF check before; they do now.
+4. **`original_filename`** was added to `0002_content` (T012), because the editor shows the file's
+   name (US1 scenario 4, AdminContent). The migration has not left this branch.
+5. **Retry** of an upload also re-queues a verification that failed because storage was down, so a
+   500 MB file is not sent twice. Bytes that were refused for what they hold cannot be retried.
+
+## Tests changed on purpose
+
+| Test | Change | Why |
+|---|---|---|
+| `httpapi/authorization_test.go` | The rows of the admin and media routes are gone from the matrix; every route under `/api/v1/admin/`, and every unclassified route, is swept automatically. New: the sweep covers every mounted admin route, and every admin mutation is refused without the right Origin and session CSRF token | T013, FR-020 |
+| `httpapi/media_router_test.go` | New paths; the refused requests now carry a valid Origin and CSRF token, so the 403 can only be the capability, and its code is checked; the fake store counts every storage call, not only one | T012 |
+| `cmd/api/main_test.go` | New paths; three more upload routes in the Origin/CSRF table | T012 |
 
 ## Questions for Ahmed
 

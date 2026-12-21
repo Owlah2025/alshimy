@@ -88,9 +88,16 @@ func NewRouter(
 	}
 	if routerConfig.sessions != nil {
 		mountAdminPingRoute(v1, routerConfig.sessions, authenticator, principals, logger)
-	}
-	if routerConfig.media != nil {
-		mountMediaRoutes(v1, routerConfig.media, routerConfig.sessions, authenticator, principals, logger)
+
+		// Every other admin route goes through the boundary. Without a session
+		// foundation there is no session to check, so none of them is mounted.
+		admin := v1.Group("/admin")
+		boundary := adminBoundary{
+			sessions: routerConfig.sessions, authenticator: authenticator, principals: principals, logger: logger,
+		}
+		if routerConfig.media != nil {
+			mountUploadRoutes(admin, routerConfig.media, boundary)
+		}
 	}
 
 	return r, nil

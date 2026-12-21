@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -468,6 +470,9 @@ func validateBeginUpload(request UploadRequest, maxUploadBytes int64) error {
 	if len(request.OwnerKind) > 64 {
 		return fmt.Errorf("%w: owner kind is too long", ErrValidation)
 	}
+	if !validFilename(request.Filename) {
+		return fmt.Errorf("%w: the file name is too long or holds control characters", ErrValidation)
+	}
 	for _, identity := range []struct {
 		name     string
 		value    string
@@ -485,6 +490,11 @@ func validateBeginUpload(request UploadRequest, maxUploadBytes int64) error {
 		}
 	}
 	return nil
+}
+
+// validFilename accepts an absent name: only the content admin sends one.
+func validFilename(name string) bool {
+	return utf8.ValidString(name) && utf8.RuneCountInString(name) <= 255 && !strings.ContainsFunc(name, unicode.IsControl)
 }
 
 func newUploadRecord(request UploadRequest, now func() time.Time, expiry time.Duration) uploadRecord {
@@ -527,9 +537,9 @@ func (s *Service) persistUpload(ctx context.Context, request UploadRequest, reco
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO media_asset_versions (
 			id, logical_asset_id, kind, state, storage_object_key, storage_object_version,
-			content_type, size_bytes
-		) VALUES ($1::uuid, $2::uuid, $3::media_asset_kind, 'UPLOADED', $4, $5, $6, $7)
-	`, record.assetVersionID, logicalAssetID, request.Kind, record.objectKey, record.objectVersion, request.ContentType, request.SizeBytes); err != nil {
+			content_type, size_bytes, original_filename
+		) VALUES ($1::uuid, $2::uuid, $3::media_asset_kind, 'UPLOADED', $4, $5, $6, $7, NULLIF($8, ''))
+	`, record.assetVersionID, logicalAssetID, request.Kind, record.objectKey, record.objectVersion, request.ContentType, request.SizeBytes, request.Filename); err != nil {
 		return fmt.Errorf("creating media asset version: %w", err)
 	}
 	intentCreatedAt, err := reserveUploadIntentOrder(ctx, tx, request)
@@ -964,12 +974,18 @@ func (s *Service) GetStatus(ctx context.Context, versionID string, viewer Viewer
 		       mav.size_bytes, mav.trusted_duration_ms, mav.created_at,
 		       mav.processing_stage, mav.processing_progress_percent, mav.processing_updated_at,
 		       mav.last_failure_category,
+		       COALESCE(mav.original_filename, ''), mav.content_type, mav.duration_sec, COALESCE(mav.public_key, ''),
+		       COALESCE(ui.multipart_status, ''), COALESCE(ui.multipart_verification_error, ''),
+		       COALESCE(ui.completed_at IS NULL AND ui.expires_at <= now(), false),
 		       ma.owner_account_id::text, viewer.role, viewer.status
 		FROM media_asset_versions mav
 		JOIN media_assets ma ON ma.id = mav.logical_asset_id
 		JOIN accounts viewer ON viewer.id = $2::uuid
+		LEFT JOIN upload_intents ui ON ui.asset_version_id = mav.id
 		WHERE mav.id = $1::uuid
-	`, versionID, viewer.AccountID).Scan(&status.AssetVersionID, &status.LogicalAssetID, &status.Kind, &status.State, &status.SizeBytes, &status.TrustedDurationMS, &status.CreatedAt, &stage, &percent, &status.ProcessingUpdatedAt, &status.FailureCategory, &owner, &viewerRole, &viewerStatus)
+	`, versionID, viewer.AccountID).Scan(&status.AssetVersionID, &status.LogicalAssetID, &status.Kind, &status.State, &status.SizeBytes, &status.TrustedDurationMS, &status.CreatedAt, &stage, &percent, &status.ProcessingUpdatedAt, &status.FailureCategory,
+		&status.Filename, &status.ContentType, &status.DurationSec, &status.PublicKey,
+		&status.multipartStatus, &status.verificationError, &status.intentExpired, &owner, &viewerRole, &viewerStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AssetStatus{}, ErrNotFound
 	}
@@ -1020,10 +1036,15 @@ func (s *Service) Retry(ctx context.Context, request RetryRequest) error {
 	if err != nil {
 		return err
 	}
-	if target.state != StateScanFailed && target.state != StateScanError && target.state != StateProcessFailed {
-		return fmt.Errorf("%w: media version is not failed", ErrConflict)
+	switch target.state {
+	case StateUploaded:
+		err = retryUnavailableVerification(ctx, tx, request)
+	case StateScanFailed, StateScanError, StateProcessFailed:
+		err = s.applyRetry(ctx, tx, request, target)
+	default:
+		err = fmt.Errorf("%w: media version is not failed", ErrConflict)
 	}
-	if err := s.applyRetry(ctx, tx, request, target); err != nil {
+	if err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -1285,10 +1306,10 @@ func validateUploadRequest(request UploadRequest, max int64) error {
 		return fmt.Errorf("%w: asset kind is invalid", ErrValidation)
 	}
 	if request.SizeBytes <= 0 || request.SizeBytes > max {
-		return fmt.Errorf("%w: upload size is outside the configured limit", ErrValidation)
+		return ErrFileTooLarge
 	}
 	if !isAllowedContentType(request.Kind, request.ContentType) {
-		return fmt.Errorf("%w: content type is not allowed", ErrValidation)
+		return ErrFileTypeNotAllowed
 	}
 	return nil
 }

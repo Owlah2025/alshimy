@@ -40,6 +40,12 @@ ALTER TABLE public.media_assets ADD CONSTRAINT media_assets_visibility_by_kind C
 ALTER TABLE public.media_asset_versions
     ADD COLUMN duration_sec integer,
     ADD COLUMN public_key text,
+    -- The name of the file on the admin's device, shown beside it in the editor.
+    -- A label only: it never decides the type, the key or the address.
+    ADD COLUMN original_filename text,
+    ADD CONSTRAINT media_asset_versions_original_filename_length CHECK (
+        original_filename IS NULL OR length(original_filename) BETWEEN 1 AND 255
+    ),
     ADD CONSTRAINT media_asset_versions_duration_sec_non_negative CHECK (duration_sec IS NULL OR duration_sec >= 0),
     ADD CONSTRAINT media_asset_versions_public_key_format CHECK (
         public_key IS NULL

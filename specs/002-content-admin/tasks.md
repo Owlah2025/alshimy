@@ -38,8 +38,8 @@ weaken a security or authorization check or its test. Commit small, Conventional
 - [x] T009 Add an `ffprobe` duration read for AUDIO in `backend/internal/media/processor_ffmpeg.go`; store `duration_sec` on the version; an unreadable MP3 fails with reason `AUDIO_UNREADABLE`
 - [x] T010 Media tests for T006–T009 in `backend/internal/media/` (MP3 accepted, renamed non-MP3 refused by content, size limits, no public copy before scan and validation pass, public copy, duration), and that the kept multipart cleanup removes abandoned uploads of the new kinds and never attaches them (FR-015); integration tag against MinIO
 - [x] T011 [P] Add `backend/internal/content/slug.go` (research R5) and `youtube.go` (R6) with table tests (diacritics, tatweel, Arabic-Indic digits, clashes; every YouTube link form, bad ids, non-YouTube hosts)
-- [ ] T012 Move the kept upload endpoints under `/api/v1/admin/uploads/...` with a `kind` field (contracts/http-api.md) in `backend/internal/httpapi/media_handlers.go`; keep `CONTENT_MANAGEMENT` + admin role checks
-- [ ] T013 Make the authorization sweep in `backend/internal/httpapi/authorization_test.go` cover every route under `/api/v1/admin/` automatically: student → 403 `ROLE_LACKS_CAPABILITY`, no session → 401 (FR-020); update the frozen route list test
+- [x] T012 Move the kept upload endpoints under `/api/v1/admin/uploads/...` with a `kind` field (contracts/http-api.md) in `backend/internal/httpapi/media_handlers.go`; keep `CONTENT_MANAGEMENT` + admin role checks
+- [x] T013 Make the authorization sweep in `backend/internal/httpapi/authorization_test.go` cover every route under `/api/v1/admin/` automatically: student → 403 `ROLE_LACKS_CAPABILITY`, no session → 401 (FR-020); update the frozen route list test
 
 **Checkpoint**: migrations apply; media accepts audio, PDF and images and publishes them to the public bucket; build and tests green.
 

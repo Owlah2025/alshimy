@@ -84,6 +84,11 @@ var (
 	// audio with a duration. It is a permanent outcome for these bytes.
 	ErrAudioUnreadable = fmt.Errorf("%w: audio unreadable", ErrInvalidMedia)
 
+	// ErrFileTooLarge and ErrFileTypeNotAllowed say which rule refused an upload
+	// intent, so the admin is told the reason (FR-011, FR-012, FR-013).
+	ErrFileTooLarge       = fmt.Errorf("%w: upload size is outside the configured limit", ErrValidation)
+	ErrFileTypeNotAllowed = fmt.Errorf("%w: content type is not allowed", ErrValidation)
+
 	// ErrLeaseExpired is the refusal a worker receives when its work lease is no
 	// longer valid according to *database* time. It wraps ErrConcurrentModification
 	// because that is exactly what it is — the row now belongs to the recovery
@@ -153,6 +158,9 @@ type UploadRequest struct {
 	Kind           AssetKind
 	ContentType    string
 	SizeBytes      int64
+	// Filename is the file's name on the admin's device. It is shown back in the
+	// editor and decides nothing: the type is proved from the stored bytes.
+	Filename string
 }
 
 type UploadTicket struct {
@@ -218,6 +226,20 @@ type AssetStatus struct {
 	ProcessingProgressPercent *int
 	ProcessingUpdatedAt       *time.Time
 	FailureCategory           *string
+
+	// What the content admin shows for a file (spec 002). Duration and the
+	// public key exist only once the version is READY.
+	Filename    string
+	ContentType string
+	DurationSec *int
+	PublicKey   string
+
+	// The upload intent's own account of an upload that has not reached
+	// quarantine: its multipart status, the reason verification refused it, and
+	// whether the intent ran out.
+	multipartStatus   string
+	verificationError string
+	intentExpired     bool
 }
 
 func (s AssetStatus) Deliverable() bool { return s.State.Deliverable() }

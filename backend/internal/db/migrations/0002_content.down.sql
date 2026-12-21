@@ -234,6 +234,8 @@ DROP INDEX IF EXISTS public.media_asset_versions_public_key_unique;
 ALTER TABLE public.media_asset_versions
     DROP CONSTRAINT media_asset_versions_public_key_format,
     DROP CONSTRAINT media_asset_versions_duration_sec_non_negative,
+    DROP CONSTRAINT media_asset_versions_original_filename_length,
+    DROP COLUMN original_filename,
     DROP COLUMN public_key,
     DROP COLUMN duration_sec;
 

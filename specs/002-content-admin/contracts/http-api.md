@@ -43,12 +43,26 @@ is audited (FR-019). The builder adds each route to the frozen list in
 
 ## Uploads (adapted from the kept media endpoints)
 
+An upload is always sent to storage in 8 MiB parts (a small file is one part), so every upload can be
+resumed and every abandoned one is removed by the same cleanup (FR-011, FR-015). The kept single-PUT
+begin and completion routes are not mounted.
+
 | Method and path | Purpose |
 |---|---|
-| `POST /admin/uploads` | `{kind: AUDIO\|DOCUMENT\|IMAGE, filename, content_type, size}` → upload intent (single or multipart) |
-| multipart part URLs, completion, abort, status | the kept 001 media endpoints, renamed under `/admin/uploads/...` |
-| `GET /admin/uploads/:versionId` | status `uploading\|processing\|ready\|failed`, error, duration, public URL when ready |
-| `POST /admin/uploads/:versionId/retry` | retry a failed processing step |
+| `POST /admin/uploads` | `{kind: AUDIO\|DOCUMENT\|IMAGE, filename, content_type, size, client_request_id?}` → `201` with the version id, part size, expiry and the parts storage already holds. Sending the same `client_request_id` again returns the same upload, for resuming. `422` with `FILE_TOO_LARGE` or `FILE_TYPE_NOT_ALLOWED` |
+| `POST /admin/uploads/:id/multipart/parts/:partNumber` | the address to send one part to |
+| `GET /admin/uploads/:id/multipart` | the upload and the parts storage holds |
+| `POST /admin/uploads/:id/multipart/completions` · `GET …/multipart/verification` | complete (parts and the file's SHA-256) · how the check of the stored bytes went |
+| `DELETE /admin/uploads/:id/multipart` | cancel |
+| `GET /admin/uploads/multipart/requests/:requestID` | the version id of an earlier `client_request_id` |
+| `GET /admin/uploads/:id` | `status` `uploading\|processing\|ready\|failed`, `error`, `retryable`, `filename`, `duration_sec`, `public_url` when ready |
+| `POST /admin/uploads/:id/retry` | retry a failed check or processing step without sending the file again |
+| `POST /admin/uploads/:id/retry-enhancements`, `…/:id/out-of-band-scan-evidence`, `/admin/uploads/catalogue-loads` (and `/:id/completions`) | kept from 001 for spec 005 and for a deployment without ordinary upload; moved here unchanged |
+
+The last two rows also need `ADMIN_OPERATIONS`, as they did in 001.
+
+Every admin request that is not a `GET` also needs the site's own `Origin` and the session's CSRF
+token (`X-CSRF-Token`): 403 `ORIGIN_NOT_ALLOWED` or `CSRF_FAILED`.
 
 ## Settings and admins
 

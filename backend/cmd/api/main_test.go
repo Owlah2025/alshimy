@@ -227,11 +227,11 @@ func TestProductionRouterWiringAndMutationSecurity(t *testing.T) {
 		"POST /api/v1/password-reset-requests",
 		"POST /api/v1/password-changes",
 		"GET /api/v1/admin/ping",
-		"POST /api/v1/media/uploads",
-		"POST /api/v1/media/uploads/:id/completions",
-		"GET /api/v1/media/assets/:id",
-		"POST /api/v1/media/assets/:id/retries",
-		"POST /api/v1/media/assets/:id/retry-enhancements",
+		"POST /api/v1/admin/uploads",
+		"POST /api/v1/admin/uploads/:id/multipart/completions",
+		"GET /api/v1/admin/uploads/:id",
+		"POST /api/v1/admin/uploads/:id/retry",
+		"POST /api/v1/admin/uploads/:id/retry-enhancements",
 	} {
 		if !mounted[route] {
 			t.Fatalf("production router built by cmd/api is missing %q", route)
@@ -255,8 +255,11 @@ func TestProductionRouterWiringAndMutationSecurity(t *testing.T) {
 	for _, route := range []struct{ method, path string }{
 		{http.MethodPost, "/api/v1/session-renewals"},
 		{http.MethodDelete, "/api/v1/session"},
-		{http.MethodPost, "/api/v1/media/assets/:id/retries"},
-		{http.MethodPost, "/api/v1/media/assets/:id/retry-enhancements"},
+		{http.MethodPost, "/api/v1/admin/uploads"},
+		{http.MethodPost, "/api/v1/admin/uploads/:id/multipart/completions"},
+		{http.MethodDelete, "/api/v1/admin/uploads/:id/multipart"},
+		{http.MethodPost, "/api/v1/admin/uploads/:id/retry"},
+		{http.MethodPost, "/api/v1/admin/uploads/:id/retry-enhancements"},
 	} {
 		for _, securityCase := range securityCases {
 			t.Run(route.method+" "+route.path+"/"+securityCase.name, func(t *testing.T) {

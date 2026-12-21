@@ -36,7 +36,7 @@ Migration `backend/internal/db/migrations/0002_content.up.sql` (+ `.down.sql`). 
 |---|---|
 | `media_asset_kind` | becomes `VIDEO, AUDIO, DOCUMENT, IMAGE, THUMBNAIL` (old `RESOURCE`, `LAB_MATERIAL`, `PREVIEW` dropped; no rows exist) |
 | `media_asset_visibility` | becomes `PRIVATE, PUBLIC`; `media_assets_preview_visibility` check dropped |
-| `media_asset_versions` | add `duration_sec int?`, `public_key text?` (the public-bucket key once copied) |
+| `media_asset_versions` | add `duration_sec int?`, `public_key text?` (the public-bucket key once copied), `original_filename text?` (the name on the admin's device, shown in the editor; a label only) |
 | `media_assets.owner_kind` | values used: `series_cover`, `series_matn`, `item_audio`, `item_attachment` |
 
 ## Settings and admins
