@@ -83,7 +83,7 @@ weaken a security or authorization check or its test. Commit small, Conventional
 ### Implementation
 
 - [x] T028 [US2] Service: video source (youtube/none) with `youtube.go`; attachments CRUD and order (owner `item_attachment`); series cover and matn (owners `series_cover`, `series_matn`); hide with `manual` reason
-- [x] T029 [US2] Service: soft delete with cascade, restore, `GET /admin/trash`; daily purge task on the asynq queue in `backend/internal/content/purge_task.go` registered in `cmd/worker`
+- [x] T029 [US2] Service: soft delete with cascade, restore, `GET /admin/trash`; purge as a worker loop in `cmd/worker` (review-notes.md, deviation 10)
 - [x] T030 [US2] Service + route: `POST /admin/series/:id/lessons/swap`
 - [x] T031 [US2] Handlers for T028–T030 in `content_handlers.go`
 - [ ] T032 [US2] `frontend/src/components/admin/source-segmented.tsx` — artboard AdminContent: يوتيوب (link field, "بيشتغل بمشغّل يوتيوب" note), رفع على R2 (visible, disabled, note "رفع الفيديو في مرحلة لاحقة" — design decision), بدون فيديو

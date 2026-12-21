@@ -174,7 +174,6 @@ func main() {
 		exitWorker(logger, "content_service_build", logging.ErrorClassOf(err))
 		return
 	}
-	contentService.RegisterPurge(mux, storageClient)
 	server := redisConnection.NewServer(queue.ServerOptions{
 		Logger: workerQueueLogger{logger: logger},
 		ErrorHandler: asynq.ErrorHandlerFunc(func(ctx context.Context, task *asynq.Task, err error) {
@@ -215,8 +214,8 @@ func main() {
 
 	thumbnailCleanupDone := make(chan struct{})
 	go func() { defer close(thumbnailCleanupDone); runThumbnailCleanup(ctx, pool, storageClient, logger) }()
-	purgeScheduleDone := make(chan struct{})
-	go func() { defer close(purgeScheduleDone); runPurgeSchedule(ctx, queueClient, logger) }()
+	contentPurgeDone := make(chan struct{})
+	go func() { defer close(contentPurgeDone); runContentPurge(ctx, contentService, storageClient, logger) }()
 	dispatcherDone := make(chan struct{})
 	go func() {
 		defer close(dispatcherDone)
@@ -262,7 +261,7 @@ func main() {
 	<-autoRecoveryDone
 	<-emailDispatcherDone
 	<-thumbnailCleanupDone
-	<-purgeScheduleDone
+	<-contentPurgeDone
 	logger.WorkerLifecycle(logging.WorkerStopped)
 }
 
@@ -416,14 +415,16 @@ func runMultipartCleanup(ctx context.Context, pool *pgxpool.Pool, store media.Ob
 	}
 }
 
-// runPurgeSchedule asks for today's content purge at start and then hourly; the
-// queue keeps one per day (spec 002, FR-009).
-func runPurgeSchedule(ctx context.Context, client *asynq.Client, logger *logging.Logger) {
+// runContentPurge removes content deleted more than 30 days ago, with its files
+// (spec 002, FR-009): at start and then hourly. Like the reconcilers above it is
+// a bounded scan of durable state, so several workers, or a worker that dies
+// half-way, change nothing about the result.
+func runContentPurge(ctx context.Context, service *content.Service, store media.RetiredFileStore, logger *logging.Logger) {
 	ticker := time.NewTicker(time.Hour)
 	defer ticker.Stop()
 	for {
-		if err := content.SchedulePurge(ctx, client, time.Now()); err != nil && !errors.Is(err, context.Canceled) {
-			logger.WorkerFailed(logging.WorkerFailureEvent{Operation: "content_purge_schedule", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1})
+		if _, err := service.Purge(ctx, store); err != nil && !errors.Is(err, context.Canceled) {
+			logger.WorkerFailed(logging.WorkerFailureEvent{Operation: "content_purge", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1})
 		}
 		select {
 		case <-ctx.Done():

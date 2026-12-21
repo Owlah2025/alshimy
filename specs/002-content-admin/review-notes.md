@@ -63,6 +63,9 @@ Docker daemon: the compose stack and the images run in CI only.
    then deleted from both buckets by the daily purge. So is a finished upload that nobody saved.
 9. **Restore**: an address name taken meanwhile gets the next free suffix; a lesson number taken
    meanwhile refuses the restore, because a number is the admin's choice (`BR-C9`).
+10. **The purge is a worker loop, not a queue task** (T029 said "on the asynq queue").
+    `scripts/expose-guard.sh` allows one producer of queue work, the outbox dispatcher. The guard
+    stays as it is; the purge runs at worker start and hourly, like the other cleanup loops.
 
 ## Tests changed on purpose
 

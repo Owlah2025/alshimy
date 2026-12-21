@@ -18,8 +18,6 @@ const (
 	// TypeMediaPublish copies a validated audio file, PDF or image to the
 	// public bucket and marks it ready (spec 002, T008).
 	TypeMediaPublish = "media:publish"
-	// TypeContentPurge removes content deleted more than 30 days ago (FR-009).
-	TypeContentPurge = "content:purge"
 )
 
 // DefaultQueueName is the one asynq queue this deployment enqueues to and
