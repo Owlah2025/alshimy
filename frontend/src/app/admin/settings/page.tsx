@@ -1,12 +1,35 @@
 import type { Metadata } from "next";
+import { AdminsList } from "@/components/admin/admins-list";
+import { SettingsForm } from "@/components/admin/settings-form";
+import { SettingsHeader, settingsTabs, type SettingsTab } from "@/components/admin/settings-tabs";
 import { ComingSoon } from "@/components/layout/coming-soon";
+import { adminGet } from "@/lib/api/admin-server";
+import type { AdminEntry, SiteSettings } from "@/lib/api/settings";
 import { strings } from "@/lib/strings";
 
-const title = strings.admin.items.settings;
+export const metadata: Metadata = { title: strings.settings.title };
 
-export const metadata: Metadata = { title };
+type Query = Record<string, string | string[] | undefined>;
 
-/** `/admin/settings`: a coming-soon page in 001 (`contracts/ui-routes.md`). */
-export default function Page() {
-  return <ComingSoon title={title} variant="admin" />;
+/** `/admin/settings`: الإعدادات, four tabs (AdminSettings artboard; `contracts/ui-routes.md`). */
+export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
+  const query = await searchParams;
+  const tab: SettingsTab = settingsTabs.find((name) => name === query.tab) ?? "general";
+  if (tab === "general" || tab === "channels") {
+    // Keyed, so each tab starts from what is stored now.
+    return <SettingsForm key={tab} tab={tab} initial={await adminGet<SiteSettings>("/site-settings")} />;
+  }
+  return (
+    <>
+      <SettingsHeader active={tab} />
+      <div className="mt-[18px] max-w-[760px]">
+        {tab === "admins" ? <AdminsTab /> : <ComingSoon title={strings.settings.tabs.questions} variant="admin" level="h2" />}
+      </div>
+    </>
+  );
+}
+
+async function AdminsTab() {
+  const { data, limit } = await adminGet<{ data: AdminEntry[]; limit: number }>("/admins");
+  return <AdminsList initial={data} limit={limit} />;
 }

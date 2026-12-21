@@ -14,7 +14,7 @@ export const pathnameHeader = "x-alshimy-pathname";
 export const notAllowedPath = "/not-allowed";
 
 /** The API as the Next server reaches it: the compose service, or the local API in development. */
-function apiOrigin(): string {
+export function apiOrigin(): string {
   return (process.env.ALSHIMY_API_ORIGIN ?? "http://127.0.0.1:8080").replace(/\/$/, "");
 }
 

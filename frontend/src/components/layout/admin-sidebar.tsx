@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { StarMark } from "@/components/brand/star-mark";
 import { activeAdminItem, adminItems } from "@/components/layout/navigation";
-import { siteConfig } from "@/config/site";
+import { useSite } from "@/components/site-provider";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
  * features, so none is shown here.
  */
 export function AdminSidebar() {
+  const site = useSite();
   const pathname = usePathname() ?? "/admin";
   const active = activeAdminItem(pathname);
   const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sh-gold-300";
@@ -29,7 +30,7 @@ export function AdminSidebar() {
       <div className="flex items-center gap-2.5 px-2 pb-[18px]">
         <StarMark size={24} />
         <span className="flex flex-col">
-          <span className="font-display text-xl font-bold text-white">{siteConfig.sheikhShortName}</span>
+          <span className="font-display text-xl font-bold text-white">{site.sheikhShortName}</span>
           <span className="text-xs text-sh-gold-300">{strings.admin.title}</span>
         </span>
       </div>

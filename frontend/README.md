@@ -33,8 +33,9 @@ npm run test:e2e  # Playwright; needs the local stack (Postgres, Redis, Mailpit,
 - `ALSHIMY_API_ORIGIN`: where `/api/*` is proxied in development and the API the container talks to.
 - `SITE_*` (`SITE_NAME`, `SITE_SHEIKH_NAME`, `SITE_SHEIKH_SHORT_NAME`, `SITE_MOSQUE_LINE`,
   `SITE_URL`, `SITE_YOUTUBE_URL`, `SITE_FACEBOOK_URL`, `SITE_TELEGRAM_URL`,
-  `SITE_TELEGRAM_BOT_URL`): the site identity, read only through `src/config/site.ts` and inlined at
-  build time. Unset values keep their defaults; an empty channel URL hides that link.
+  `SITE_TELEGRAM_BOT_URL`): the first values of the site identity, read only through `src/config/site.ts`
+  and inlined at build time. They stand in while the API does not answer. The values in use come from
+  `/admin/settings` through `src/lib/site-settings.ts`; `SITE_URL` is changed on the server only.
 
 ## Structure
 

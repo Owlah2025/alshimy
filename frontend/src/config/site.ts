@@ -2,10 +2,12 @@
  * The single source of the site's identity (`BR-G7`, constitution VIII).
  *
  * The sheikh's name, the mosque line, the site name and the channel links live here and nowhere
- * else: components read them only from this module, so a second sheikh can run the same code with
- * other values. Each value comes from a `SITE_*` environment variable (inlined at build time by
- * `next.config.mjs`) and falls back to the default in `specs/001-foundation-shell/data-model.md`.
- * Spec 002 moves them into the admin-editable `site_settings` table.
+ * else, so a second sheikh can run the same code with
+ * other values. The admins edit them in `site_settings`: a server component reads them with
+ * `getSite()`, a client component with `useSite()`. The values here are only the defaults for when
+ * the API does not answer, such as while building: each comes from a `SITE_*` environment variable
+ * (inlined at build time by `next.config.mjs`) and falls back to the default in
+ * `specs/001-foundation-shell/data-model.md`. The public origin stays here for good.
  *
  * A channel link with no URL is `null`, and the link is hidden wherever it would appear.
  */
@@ -57,3 +59,32 @@ export const siteConfig: SiteConfig = {
     telegramBot: link(process.env.SITE_TELEGRAM_BOT_URL),
   },
 };
+
+/** The public answer of `GET /api/v1/site-settings`. */
+export type PublicSettings = {
+  site_name: string;
+  sheikh_name: string;
+  sheikh_short_name: string;
+  mosque_line: string;
+  youtube_url: string | null;
+  facebook_url: string | null;
+  telegram_url: string | null;
+  telegram_bot_url: string | null;
+};
+
+/** The stored settings as the pages use them. A link an admin removed stays hidden: it does not fall back. */
+export function siteFromSettings(settings: PublicSettings): SiteConfig {
+  return {
+    url: siteConfig.url,
+    name: text(settings.site_name, siteConfig.name),
+    sheikhName: text(settings.sheikh_name, siteConfig.sheikhName),
+    sheikhShortName: text(settings.sheikh_short_name, siteConfig.sheikhShortName),
+    mosqueLine: text(settings.mosque_line, siteConfig.mosqueLine),
+    channels: {
+      youtube: link(settings.youtube_url ?? undefined),
+      facebook: link(settings.facebook_url ?? undefined),
+      telegram: link(settings.telegram_url ?? undefined),
+      telegramBot: link(settings.telegram_bot_url ?? undefined),
+    },
+  };
+}

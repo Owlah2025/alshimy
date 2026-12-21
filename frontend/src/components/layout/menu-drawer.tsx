@@ -7,7 +7,7 @@ import { useTheme } from "next-themes";
 import { ChevronLeft, Lock, Menu, Moon, UserRound, X } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { menuItems } from "@/components/layout/navigation";
-import { siteConfig } from "@/config/site";
+import { useSite } from "@/components/site-provider";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +24,7 @@ const tileClass = "flex size-9 shrink-0 items-center justify-center rounded-md [
  * The slide is skipped when the device asks for reduced motion (`globals.css`).
  */
 export function MenuDrawer() {
+  const site = useSite();
   const [open, setOpen] = React.useState(false);
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
@@ -49,7 +50,7 @@ export function MenuDrawer() {
           <div className="bg-pattern pb-5 pe-2 ps-4 pt-3 text-sh-ivory">
             <div className="flex items-center justify-between">
               <Dialog.Title className="ps-2 font-display text-[22px] font-bold leading-normal text-sh-ivory">
-                {siteConfig.sheikhName}
+                {site.sheikhName}
               </Dialog.Title>
               <Dialog.Close
                 aria-label={strings.layout.closeMenu}
@@ -59,7 +60,7 @@ export function MenuDrawer() {
               </Dialog.Close>
             </div>
             <Dialog.Description className="me-0 ms-2 mt-0.5 text-small text-on-navy-muted">
-              {siteConfig.mosqueLine}
+              {site.mosqueLine}
             </Dialog.Description>
           </div>
 

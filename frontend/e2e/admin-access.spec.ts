@@ -3,7 +3,7 @@ import { ADMIN, STUDENT } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";
 
 /** Built by spec 002; every other section is still its coming-soon page. */
-const built = new Set(["/admin/series"]);
+const built = new Set(["/admin/series", "/admin/settings"]);
 
 /**
  * US2 — who reaches the admin area (`contracts/ui-routes.md`). The server decides: the admin layout

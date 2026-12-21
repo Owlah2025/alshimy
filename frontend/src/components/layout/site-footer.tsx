@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Container } from "@/components/layout/container";
-import { siteConfig, type SiteChannels } from "@/config/site";
+import type { SiteChannels } from "@/config/site";
+import { getSite } from "@/lib/site-settings";
 import { strings } from "@/lib/strings";
 
 const labels = strings.layout.footer;
@@ -30,15 +31,16 @@ const linkClass =
  * The footer on the pattern band. Below 1024px it is the Main artboard's: the sheikh's name and the
  * channel links. At 1024px and wider it is the HomeDesktop artboard's three columns: name and
  * mosque line, the site links, and the official channels. A channel with no URL in the site
- * configuration is hidden, and so is the channels column when none has one.
+ * settings is hidden, and so is the channels column when none has one.
  */
-export function SiteFooter() {
-  const channels = channelLinks(siteConfig.channels);
+export async function SiteFooter() {
+  const site = await getSite();
+  const channels = channelLinks(site.channels);
 
   return (
     <footer className="bg-pattern text-on-navy-muted" data-testid="site-footer">
       <div className="px-4 py-5 text-caption lg:hidden">
-        <div className="font-display text-xl font-bold text-white">{siteConfig.sheikhName}</div>
+        <div className="font-display text-xl font-bold text-white">{site.sheikhName}</div>
         {channels.length > 0 ? (
           <div className="mt-2.5 flex flex-wrap gap-4">
             {channels.map((channel) => (
@@ -52,8 +54,8 @@ export function SiteFooter() {
 
       <Container className="hidden flex-wrap justify-between gap-10 py-10 sm:px-6 lg:flex">
         <div className="flex-[1_1_280px]">
-          <div className="font-display text-[26px] font-bold text-white">{siteConfig.sheikhName}</div>
-          <p className="mt-2 text-small leading-[1.8]">{siteConfig.mosqueLine}.</p>
+          <div className="font-display text-[26px] font-bold text-white">{site.sheikhName}</div>
+          <p className="mt-2 text-small leading-[1.8]">{site.mosqueLine}.</p>
         </div>
         <div className="flex flex-[1_1_160px] flex-col gap-2 text-small">
           <span className="font-semibold text-white">{labels.site}</span>

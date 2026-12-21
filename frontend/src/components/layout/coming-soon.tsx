@@ -11,7 +11,16 @@ import { cn } from "@/lib/utils";
  * `public` sits in the public layout and links home; `admin` sits beside the admin sidebar and links
  * to the dashboard.
  */
-export function ComingSoon({ title, variant = "public" }: { title: string; variant?: "public" | "admin" }) {
+export function ComingSoon({
+  title,
+  variant = "public",
+  level: Heading = "h1",
+}: {
+  title: string;
+  variant?: "public" | "admin";
+  /** `h2` for a block inside a page that has its own title. */
+  level?: "h1" | "h2";
+}) {
   const admin = variant === "admin";
   return (
     <section
@@ -28,9 +37,9 @@ export function ComingSoon({ title, variant = "public" }: { title: string; varia
       <span className="rounded-sm bg-badge-ongoing px-2 py-0.5 text-xs font-semibold text-badge-ongoing-foreground">
         {strings.comingSoon.badge}
       </span>
-      <h1 id="coming-soon-title" className="mt-3 text-h1 text-heading">
+      <Heading id="coming-soon-title" className="mt-3 text-h1 text-heading">
         {title}
-      </h1>
+      </Heading>
       <p className="mt-2 max-w-md text-small text-muted-foreground">
         {admin ? strings.comingSoon.adminBody : strings.comingSoon.body}
       </p>

@@ -1,0 +1,24 @@
+import type { PublicSettings } from "../../config/site";
+import { adminRequest } from "./admin";
+
+/** The settings and the admins list (`specs/002-content-admin/contracts/http-api.md`). */
+
+export type SiteSettings = PublicSettings & { about_text: string; version: number; updated_at: string };
+
+/** Everything an admin writes: the record without what the server keeps. */
+export type SiteSettingsInput = Omit<SiteSettings, "version" | "updated_at">;
+
+export type AdminEntry = {
+  email: string;
+  status: "active" | "pending";
+  name: string | null;
+  self: boolean;
+  added_at: string;
+};
+
+export const settingsApi = {
+  save: (version: number, input: SiteSettingsInput) =>
+    adminRequest<SiteSettings>("PUT", "/site-settings", { version, body: input }),
+  addAdmin: (email: string) => adminRequest<AdminEntry>("POST", "/admins", { body: { email } }),
+  removeAdmin: (email: string) => adminRequest<void>("DELETE", `/admins/${encodeURIComponent(email)}`),
+};
