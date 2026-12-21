@@ -95,32 +95,37 @@ out; **later** means the spec named in the notes does it.
 Key fields only; all tables have `id`, `created_at`, `updated_at`, `deleted_at` (soft delete) unless noted.
 
 ```
-site_settings      site_name, sheikh_display_name, logo_asset_id, theme_tokens(jsonb),
-                   social_links(jsonb), youtube_channel_id, telegram_bot_username,
-                   question_intake_open, question_closed_message, question_daily_limit(=2),
-                   admin_emails(text[]), max_admins(=4),
-                   timezone(='Africa/Cairo')
+-- Built in 002 (one row, id = 1):
+site_settings      site_name, sheikh_name, sheikh_short_name, mosque_line, about_text(=''),
+                   youtube_url?, facebook_url?, telegram_url?, telegram_bot_url?,
+                   version, updated_by?
+                   -- later specs add: logo and photo, theme_tokens, youtube_channel_id,
+                   -- question_intake_open, question_closed_message, question_daily_limit(=2),
+                   -- timezone(='Africa/Cairo')
+admin_entries      email UNIQUE, status[active|pending], account_id?, added_by?, added_at,
+                   activated_at?                                  -- at most 4 rows (BR-A6)
 
-categories         name, slug, sort_order
-item_types         name, slug, sort_order                         -- محاضرة / موعظة / خطبة (BR-C1)
+categories         name, slug, sort_order, version
+item_types         name, slug, sort_order, version                -- محاضرة / موعظة / خطبة (BR-C1)
 
-series             title, slug, description, category_id, cover_asset_id, matn_pdf_asset_id,
+series             title, slug, description, category_id, cover_asset_id?, matn_asset_id?,
                    status[ongoing|completed], award_type[none|certificate|ijazah],
-                   youtube_playlist_id?, sync_enabled, last_synced_at,
-                   state[draft|published|hidden]
+                   youtube_playlist_id?, sync_enabled, last_synced_at,   -- used from 004
+                   state[draft|published|hidden], hidden_reason?, version, deleted_at?
 
 items              series_id?  (null = standalone), item_type_id? (standalone only),
                    category_id? (standalone only), number? (required if series_id),
                    title, slug, description, recorded_at, duration_sec,
                    video_source[youtube|r2|none], youtube_video_id?, video_asset_id?,
                    audio_asset_id?, state[draft|published|hidden], hidden_reason?,
-                   locally_edited(bool)
-                   UNIQUE(series_id, number)
+                   locally_edited(bool), version, deleted_at?    -- locally_edited is used from 004
+                   UNIQUE(series_id, number) among items not deleted
 
-assets             kind[video_hls|audio|pdf|image|voice|signature|template_bg],
-                   bucket[public|private], r2_key, size_bytes, duration_sec?,
-                   status[uploaded|processing|ready|failed], error?
-item_attachments   item_id, asset_id, title
+-- The Gradex media tables, kept (002): a file, and each upload of it.
+media_assets       kind[VIDEO|DOCUMENT|AUDIO|IMAGE|THUMBNAIL], owner_kind?, owner_id?, visibility
+media_asset_versions  asset, storage_object_key (private bucket), public_key? (public bucket, once
+                   checked), original_filename, content_type, size_bytes, duration_sec?, state
+item_attachments   item_id, asset_id, title, sort_order, version
 
 users              full_name, email, password_hash, email_verified_at,
                    role[admin|student], name_locked_at?,
@@ -211,10 +216,11 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 - **R2 custom domain** `media.alshimy.com` on the public bucket (requires the zone on Cloudflare).
   - Cache rules for `.m3u8`, `.ts`/`.m4s`, `.mp3`, images.
   - Bucket CORS allows `https://alshimy.com`.
+- **Private bucket CORS:** the admin's browser uploads straight to it, so it must allow `PUT` from `https://alshimy.com` and expose the `ETag` header (002). Without it no upload works.
 
 ## 6. Media pipeline
 
-1. **Upload:** browser → signed PUT (multipart for large files) to `alshimy-private/uploads/…` → api registers the asset → job enqueued.
+1. **Upload:** browser → signed PUTs, always in parts, to the private bucket → api completes the upload → the worker checks what the bytes really are, reads an MP3's duration, and copies the file to the public bucket under an unguessable key (`BR-C6`). An interrupted upload goes on from the parts that arrived. Limits: MP3 500 MB, PDF 50 MB, image 5 MB.
 2. **R2 video** (`transcode_video`):
    - ffmpeg → HLS H.264/AAC, renditions 480p + 720p, 6 s segments [PROPOSAL], plus a poster frame and duration.
    - Output to `alshimy-media/video/{asset_id}/`.

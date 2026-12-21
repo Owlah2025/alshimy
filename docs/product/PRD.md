@@ -176,6 +176,7 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
   - number, title, date, description
   - **video source per lesson** (`BR-C4`): YouTube URL / **upload to R2** / none
   - audio upload (MP3), attachments (PDF), publish state
+  - Built in 002 with YouTube or no video; upload to R2 is shown and disabled until spec 005.
 - **Bulk audio upload:** drop many MP3 files; they are matched to lessons by the number in the filename, then confirmed.
 - **Standalone items:** CRUD with type and علم.
 - **Uploads:** direct-to-R2 with progress; processing status (queued / processing / ready / failed + retry).
@@ -220,6 +221,7 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 - About page content.
 - **Users:** students list, edit a locked name, deactivate. **Admins list:** add an email, remove (max 4; you can't remove yourself; the last admin can't be removed; `BR-A6`). An added email gets admin rights when it signs up or logs in; no invitation email (`BR-T1`).
 - **Site settings** (tabs: عام · المديرين · القنوات · الأسئلة): site name, domain (read-only), mosque, about text, sheikh photo and logo; admins; YouTube channel, Facebook page, Telegram channel, Telegram bot; question intake toggle, daily limit per email, closed message, answer channels.
+  - Built in 002: names, mosque, about text, domain, admins, and the four links. The photo and logo come with the about page (003), automatic YouTube and bot connections with their specs, and the questions tab with 006.
 - Audit log: who did what, including which admin answered each question or decided each ijazah.
 
 ## 6. Phase 2 backlog (not in MVP)
