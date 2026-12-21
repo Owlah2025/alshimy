@@ -13,6 +13,8 @@
  * screens — including sign-out, which must stay reachable.
  */
 
+import { passwordChangePath } from "./return-to";
+
 /** Path segments that name a signed-in surface: the admin area and the student's account. */
 const privilegedSegments = ["admin", "me"];
 
@@ -21,4 +23,13 @@ export function isPrivilegedSurface(pathname: string): boolean {
   if (!pathname.startsWith("/")) return false;
   const first = pathname.split("/").filter(Boolean)[0];
   return first !== undefined && privilegedSegments.includes(first);
+}
+
+/**
+ * Whether a page acts on who is signed in. Only these ask the API for the session when they load:
+ * the answer is of no use to the public pages, and the question spends a rate budget the whole site
+ * shares, so visitors reading lessons would otherwise use up what the admin area needs.
+ */
+export function usesSession(pathname: string): boolean {
+  return isPrivilegedSurface(pathname) || pathname === passwordChangePath;
 }

@@ -83,7 +83,8 @@ Docker daemon: the compose stack and the images run in CI only.
 16. **The server names one refused field at a time**, so a form with two bad fields shows the second
     after the first is right.
 17. **`cn()` knows the project's font sizes** (`frontend/src/lib/utils.ts`). Before, `text-small` was
-    silently dropped when it stood beside a text colour.
+    silently dropped when it stood beside a text colour. The sidebar and the desktop header were
+    accepted in 001 without it, at 16px, so the class was removed there. Their artboards draw 14px.
 18. **Resuming an upload after the tab was closed** means choosing the same file again: a browser does
     not keep a file for a page. Finished parts are not sent twice.
 19. **Attachments need a saved lesson**, because each belongs to one.
@@ -125,10 +126,43 @@ Lighthouse, mobile, CI on `3f7ad84`: `/` performance 90, accessibility 100; `/ad
 | 5. Standalone items and taxonomy | `e2e/admin-items.spec.ts`; deleting a used علم is in `admin-series.spec.ts` | pass |
 | 6. Settings and admins | `e2e/admin-settings.spec.ts`; removing yourself and the last admin in `settings/settings_integration_test.go` and `httpapi/settings_integration_test.go` | pass |
 | 7. Permissions and audit | The two commands as written. The first named a test that does not exist, so its pattern was corrected | pass |
-| 8. Full checks and pictures | `gofmt`, `go vet`, `go test -race`, lint, typecheck, `npm test` (163) locally; the pictures and Lighthouse in CI | pass, except the `/admin/settings` baseline (see "Red until Ahmed accepts the screens") |
+| 8. Full checks and pictures | `gofmt`, `go vet`, `go test -race`, lint, typecheck, `npm test` (163) locally; the pictures and Lighthouse in CI | pass, except six baselines (see "Red until Ahmed accepts the phone screens") |
 
 The steps were run through the suites, not by hand. Nobody has tried the screens on a real phone, or
 uploads on a real R2 bucket: the bucket needs the CORS rule of `ARCHITECTURE.md` §5.4 first.
+
+## The 429 in the end-to-end run
+
+`admin-settings.spec.ts:69` failed once in CI with a 429 from `GET /admin/ping`. **A real admin could
+meet it too.** The session-resolution policy allows, in a minute, 30 requests per session, 60 per
+network and 120 for the whole site, and two callers spent it for nothing:
+
+- Every click on a section or a tab asked `/admin/ping`, although the admin API checks the session,
+  the capability and the role again on the page's own read. These requests leave from the web server,
+  so all admins counted as one network.
+- Every page load by any visitor asked `GET /session`, although no public page uses the answer. Once
+  the public site opens, its visitors would have used up the budget the admin area needs.
+
+What changed (`frontend/src/lib/identity/`), with no change to a limit or to the failing test:
+
+- A page's own read is its gate (`adminRead`): 401 goes to sign-in, 403 to not-allowed, anything else
+  fails closed. `/admin/ping` still guards every full load of the admin area and the action that
+  refreshes the settings.
+- The session is asked for only on pages that act on it: `/admin`, `/me` and the password change.
+- A 429 or a fault on `GET /session` no longer counts as "signed out", which sent an admin with a good
+  session to the sign-in page.
+
+| Action | Before | Now |
+|---|---|---|
+| Opening an admin page by its address | 2 | 2 |
+| Clicking a section, a series or a tab | 1 | 0 |
+| Saving the settings | 2 | 2 |
+| A visitor opening a public page | 1 | 0 |
+
+The password-change form also refused a quick visitor with "your session ended" when they sent it
+before the session had arrived. It now reads the session first, as the admin forms do.
+
+`admin-access.spec.ts` counts these in the API's own log.
 
 ## Design decisions (constitution II)
 
@@ -137,6 +171,7 @@ Differences from the artboards:
 | Screen | Decision |
 |---|---|
 | All admin screens | Controls are 44px high where the artboards draw 34-42px (touch targets). Dark colours of the new tokens follow `DESIGN_SYSTEM.md`; the artboards are light only |
+| All admin screens below 1024px | A navy bar like the header of `Admin.png`, with a menu button in place of its back arrow. It opens the sidebar's list from the start side. Asked for by Ahmed on 2026-12-21; before, the open list stood above every page. The question, ijazah and live tabs of `Admin.png` come with those features |
 | AdminContent | «بيانات السلسلة» was added beside the drawn actions; it opens the series' own fields (title, علم, cover, matn, address, state, delete) in the side panel |
 | AdminContent | «اختبار السلسلة» is disabled with «متاح مع الاختبارات» (spec 007); «رفع على R2» is shown disabled with a note (spec 005) |
 | AdminContent | The lesson panel also has the description, attachments, hide reason and delete, which the spec asks for and the artboard leaves out |
@@ -166,9 +201,10 @@ bulk audio. In them:
 
 | `frontend/e2e/admin-access.spec.ts` | `/admin/series` and `/admin/settings` are no longer expected to be coming-soon pages; who may open them is checked as before | T021, T051 |
 | `frontend/e2e/a11y.spec.ts` | Fourteen admin pages instead of one; each is loaded once and checked at both widths, paced to stay inside the session limit; new: no page scrolls sideways, the styleguide included | T054, T055 |
+| `frontend/e2e/a11y.spec.ts`, `admin-access.spec.ts` | At 390px the admin bar is expected in place of the sidebar, and the open menu is checked too. New: the phone menu, and two tests that count session questions | Ahmed's request and the 429 |
 | `frontend/e2e/global-setup.ts` | The API and the worker run on real MinIO buckets. The `e2e-media-server.ts` HLS stand-in had no user left and was deleted | T015 |
 | `frontend/e2e/lighthouse/lighthouse.spec.ts` | Fails below 85 performance or 95 accessibility; before, scores were only recorded | T053 |
-| CI, Screenshots job | 70 pictures instead of 26 | T057 |
+| CI, Screenshots job | 72 pictures instead of 26 | T057 |
 
 | `media/format_test.go` | Deleted: the six DOCX and archive tests. Word files are no longer accepted at all, and the PDF test now also refuses an archive. New: MP3 and image checks on real bytes | T006, T008 |
 | `media/trusted_profile_test.go` | The rows of the deleted kinds (lesson resource, lab material, preview) are gone; Word and archive files are in the refused list | T006 |
@@ -181,24 +217,31 @@ bulk audio. In them:
 Reviewer: apart from the lesson total above, no authorization, session, rate-limit or upload check lost
 an assertion on a file or a role that the product still has. Please confirm it.
 
-## Red until Ahmed accepts the screens
+## Red until Ahmed accepts the phone screens
 
-The Screenshots job compares `/admin/settings` with the accepted picture of its 001 coming-soon page.
-That page is now the settings screen, so its four comparisons fail. The check stays on and the
-pictures stay as they are: the new ones are committed with T060, after Ahmed accepts them.
+The Screenshots job compares six pictures with accepted ones that this branch replaces, and fails:
+
+- `/admin/settings`, all four: the accepted pictures show its 001 coming-soon page.
+- `/admin` at 390px, light and dark: the accepted pictures show the open list above the page.
+
+The check stays on and the baselines stay as they are until T060. The first run on the pull request
+also failed on the header and sidebar of `/`, `/series` and `/admin`: the font-size fix in `cn()`
+(choice 17) had made their text 14px. They are back to the accepted size.
 
 ## Decided by Ahmed during the build
 
 - 2026-12-21: uploaded MP3s are published exactly as uploaded; re-encoding files above 128 kbps is
   deferred (`ARCHITECTURE.md` §6, item 4).
+- 2026-12-21: the desktop screens are accepted with the listed differences. On a phone the admin list
+  goes behind a button; the phone screens and the baselines wait for a second look.
 - 2026-12-21: the builder goes on from phase to phase without waiting; ordinary questions take the
   simplest answer that agrees with the documents and are listed here. Merging, a change to a
   [DECIDED] rule, and accepting the screens (T060) wait for Ahmed.
 
 ## Waiting for Ahmed
 
-1. **Accepting the screens** (T060). The `/admin/settings` baselines are replaced, and those of the
-   new screens added, only after that.
+1. **Accepting the phone screens** (T060). The desktop screens were accepted on 2026-12-21 with the
+   differences listed above. No baseline changes before the phone screens are accepted too.
 2. **Before the first deployment**, the public R2 bucket needs its public address
    (`PUBLIC_MEDIA_BASE_URL`), and the private bucket the CORS rule in `ARCHITECTURE.md` §5.4.
 

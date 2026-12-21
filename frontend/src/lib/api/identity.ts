@@ -1,5 +1,5 @@
 import { authenticatedRequest, postJSON } from "./http";
-import type { AuthenticatedSession } from "@/lib/identity/session";
+import { currentCSRFToken, setSession, type AuthenticatedSession } from "../identity/session";
 
 export type StudentRegistrationInput = {
   display_name: string;
@@ -131,6 +131,18 @@ export function getSession() {
     "/session",
     "GET"
   ) as Promise<AuthenticatedSession>;
+}
+
+/**
+ * The session's CSRF token for a change. When the page has just loaded and does not hold it yet, the
+ * session is read first, so a quick visitor is not told that they are signed out.
+ */
+export async function sessionCSRFToken(): Promise<string> {
+  const held = currentCSRFToken();
+  if (held) return held;
+  const session = await getSession();
+  setSession(session);
+  return session.csrf_token;
 }
 
 /** Deliberately rotates the credential and CSRF token together. */

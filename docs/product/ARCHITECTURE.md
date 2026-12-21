@@ -35,7 +35,7 @@ out; **later** means the spec named in the notes does it.
 | Monorepo layout, Go/Gin API, Next.js app, Postgres + migrations | **Take** | Rename the module and brand | done: module `github.com/Owlah2025/alshimy/backend`, one baseline migration `0001_baseline` |
 | Auth & sessions | **Take + adapt** | Add the 6-digit email code at signup and reset (`BR-A1`, `BR-A4`) **[CHECK]** whether OTP exists | done: Gradex had the email code; kept with sessions, recovery and the compromised-password check. Policy-set acceptance at sign-up removed |
 | RBAC | **Take + simplify** | Two roles only: `admin` (max 4, all equal) and `student` (`BR-A6`) | done: roles `ADMIN` and `STUDENT` only (stored upper-case); the max-4 rule is spec 002 |
-| Admin shell / layout | **Take** | RTL, mobile-first answering and approval screens | done: new sidebar per the AdminSidebar artboard, gated by `GET /api/v1/admin/ping` |
+| Admin shell / layout | **Take** | RTL, mobile-first answering and approval screens | done: new sidebar per the AdminSidebar artboard, gated by `GET /api/v1/admin/ping` when a page loads; moving between pages is gated by the admin API's answer to the page's own read |
 | Signed-URL uploads to R2 | **Take** | Multipart for large videos | done: kept, owner reference is now `owner_kind`/`owner_id`, admin-only uploads |
 | HLS transcoding pipeline + player | **Take, remove protection** | Drop signed/tokenized playback; serve from the public bucket (`BR-C6`) | done for protection: the protected delivery layer is deleted; public delivery and the player are spec 003 |
 | Audit logging, soft-delete | **Take** | `BR-G5`, `BR-G6` | done: `internal/admin/audit.go` kept |
