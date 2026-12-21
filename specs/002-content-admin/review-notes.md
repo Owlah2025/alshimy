@@ -127,7 +127,7 @@ Lighthouse, mobile, CI on `3f7ad84`: `/` performance 90, accessibility 100; `/ad
 | 5. Standalone items and taxonomy | `e2e/admin-items.spec.ts`; deleting a used علم is in `admin-series.spec.ts` | pass |
 | 6. Settings and admins | `e2e/admin-settings.spec.ts`; removing yourself and the last admin in `settings/settings_integration_test.go` and `httpapi/settings_integration_test.go` | pass |
 | 7. Permissions and audit | The two commands as written. The first named a test that does not exist, so its pattern was corrected | pass |
-| 8. Full checks and pictures | `gofmt`, `go vet`, `go test -race`, lint, typecheck, `npm test` (164) locally; the pictures and Lighthouse in CI | pass, except six baselines (see "Red until Ahmed accepts the phone screens") |
+| 8. Full checks and pictures | `gofmt`, `go vet`, `go test -race`, lint, typecheck, `npm test` (164) locally; the pictures and Lighthouse in CI | pass |
 
 The steps were run through the suites, not by hand. Nobody has tried the screens on a real phone, or
 uploads on a real R2 bucket: the bucket needs the CORS rule of `ARCHITECTURE.md` §5.4 first.
@@ -223,16 +223,20 @@ bulk audio. In them:
 Reviewer: apart from the lesson total above, no authorization, session, rate-limit or upload check lost
 an assertion on a file or a role that the product still has. Please confirm it.
 
-## Red until Ahmed accepts the phone screens
+## The accepted pictures (T060)
 
-The Screenshots job compares six pictures with accepted ones that this branch replaces, and fails:
+Ahmed accepted the desktop screens and then the phone screens, both on 2026-12-21. The CI pictures of
+commit `2d8a230` became the baselines in `frontend/e2e/visual/baselines/`, in a commit of their own:
 
-- `/admin/settings`, all four: the accepted pictures show its 001 coming-soon page.
-- `/admin` at 390px, light and dark: the accepted pictures show the open list above the page.
+- **Replaced:** `/admin/settings` in all four cells (they showed the 001 coming-soon page), and `/admin`
+  at 390px, light and dark (they showed the open list above the page).
+- **Added:** the open admin menu at 390px, and the eleven other screens of this feature in all four cells.
+- **Unchanged:** `/`, `/#menu`, `/series`, `/auth/login`, and `/admin` at 1440px.
 
-The check stays on and the baselines stay as they are until T060. The first run on the pull request
-also failed on the header and sidebar of `/`, `/series` and `/admin`: the font-size fix in `cn()`
-(choice 17) had made their text 14px. They are back to the accepted size.
+The styleguide still has no baseline, as in 001, because it is a development page.
+
+The first run on the pull request also failed on the header and sidebar of `/`, `/series` and `/admin`:
+the font-size fix in `cn()` (choice 17) had made their text 14px. They are back to the accepted size.
 
 ## Decided by Ahmed during the build
 
@@ -240,14 +244,14 @@ also failed on the header and sidebar of `/`, `/series` and `/admin`: the font-s
   deferred (`ARCHITECTURE.md` §6, item 4).
 - 2026-12-21: the desktop screens are accepted with the listed differences. On a phone the admin list
   goes behind a button; the phone screens and the baselines wait for a second look.
+- 2026-12-21: the phone screens are accepted, with tables that scroll sideways inside their box.
 - 2026-12-21: the builder goes on from phase to phase without waiting; ordinary questions take the
   simplest answer that agrees with the documents and are listed here. Merging, a change to a
-  [DECIDED] rule, and accepting the screens (T060) wait for Ahmed.
+  [DECIDED] rule, and accepting the screens (T060, accepted since) wait for Ahmed.
 
 ## Waiting for Ahmed
 
-1. **Accepting the phone screens** (T060). The desktop screens were accepted on 2026-12-21 with the
-   differences listed above. No baseline changes before the phone screens are accepted too.
+1. **The merge**, after a review in a separate session.
 2. **Before the first deployment**, the public R2 bucket needs its public address
    (`PUBLIC_MEDIA_BASE_URL`), and the private bucket the CORS rule in `ARCHITECTURE.md` §5.4.
 

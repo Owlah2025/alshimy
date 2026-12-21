@@ -124,8 +124,8 @@ Today `media_asset_kind` is `VIDEO, RESOURCE, LAB_MATERIAL, PREVIEW, THUMBNAIL`,
 ## R12. Carried 001 items
 
 - Delete the orphan comments (FR-024); add `--fail-under 85` logic to the Lighthouse step; the
-  styleguide's wide sections get `overflow-x: auto` (FR-025) and get 390 px baselines after Ahmed
-  accepts them.
+  styleguide's wide sections get `overflow-x: auto` (FR-025). It gets review pictures but no baseline,
+  as in 001: it is a development page.
 
 ## Deferred
 

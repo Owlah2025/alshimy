@@ -140,7 +140,7 @@ weaken a security or authorization check or its test. Commit small, Conventional
 - [x] T057 Visual check: screenshots of `/admin/series`, `/admin/series/<fixture>` (lesson 4 selected, as in the prototype), `/admin/series/<fixture>/bulk-audio`, `/admin/settings` (each tab) at 390 and 1440, light and dark, next to `design/screens/AdminContent.png` and `AdminSettings.png` in review-notes.md; list every difference and every design decision (constitution II, SC-006)
 - [x] T058 List in review-notes.md every test deleted or changed with its reason (media kinds removed in T006); the reviewer checks no security test was weakened
 - [x] T059 Run quickstart.md and record results in review-notes.md
-- [ ] T060 After Ahmed accepts the screens, add their baselines to `frontend/e2e/visual/baselines.spec.ts`
+- [x] T060 After Ahmed accepts the screens, add their baselines to `frontend/e2e/visual/baselines.spec.ts`
 - [x] T061 Open the PR "002: content admin" with the commit range, review notes, design decisions and questions; do not merge
 
 ---
@@ -149,7 +149,7 @@ weaken a security or authorization check or its test. Commit small, Conventional
 
 - Setup → Foundational → stories. US1 first (MVP). US2 builds on US1's editor. US3 needs US1
   (lessons and uploads). US4 reuses US1's panel. US5 is independent of US1–US4 after Phase 2 and can
-  run in parallel. Polish last; T060 waits for Ahmed.
+  run in parallel. Polish last; T060 waits for Ahmed (accepted 2026-12-21).
 - Parallel: T007 and T011 beside T006; T014/T015 together; T019/T020 together; T035 beside T036's
   scaffolding; T045/T046 together; T052–T056 together.
 
