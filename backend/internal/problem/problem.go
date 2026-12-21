@@ -38,15 +38,6 @@ type Violation struct {
 	Parameter string `json:"parameter,omitempty"`
 }
 
-// SubmissionViolation is the frozen S2 course-submission error shape. It is
-// intentionally distinct from generic request-field errors: target names a
-// graph entity and dimension identifies a missing or unavailable dependency.
-type SubmissionViolation struct {
-	Code      string `json:"code"`
-	Target    string `json:"target"`
-	Dimension string `json:"dimension,omitempty"`
-}
-
 // Problem is the response body. Field order follows §2.3's example.
 //
 // Nothing here may carry a stack trace, SQL or constraint text, storage object
@@ -62,8 +53,7 @@ type Problem struct {
 	RequestID  string      `json:"request_id,omitempty"`
 	Violations []Violation `json:"errors,omitempty"`
 	// UsageCount says how many records still use what IN_USE refused to delete.
-	UsageCount           int                   `json:"usage_count,omitempty"`
-	SubmissionViolations []SubmissionViolation `json:"violations,omitempty"`
+	UsageCount int `json:"usage_count,omitempty"`
 }
 
 // New builds a problem whose `type` URI and uppercase `code` are generated

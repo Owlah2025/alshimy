@@ -1,5 +1,5 @@
-// Command storage-fixture writes the fixed protected-playback fixture used by
-// the provider staging smoke. It is built only into the proof image.
+// Command storage-fixture writes one small fixed HLS file to the object store,
+// to prove that a deployment can reach it. It is not part of the site.
 package main
 
 import (

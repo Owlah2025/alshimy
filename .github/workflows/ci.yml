@@ -398,6 +398,7 @@ jobs:
           paths="/ /#menu /series /admin /admin/settings /styleguide /auth/login"
           paths="$paths /admin/series /admin/series?tab=items /admin/series?tab=taxonomy /admin/series?tab=trash"
           paths="$paths /admin/series/new $series?lesson=4 $series/bulk-audio#files $item"
+          paths="$paths /admin/settings?tab=admins /admin/settings?tab=channels /admin/settings?tab=questions"
           ALSHIMY_SCREENSHOT_DIR="$RUNNER_TEMP/shots-1" npm run screenshots -- $paths
           ALSHIMY_SCREENSHOT_DIR="$RUNNER_TEMP/shots-2" npm run screenshots -- $paths
       - name: Compare the two runs
@@ -406,9 +407,9 @@ jobs:
           (cd "$RUNNER_TEMP/shots-2" && find . -name '*.png' -type f | sort | xargs sha256sum) > "$RUNNER_TEMP/second.sha256"
           count="$(wc -l < "$RUNNER_TEMP/first.sha256")"
           echo "$count pictures per run"
-          # 14 pages x 4 cells, plus the open menu at 390 px light and dark.
-          if [ "$count" -ne 58 ]; then
-            echo "expected 58 pictures (14 pages x 4 cells + the open menu x 2), got $count" >&2
+          # 17 pages x 4 cells, plus the open menu at 390 px light and dark.
+          if [ "$count" -ne 70 ]; then
+            echo "expected 70 pictures (17 pages x 4 cells + the open menu x 2), got $count" >&2
             exit 1
           fi
           if ! diff "$RUNNER_TEMP/first.sha256" "$RUNNER_TEMP/second.sha256"; then
@@ -546,8 +547,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
       # Against a production build of the site. Lighthouse is fetched by npx for
-      # this job only; it is not a project dependency. Scores are recorded, not
-      # enforced (target 90 for performance and accessibility).
+      # this job only; it is not a project dependency. The run fails below 85 for
+      # performance or 95 for accessibility on either page (FR-024).
       - name: Lighthouse mobile on / and /admin
         working-directory: frontend
         env:

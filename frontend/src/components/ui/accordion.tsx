@@ -23,11 +23,9 @@ const AccordionItem = React.forwardRef<
 AccordionItem.displayName = "AccordionItem";
 
 /**
- * `headingLevel` exists because a disclosure is a heading, and which heading depends on where the
- * accordion stands. Radix wraps every trigger in an `h3`, which is right for a FAQ sitting directly
- * under an `h2`, and wrong for a Course curriculum whose sections are the page's own second level —
- * and wrong again for the same curriculum rendered beside a Lesson, where they are its third.
- * Leaving it unset keeps Radix's `h3` exactly as every existing caller already gets it.
+ * A disclosure is a heading, and which heading depends on where the accordion stands. Radix wraps
+ * every trigger in an `h3`, right for a list directly under an `h2`; `headingLevel` changes it where
+ * the accordion sits elsewhere.
  */
 const AccordionTrigger = React.forwardRef<
   React.ElementRef<typeof AccordionPrimitive.Trigger>,

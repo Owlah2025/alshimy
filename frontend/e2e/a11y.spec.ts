@@ -24,6 +24,10 @@ const ADMIN_PAGES = [
   `/admin/series/${SEEDED_SERIES_ID}/bulk-audio`,
   "/admin/items/new",
   `/admin/items/${SEEDED_ITEM_ID}`,
+  "/admin/settings",
+  "/admin/settings?tab=admins",
+  "/admin/settings?tab=channels",
+  "/admin/settings?tab=questions",
 ];
 
 async function expectNoViolations(page: Page, label: string) {
@@ -65,6 +69,28 @@ for (const scheme of ["light", "dark"] as const) {
     }
   });
 }
+
+test("the styleguide is as wide as a phone; its wide sections scroll inside their own box", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/styleguide");
+  await expect(page.getByTestId("styleguide")).toBeVisible();
+  const wide = await page.evaluate(() => {
+    const clipped = (element: Element) => {
+      for (let box = element.parentElement; box; box = box.parentElement) {
+        if (getComputedStyle(box).overflowX !== "visible") return true;
+      }
+      return false;
+    };
+    return [...document.querySelectorAll("main *")]
+      .filter((element) => {
+        const { left, right } = element.getBoundingClientRect();
+        return (left < -1 || right > window.innerWidth + 1) && !clipped(element);
+      })
+      .map((element) => `${element.tagName} ${element.className}`);
+  });
+  expect(wide).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
 
 test("the skip link is the first stop and jumps to the main content", async ({ page }) => {
   await page.setViewportSize(PHONE);

@@ -31,9 +31,10 @@ func seedContent(ctx context.Context, tx pgx.Tx) error {
 		seededSeriesID, categories["فقه"]); err != nil {
 		return fmt.Errorf("series: %w", err)
 	}
+	// Last changed before the first one, so the list has the same order in every run.
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO series (title, slug, category_id, status, award_type, state) VALUES
-		  ('شرح كتاب التوحيد', 'شرح-كتاب-التوحيد', $1::uuid, 'completed', 'ijazah', 'draft')`,
+		INSERT INTO series (title, slug, category_id, status, award_type, state, updated_at) VALUES
+		  ('شرح كتاب التوحيد', 'شرح-كتاب-التوحيد', $1::uuid, 'completed', 'ijazah', 'draft', '2026-09-01T18:00:00Z')`,
 		categories["عقيدة"]); err != nil {
 		return fmt.Errorf("series: %w", err)
 	}
