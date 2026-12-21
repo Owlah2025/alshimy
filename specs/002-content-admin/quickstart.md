@@ -24,8 +24,14 @@ Expected: the public URL serves the file; no public API returns it while the les
 
 ## 3. Resume (SC-002)
 
-Upload a 200 MB MP3, cut the network in the browser's dev tools at ~40%, restore it.
-Expected: the upload continues from the last finished part.
+Upload a 200 MB MP3, cut the network in the browser's dev tools at ~40%, restore it. Then close the
+tab in the middle and choose the same file again. Or let the suite do both:
+
+```bash
+cd frontend && ALSHIMY_E2E_AUDIO_MB=200 npm run test:e2e -- admin-upload-resume
+```
+
+Expected: the upload continues from the last finished part, and no part is sent twice.
 
 ## 4. Bulk audio (US3, SC-003)
 
@@ -50,7 +56,7 @@ Try a fifth admin (refused), removing yourself (refused), removing the last acti
 ## 7. Permissions and audit (FR-019, FR-020, SC-004, SC-005)
 
 ```bash
-cd backend && go test ./internal/httpapi/ -run 'TestAuthorization|TestContentRoutesRefuse'
+cd backend && go test ./internal/httpapi/ -run 'TestAuthorization|IsDeniedOnEveryProtectedRoute|TestEveryAdminMutation'
 cd backend && go test -tags=integration ./internal/content/... ./internal/settings/...
 ```
 

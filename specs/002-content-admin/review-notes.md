@@ -90,6 +90,46 @@ Docker daemon: the compose stack and the images run in CI only.
 20. **Purge counts**: a علم or type used only by a deleted record is still in use, since a restore
     would need it.
 
+## Visual check (T057)
+
+Taken by the CI Screenshots job on a production build, twice, and equal byte for byte. On the pull
+request the job commits them under `screenshots/`, so the links open once its first run is done.
+
+| Screen | Pictures | Compared with |
+|---|---|---|
+| السلسلة, lesson 4 open | [1440 light](screenshots/admin-series-one-lesson-4-1440-light.png), [1440 dark](screenshots/admin-series-one-lesson-4-1440-dark.png), [390 light](screenshots/admin-series-one-lesson-4-390-light.png), [390 dark](screenshots/admin-series-one-lesson-4-390-dark.png) | [AdminContent.png](../../design/screens/AdminContent.png) |
+| الإعدادات: المديرين | [1440 light](screenshots/admin-settings-tab-admins-1440-light.png), [1440 dark](screenshots/admin-settings-tab-admins-1440-dark.png), [390 light](screenshots/admin-settings-tab-admins-390-light.png), [390 dark](screenshots/admin-settings-tab-admins-390-dark.png) | [AdminSettings.png](../../design/screens/AdminSettings.png) |
+| الإعدادات: عام | [1440 light](screenshots/admin-settings-1440-light.png), [1440 dark](screenshots/admin-settings-1440-dark.png), [390 light](screenshots/admin-settings-390-light.png), [390 dark](screenshots/admin-settings-390-dark.png) | [AdminSettings.png](../../design/screens/AdminSettings.png) and the prototype's عام tab |
+| الإعدادات: القنوات | [1440 light](screenshots/admin-settings-tab-channels-1440-light.png), [1440 dark](screenshots/admin-settings-tab-channels-1440-dark.png), [390 light](screenshots/admin-settings-tab-channels-390-light.png), [390 dark](screenshots/admin-settings-tab-channels-390-dark.png) | [AdminSettings.png](../../design/screens/AdminSettings.png) and the prototype's القنوات tab |
+| الإعدادات: الأسئلة | [1440 light](screenshots/admin-settings-tab-questions-1440-light.png), [1440 dark](screenshots/admin-settings-tab-questions-1440-dark.png), [390 light](screenshots/admin-settings-tab-questions-390-light.png), [390 dark](screenshots/admin-settings-tab-questions-390-dark.png) | coming-soon block of 001 |
+| السلاسل | [1440 light](screenshots/admin-series-1440-light.png), [1440 dark](screenshots/admin-series-1440-dark.png), [390 light](screenshots/admin-series-390-light.png), [390 dark](screenshots/admin-series-390-dark.png) | [AdminImport.png](../../design/screens/AdminImport.png) (table pattern) |
+| مواد مفردة | [1440 light](screenshots/admin-series-tab-items-1440-light.png), [1440 dark](screenshots/admin-series-tab-items-1440-dark.png), [390 light](screenshots/admin-series-tab-items-390-light.png), [390 dark](screenshots/admin-series-tab-items-390-dark.png) | [AdminImport.png](../../design/screens/AdminImport.png) (table pattern) |
+| علوم | [1440 light](screenshots/admin-series-tab-taxonomy-1440-light.png), [1440 dark](screenshots/admin-series-tab-taxonomy-1440-dark.png), [390 light](screenshots/admin-series-tab-taxonomy-390-light.png), [390 dark](screenshots/admin-series-tab-taxonomy-390-dark.png) | [AdminSettings.png](../../design/screens/AdminSettings.png) (list pattern) |
+| المحذوفات | [1440 light](screenshots/admin-series-tab-trash-1440-light.png), [1440 dark](screenshots/admin-series-tab-trash-1440-dark.png), [390 light](screenshots/admin-series-tab-trash-390-light.png), [390 dark](screenshots/admin-series-tab-trash-390-dark.png) | [AdminImport.png](../../design/screens/AdminImport.png) (table pattern) |
+| سلسلة جديدة | [1440 light](screenshots/admin-series-new-1440-light.png), [1440 dark](screenshots/admin-series-new-1440-dark.png), [390 light](screenshots/admin-series-new-390-light.png), [390 dark](screenshots/admin-series-new-390-dark.png) | [AdminContent.png](../../design/screens/AdminContent.png) (panel fields) |
+| رفع الصوت بالجملة | [1440 light](screenshots/admin-series-one-bulk-audio-1440-light.png), [1440 dark](screenshots/admin-series-one-bulk-audio-1440-dark.png), [390 light](screenshots/admin-series-one-bulk-audio-390-light.png), [390 dark](screenshots/admin-series-one-bulk-audio-390-dark.png) | [AdminImport.png](../../design/screens/AdminImport.png) (table pattern) |
+| مادة مفردة | [1440 light](screenshots/admin-items-one-1440-light.png), [1440 dark](screenshots/admin-items-one-1440-dark.png), [390 light](screenshots/admin-items-one-390-light.png), [390 dark](screenshots/admin-items-one-390-dark.png) | [AdminContent.png](../../design/screens/AdminContent.png) (panel fields) |
+
+Every difference found is in the list below. The styleguide's phone width, left over from 001, is fixed.
+
+Lighthouse, mobile, CI on `3f7ad84`: `/` performance 90, accessibility 100; `/admin` 92 and 100.
+
+## Quickstart results (T059, 2026-12-21)
+
+| Step | How it was run | Result |
+|---|---|---|
+| 1. Series with audio lessons | `e2e/admin-series.spec.ts`: a real browser, API, worker, database and MinIO; real MP3 files | pass; publishing with nothing to play is refused |
+| 2. Public only after publishing | The same suite opens the file's address: 200, `audio/mpeg`. `media/publish_integration_test.go` covers the state before | pass. No public route returns content yet: the only one added is `GET /site-settings`. Spec 003 must filter drafts |
+| 3. Resume | `e2e/admin-upload-resume.spec.ts` with a 200 MB MP3: the connection cut and restored, then the page left and the same file chosen again | pass; each part reached storage once. CI runs it with 60 MB |
+| 4. Bulk audio | The unit tests on the 40 file names, and `e2e/admin-bulk-audio.spec.ts` with five files dropped | pass; at least 38 of 40 need no correction |
+| 5. Standalone items and taxonomy | `e2e/admin-items.spec.ts`; deleting a used علم is in `admin-series.spec.ts` | pass |
+| 6. Settings and admins | `e2e/admin-settings.spec.ts`; removing yourself and the last admin in `settings/settings_integration_test.go` and `httpapi/settings_integration_test.go` | pass |
+| 7. Permissions and audit | The two commands as written. The first named a test that does not exist, so its pattern was corrected | pass |
+| 8. Full checks and pictures | `gofmt`, `go vet`, `go test -race`, lint, typecheck, `npm test` (163) locally; the pictures and Lighthouse in CI | pass, except the `/admin/settings` baseline (see "Red until Ahmed accepts the screens") |
+
+The steps were run through the suites, not by hand. Nobody has tried the screens on a real phone, or
+uploads on a real R2 bucket: the bucket needs the CORS rule of `ARCHITECTURE.md` §5.4 first.
+
 ## Design decisions (constitution II)
 
 Differences from the artboards:
@@ -155,6 +195,11 @@ pictures stay as they are: the new ones are committed with T060, after Ahmed acc
   simplest answer that agrees with the documents and are listed here. Merging, a change to a
   [DECIDED] rule, and accepting the screens (T060) wait for Ahmed.
 
-## Questions for Ahmed
+## Waiting for Ahmed
 
-None yet.
+1. **Accepting the screens** (T060). The `/admin/settings` baselines are replaced, and those of the
+   new screens added, only after that.
+2. **Before the first deployment**, the public R2 bucket needs its public address
+   (`PUBLIC_MEDIA_BASE_URL`), and the private bucket the CORS rule in `ARCHITECTURE.md` §5.4.
+
+No question is open: the simplest answers taken are the choices and design decisions above.

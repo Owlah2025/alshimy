@@ -137,11 +137,11 @@ weaken a security or authorization check or its test. Commit small, Conventional
 - [x] T054 [P] Stop the styleguide overflowing at 390 px (`overflow-x: auto` on its wide sections) and add its 390 px pictures to the review set (FR-025)
 - [x] T055 [P] Add the new admin pages to `frontend/e2e/a11y.spec.ts` (axe, light and dark, 390 and 1440)
 - [x] T056 [P] Update `docs/product/`: `ARCHITECTURE.md` §4 (content tables as built, media kinds and public bucket, `admin_entries` replacing `site_settings.admin_emails`), PRD §5.2/§5.7 notes, `BUSINESS_RULES.md` if a `[PROPOSAL]` was built differently (constitution I)
-- [ ] T057 Visual check: screenshots of `/admin/series`, `/admin/series/<fixture>` (lesson 4 selected, as in the prototype), `/admin/series/<fixture>/bulk-audio`, `/admin/settings` (each tab) at 390 and 1440, light and dark, next to `design/screens/AdminContent.png` and `AdminSettings.png` in review-notes.md; list every difference and every design decision (constitution II, SC-006)
+- [x] T057 Visual check: screenshots of `/admin/series`, `/admin/series/<fixture>` (lesson 4 selected, as in the prototype), `/admin/series/<fixture>/bulk-audio`, `/admin/settings` (each tab) at 390 and 1440, light and dark, next to `design/screens/AdminContent.png` and `AdminSettings.png` in review-notes.md; list every difference and every design decision (constitution II, SC-006)
 - [x] T058 List in review-notes.md every test deleted or changed with its reason (media kinds removed in T006); the reviewer checks no security test was weakened
-- [ ] T059 Run quickstart.md and record results in review-notes.md
+- [x] T059 Run quickstart.md and record results in review-notes.md
 - [ ] T060 After Ahmed accepts the screens, add their baselines to `frontend/e2e/visual/baselines.spec.ts`
-- [ ] T061 Open the PR "002: content admin" with the commit range, review notes, design decisions and questions; do not merge
+- [x] T061 Open the PR "002: content admin" with the commit range, review notes, design decisions and questions; do not merge
 
 ---
 
