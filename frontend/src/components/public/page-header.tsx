@@ -15,7 +15,7 @@ export function PageHeader({ title, search = true, children }: { title: string; 
       data-bar={children ? "tabs" : undefined}
       data-testid="page-header"
     >
-      <div className="flex h-14 items-center justify-between px-2 lg:h-auto lg:px-0">
+      <div className="flex min-h-14 items-center justify-between px-2 lg:min-h-0 lg:px-0">
         <span className="size-11 lg:hidden">
           <MenuDrawer />
         </span>

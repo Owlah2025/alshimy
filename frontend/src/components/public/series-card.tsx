@@ -25,7 +25,7 @@ export function SeriesCard({ series, heading: Heading = "h2" }: { series: Series
   return (
     <Card asChild interactive>
       <Link href={seriesHref(series.slug)} prefetch={false} className="block">
-        <span className="bg-pattern flex h-[116px] items-end justify-between gap-3 px-3.5 py-3 lg:h-[182px] lg:flex-col-reverse lg:items-start lg:p-4">
+        <span className="bg-pattern flex min-h-[116px] items-end justify-between gap-3 px-3.5 py-3 lg:min-h-[182px] lg:flex-col-reverse lg:items-start lg:p-4">
           {/* The clamp cuts at the box, so the box leaves room for what Amiri draws over and under its line. */}
           <Heading className="-my-2 line-clamp-2 min-w-0 py-2 font-display text-h2 font-bold text-white lg:text-[26px] lg:leading-[1.3]">
             {series.title}

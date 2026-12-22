@@ -20,7 +20,7 @@ export function LibraryTabs({ active }: { active: (typeof tabs)[number]["id"] })
           href={tab.href}
           aria-current={tab.id === active ? "page" : undefined}
           className={cn(
-            "flex h-11 items-center justify-center border-b-[3px] text-[15px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:-mb-px lg:px-6",
+            "flex min-h-11 items-center justify-center border-b-[3px] text-center text-[15px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:-mb-px lg:px-6",
             tab.id === active ? "border-sh-gold-500 text-heading" : "border-transparent text-muted-foreground hover:text-foreground",
           )}
         >

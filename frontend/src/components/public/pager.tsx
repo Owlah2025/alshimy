@@ -16,7 +16,7 @@ export function Pager({ label, pages }: { label: string; pages: PageLink[] }) {
             <Link
               href={page.href}
               prefetch={false}
-              className="flex h-11 items-center justify-center rounded-md border border-input text-sm font-medium text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-11 items-center justify-center rounded-md border border-input text-sm font-medium text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {page.label}
             </Link>

@@ -96,7 +96,7 @@ export default async function SeriesPage({ params, searchParams }: Props) {
         <h1 className="mt-3 text-h1 text-white lg:text-display">{series.title}</h1>
         <p className="mt-1 text-small text-on-navy-muted lg:text-[15px]">{facts.join(" · ")}</p>
         {series.first_number !== null || series.matn ? (
-          <div className="mt-4 flex gap-2.5">
+          <div className="mt-4 flex flex-wrap gap-2.5">
             {series.first_number !== null ? (
               <Button asChild variant="gold" className="flex-1 text-[15px] focus-visible:ring-sh-gold-300 lg:flex-none lg:px-8">
                 <Link href={lessonHref(series.slug, series.first_number)}>
@@ -108,7 +108,7 @@ export default async function SeriesPage({ params, searchParams }: Props) {
             {series.matn ? (
               <a
                 href={series.matn.url}
-                className="flex h-[46px] items-center gap-1.5 rounded-md border border-sh-ivory/40 px-3.5 text-sm font-medium text-sh-ivory hover:border-sh-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sh-gold-300"
+                className="flex min-h-[46px] items-center gap-1.5 rounded-md border border-sh-ivory/40 px-3.5 text-sm font-medium text-sh-ivory hover:border-sh-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sh-gold-300"
               >
                 <FileText className="size-[18px]" strokeWidth={1.75} aria-hidden />
                 {words.matn}

@@ -23,11 +23,11 @@ export function WeekList({ entries, mosqueName }: { entries: WeekEntry[]; mosque
             >
               <span
                 className={cn(
-                  "my-3 flex w-[76px] shrink-0 flex-col items-center justify-center border-e border-border px-1 text-center lg:my-0 lg:w-[86px] lg:border-e-0 lg:py-2.5",
+                  "my-3 flex w-[76px] min-w-min shrink-0 flex-col items-center justify-center border-e border-border px-1 text-center lg:my-0 lg:w-[86px] lg:border-e-0 lg:py-2.5",
                   entry.cancelled ? "lg:bg-muted" : "lg:bg-sh-navy-900",
                 )}
               >
-                <span className={cn("text-xs text-muted-foreground lg:text-[15px] lg:font-bold", !entry.cancelled && "lg:text-white")}>{strings.public.weekdays[entry.weekday - 1]}</span>
+                <span className={cn("text-xs text-muted-foreground lg:text-[15px] lg:font-semibold", !entry.cancelled && "lg:text-white")}>{strings.public.weekdays[entry.weekday - 1]}</span>
                 <span className={cn("text-sm font-semibold lg:text-xs lg:font-normal", !entry.cancelled && "text-heading lg:text-sh-gold-300")}>{entry.time_text}</span>
               </span>
               <span className="flex min-w-0 flex-col justify-center p-3 lg:px-3.5">

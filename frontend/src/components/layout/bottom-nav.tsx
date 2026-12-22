@@ -6,8 +6,10 @@ import { activeBottomItem, bottomItems } from "@/components/layout/navigation";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
+const itemBox = "flex min-h-16 flex-col items-center justify-center gap-[3px] text-center text-xs";
+
 /**
- * The bottom navigation below 1024px (NavBar artboard): four equal 64px-high targets on a white bar
+ * The bottom navigation below 1024px (NavBar artboard): four equal targets, 64px high on a white bar
  * with a hairline above. The active item, taken from the path, is navy at weight 600; the others
  * are muted. Fixed to the bottom of the viewport, above the device's home indicator.
  */
@@ -30,7 +32,8 @@ export function BottomNav() {
             aria-current={on ? "page" : undefined}
             data-active={on ? "true" : undefined}
             className={cn(
-              "flex h-16 flex-col items-center justify-center gap-[3px] text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              itemBox,
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               on ? "font-semibold text-primary" : "font-normal text-muted-foreground",
             )}
           >
@@ -40,5 +43,22 @@ export function BottomNav() {
         );
       })}
     </nav>
+  );
+}
+
+/**
+ * The room that the bar needs after the footer. It holds the same labels, unseen, so it is as high as
+ * the bar at any text size and above any home indicator, and the bar never covers the end of a page.
+ */
+export function BottomNavSpace() {
+  return (
+    <div aria-hidden className="invisible grid grid-cols-4 pb-[env(safe-area-inset-bottom)] lg:hidden">
+      {bottomItems.map((item) => (
+        <span key={item.id} className={cn(itemBox, "font-semibold")}>
+          <item.icon className="size-[22px]" strokeWidth={1.75} />
+          {item.label}
+        </span>
+      ))}
+    </div>
   );
 }

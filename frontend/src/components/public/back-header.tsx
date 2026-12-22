@@ -9,7 +9,7 @@ import { ChevronRight } from "lucide-react";
 export function BackHeader({ href, label, name, place }: { href: string; label: string; name: string; place?: string }) {
   return (
     <header
-      className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-1 border-b border-border bg-background px-2 lg:hidden"
+      className="sticky top-0 z-40 flex min-h-14 shrink-0 items-center gap-1 border-b border-border bg-background px-2 lg:hidden"
       data-testid="back-header"
     >
       <Link

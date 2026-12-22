@@ -1,4 +1,4 @@
-import { BottomNav } from "@/components/layout/bottom-nav";
+import { BottomNav, BottomNavSpace } from "@/components/layout/bottom-nav";
 import { DesktopHeader } from "@/components/layout/desktop-header";
 import { PlayerSlot } from "@/components/layout/player-slot";
 import { SiteFooter } from "@/components/layout/site-footer";
@@ -13,10 +13,11 @@ import { PlayerProvider } from "@/components/player/player-provider";
 export function PublicFrame({ children }: { children: React.ReactNode }) {
   return (
     <PlayerProvider>
-      <div className="flex min-h-dvh flex-col bg-background pb-16 lg:pb-0">
+      <div className="flex min-h-dvh flex-col bg-background">
         <DesktopHeader />
         {children}
         <SiteFooter />
+        <BottomNavSpace />
         <PlayerSlot />
         <BottomNav />
       </div>

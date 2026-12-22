@@ -24,7 +24,7 @@ export function PageSection({
           <Link
             href={more.href}
             className={cn(
-              "-my-2 flex h-11 shrink-0 items-center rounded-sm text-sm font-medium text-primary hover:text-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:text-[15px]",
+              "-my-2 flex min-h-11 shrink-0 items-center rounded-sm text-sm font-medium text-primary hover:text-heading focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:text-[15px]",
               more.className,
             )}
           >

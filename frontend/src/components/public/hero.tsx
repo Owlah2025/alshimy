@@ -62,7 +62,7 @@ export function SeriesHero({ series, today }: { series: HeroSeries; today: strin
         {heroFacts(series, today).map((fact) => (
           <div key={fact.label} className={cn("rounded-lg border p-[18px]", fact.award ? "border-sh-gold-500" : "border-on-navy-border")}>
             <dt className={cn("text-caption", fact.award ? "text-sh-gold-300" : "text-on-navy-muted")}>{fact.label}</dt>
-            <dd className={cn("font-bold leading-[1.6] text-white", fact.number ? "text-[30px]" : "text-2xl leading-[1.8]")}>{fact.value}</dd>
+            <dd className={cn("font-semibold leading-[1.6] text-white", fact.number ? "text-[30px]" : "text-2xl leading-[1.8]")}>{fact.value}</dd>
           </div>
         ))}
       </dl>

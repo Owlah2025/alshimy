@@ -68,7 +68,7 @@ export function LessonList({
         <Link
           href={seriesHref(series.slug)}
           prefetch={false}
-          className="flex h-11 items-center justify-center border-t border-table-line text-sm font-medium text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="flex min-h-11 items-center justify-center border-t border-table-line text-sm font-medium text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           {strings.public.lesson.wholeSeries}
         </Link>

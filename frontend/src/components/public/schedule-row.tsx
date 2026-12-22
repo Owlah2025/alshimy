@@ -19,7 +19,7 @@ export function ScheduleRow({ entry }: { entry: WeekEntry }) {
     <li className="flex overflow-hidden rounded-lg border border-border bg-card">
       <span
         className={cn(
-          "flex w-[84px] shrink-0 flex-col items-center justify-center border-border px-1 py-3 text-center dark:border-e",
+          "flex w-[84px] min-w-min shrink-0 flex-col items-center justify-center border-border px-1 py-3 text-center dark:border-e",
           cancelled ? "bg-muted text-muted-foreground" : "bg-sh-navy-900 text-white",
         )}
       >

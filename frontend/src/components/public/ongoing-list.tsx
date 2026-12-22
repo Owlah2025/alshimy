@@ -41,7 +41,7 @@ export function OngoingList({ series, today }: { series: SeriesCard[]; today: st
                     </Badge>
                     <span className="text-xs text-muted-foreground">{one.category.name}</span>
                   </span>
-                  <span className="lg:bg-pattern text-title font-semibold text-heading lg:flex lg:h-[182px] lg:flex-col lg:justify-between lg:p-4">
+                  <span className="lg:bg-pattern text-title font-semibold text-heading lg:flex lg:min-h-[182px] lg:flex-col lg:justify-between lg:p-4">
                     <Badge variant="ongoing" size="sm" className="hidden self-start bg-sh-gold-50 text-sh-gold-700 lg:inline-flex">
                       {words.ongoing}
                     </Badge>
