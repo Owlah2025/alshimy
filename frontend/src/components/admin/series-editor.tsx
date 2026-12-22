@@ -157,9 +157,13 @@ export function SeriesEditor({
                       </button>
                     </RowHead>
                     <Cell>
-                      <Badge size="sm" className="px-2" variant={lesson.video_source === "youtube" ? "youtube" : "quiet"}>
-                        {copy.video[lesson.video_source]}
-                      </Badge>
+                      {lesson.video_source === "none" && !lesson.audio ? (
+                        copy.noMedia
+                      ) : (
+                        <Badge size="sm" className="px-2" variant={lesson.video_source === "youtube" ? "youtube" : "quiet"}>
+                          {copy.video[lesson.video_source]}
+                        </Badge>
+                      )}
                     </Cell>
                     <Cell className="break-words">
                       {lesson.audio ? (
@@ -167,7 +171,7 @@ export function SeriesEditor({
                           <FileName name={lesson.audio.filename ?? "MP3"} /> {copy.uploaded}
                         </>
                       ) : (
-                        copy.noAudio
+                        copy.noMedia
                       )}
                     </Cell>
                     <Cell>

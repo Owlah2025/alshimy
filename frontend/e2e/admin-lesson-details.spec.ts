@@ -21,6 +21,8 @@ test("every common YouTube link form is stored as the same video, and anything e
   await addLesson(page, "درس الروابط");
   const panel = lessonPanel(page);
   const row = lessonRow(page, "درس الروابط");
+  // The columns are number, title (a row heading), video, audio and state.
+  const video = row.getByRole("cell").nth(1);
 
   await expect(panel.getByRole("radio", { name: "رفع على R2" })).toBeDisabled();
   await expect(panel).toContainText("رفع الفيديو في مرحلة لاحقة.");
@@ -32,11 +34,11 @@ test("every common YouTube link form is stored as the same video, and anything e
       await saveLesson(page);
       await expect(panel.getByTestId("notice")).toHaveText("اتحفظ الدرس.");
       await expect(panel.getByLabel("رابط الفيديو")).toHaveValue(new RegExp(ID));
-      await expect(row).toContainText("يوتيوب");
+      await expect(video).toHaveText("يوتيوب");
       // Scenario 2: بدون فيديو clears the link.
       await panel.getByRole("radio", { name: "بدون فيديو" }).check();
       await saveLesson(page);
-      await expect(row).toContainText("صوت فقط");
+      await expect(video).toHaveText("مفيش لسه");
     });
   }
 
@@ -44,7 +46,7 @@ test("every common YouTube link form is stored as the same video, and anything e
   await panel.getByLabel("رابط الفيديو").fill("https://example.com/watch?v=dQw4w9WgXcQ");
   await saveLesson(page);
   await expect(panel).toContainText("ده مش رابط فيديو يوتيوب.");
-  await expect(row).toContainText("صوت فقط");
+  await expect(video).toHaveText("مفيش لسه");
 });
 
 test("a lesson's PDFs are added, renamed, ordered and removed; a series gets a cover and a matn", async ({ context }) => {

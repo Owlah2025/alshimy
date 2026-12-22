@@ -157,7 +157,7 @@ export const strings = {
       columns: { number: "#", lesson: "الدرس", video: "الفيديو", audio: "الصوت", state: "النشر" },
       video: { youtube: "يوتيوب", none: "صوت فقط", r2: "R2" },
       uploaded: "(مرفوع)",
-      noAudio: "مفيش لسه",
+      noMedia: "مفيش لسه",
     },
     lesson: {
       edit: (number: number) => `تعديل الدرس ${number}`,
