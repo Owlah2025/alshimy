@@ -16,7 +16,7 @@
                             ▼                          ▼
               ┌──────── VPS (Docker Compose) ───┐   R2 bucket  alshimy-media  (PUBLIC)
               │ caddy (TLS, reverse proxy)      │     HLS video · MP3 · PDFs · images
-              │  ├─ web    Next.js (SSR/ISR)    │
+              │  ├─ web    Next.js (SSR)        │
               │  └─ api    Go/Gin  /api/*  ─────┼──► R2 bucket  alshimy-private (PRIVATE)
               │     worker Go (jobs, ffmpeg)    │     uploads · originals · signature ·
               │     postgres                    │     award PDFs · DB backups
@@ -65,7 +65,9 @@ out; **later** means the spec named in the notes does it.
 ## 3. Components
 
 - **web (Next.js)**
-  - Public site with SSR/ISR, revalidated on publish.
+  - Public site with SSR on each request and no stored copies: content is read with `no-store`, so a
+    lesson that is hidden or deleted is gone on the next load (spec 003, research R3). Only the site
+    settings are kept for up to 60 s. The CDN must not cache HTML or `/api/` (009).
   - Admin UI.
   - Players: YouTube iframe (privacy-enhanced domain), Gradex HLS player, custom audio player (Media Session API, speed, resume).
   - The voice recorder in the admin uses `MediaRecorder`.
@@ -98,6 +100,8 @@ Key fields only; all tables have `id`, `created_at`, `updated_at`, `deleted_at` 
 -- Built in 002 (one row, id = 1):
 site_settings      site_name, sheikh_name, sheikh_short_name, mosque_line, about_text(=''),
                    youtube_url?, facebook_url?, telegram_url?, telegram_bot_url?,
+                   mosque_name(=''), mosque_address(=''), mosque_map_url?, sheikh_role_line(=''),
+                   -- added in 003; empty until an admin fills them, and hidden while empty
                    version, updated_by?
                    -- later specs add: logo and photo, theme_tokens, youtube_channel_id,
                    -- question_intake_open, question_closed_message, question_daily_limit(=2),
@@ -170,8 +174,9 @@ live_overrides     platform[youtube|facebook|telegram|other], url, title?,
                    started_by, started_at, expires_at, stopped_at?
 live_status        (single row) youtube_video_id?, title?, checked_at, is_live
 promos             image_asset_id, title, subtitle?, cta_url, active_from, active_to
-schedule_entries   weekday, start_time, title, series_id?, location, map_url?,
-                   notice?, active
+-- Built in 003. The mosque is in site_settings; deleting a row is final and audited:
+schedule_entries   weekday(1=Saturday … 7=Friday), time_text, title, series_id?, note,
+                   sort_order, active, notice?, notice_until?(date, Cairo), cancelled, version
 
 audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 ```
@@ -255,12 +260,16 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 
 ## 8. Search
 
-- A normalized Arabic column per searchable row:
+- Generated, normalized Arabic columns on every searchable row (`arabic_normalize`, spec 003):
   - strip tashkeel and tatweel
   - أ/إ/آ → ا
   - ة → ه
   - ى → ي
-- PostgreSQL full-text search + `pg_trgm` over series, items and published Q&A.
+  - Arabic digits → Western, lower case, everything else that is not a letter or digit → a space
+- Containment on a `pg_trgm` index over series, items and (from 006) published Q&A: every word of the
+  query must be there, a leading «ال» is dropped, and matches in the title come first. PostgreSQL's
+  full-text search is not used: its Arabic stemmer does not agree with the normalized text, so
+  «الصلاه» and «صلاه» would not find each other (spec 003, research R6).
 - Similar-question suggestions (`BR-Q10`) use trigram similarity on published Q&A.
 
 ## 9. Security & abuse

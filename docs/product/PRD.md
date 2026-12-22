@@ -29,7 +29,7 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
 /series/{slug}                  صفحة السلسلة
 /series/{slug}/{number}         صفحة الدرس
 /lectures                       المحاضرات المتفرقة — tabs by type (محاضرة · موعظة · خطبة) [ASSUMPTION OQ-8]
-/lectures/{id}-{slug}           صفحة المحاضرة
+/lectures/{slug}                صفحة المحاضرة [DECIDED 2026-12-22]
 /category/{slug}                صفحة العلم (عقيدة، فقه، تفسير…)
 /ask                            اسأل الشيخ
 /ask/track/{token}              متابعة السؤال
@@ -53,10 +53,11 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
   - **Otherwise:** the active promo (image, title, subtitle, CTA), e.g. a new series explaining a book.
   - The hero re-checks live status every 60 s, so an open page switches to live without a reload.
 - **Ongoing series** (السلاسل الجارية): cards with the "متجدد" badge and last-updated date.
-- **Latest lessons** (آخر الدروس): the 10 most recent items across series and standalone.
+- **Latest lessons** (آخر الدروس): the 5 most recent items across series and standalone, by lesson date [DECIDED 2026-12-22].
 - **This week's lessons** (دروس هذا الأسبوع), from the schedule.
 - **Browse by علم**: category tiles.
-- **Ask the sheikh** CTA plus the 3 latest published Q&As.
+- **Ask the sheikh** CTA plus the 3 latest published Q&As. Both arrive with `006`; until then the home page has no card for them [DECIDED 2026-12-22].
+- A section with nothing to show is left out, with its heading.
 - **Footer**: YouTube, Facebook, Telegram channel, Telegram bot, schedule, about. Never the sheikh's personal WhatsApp.
 
 ### 4.2 Series list — `/series`
@@ -64,7 +65,7 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
 
 ### 4.3 Series page — `/series/{slug}`
 - **Header:** title, علم, description, cover, status badge, lesson count, total duration, last updated, matn PDF download (if any), share.
-- **Lessons list:** number, title, date, duration, media icons (فيديو / صوت). For logged-in students, a progress state (not started / in progress / done).
+- **Lessons list:** number, title, date, duration, media icons (فيديو / صوت), and the listening marks of §4.4 (not started / current / heard).
   - Paginated at 50 per page [PROPOSAL].
   - Ascending by number, with a toggle for newest first.
 - **Exam card** (`BR-E2`): shown when the exam is open. It displays the award type (شهادة / إجازة / بدون), duration, pass mark and attempts left, with the button **"ادخل الاختبار"**.
@@ -78,11 +79,11 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
   - Audio-only lessons show the audio player directly.
 - **Audio player:**
   - play/pause, ±15 s, speed 0.75–2×
-  - resume position (local for guests, server-side for students)
+  - resume position and listening marks: for everyone, kept on the device and never sent to the server [DECIDED 2026-12-22]; `007` also syncs them for students
   - background play and lock-screen controls (Media Session API)
   - **download MP3**
 - **Meta:** series link, lesson number, date, duration, description, attachments (PDF).
-- **Navigation:** previous / next lesson; "mark as done" for students.
+- **Navigation:** previous / next lesson; «علّم كمسموع» for everyone. A lesson also counts as heard when 95% of it was played [PROPOSAL]. When a lesson ends, the next one is offered, not started [DECIDED 2026-12-22].
 - **Share:** Web Share API, copy link, WhatsApp and Telegram share links.
 - **SEO:** OpenGraph image and title; structured data (VideoObject / AudioObject).
 
@@ -136,11 +137,13 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
 - **Awards:** certificates and ijazahs with status (قيد المراجعة / مقبولة / مرفوضة + note). For issued awards: **"اطبع الإجازة" / "اطبع الشهادة"** downloads a PDF.
 
 ### 4.11 Schedule — `/schedule`
-- Weekly recurring sessions: day, time, book/series (linked), place (مسجد الدفراوي + map link), notes.
-- A per-session notice field (e.g., "الدرس ملغي هذا الأسبوع").
+- Weekly recurring entries, Saturday to Friday: day, time as text («بعد المغرب»), title, optional series (linked), short note [DECIDED 2026-12-22].
+- One mosque for all entries, taken from the settings: name, address and map link. Only what is filled is shown.
+- A notice per entry (e.g., "الدرس ملغي هذا الأسبوع") with an end date, after which it disappears by itself; it can mark the entry as cancelled.
 
 ### 4.12 About — `/about`
 - Biography (ترجمة الشيخ), mosque info, official channels. Sheikh photo [ASSUMPTION OQ-12].
+- A part whose content is empty is hidden with its heading: no biography section, mosque card or channel until an admin fills it, and never a text in square brackets [DECIDED 2026-12-22].
 
 ### 4.13 Search — `/search`
 - Across series, lessons, standalone items and published Q&A. Arabic-normalized (diacritics, alef forms, ta marbuta, alef maqsura). Results grouped by type.
@@ -217,11 +220,13 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 - **Registry:** issued awards; revoke with a reason (`BR-W10`).
 
 ### 5.7 Other
-- Schedule CRUD.
+- Schedule CRUD: the tab «الجدول» of the settings (`003`).
 - About page content.
 - **Users:** students list, edit a locked name, deactivate. **Admins list:** add an email, remove (max 4; you can't remove yourself; the last admin can't be removed; `BR-A6`). An added email gets admin rights once its owner has an account and sets a new password from the emailed link; signing up or logging in is not enough. No invitation email (`BR-T1`).
-- **Site settings** (tabs: عام · المديرين · القنوات · الأسئلة): site name, domain (read-only), mosque, about text, sheikh photo and logo; admins; YouTube channel, Facebook page, Telegram channel, Telegram bot; question intake toggle, daily limit per email, closed message, answer channels.
-  - Built in 002: names, mosque, about text, domain, admins, and the four links. The photo and logo come with the about page (003), automatic YouTube and bot connections with their specs, and the questions tab with 006.
+- **Site settings** (tabs: عام · المديرين · القنوات · الجدول · الأسئلة): site name, domain (read-only), mosque, about text, sheikh photo and logo; admins; YouTube channel, Facebook page, Telegram channel, Telegram bot; question intake toggle, daily limit per email, closed message, answer channels.
+  - Built in 002: names, mosque line, about text, domain, admins, and the four links. Automatic YouTube and bot connections come with their specs, and the questions tab with 006.
+  - Added in 003: mosque name, mosque address, map link, and the line under the sheikh's name on `/about`. All four start empty, are filled by an admin only, and hide their part of the site while they are empty [DECIDED 2026-12-22].
+  - The photo and logo wait for the sheikh's decision (OQ-12); until then the site shows the letter mark.
 - Audit log: who did what, including which admin answered each question or decided each ijazah.
 
 ## 6. Phase 2 backlog (not in MVP)
@@ -240,7 +245,7 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 ## 7. Non-functional requirements
 
 - **Language/layout:** Arabic only, RTL, mobile-first.
-- **SEO:** Next.js SSR/ISR for public pages with revalidation on publish; `sitemap.xml`; canonical URLs; OpenGraph; structured data.
+- **SEO:** public pages are rendered on the server for each request, with no stored copies (no ISR), so a hidden lesson disappears on the next load; `sitemap.xml`; canonical URLs; OpenGraph; structured data.
 - **Performance:** media served from `media.alshimy.com` (R2 behind the Cloudflare cache); images optimized; Lighthouse mobile ≥ 85 on lesson pages [PROPOSAL].
 - **Accessibility:** keyboard navigation, WCAG AA contrast, adjustable text size, labeled player controls.
 - **Reliability:** nightly DB backups to private R2 with a tested restore.
