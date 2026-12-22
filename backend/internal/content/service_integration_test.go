@@ -11,6 +11,7 @@ import (
 	"reflect"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -588,6 +589,8 @@ func TestDeleteAndRestore(t *testing.T) {
 type deletedObjects struct {
 	public, private []string
 	fail            error
+	// broken is the one private object whose deletion fails.
+	broken string
 }
 
 func (d *deletedObjects) DeletePublicObject(_ context.Context, key string) error {
@@ -599,6 +602,9 @@ func (d *deletedObjects) DeletePublicObject(_ context.Context, key string) error
 }
 
 func (d *deletedObjects) DeleteMultipartObject(_ context.Context, key, _ string) error {
+	if d.broken != "" && strings.Contains(key, d.broken) {
+		return errors.New("this object cannot be deleted")
+	}
 	d.private = append(d.private, key)
 	return nil
 }
@@ -671,6 +677,57 @@ func TestPurgeRemovesUnattachedFiles(t *testing.T) {
 	f.must(err)
 	if result.Files != 1 {
 		t.Fatalf("purge = %+v", result)
+	}
+}
+
+// A file that failed its check can never be attached, so its bytes go too; one
+// that is still being checked stays.
+func TestPurgeRemovesFailedUploads(t *testing.T) {
+	f := newFixture(t)
+	inState := func(state string) string {
+		id := uuid.NewString()
+		if _, err := f.pool.Exec(f.ctx, `
+			WITH asset AS (INSERT INTO media_assets (kind, owner_account_id, visibility) VALUES ('AUDIO', $2::uuid, 'PUBLIC') RETURNING id)
+			INSERT INTO media_asset_versions (id, logical_asset_id, kind, state, storage_object_key, storage_object_version, content_type, size_bytes)
+			SELECT $1::uuid, asset.id, 'AUDIO', $3::media_asset_version_state, 'quarantine/x/' || $1 || '/source', 'version:' || $1, 'audio/mpeg', 1000 FROM asset
+		`, id, f.actor.AccountID, state); err != nil {
+			t.Fatalf("storing a file in %s: %v", state, err)
+		}
+		return id
+	}
+	failed := []string{inState("SCAN_FAILED"), inState("SCAN_ERROR"), inState("PROCESS_FAILED")}
+	checking := inState("QUARANTINED")
+	store := &deletedObjects{}
+	result, err := f.service.Purge(f.ctx, store)
+	f.must(err)
+	if result.Files != 0 {
+		t.Fatal("a fresh failure was purged before anyone could retry it")
+	}
+	real := time.Now
+	f.service.now = func() time.Time { return real().Add(RestoreWindow + time.Hour) }
+	result, err = f.service.Purge(f.ctx, store)
+	f.must(err)
+	if result.Files != len(failed) || len(store.private) != len(failed) || f.retired(checking) {
+		t.Fatalf("purge = %+v, deleted %v, the file being checked retired: %v", result, store.private, f.retired(checking))
+	}
+}
+
+// One object that cannot be deleted does not keep the others.
+func TestPurgeGoesOnAfterAStorageFailure(t *testing.T) {
+	f := newFixture(t)
+	first := f.file("AUDIO")
+	f.file("DOCUMENT")
+	f.file("IMAGE")
+	real := time.Now
+	f.service.now = func() time.Time { return real().Add(RestoreWindow + time.Hour) }
+	store := &deletedObjects{broken: first}
+	result, err := f.service.Purge(f.ctx, store)
+	if err == nil || result.Files != 2 {
+		t.Fatalf("purge with one broken object = %+v, %v; want the other 2 files and the error", result, err)
+	}
+	store.broken = ""
+	if result, err = f.service.Purge(f.ctx, store); err != nil || result.Files != 1 {
+		t.Fatalf("the next purge = %+v, %v; want the file left behind", result, err)
 	}
 }
 

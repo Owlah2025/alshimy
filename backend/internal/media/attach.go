@@ -73,15 +73,17 @@ type RetiredFileStore interface {
 	DeleteMultipartObject(ctx context.Context, key, version string) error
 }
 
-// RetireUnattachedFiles retires finished audio files, PDFs and images that no
-// lesson, item or series took within the retention time: an admin uploaded the
-// file and never saved the form.
+// RetireUnattachedFiles retires audio files, PDFs and images that no lesson,
+// item or series took within the retention time: an admin uploaded the file and
+// never saved the form, or its check failed and nobody retried it. A file still
+// being checked is left until it ends in one of these states.
 func RetireUnattachedFiles(ctx context.Context, pool *pgxpool.Pool, now time.Time) error {
 	if _, err := pool.Exec(ctx, `
 		UPDATE media_assets ma SET retired_at = ma.created_at
 		 WHERE ma.kind IN ('AUDIO', 'DOCUMENT', 'IMAGE') AND ma.owner_id IS NULL
 		   AND ma.retired_at IS NULL AND ma.created_at < $1
-		   AND EXISTS (SELECT 1 FROM media_asset_versions v WHERE v.logical_asset_id = ma.id AND v.state = 'READY')
+		   AND EXISTS (SELECT 1 FROM media_asset_versions v WHERE v.logical_asset_id = ma.id
+		                AND v.state IN ('READY', 'SCAN_FAILED', 'SCAN_ERROR', 'PROCESS_FAILED'))
 	`, now.Add(-RetiredFileRetention)); err != nil {
 		return fmt.Errorf("retiring unattached files: %w", err)
 	}
@@ -89,9 +91,10 @@ func RetireUnattachedFiles(ctx context.Context, pool *pgxpool.Pool, now time.Tim
 }
 
 // DeleteRetiredFiles deletes the stored objects of files retired longer than
-// RetiredFileRetention ago. It returns how many files it finished. A storage
-// failure stops the run; the next run continues, because a file is marked only
-// after both its copies are gone.
+// RetiredFileRetention ago. It returns how many files it finished. A file whose
+// deletion fails does not hold up the others: every failure is returned, and the
+// next run tries again, because a file is marked only after both its copies are
+// gone.
 func DeleteRetiredFiles(ctx context.Context, pool *pgxpool.Pool, store RetiredFileStore, now time.Time) (int, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT ma.id::text, v.storage_object_key, v.storage_object_version, COALESCE(v.public_key, '')
@@ -112,18 +115,31 @@ func DeleteRetiredFiles(ctx context.Context, pool *pgxpool.Pool, store RetiredFi
 	if err != nil {
 		return 0, fmt.Errorf("listing retired files: %w", err)
 	}
-	for done, f := range files {
+	remove := func(f file) error {
 		if f.publicKey != "" {
 			if err := store.DeletePublicObject(ctx, f.publicKey); err != nil {
-				return done, err
+				return err
 			}
 		}
 		if err := store.DeleteMultipartObject(ctx, f.key, f.version); err != nil {
-			return done, err
+			return err
 		}
 		if _, err := pool.Exec(ctx, `UPDATE media_assets SET files_deleted_at = $2 WHERE id = $1::uuid`, f.asset, now); err != nil {
-			return done, fmt.Errorf("recording deleted files: %w", err)
+			return fmt.Errorf("recording deleted files: %w", err)
 		}
+		return nil
 	}
-	return len(files), nil
+	done := 0
+	var failures []error
+	for _, f := range files {
+		if err := ctx.Err(); err != nil {
+			return done, errors.Join(append(failures, err)...)
+		}
+		if err := remove(f); err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		done++
+	}
+	return done, errors.Join(failures...)
 }
