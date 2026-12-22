@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { countOf, lessonLength, totalLength, type CountedNoun } from "./count";
+
+test("every noun follows the Arabic number groups", () => {
+  const written: Record<CountedNoun, Record<number, string>> = {
+    lesson: {
+      0: "لا دروس", 1: "درس واحد", 2: "درسان", 3: "3 دروس", 10: "10 دروس", 11: "11 درسًا", 24: "24 درسًا",
+      99: "99 درسًا", 100: "100 درس", 101: "101 درس", 102: "102 درس", 103: "103 دروس", 111: "111 درسًا", 600: "600 درس",
+    },
+    series: { 0: "لا سلاسل", 1: "سلسلة واحدة", 2: "سلسلتان", 5: "5 سلاسل", 12: "12 سلسلة", 100: "100 سلسلة" },
+    hour: { 1: "ساعة واحدة", 2: "ساعتان", 3: "3 ساعات", 31: "31 ساعة", 100: "100 ساعة" },
+    minute: { 0: "أقل من دقيقة", 1: "دقيقة واحدة", 2: "دقيقتان", 7: "7 دقائق", 42: "42 دقيقة", 120: "120 دقيقة" },
+    sermon: { 0: "لا مواعظ", 1: "موعظة واحدة", 2: "موعظتان", 4: "4 مواعظ", 18: "18 موعظة", 200: "200 موعظة" },
+    result: { 0: "لا نتائج", 1: "نتيجة واحدة", 2: "نتيجتان", 9: "9 نتائج", 30: "30 نتيجة", 100: "100 نتيجة" },
+  };
+  for (const [noun, cases] of Object.entries(written)) {
+    for (const [count, words] of Object.entries(cases)) {
+      assert.equal(countOf(Number(count), noun as CountedNoun), words);
+    }
+  }
+});
+
+test("a lesson is written in minutes and a series in hours", () => {
+  assert.equal(lessonLength(2535), "42 دقيقة");
+  assert.equal(lessonLength(4500), "75 دقيقة");
+  assert.equal(lessonLength(20), "أقل من دقيقة");
+  assert.equal(totalLength(31 * 3600 + 120), "31 ساعة");
+  assert.equal(totalLength(3600), "ساعة واحدة");
+  assert.equal(totalLength(1500), "25 دقيقة");
+});
