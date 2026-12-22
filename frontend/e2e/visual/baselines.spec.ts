@@ -16,7 +16,7 @@ import { photographedAt, PICTURES } from "./pages";
 for (const picture of PICTURES[seedSet()].filter((page) => page.accepted)) {
   test(`layout of ${picture.route} matches its baseline`, async ({ context }, testInfo) => {
     test.skip(!photographedAt(picture, testInfo.project.use.viewport!.width), "the menu opens below 1024 px only");
-    const page = await openForPicture(context, picture.route);
+    const page = await openForPicture(context, picture);
     await expect(page).toHaveScreenshot(pictureName(picture, testInfo), {
       fullPage: false,
       animations: "disabled",

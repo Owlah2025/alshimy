@@ -30,7 +30,7 @@ export function pictureName(picture: Picture, testInfo: TestInfo): string {
   return `${picture.name}-${viewport.width}-${theme}.png`;
 }
 
-export async function openForPicture(context: BrowserContext, route: string): Promise<Page> {
+export async function openForPicture(context: BrowserContext, { route, status = 200 }: Picture): Promise<Page> {
   const path = pathOf(route);
   if (path.startsWith("/admin")) await new Promise((resolve) => setTimeout(resolve, ADMIN_PAGE_PACE_MS));
   const page = path.startsWith("/admin") ? await signInWithSeededSession(context, ADMIN) : await context.newPage();
@@ -40,7 +40,7 @@ export async function openForPicture(context: BrowserContext, route: string): Pr
   await page.addInitScript(() => window.localStorage.removeItem("alshimy-theme"));
 
   const response = await page.goto(path, { waitUntil: "networkidle" });
-  expect(response?.status(), route).toBeLessThan(400);
+  expect(response?.status(), route).toBe(status);
   if (opensMenu(route)) {
     const admin = path.startsWith("/admin");
     await page.getByTestId(admin ? "admin-menu-button" : "menu-button").click();

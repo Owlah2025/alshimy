@@ -17,6 +17,8 @@ export type Picture = {
   /** The file name before `-390-light.png`. */
   name: string;
   accepted: boolean;
+  /** The answer the page must have, when it is not 200. */
+  status?: number;
 };
 
 const accepted = (name: string, route: string): Picture => ({ route, name, accepted: true });
@@ -49,6 +51,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("home", "/"),
     accepted("home-menu", "/#menu"),
     accepted("series", "/series"),
+    { ...review("not-found", "/not-a-page"), status: 404 },
   ],
 };
 

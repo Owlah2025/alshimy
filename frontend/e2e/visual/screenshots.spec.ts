@@ -52,7 +52,7 @@ const widthOf = (testInfo: TestInfo) => testInfo.project.use.viewport!.width;
 for (const picture of requested()) {
   test(`picture of ${picture.route}`, async ({ context }, testInfo) => {
     test.skip(!photographedAt(picture, widthOf(testInfo)), "the menu opens below 1024 px only");
-    const page = await openForPicture(context, picture.route);
+    const page = await openForPicture(context, picture);
     // Like toHaveScreenshot, keep shooting until two shots in a row are the same, so a picture never
     // catches the page between two states (the open menu once differed between runs without this).
     const shoot = async (fullPage: boolean) => {
