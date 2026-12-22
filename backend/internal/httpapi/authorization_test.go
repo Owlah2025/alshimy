@@ -25,6 +25,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 	"github.com/Owlah2025/alshimy/backend/internal/publicsite"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/schedule"
 	"github.com/Owlah2025/alshimy/backend/internal/settings"
 )
 
@@ -205,11 +206,20 @@ func productionRouter(
 		t.Fatalf("creating settings foundation: %v", err)
 	}
 
+	scheduleService, err := schedule.NewService(pool)
+	if err != nil {
+		t.Fatalf("creating schedule service: %v", err)
+	}
+	scheduleFoundation, err := NewScheduleFoundation(scheduleService)
+	if err != nil {
+		t.Fatalf("creating schedule foundation: %v", err)
+	}
+
 	publicStore, err := publicsite.NewStore(pool, func(key string) string { return "https://media.example/" + key })
 	if err != nil {
 		t.Fatalf("creating public store: %v", err)
 	}
-	publicFoundation, err := NewPublicFoundation(publicStore, limiter)
+	publicFoundation, err := NewPublicFoundation(publicStore, scheduleService, settingsService, limiter)
 	if err != nil {
 		t.Fatalf("creating public foundation: %v", err)
 	}
@@ -225,6 +235,7 @@ func productionRouter(
 		WithMediaFoundation(mediaFoundation),
 		WithContentFoundation(contentFoundation),
 		WithSettingsFoundation(settingsFoundation),
+		WithScheduleFoundation(scheduleFoundation),
 		WithPublicFoundation(publicFoundation),
 	)
 	if err != nil {
@@ -305,6 +316,7 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 	"GET /api/v1/series/:slug/lessons":         {Method: http.MethodGet, Path: "/api/v1/series/:slug/lessons", Class: ClassAnonymous},
 	"GET /api/v1/series/:slug/index":           {Method: http.MethodGet, Path: "/api/v1/series/:slug/index", Class: ClassAnonymous},
 	"GET /api/v1/series/:slug/lessons/:number": {Method: http.MethodGet, Path: "/api/v1/series/:slug/lessons/:number", Class: ClassAnonymous},
+	"GET /api/v1/schedule":                     {Method: http.MethodGet, Path: "/api/v1/schedule", Class: ClassAnonymous},
 	"GET /api/v1/search":                       {Method: http.MethodGet, Path: "/api/v1/search", Class: ClassAnonymous},
 	"GET /api/v1/items/:id/playback":           {Method: http.MethodGet, Path: "/api/v1/items/:id/playback", Class: ClassAnonymous},
 

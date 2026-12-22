@@ -25,6 +25,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/publicsite"
 	"github.com/Owlah2025/alshimy/backend/internal/queue"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/schedule"
 	"github.com/Owlah2025/alshimy/backend/internal/settings"
 	"github.com/Owlah2025/alshimy/backend/internal/storage"
 	"github.com/gin-gonic/gin"
@@ -109,6 +110,14 @@ func main() {
 	if err != nil {
 		log.Fatalf("building settings foundation: %v", err)
 	}
+	scheduleService, err := schedule.NewService(pool)
+	if err != nil {
+		log.Fatalf("building schedule service: %v", err)
+	}
+	scheduleFoundation, err := httpapi.NewScheduleFoundation(scheduleService)
+	if err != nil {
+		log.Fatalf("building schedule foundation: %v", err)
+	}
 	publicStore, err := publicsite.NewStore(pool, storageClient.PublicURL)
 	if err != nil {
 		log.Fatalf("building public store: %v", err)
@@ -123,7 +132,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("building search limiter: %v", err)
 	}
-	publicFoundation, err := httpapi.NewPublicFoundation(publicStore, searchLimiter)
+	publicFoundation, err := httpapi.NewPublicFoundation(publicStore, scheduleService, settingsService, searchLimiter)
 	if err != nil {
 		log.Fatalf("building public foundation: %v", err)
 	}
@@ -131,6 +140,7 @@ func main() {
 		httpapi.WithMediaFoundation(mediaFoundation),
 		httpapi.WithContentFoundation(contentFoundation),
 		httpapi.WithSettingsFoundation(settingsFoundation),
+		httpapi.WithScheduleFoundation(scheduleFoundation),
 		httpapi.WithPublicFoundation(publicFoundation),
 	)
 

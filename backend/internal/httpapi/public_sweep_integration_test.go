@@ -105,6 +105,10 @@ func (s *sweepStore) records() sweepRecords {
 			id, series.marker, series.slug, marked(public, "وصف"), in, cover, matn, s.account)
 		s.state("series", id, seriesState)
 		records.series = append(records.series, series)
+		// The time of a lesson at the mosque is public, and what it says of a secret
+		// series is nothing.
+		s.exec(`INSERT INTO schedule_entries (weekday, time_text, title, series_id, created_by, updated_by)
+			VALUES (1, 'PUBLIC-وقت', $1, $2::uuid, $3::uuid, $3::uuid)`, "PUBLIC-موعد "+seriesState, id, s.account)
 
 		// The public lesson has a secret one before it and two after it.
 		for index, lessonState := range []string{"draft", "published", "hidden", "deleted"} {
@@ -123,6 +127,18 @@ func (s *sweepStore) records() sweepRecords {
 			s.state("items", lessonID, lessonState)
 			records.lessons = append(records.lessons, lesson)
 		}
+	}
+
+	for _, entry := range []struct {
+		title, notice, until string
+		active               bool
+	}{
+		{"PUBLIC-موعد بتنبيه", "PUBLIC-تنبيه", "2999-12-31", true},
+		{"PUBLIC-موعد بتنبيه انتهى", "SECRET-تنبيه", "2020-01-01", true},
+		{"SECRET-موعد متوقف", "SECRET-تنبيه", "2999-12-31", false},
+	} {
+		s.exec(`INSERT INTO schedule_entries (id, weekday, time_text, title, notice, notice_until, cancelled, active)
+			VALUES ($1::uuid, 2, 'PUBLIC-وقت', $2, $3, $4::date, true, $5)`, s.id(false), entry.title, entry.notice, entry.until, entry.active)
 	}
 
 	types := map[bool]string{}

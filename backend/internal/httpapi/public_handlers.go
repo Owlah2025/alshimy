@@ -17,25 +17,34 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/publicsite"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 	"github.com/Owlah2025/alshimy/backend/internal/requestid"
+	"github.com/Owlah2025/alshimy/backend/internal/schedule"
+	"github.com/Owlah2025/alshimy/backend/internal/settings"
 )
 
 // PublicFoundation is what any visitor may read (spec 003).
 type PublicFoundation struct {
-	store   *publicsite.Store
-	limiter *ratelimit.Limiter
+	store    *publicsite.Store
+	schedule *schedule.Service
+	settings *settings.Service
+	limiter  *ratelimit.Limiter
 }
 
-func NewPublicFoundation(store *publicsite.Store, limiter *ratelimit.Limiter) (*PublicFoundation, error) {
-	if store == nil || limiter == nil {
-		return nil, errors.New("the public reads require a store and a rate limiter")
+func NewPublicFoundation(store *publicsite.Store, week *schedule.Service, site *settings.Service, limiter *ratelimit.Limiter) (*PublicFoundation, error) {
+	foundation := &PublicFoundation{store: store, schedule: week, settings: site, limiter: limiter}
+	if !foundation.complete() {
+		return nil, errors.New("the public reads require a store, the schedule, the settings and a rate limiter")
 	}
-	return &PublicFoundation{store: store, limiter: limiter}, nil
+	return foundation, nil
+}
+
+func (f *PublicFoundation) complete() bool {
+	return f != nil && f.store != nil && f.schedule != nil && f.settings != nil && f.limiter != nil
 }
 
 // WithPublicFoundation mounts the public reads.
 func WithPublicFoundation(foundation *PublicFoundation) RouterOption {
 	return func(options *routerOptions) error {
-		if foundation == nil || foundation.store == nil || foundation.limiter == nil {
+		if !foundation.complete() {
 			return fmt.Errorf("complete public foundation is required")
 		}
 		if options.public != nil {
@@ -148,14 +157,16 @@ func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 
 	publicRead(v1, "/home", func(ctx context.Context, _ publicRequest) (gin.H, error) {
 		home, err := store.Home(ctx)
+		if err != nil {
+			return nil, err
+		}
+		week, err := foundation.schedule.Week(ctx)
 		hero := gin.H{"kind": "none"}
 		if home.Hero != nil {
 			hero = gin.H{"kind": "series", "series": home.Hero}
 		}
 		return gin.H{
-			"hero": hero, "ongoing_series": home.Ongoing, "latest": home.Latest, "categories": home.Categories,
-			// The schedule fills it (T058).
-			"week": []struct{}{},
+			"hero": hero, "ongoing_series": home.Ongoing, "latest": home.Latest, "week": week, "categories": home.Categories,
 		}, err
 	})
 	publicRead(v1, "/categories", func(ctx context.Context, _ publicRequest) (gin.H, error) {
@@ -212,6 +223,20 @@ func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 			return publicsite.Lesson{}, err
 		}
 		return store.Lesson(ctx, r.Param("slug"), number)
+	})
+	publicRead(v1, "/schedule", func(ctx context.Context, _ publicRequest) (gin.H, error) {
+		week, err := foundation.schedule.Week(ctx)
+		if err != nil {
+			return nil, err
+		}
+		notices := []string{}
+		for _, lesson := range week {
+			if lesson.Notice != nil {
+				notices = append(notices, *lesson.Notice)
+			}
+		}
+		site, err := foundation.settings.Get(ctx)
+		return gin.H{"mosque": site.Mosque(), "notices": notices, "entries": week}, err
 	})
 	publicRead(v1.Group("", foundation.limited(ratelimit.PublicSearchPolicy())), "/search",
 		func(ctx context.Context, r publicRequest) (publicsite.Search, error) {

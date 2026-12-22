@@ -81,6 +81,10 @@ gets 403 `ROLE_LACKS_CAPABILITY`, a signed-out caller 401.
 | `DELETE /admin/schedule/:id` | delete for good (409 `EDIT_CONFLICT`) |
 | `POST /admin/schedule/order` | `{ids}`: the whole order; a missing or extra id answers 409 |
 
+An entry answers `{id, weekday, time_text, title, series: {id, title, public}|null, note, active, notice|null,
+notice_until|null, notice_ended, cancelled, version}`. A request sends the same fields with `series_id` for the series; a
+field left out keeps its value. A newly chosen series must be public; the one an entry already has may stay.
+
 A refused field is a 422 with `#/<field>` and `REQUIRED`, `INVALID_VALUE`, `TOO_LONG` or `UNKNOWN_REFERENCE`.
 
 `GET` and `PUT /admin/site-settings` (002) gain `mosque_name`, `mosque_address`, `mosque_map_url`,

@@ -120,10 +120,16 @@ GET /api/v1/series/:slug
 GET /api/v1/series/:slug/lessons
 GET /api/v1/series/:slug/index
 GET /api/v1/series/:slug/lessons/:number
+GET /api/v1/schedule
 GET /api/v1/search
 GET /api/v1/items/:id/playback
 GET /api/v1/admin/site-settings
 PUT /api/v1/admin/site-settings
+GET /api/v1/admin/schedule
+POST /api/v1/admin/schedule
+PATCH /api/v1/admin/schedule/:id
+DELETE /api/v1/admin/schedule/:id
+POST /api/v1/admin/schedule/order
 GET /api/v1/admin/admins
 POST /api/v1/admin/admins
 DELETE /api/v1/admin/admins/:email

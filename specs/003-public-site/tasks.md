@@ -200,9 +200,9 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 
 **Independent Test**: quickstart.md §7.
 
-- [ ] T056 [P] [US7] Integration tests in `backend/internal/schedule/`: order Saturday to Friday, checks, `NoticeEnds` with a fixed clock on both sides of Cairo midnight, entry of a hidden series has no link and no علم, inactive entry not public, conflict, audit event per write, series purge leaves the entry (FR-028–FR-030)
-- [ ] T057 [US7] `backend/internal/schedule/` service and `backend/internal/httpapi/schedule_handlers.go`: the five admin routes with `ADMIN_OPERATIONS`; add them to the frozen route list; the permission sweep covers them (FR-030)
-- [ ] T058 [US7] `GET /schedule` with its sweep case, and `week` in `GET /home`
+- [x] T056 [P] [US7] Integration tests in `backend/internal/schedule/`: order Saturday to Friday, checks, `NoticeEnds` with a fixed clock on both sides of Cairo midnight, entry of a hidden series has no link and no علم, inactive entry not public, conflict, audit event per write, series purge leaves the entry (FR-028–FR-030)
+- [x] T057 [US7] `backend/internal/schedule/` service and `backend/internal/httpapi/schedule_handlers.go`: the five admin routes with `ADMIN_OPERATIONS`; add them to the frozen route list; the permission sweep covers them (FR-030)
+- [x] T058 [US7] `GET /schedule` with its sweep case, and `week` in `GET /home`
 - [ ] T059 [US7] `frontend/src/app/(public)/schedule/page.tsx` and `components/public/{notice-box,mosque-card}.tsx`; `week-list.tsx` on the home page; the mosque card and line show only what is filled; the line under the week keeps its first sentence only (FR-029, FR-040) — artboards Schedule, Main, HomeDesktop; D12, D13, D14
 - [ ] T060 [US7] `frontend/src/components/admin/{schedule-list,schedule-form}.tsx` and the tab «الجدول» in `app/admin/settings/` with the kept conflict message and unsaved-changes guard (FR-028) — artboard AdminSettings pattern; D9
 - [ ] T089 [US7] The four fields in the عام tab, `frontend/src/components/admin/settings-form.tsx`: a hint under each empty field and an empty biography that its part of the site is hidden until it is filled, and the new photo hint (FR-031, Q7). Here and not in US8, so that the four settings screens change once — D10

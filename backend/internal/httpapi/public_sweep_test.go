@@ -96,7 +96,8 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 		return []sweepRequest{{path: "/api/v1/site-settings", says: "site_name"}}
 	},
 	"/api/v1/home": func(sweepRecords) []sweepRequest {
-		return []sweepRequest{{path: "/api/v1/home", says: "PUBLIC-مفردة"}, {path: "/api/v1/home", says: "PUBLIC-درس"}}
+		return []sweepRequest{{path: "/api/v1/home", says: "PUBLIC-مفردة"}, {path: "/api/v1/home", says: "PUBLIC-درس"},
+			{path: "/api/v1/home", says: "PUBLIC-موعد"}}
 	},
 	"/api/v1/categories": func(sweepRecords) []sweepRequest {
 		return []sweepRequest{{path: "/api/v1/categories", says: "PUBLIC-"}}
@@ -146,6 +147,13 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 			)
 		}
 		return requests
+	},
+	"/api/v1/schedule": func(sweepRecords) []sweepRequest {
+		return []sweepRequest{
+			{path: "/api/v1/schedule", says: `"slug":"PUBLIC-سلسلة-published"`},
+			{path: "/api/v1/schedule", says: `"notices":["PUBLIC-تنبيه"]`},
+			{path: "/api/v1/schedule", says: "PUBLIC-موعد draft"},
+		}
 	},
 	"/api/v1/search": func(sweepRecords) []sweepRequest {
 		path := func(query string) string { return "/api/v1/search?q=" + url.QueryEscape(query) }
