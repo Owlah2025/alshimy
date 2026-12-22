@@ -11,7 +11,8 @@ description: "Task list for 009 Deployment"
 
 **Tests**: requested (SC-002–SC-007). Tests come before the code they cover.
 
-**Do not start** before 003 is merged and this plan is reviewed. Q1–Q16 have assumed answers; only Ahmed can turn them into
+**Do not start** before 003 is merged and this plan is reviewed. (Ahmed, 2026-12-22: the build may start on the branch of 003
+while its review runs; this plan was approved on `81599a4`.) Q1–Q16 have assumed answers; only Ahmed can turn them into
 decisions. Part A may be built on them, because each is one setting or one list. Part B may not start without Q1, Q2 and Q11.
 
 **The two parts**
@@ -39,18 +40,18 @@ decisions. Part A may be built on them, because each is one setting or one list.
 
 ## Phase 1: Setup
 
-- [ ] T001 Compare `main` with `d7dc083`: the assumptions A1–A16 of [spec.md](spec.md), the list of "coming soon" pages and of accepted pictures. Correct the documents of this feature before any code when something moved
-- [ ] T002 [P] Create `deploy/` with the folders of plan.md and `scripts/deploy-guard.sh`, called by the Guards job in `.github/workflows/ci.yml`: fails on a committed `*.env`, on a private key, on a value beside a secret name in a `*.env.example` (the names of `generated.env`, `providers.env` and `backup.env`; `app.env.example` may have values such as `COMPROMISED_PASSWORD_ADAPTER_APPROVED=false`), on a `push` trigger in `.github/workflows/deploy.yml`, on an image in `deploy/compose.yaml` without a digest (the two own images excepted), and on a script that `shellcheck` refuses. With a test folder that has one of each (FR-022)
+- [x] T001 Compare `main` with `d7dc083`: the assumptions A1–A16 of [spec.md](spec.md), the list of "coming soon" pages and of accepted pictures. Correct the documents of this feature before any code when something moved
+- [x] T002 [P] Create `deploy/` with the folders of plan.md and `scripts/deploy-guard.sh`, called by the Guards job in `.github/workflows/ci.yml`: fails on a committed `*.env`, on a private key, on a value beside a secret name in a `*.env.example` (the names of `generated.env`, `providers.env` and `backup.env`; `app.env.example` may have values such as `COMPROMISED_PASSWORD_ADAPTER_APPROVED=false`), on a `push` trigger in `.github/workflows/deploy.yml`, on an image in `deploy/compose.yaml` without a digest (the two own images excepted), and on a script that `shellcheck` refuses. With a test folder that has one of each (FR-022)
 - [ ] T003 **Spike**, one day at most, results in research R2: Caddy in a container with a made-up "Cloudflare" in front of it. Prove that (a) a forged `CF-Connecting-IP`, `X-Forwarded-For`, `X-Real-IP` and `Forwarded` never reach the program behind it, from inside and outside the trusted range; (b) a connection without the client certificate, or with one of another authority, fails; (c) a request sent while the program restarts is answered within 20 seconds; (d) while the maintenance file exists, a connection with the certificate `alshimy-release-check` gets the site, and one with Cloudflare's certificate gets the page whatever its headers say. If (a), (b) or (d) fails, stop: the plan has to change (FR-003, FR-004, FR-026)
-- [ ] T004 [P] **Ahmed's decision of 2026-12-22**: in `docs/product/PRD.md` §8 write the order 003 → 009 → 004, move "Turnstile on sign-in, sign-up and password reset" from row `007` to row `009`, and replace the sentence about the links to اسأل الشيخ by the answer to Q2; in §9 let OQ-16 name 009. As a `[PROPOSAL]`: 006 builds the dashboard (Q15). Update row `007` of the notes about Turnstile in `specs/001-foundation-shell/spec.md` only where it names the owner (FR-040)
-- [ ] T005 [P] Update `docs/product/ARCHITECTURE.md` §5.4 (Turnstile's four forms, cache times and clearing, buckets), §9 (what is built), §10 (backups bucket, weekly test, `/api/health`), §11 (Redis; gotenberg with 008; GitHub's registry; `age`, `rclone`; the release), and `docs/product/OPERATIONS_COSTS.md` §1, §2, §4, §5, §7 with the prices of research R18 and their date (FR-040)
+- [x] T004 [P] **Ahmed's decision of 2026-12-22**: in `docs/product/PRD.md` §8 write the order 003 → 009 → 004, move "Turnstile on sign-in, sign-up and password reset" from row `007` to row `009`, and replace the sentence about the links to اسأل الشيخ by the answer to Q2; in §9 let OQ-16 name 009. As a `[PROPOSAL]`: 006 builds the dashboard (Q15). Update row `007` of the notes about Turnstile in `specs/001-foundation-shell/spec.md` only where it names the owner (FR-040)
+- [x] T005 [P] Update `docs/product/ARCHITECTURE.md` §5.4 (Turnstile's four forms, cache times and clearing, buckets), §9 (what is built), §10 (backups bucket, weekly test, `/api/health`), §11 (Redis; gotenberg with 008; GitHub's registry; `age`, `rclone`; the release), and `docs/product/OPERATIONS_COSTS.md` §1, §2, §4, §5, §7 with the prices of research R18 and their date (FR-040)
 
 ---
 
 ## Phase 2: Foundational (blocking)
 
-- [ ] T006 [P] Tests in `backend/internal/config/config_test.go` for every line of "Rules in the code" in contracts/configuration.md, in all three environments, and that no existing rule changed (FR-016)
-- [ ] T007 `HUMAN_CHECK_MODE`, `HUMAN_CHECK_SITE_KEY`, `HUMAN_CHECK_SECRET_KEY`, `EDGE_PURGE_MODE`, `EDGE_PURGE_ENDPOINT`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_PURGE_TOKEN` in `backend/internal/config/`, `backend/.env.example`, `backend/docker-compose.yml`, `frontend/src/lib/api/e2e-infrastructure.ts` and CI; the flag `-check-config` of `cmd/api` and `cmd/worker`, which names what is wrong and never a value (FR-016, FR-022)
+- [x] T006 [P] Tests in `backend/internal/config/config_test.go` for every line of "Rules in the code" in contracts/configuration.md, in all three environments, and that no existing rule changed (FR-016)
+- [x] T007 `HUMAN_CHECK_MODE`, `HUMAN_CHECK_SITE_KEY`, `HUMAN_CHECK_SECRET_KEY`, `EDGE_PURGE_MODE`, `EDGE_PURGE_ENDPOINT`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_PURGE_TOKEN` in `backend/internal/config/`, `backend/.env.example`, `backend/docker-compose.yml`, `frontend/src/lib/api/e2e-infrastructure.ts` and CI; the flag `-check-config` of `cmd/api` and `cmd/worker`, which names what is wrong and never a value (FR-016, FR-022)
 
 **Checkpoint**: everything runs as before, with the fixture mode in development.
 

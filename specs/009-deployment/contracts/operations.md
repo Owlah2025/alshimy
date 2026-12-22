@@ -93,11 +93,12 @@ Caddy shows the page as long as `state/maintenance` exists, except on a connecti
 
    The request as a visitor fails:
    - The page had not been on → step 8. It restores nothing, because no backup is named.
-   - It had been on → maintenance on again, write `failed` → 3. **Nothing is restored**, because a visitor may have written in
-     between. The other checks have passed, so the fault lies between Cloudflare and Caddy: repair it, then `release.sh` with
-     the same commit.
-8. The way back. **Every failure from the start of step 5 on leads here**: the backup, the migration, `caddy validate`, Compose,
-   a check, or a signal that ends the script. Back to the start, then steps 6 and 7 with the version in `current` → write
+   - It had been on, also when a stopped release had left it on → maintenance on again, write `failed` → 3. **Nothing is
+     restored**, because a visitor may have written in between. The other checks have passed, so the fault lies between
+     Cloudflare and Caddy: repair it, then `release.sh` with the same commit.
+8. The way back. **Every failure from the start of step 5 until `opened` is written leads here**: the backup, the migration,
+   `caddy validate`, Compose, a check, or a signal that ends the script. After `opened` only the first line of the list in
+   step 7 leads here. Back to the start, then steps 6 and 7 with the version in `current` → write
    `returned` → 1. Any failure on this way → maintenance on, `failed` → 3.
 
 A failure in steps 1 to 3 and a refusal in step 4 → 2, and the site is as before. After a stopped release this means that the

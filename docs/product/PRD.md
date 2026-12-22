@@ -273,6 +273,9 @@ Numbered and ordered as in Gradex. **`DESIGN_SYSTEM.md` must exist before M3.**
 
 Each milestone is one numbered feature in `specs/`, built and reviewed as one slice.
 
+**Order [DECIDED 2026-12-22]:** `003` → `009` → `004`, then as numbered. The site goes online with audio and its own video,
+and everything after that is released to a running site.
+
 | Spec | Milestone | Notes |
 |---|---|---|
 | `001` | M1 without deployment, plus the design foundation | Strip and rename Gradex; Arabic only; tokens, fonts, light/dark, pattern, base components, public and admin layouts, a living style-guide page, the screenshot harness. Done when the shell runs locally and CI is green |
@@ -280,10 +283,10 @@ Each milestone is one numbered feature in `specs/`, built and reviewed as one sl
 | `003` | M3 | Public site, without the اسأل الشيخ card and the Q&A on the home page and without Q&A in the search; `006` adds the three |
 | `004` | M4 | YouTube import, sync, live |
 | `005` | M5 | R2 video |
-| `006` | M6 | Ask the sheikh, with its card and the latest Q&As on the home page, and published Q&A in the search |
-| `007` | M7 | Accounts and exams, including essay grading; Turnstile on sign-in and sign-up |
+| `006` | M6 | Ask the sheikh, with its card and the latest Q&As on the home page, and published Q&A in the search. [PROPOSAL] Also the admin dashboard (الرئيسية), when there are questions to show; until then `/admin` opens السلاسل والدروس |
+| `007` | M7 | Accounts and exams, including essay grading |
 | `008` | M8 | Awards |
-| `009` | Deployment | VPS, domain, Cloudflare, R2 buckets, backups. Can move earlier as soon as the VPS is bought, but not before Turnstile protects sign-in. If it comes before `006`, Ahmed first decides whether the links to اسأل الشيخ (menu, bottom bar, desktop header, the note on `/about`) are hidden until `006` or lead to the "coming soon" page; the site does not go online without that decision |
+| `009` | Deployment | VPS, domain, Cloudflare, R2 buckets, backups; Turnstile on sign-in, sign-up, the code by email and password reset; the sessions list with "sign out everywhere". [PROPOSAL, Ahmed confirms before the site opens] The links to اسأل الشيخ, and to every other section that is not built, are hidden until its feature opens it, and its address answers "not found" |
 | `010` | M9 | Launch |
 
 ## 9. Open questions
@@ -305,4 +308,4 @@ Each milestone is one numbered feature in `specs/`, built and reviewed as one sl
 | OQ-13 | How long to keep askers' emails? | Delete 180 days after the question is answered or closed |
 | OQ-14 | **Resolved:** any admin (the sheikh, his supervisor, or Ahmed) answers questions and approves an ijazah | — |
 | OQ-15 | **Resolved 2026-12-18:** graded exam results are not emailed; they go to `/me` and Telegram if linked. Essay default 5 points; no new attempt while one awaits grading | — |
-| OQ-16 | **Resolved:** no 2FA for admins (Ahmed, 2026-12-18) | Mitigations in `ARCHITECTURE.md` security section |
+| OQ-16 | **Resolved:** no 2FA for admins (Ahmed, 2026-12-18) | Mitigations in `ARCHITECTURE.md` security section; `009` builds the two that are missing: Turnstile and the sessions list |

@@ -495,8 +495,9 @@ All of these are **assumed, Ahmed to confirm**. He answers in one go; the ones m
 
 ## Assumptions
 
-What 009 relies on, read in the code of `003-public-site` at `d7dc083` on 2026-12-22. 003 is not merged yet; T001 checks
-what moved.
+What 009 relies on, read in the code of `003-public-site` at `d7dc083` on 2026-12-22, and compared again with `317eb14` before
+the build (T001): 003 changed its page "not found", the answer for a lesson without sound and their tests since then. All of
+A1–A16 still hold, and so do the list of "coming soon" pages and the list of accepted pictures.
 
 | # | 009 relies on | In the code |
 |---|---|---|
