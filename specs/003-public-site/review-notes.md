@@ -139,6 +139,18 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
 45. **T071.** The words that the real pages replaced went away with each page. What is left of "coming soon" is still used by
     `/ask`, `/qa`, `/exams`, `/me` and seven admin pages. Two unused words, `layout.openMenu` and `auth…attemptsLeft`, are
     older than 003 and stay.
+46. **T068, FR-037, by hand.** Checked in Chromium on every public page at 390 px with each text at twice its size, and at
+    200% zoom on a desktop. Seven places cut their text: the pattern of a series card, the day beside a lesson, the header of a
+    lesson, the tabs of the library, the site's header, the button «المتن PDF» and the bottom bar. Their fixed heights are
+    least heights now, so they grow, and at the normal size no picture changed. The small pattern beside a series on `/` still
+    cuts its title: it is an ornament, hidden from screen readers, and the full title stands next to it. The keyboard goes
+    through each page in reading order, each stop has a visible ring, and with "less motion" nothing on a page moves.
+47. **T068.** The page kept 64 px free for the bottom bar, so on a phone with a home indicator or with large text the bar covered
+    the end of the footer. The free space is now as high as the bar itself (`BottomNavSpace`). A `sticky` bar was tried first and
+    dropped: it moved accepted pictures by 1 px and failed the target-size check on `/` and `/about`.
+48. **T069, SC-006.** Scores of CI run 51103938153, performance and accessibility: `/` 90 and 100, the series 90 and 100, the
+    lesson 89 and 100, `/admin` 89 and 100. The limits are 85 and 95.
+49. **D12.** Day names and the numbers of the hero are at weight 600: the site loads IBM Plex Sans Arabic up to 600 only.
 
 ## New interface words
 
@@ -158,6 +170,28 @@ Words that the prototype does not have, in `frontend/src/lib/strings.ts`:
 | The tab عام (D10) | «اسم المسجد», «عنوان المسجد», «رابط المسجد على الخريطة», «السطر اللي تحت اسم الشيخ في صفحة «عن الشيخ»» and the line under each, «فاضي، فمش ظاهر في الموقع لحد ما تكتبه.», «فاضية، فقسم «ترجمة الشيخ» مش ظاهر في الموقع لحد ما تكتبها.», «مستنيين قرار الشيخ. الموقع بيعرض حرف «ش» مكان الصورة.» |
 | Sharing (D7) | «نسخ الرابط», «اتنسخ الرابط», «مقدرناش ننسخ الرابط. انسخه من هنا:», «واتساب», «تليجرام», «إغلاق» |
 | For screen readers only | «نوع المحتوى», «حالة السلسلة», «باقي السلاسل», «باقي الدروس», «مكان التشغيل» |
+
+## Screens and their differences from the artboards (T072)
+
+Each screen is in `frontend/e2e/visual/pages.ts` under its name, at 390 and 1440 px in light and dark. The design decisions
+D1–D16 are described in [spec.md](spec.md#design-references). For all of them: the small player is not on the pictures,
+the content is the test data, and a date of another year has its year.
+
+| Screen | Artboard | Differences |
+|---|---|---|
+| `not-found`, the error state | none | D4, D16 |
+| `series`, `series-category` | Series | D1, D3; the cards show the pattern, not the uploaded cover (Q8) |
+| `series-detail` | SeriesDetail | D3, D6; no exam card (007); «ابدأ من الدرس 1» until there is a place to go on from |
+| `lesson-video`, `lesson-audio` | Lesson, LessonDesktop | no exam card; no «علّم كمسموع» and no marks before T037; a link to YouTube under the video, for a visitor whose network stops the frame |
+| `lesson-share` | none | D7 |
+| `home`, `home-menu` | Main, HomeDesktop, Menu | the state without a live stream: the hero is the newest ongoing series, with one gold button and its facts from 1024 px (D8); no اسأل الشيخ card (Q5); «عرض الكل» for «كل السلاسل»; three ongoing series in the test data; a cancelled lesson of the week is grey and struck through |
+| `lectures`, `lecture` | Series, Lesson | D1, D3; no number, list, previous or next |
+| `category` | none | D2 |
+| `search`, `search-none` | Search | D3, D4, D15; no سؤال وجواب group (006) |
+| `schedule`, `schedule-empty` | Schedule | D3, D13, D14; «خطبة الجمعة» has no علم |
+| `about`, `about-empty` | About | D3, D13 |
+| `admin-settings-tab-schedule` with its form and its empty state | none | D9 |
+| the four settings screens of 002 | AdminSettings | a fifth tab, so on a phone the tabs stand closer (D9); in عام four more fields, a line under each empty one, and another line beside the photo (D10) |
 
 ## Tests of 001 and 002 that were changed (T074)
 
@@ -188,5 +222,5 @@ No test was deleted, and none checks less than before. `git diff d27cad1 -- '*_t
 | US4 (T086) | 2026-12-22 | waiting | |
 | US5 (T087) | 2026-12-22 | waiting | |
 | US6 (T088) | 2026-12-22 | waiting | |
-| US7 (T090) | | | |
-| US8 (T092) | | | |
+| US7 (T090) | 2026-12-22 | waiting | |
+| US8 (T092) | 2026-12-22 | waiting | |

@@ -226,8 +226,8 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 
 - [x] T066 [P] `GET /sitemap` with its sweep case, `frontend/src/app/sitemap.ts` with its own `dynamic = "force-dynamic"` (it is outside the public group, research R3), `robots.ts`, canonical addresses and titles of every page, `noindex` on `/search`; in `visibility.spec.ts`, a lesson leaves `/sitemap.xml` on the first request after it is hidden (FR-004, FR-033, FR-034)
 - [x] T067 [P] Speed test in `backend/internal/publicsite/speed_integration_test.go`: 600 lessons and 200 items, every public route, search included, within 300 ms (SC-007)
-- [ ] T068 [P] Write `frontend/e2e/public/a11y.spec.ts` over `public/pages.ts` (light and dark, 390 and 1440), check the keyboard order, reduced motion and text at 200% by hand (FR-037)
-- [ ] T069 [P] Add the seeded series and lesson to `frontend/e2e/lighthouse/lighthouse.spec.ts` with the 001 thresholds, and to the summary step of the Lighthouse job in `.github/workflows/ci.yml`, which names its two reports (FR-038, SC-006)
+- [x] T068 [P] Write `frontend/e2e/public/a11y.spec.ts` over `public/pages.ts` (light and dark, 390 and 1440), check the keyboard order, reduced motion and text at 200% by hand (FR-037)
+- [x] T069 [P] Add the seeded series and lesson to `frontend/e2e/lighthouse/lighthouse.spec.ts` with the 001 thresholds, and to the summary step of the Lighthouse job in `.github/workflows/ci.yml`, which names its two reports (FR-038, SC-006)
 - [x] T070 [P] Test that no public page calls `/session` and that signed-in and signed-out visitors get the same page source, in `frontend/e2e/public/visibility.spec.ts` (FR-039)
 - [x] T071 [P] Delete what the real pages replaced: "coming soon" copy and unused strings of the built routes (constitution III)
 - [ ] T072 Put the review package together in `review-notes.md`: every accepted screen with the date of Ahmed's answer, every difference from its artboard, D1–D16 and every new interface word (constitution II, FR-036, SC-008)
