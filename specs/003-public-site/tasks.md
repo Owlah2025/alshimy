@@ -137,7 +137,7 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 ### Tests
 
 - [x] T030 [P] [US3] `frontend/src/lib/player/listening-store.test.ts`: write, read, limit of 500, broken record, storage that throws, heard at 95%, mark and unmark, offer only between 10 s and the last 30 s (FR-021, FR-022)
-- [ ] T031 [P] [US3] `frontend/e2e/public/player.spec.ts`: five page changes without a gap (the element's time keeps growing), resume after a reload within 5 s of the place, a lesson hidden meanwhile is forgotten and its title never appears, two tabs, dropped connection and retry; at the end of a lesson the sound stops, the next lesson is offered and does not start by itself, the lesson is marked as heard, and the last lesson offers nothing (SC-004, FR-005, FR-018, FR-019, FR-022, FR-024)
+- [x] T031 [P] [US3] `frontend/e2e/public/player.spec.ts`: five page changes without a gap (the element's time keeps growing), resume after a reload within 5 s of the place, a lesson hidden meanwhile is forgotten and its title never appears, two tabs, dropped connection and retry; at the end of a lesson the sound stops, the next lesson is offered and does not start by itself, the lesson is marked as heard, and the last lesson offers nothing (SC-004, FR-005, FR-018, FR-019, FR-022, FR-024)
 
 ### Implementation
 
@@ -145,11 +145,11 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T033 [US3] `frontend/src/components/player/player-provider.tsx` in the public layout: owns the one `<audio>`, saves every 5 s, on pause and on `pagehide`; the lesson page's panel becomes a view of it (FR-019)
 - [ ] T084 [US3] **Quick trial on real phones**, before anything else is built on the player: on one iPhone and one Android phone, over the local network (the media address must be one that the phone can reach), start a lesson, open two other pages, lock the screen for two minutes, unlock. Write models, versions and result in `review-notes.md`. If the sound stops, change the design of research R8 now (FR-019, FR-020)
 - [x] T034 [US3] `GET /items/:id/playback` in `backend/internal/publicsite/playback.go` and `public_handlers.go` with its sweep case; the provider asks it before offering a remembered lesson (FR-005)
-- [ ] T035 [US3] `frontend/src/components/player/mini-player.tsx` in 001's `PlayerSlot`: mobile bar and desktop bar with seek and speed, hidden on its own lesson's page, page padding while visible (FR-019) — artboards MiniPlayer, HomeDesktop (bottom bar); D11
-- [ ] T036 [P] [US3] `frontend/src/lib/player/media-session.ts` and `tabs-channel.ts` with tests (each handler may be unsupported) (FR-018, FR-020)
-- [ ] T037 [US3] Resume line in `audio-panel.tsx` («هنكمّل من …», «من الأول») — D5
-- [ ] T038 [US3] Listening marks: «علّم كمسموع» on the lesson page, row states, «سمعت n من N», the main button «أكمل من الدرس n» / «ابدأ من الدرس n», in `lesson-row.tsx`, `lesson-list.tsx`, `series/[slug]/page.tsx`; counts from `GET /series/:slug/index`, asked only when the device has a record for the series; the server renders the neutral state first (FR-022) — artboards Lesson, SeriesDetail, LessonDesktop
-- [ ] T039 [US3] End of a lesson: stop, offer the next one (FR-024) — D11
+- [x] T035 [US3] `frontend/src/components/player/mini-player.tsx` in 001's `PlayerSlot`: mobile bar and desktop bar with seek and speed, hidden on its own lesson's page, page padding while visible (FR-019) — artboards MiniPlayer, HomeDesktop (bottom bar); D11
+- [x] T036 [P] [US3] `frontend/src/lib/player/media-session.ts` and `tabs-channel.ts` with tests (each handler may be unsupported) (FR-018, FR-020)
+- [x] T037 [US3] Resume line in `audio-panel.tsx` («هنكمّل من …», «من الأول») — D5
+- [x] T038 [US3] Listening marks: «علّم كمسموع» on the lesson page, row states, «سمعت n من N», the main button «أكمل من الدرس n» / «ابدأ من الدرس n», in `lesson-row.tsx`, `lesson-list.tsx`, `series/[slug]/page.tsx`; counts from `GET /series/:slug/index`, asked only when the device has a record for the series; the server renders the neutral state first (FR-022) — artboards Lesson, SeriesDetail, LessonDesktop
+- [x] T039 [US3] End of a lesson: stop, offer the next one (FR-024) — D11
 - [ ] T040 [US3] The full phone test: the lock screen, background sound, a phone call and a headset on one real iPhone and one real Android phone; write models, versions and results in `review-notes.md` (FR-020)
 - [ ] T085 [US3] **Acceptance**: the small player, the resume line and the listening marks (SC-008)
 
@@ -230,10 +230,10 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T069 [P] Add the seeded series and lesson to `frontend/e2e/lighthouse/lighthouse.spec.ts` with the 001 thresholds, and to the summary step of the Lighthouse job in `.github/workflows/ci.yml`, which names its two reports (FR-038, SC-006)
 - [x] T070 [P] Test that no public page calls `/session` and that signed-in and signed-out visitors get the same page source, in `frontend/e2e/public/visibility.spec.ts` (FR-039)
 - [x] T071 [P] Delete what the real pages replaced: "coming soon" copy and unused strings of the built routes (constitution III)
-- [ ] T072 Put the review package together in `review-notes.md`: every accepted screen with the date of Ahmed's answer, every difference from its artboard, D1–D16 and every new interface word (constitution II, FR-036, SC-008)
-- [ ] T073 [P] Final pass over `docs/product/`: what 003 built (tables, search, player, schedule), and that the ask card with its Q&A on the home page, and Q&A in search, are left to 006; and, in the 009 row of `PRD.md` §8, that hiding the other links to اسأل الشيخ is decided before any publication that comes before 006 (constitution I, Q5, spec "Before going online")
-- [ ] T074 List in `review-notes.md` every test that was changed or deleted, with its reason; the reviewer checks that no security test was weakened
-- [ ] T075 Run quickstart.md and record the results in `review-notes.md`
+- [x] T072 Put the review package together in `review-notes.md`: every accepted screen with the date of Ahmed's answer, every difference from its artboard, D1–D16 and every new interface word (constitution II, FR-036, SC-008)
+- [x] T073 [P] Final pass over `docs/product/`: what 003 built (tables, search, player, schedule), and that the ask card with its Q&A on the home page, and Q&A in search, are left to 006; and, in the 009 row of `PRD.md` §8, that hiding the other links to اسأل الشيخ is decided before any publication that comes before 006 (constitution I, Q5, spec "Before going online")
+- [x] T074 List in `review-notes.md` every test that was changed or deleted, with its reason; the reviewer checks that no security test was weakened
+- [x] T075 Run quickstart.md and record the results in `review-notes.md`
 - [ ] T076 Check the accepted pictures as a whole: every screen of contracts/ui-routes.md is in the accepted lists of `pages.ts`; against `main`, the only pictures of 002 that changed are `/`, `/#menu`, `/series` and the four settings screens; those of the ten other admin screens and of `/auth/login` are the same files (FR-036, FR-041)
 - [ ] T077 Open the PR "003: public site" with the commit range, review notes, design decisions and questions; name the amendment of principle VI and Ahmed's approval of 2026-12-22; do not merge
 

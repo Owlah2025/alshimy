@@ -15,8 +15,9 @@ const words = strings.public.lesson;
 
 /**
  * The recording of a lesson (Lesson and LessonDesktop artboards): the video first, with a switch to «صوت
- * فقط»; with only one of the two, that one without a switch (FR-015). One thing plays at a time: a sound
- * that starts closes the video, and a video that starts pauses the sound (FR-018), whichever lesson it is.
+ * فقط»; with only one of the two, that one without a switch (FR-015). A lesson that was left in the middle
+ * of its sound opens on the sound, ready to go on (US3 scenario 2). One thing plays at a time: a sound that
+ * starts closes the video, and a video that starts pauses the sound (FR-018), whichever lesson it is.
  */
 export function MediaSwitch({
   title,
@@ -37,7 +38,7 @@ export function MediaSwitch({
   React.useEffect(() => {
     if (running) setVideoStarted(false);
   }, [running]);
-  // A place is remembered of a sound only, so whoever left one comes back to the sound, ready to go on.
+  // Read after the first render, because the server does not know what this device remembers.
   const id = track?.id;
   React.useEffect(() => {
     if (id !== undefined && offeredPosition(listening.all()[id]) !== null) setView("audio");

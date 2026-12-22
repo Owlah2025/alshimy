@@ -164,15 +164,17 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
 53. **T036, FR-018, FR-020.** The lock screen gets the title, the series as the album and the sheikh's name from the settings as
     the artist, play, pause, 15 seconds each way and the bar. No picture is sent, because the site has none of its own. A browser
     without `BroadcastChannel` has one sound in each tab instead of one over all tabs.
-54. **T037, D5.** Under 10 seconds, and in the last 30, there is nothing to go on from. Whoever left a lesson in the middle
-    comes back to «صوت فقط», because a place is remembered for the sound only: the video plays inside YouTube's frame.
+54. **T037, D5.** Under 10 seconds, and in the last 30, there is nothing to go on from. FR-015 opens a lesson on the
+    video, and US3 scenario 2 has it ready to go on from 12:40, but a place is remembered for the sound only (research R8). So a
+    lesson that this device left in the middle of its sound opens on «صوت فقط»; every other lesson opens on the video.
 55. **T038, FR-022.** «علّم كمسموع» also stands on a standalone item and on a lesson with a video alone. Taking the mark back
     clears the place too, so the lesson is new again. «سمعت 2 من 42» counts all public lessons, not the 50 on the page; a lesson
     that is hidden meanwhile is not counted. The main button goes to the first lesson not heard, and after the last one to the
     first. A device that never listened to the series asks for nothing, and sees the page that the server sent.
 56. **T038, for screen readers.** The colour of a lesson's number is also said in words, «سمعته» and «بدأته».
 57. **T039, FR-024.** The next lesson is asked for at the end of the lesson, not before, so a lesson that was hidden in between is
-    never offered. A next lesson with a video alone is not offered, because the player could not play it.
+    never offered. A next lesson with a video alone is not offered, because the player could not play it. The two
+    requests, like the one for the counts, carry no cookie and do not say what was heard (FR-021, `BR-D3`).
 
 ## New interface words
 
@@ -238,6 +240,27 @@ No test was deleted, and none checks less than before. `git diff d27cad1 -- '*_t
 | `e2e/lighthouse/lighthouse.spec.ts` | two pages added, same limits (85 and 95), and the public data | SC-006 (T069) |
 | `e2e/global-setup.ts` | the seeder gets the storage settings that the API already had, and the name of the data set | the public data stores real files |
 | `e2e/visual/{baselines,open-page,screenshots}.spec.ts` | the pages come from one list, `pages.ts`; all 18 accepted pages are still compared pixel by pixel | two data sets (T078). A baseline changes only after Ahmed's answer, see below |
+
+## Quickstart (T075)
+
+The steps of [quickstart.md](quickstart.md), and what proves each one. The steps "by hand" were done by browser tests on the
+production build with the public data; a person did none of them, and the phone parts are open.
+
+| Step | Proven by | Result |
+|---|---|---|
+| 1 Nothing unpublished is public | `PublicSweep`, with and without a database; `visibility`, `no-js` | passes |
+| 2 Browse and listen on a phone | `listen`, at 390 px in Chromium | passes |
+| 3 The audio goes on and remembers | `player` | passes in Chromium; **the two real phones are open (T084, T040)** |
+| 4 Home | `home`; the empty states on the base data | passes |
+| 5 Lectures and علوم | `lectures` | passes |
+| 6 Search | the integration tests of `publicsite`; `search` | passes |
+| 7 Schedule | `NoticeEnds`; `schedule` | passes |
+| 8 About | `about` | passes |
+| 9 Speed and access | `a11y` on every page in both themes; Lighthouse in CI | passes, scores in choice 48 |
+| 10 The whole gate | CI on the pull request | see the pull request; Screenshots is red for `admin-settings` until Ahmed's next look |
+
+The full suites ran on GitHub, not on this machine: Ahmed asked for `flock` around every full local suite, and `flock` is not
+allowed in the builder's shell here. The frontend's unit tests ran twice locally without it before this was noticed.
 
 ## Acceptance
 
