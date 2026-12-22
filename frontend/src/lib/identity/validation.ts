@@ -52,6 +52,11 @@ export function validEmail(value: string) {
   );
 }
 
+/** The server refuses an address with any character outside ASCII (BR-A7); the forms say why. */
+export function asciiEmail(value: string) {
+  return /^\p{ASCII}*$/u.test(value.trim());
+}
+
 /**
  * The flows that present a one-time bearer in the URL fragment.
  *

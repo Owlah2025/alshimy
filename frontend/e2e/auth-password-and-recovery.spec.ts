@@ -108,6 +108,29 @@ test.describe("the password policy the reader meets", () => {
   });
 });
 
+/* ------------------------------------------------------- an address outside ASCII (BR-A7) */
+
+test("signing up with a letter outside English is refused on the email field, and nothing is sent", async ({ page }) => {
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/student-registrations")) sent.push(request.url());
+  });
+  await page.goto("/auth/signup");
+  await page.locator("#display-name").fill("أحمد علي حسن");
+  await page.locator("#password").fill("a long enough passphrase 42");
+  // The dotted I is in the domain and the Kelvin sign before the @: a browser treats the two apart.
+  for (const address of ["admin@masj\u0130d.example", "mar\u212A@masjid.example"]) {
+    await page.locator("#email").fill(address);
+    await page.getByRole("button", { name: "إنشاء الحساب" }).click();
+    await expect(page.locator("#email-error")).toHaveText("أدخل البريد بحروف وأرقام إنجليزية فقط، دون حروف عربية أو حروف عليها علامات.");
+    await expect(page.locator("#email")).toBeFocused();
+    await page.locator("#email").fill("");
+    await page.getByRole("button", { name: "إنشاء الحساب" }).click();
+    await expect(page.locator("#email-error")).toHaveText("أدخل بريداً إلكترونياً كاملاً.");
+  }
+  expect(sent).toEqual([]);
+});
+
 /* ------------------------------------------------------- the accepted reset request */
 
 test.describe("asking for a reset link", () => {

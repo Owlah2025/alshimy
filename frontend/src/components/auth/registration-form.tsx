@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import { registerStudent } from "@/lib/api/identity";
 import { ProblemError } from "@/lib/api/problem";
 import {
+  asciiEmail,
   passwordMinimum,
   validDisplayName,
   validEmail,
@@ -52,7 +53,8 @@ export function RegistrationForm() {
   function validate() {
     const next: FieldErrors = {};
     if (!validDisplayName(fields.displayName)) next.display_name = strings.auth.register.invalidName;
-    if (!validEmail(fields.email)) next.email = strings.auth.register.invalidEmail;
+    if (!asciiEmail(fields.email)) next.email = strings.auth.register.asciiEmail;
+    else if (!validEmail(fields.email)) next.email = strings.auth.register.invalidEmail;
     if (!validPassword(fields.password)) next.password = strings.auth.register.invalidPassword;
     setErrors(next);
     focusFirstError(next, refs);
@@ -140,9 +142,14 @@ export function RegistrationForm() {
         <Input
           id="email"
           ref={refs.email}
-          type="email"
+          // Not type="email": the browser would rewrite a domain such as «masjİd» as xn--… before
+          // the form sees it, and the reader would not be told why it is refused.
+          type="text"
           inputMode="email"
           autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           dir="ltr"
           value={fields.email}
           onChange={(event) => setFields({ ...fields, email: event.target.value })}
