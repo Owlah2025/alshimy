@@ -108,7 +108,10 @@ test.describe("the password policy the reader meets", () => {
   });
 });
 
-/* ------------------------------------------------------- an address outside ASCII (BR-A7) */
+/* ------------------------------------------------------- an address that is refused (BR-A7) */
+
+const outsideASCII = "أدخل البريد بحروف وأرقام إنجليزية فقط، دون حروف عربية أو حروف عليها علامات.";
+const malformed = "شكل البريد غير صحيح. أدخله وحده مثل name@example.com، دون أقواس أو فواصل أو نقطة في آخره.";
 
 test("signing up with a letter outside English is refused on the email field, and nothing is sent", async ({ page }) => {
   const sent: string[] = [];
@@ -122,13 +125,39 @@ test("signing up with a letter outside English is refused on the email field, an
   for (const address of ["admin@masj\u0130d.example", "mar\u212A@masjid.example"]) {
     await page.locator("#email").fill(address);
     await page.getByRole("button", { name: "إنشاء الحساب" }).click();
-    await expect(page.locator("#email-error")).toHaveText("أدخل البريد بحروف وأرقام إنجليزية فقط، دون حروف عربية أو حروف عليها علامات.");
+    await expect(page.locator("#email-error")).toHaveText(outsideASCII);
     await expect(page.locator("#email")).toBeFocused();
     await page.locator("#email").fill("");
     await page.getByRole("button", { name: "إنشاء الحساب" }).click();
     await expect(page.locator("#email-error")).toHaveText("أدخل بريداً إلكترونياً كاملاً.");
   }
   expect(sent).toEqual([]);
+
+  // Only the server knows what the email sender accepts.
+  await page.locator("#email").fill("<reader@example.test>");
+  await page.getByRole("button", { name: "إنشاء الحساب" }).click();
+  await expect(page.locator("#email-error")).toHaveText(malformed);
+  await expect(page.locator("#email")).toBeFocused();
+});
+
+test("asking for a code says why an address is refused, and takes one pasted with direction marks", async ({ page }) => {
+  await page.goto("/auth/verify-email/request");
+  const email = page.locator("#verification-email");
+  const send = page.getByRole("button", { name: "طلب رابط التأكيد" });
+  const alert = page.locator("form").getByRole("alert");
+  for (const [address, message] of [
+    ["admin@masj\u0130d.example", outsideASCII],
+    ["rea\u200Fder@example.test", outsideASCII],
+    ["reader", "أدخل بريداً إلكترونياً كاملاً."],
+    ["reader@example.test.", malformed],
+  ]) {
+    await email.fill(address);
+    await send.click();
+    await expect(alert).toHaveText(message);
+  }
+  await email.fill("\u200Freader@example.test\u200E");
+  await send.click();
+  await expect(page).toHaveURL(/\/auth\/verify-email\?/);
 });
 
 /* ------------------------------------------------------- the accepted reset request */

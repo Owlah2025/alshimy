@@ -104,19 +104,27 @@ test("a listed email becomes an admin with a new password from the emailed link,
 
   await email.fill("not-an-email");
   await add.click();
-  await expect(page.getByText("اكتب إيميل صحيح الأول.")).toBeVisible();
+  // Every refusal is read out by a screen reader: the focus stays on the button.
+  const emailError = page.locator("form").getByRole("alert");
+  await expect(emailError).toHaveText("اكتب إيميل صحيح الأول.");
   for (const lookAlike of ["admin@masj\u0130d.example", "mar\u212A@masjid.example"]) {
     await email.fill(lookAlike);
     await add.click();
-    await expect(page.getByText("اكتب الإيميل بحروف وأرقام إنجليزية بس، من غير حروف عربي أو حروف عليها علامات.")).toBeVisible();
+    await expect(emailError).toHaveText("اكتب الإيميل بحروف وأرقام إنجليزية بس، من غير حروف عربي أو حروف عليها علامات.");
+  }
+  for (const undeliverable of ["<fourth@example.test>", "fourth@example.test."]) {
+    await email.fill(undeliverable);
+    await add.click();
+    await expect(emailError).toHaveText("شكل الإيميل مش مظبوط. اكتبه لوحده زي name@example.com، من غير أقواس أو فواصل أو نقطة في آخره.");
   }
   await expect(count).toHaveText("2 من 4");
   await email.fill(ADMIN.email);
   await add.click();
-  await expect(page.getByText("الإيميل ده موجود في القائمة بالفعل.")).toBeVisible();
+  await expect(emailError).toHaveText("الإيميل ده موجود في القائمة بالفعل.");
 
   const newcomer = `new-admin-${Date.now()}@example.test`;
-  await email.fill(newcomer);
+  // As it comes out of an Arabic message: with invisible direction marks around it.
+  await email.fill(`\u200F${newcomer}\u200F`);
   await add.click();
   await expect(notice).toContainText("هياخد الصلاحية لما يعمل حساب");
   const row = list.getByRole("listitem").filter({ hasText: newcomer });

@@ -8,7 +8,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { requestEmailVerification } from "@/lib/api/identity";
 import { ProblemError } from "@/lib/api/problem";
-import { validEmail } from "@/lib/identity/validation";
+import { asciiEmail, validEmail } from "@/lib/identity/validation";
 import { strings } from "@/lib/strings";
 import { withReturnTo } from "@/lib/identity/return-to";
 import {
@@ -29,8 +29,8 @@ export function VerificationRequestForm() {
     event.preventDefault();
     setError(null);
     setAccepted(false);
-    if (!validEmail(email)) {
-      setError(strings.auth.register.invalidEmail);
+    if (!asciiEmail(email) || !validEmail(email)) {
+      setError(asciiEmail(email) ? strings.auth.register.invalidEmail : strings.auth.register.asciiEmail);
       emailRef.current?.focus();
       return;
     }
@@ -62,6 +62,8 @@ export function VerificationRequestForm() {
         ].includes(caught.problem.code)
       ) {
         setError(strings.auth.verify.unavailable);
+      } else if (caught instanceof ProblemError && caught.problem.errors?.some(({ pointer }) => pointer === "#/email")) {
+        setError(strings.auth.register.malformedEmail);
       } else {
         setError(strings.auth.register.failed);
       }
@@ -82,9 +84,13 @@ export function VerificationRequestForm() {
         <Input
           id="verification-email"
           ref={emailRef}
-          type="email"
+          // Not type="email", for the reason in the sign-up form.
+          type="text"
           inputMode="email"
           autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           dir="ltr"
           value={email}
           onChange={(event) => setEmail(event.target.value)}

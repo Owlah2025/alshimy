@@ -96,7 +96,8 @@ export function RegistrationForm() {
           if (pointer === "display_name") {
             backendErrors.display_name = strings.auth.register.invalidName;
           } else if (pointer === "email") {
-            backendErrors.email = strings.auth.register.invalidEmail;
+            // The form already refused an incomplete address, so this one is complete and malformed.
+            backendErrors.email = strings.auth.register.malformedEmail;
           } else if (pointer === "password") {
             // The form already checked the length, so a refusal of a password that passes it is the
             // server's common-or-breached screen, and repeating the length rule would mislead.
