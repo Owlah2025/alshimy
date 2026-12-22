@@ -107,7 +107,8 @@ export default defineConfig({
     : {
         command: serveCommand,
         timeout: productionFrontend ? 300_000 : 120_000,
-        url: frontendOrigin(),
+        // The API starts after this server, and most pages answer 500 without it. This one does not.
+        url: `${frontendOrigin()}/auth/login`,
         // Never adopt a server this run did not start, on any port.
         reuseExistingServer: false,
         env: {
