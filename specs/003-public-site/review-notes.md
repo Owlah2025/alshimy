@@ -117,8 +117,9 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
     is changed in the form. Emptying the text of a notice takes the notice away, with its day.
 37. **T060.** The seeded notice of the public data ends on a fixed day in 2099 instead of a week from today: the admin panel
     writes the day out, and its pictures have to stay the same from one day to the next.
-38. **T089, D10.** The label «المسجد» of 002 (the line in the menu and the footer) stands beside «اسم المسجد» now, so
-    `admin-settings.spec.ts` finds it by its exact name. The four new fields say «(اختياري)».
+38. **T089, D10.** The label «المسجد» of 002 (the line in the menu and the footer) stood beside «اسم المسجد», so Ahmed asked for
+    «السطر اللي تحت اسم الشيخ في القايمة» (2026-12-22). Only the label changed: the field, its key and its text are the same.
+    `admin-settings.spec.ts` finds it by the new label. The four new fields say «(اختياري)».
 39. **T091, T064, `BR-G7`.** «عن الشيخ» takes the sheikh's name and the bot's name («بوت الشيخ الشيمي») from the settings. The
     biography is plain text: a blank line starts a new paragraph, and no HTML is read. It has no dashed frame, which marks a
     placeholder in the artboard. From 1024 px it stands beside the channels and the mosque card; without a biography the page
@@ -151,6 +152,27 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
 48. **T069, SC-006.** Scores of CI run 51103938153, performance and accessibility: `/` 90 and 100, the series 90 and 100, the
     lesson 89 and 100, `/admin` 89 and 100. The limits are 85 and 95.
 49. **D12.** Day names and the numbers of the hero are at weight 600: the site loads IBM Plex Sans Arabic up to 600 only.
+50. **Ahmed's answer of 2026-12-22** also asked for a border on the video box in dark mode (a border token), for the 15 inside
+    both skip buttons, and for filters of `/lectures` that start with «كل الأنواع» and «كل العلوم» instead of «الكل» twice.
+51. **T031, T035–T039 before T084.** Ahmed allowed the rest of the player before the trial on real phones (2026-12-22). T084 and
+    T040 stay open: no real iPhone or Android phone has played a lesson yet, so FR-019 and FR-020 are proven in Chromium only.
+    Both are needed before launch, and research R8 says what changes if a phone stops the sound.
+52. **T035, D11.** On a phone the small player leaves out the artboard's square with the headphones, to make room for the two skip
+    buttons that Ahmed asked for. It is there when the next lesson is offered. The player and the bottom bar stand in one fixed
+    box, so the player sits on the bar at any size of text. When the sound fails, the play button tries again, and the line under
+    the title says so.
+53. **T036, FR-018, FR-020.** The lock screen gets the title, the series as the album and the sheikh's name from the settings as
+    the artist, play, pause, 15 seconds each way and the bar. No picture is sent, because the site has none of its own. A browser
+    without `BroadcastChannel` has one sound in each tab instead of one over all tabs.
+54. **T037, D5.** Under 10 seconds, and in the last 30, there is nothing to go on from. Whoever left a lesson in the middle
+    comes back to «صوت فقط», because a place is remembered for the sound only: the video plays inside YouTube's frame.
+55. **T038, FR-022.** «علّم كمسموع» also stands on a standalone item and on a lesson with a video alone. Taking the mark back
+    clears the place too, so the lesson is new again. «سمعت 2 من 42» counts all public lessons, not the 50 on the page; a lesson
+    that is hidden meanwhile is not counted. The main button goes to the first lesson not heard, and after the last one to the
+    first. A device that never listened to the series asks for nothing, and sees the page that the server sent.
+56. **T038, for screen readers.** The colour of a lesson's number is also said in words, «سمعته» and «بدأته».
+57. **T039, FR-024.** The next lesson is asked for at the end of the lesson, not before, so a lesson that was hidden in between is
+    never offered. A next lesson with a video alone is not offered, because the player could not play it.
 
 ## New interface words
 
@@ -160,21 +182,22 @@ Words that the prototype does not have, in `frontend/src/lib/strings.ts`:
 |---|---|
 | A page that could not be read (D4) | «مقدرناش نفتح الصفحة», «اتأكد من النت وحاول تاني.», «حاول تاني» |
 | `/` (D8) | «السلسلة جارية», «اكتملت السلسلة», «السلسلة عليها», «إجازة», «شهادة», «آخر درس» |
-| `/lectures`, `/lectures/{slug}` (D1) | «نوع المحاضرة», «رجوع للمحاضرات», «لسه مفيش محاضرات منشورة», «مفيش محاضرات بالاختيار ده», «كل المحاضرات», «باقي المحاضرات», «المحاضرات 1 – 50» |
+| `/lectures`, `/lectures/{slug}` (D1) | «كل الأنواع», «كل العلوم», «نوع المحاضرة», «رجوع للمحاضرات», «لسه مفيش محاضرات منشورة», «مفيش محاضرات بالاختيار ده», «كل المحاضرات», «باقي المحاضرات», «المحاضرات 1 – 50» |
 | `/series` (D1, D4) | «رتّب بالاسم», «رتّب بالأحدث», «لسه مفيش سلاسل منشورة», «مفيش سلاسل بالاختيار ده», «كل السلاسل» |
 | A series (D4) | «ابدأ من الدرس 1», «لسه مفيش دروس منشورة في السلسلة دي» |
 | A lesson | «شغّل الفيديو», «افتح على يوتيوب», «كل دروس السلسلة», «الدرس ده لسه مالوش تسجيل على الموقع.», «الصوت مش راضي يشتغل. اتأكد من النت.» |
+| The player (D5, D11) | «هنكمّل من 12:40», «من الأول» |
 | `/search` (D4, FR-027) | «بندوّر…», «لقينا 10 نتائج», «مفيش نتايج لكلمة «…»», «جرّب كلمة تانية أو كلمات أقل، أو اتفرّج على السلاسل.», «دي أول 30 نتيجة. زوّد كلمة عشان تقرّب من اللي بتدوّر عليه.», «بحثت كتير في وقت قصير», «استنى دقيقة وحاول تاني.», «مقدرناش نبحث دلوقتي», «البحث محتاج جافاسكريبت شغّال في المتصفح.» |
 | `/schedule` | «لسه مفيش مواعيد في الجدول» |
 | The tab «الجدول» (D9) | all of `strings.settings.schedule` |
-| The tab عام (D10) | «اسم المسجد», «عنوان المسجد», «رابط المسجد على الخريطة», «السطر اللي تحت اسم الشيخ في صفحة «عن الشيخ»» and the line under each, «فاضي، فمش ظاهر في الموقع لحد ما تكتبه.», «فاضية، فقسم «ترجمة الشيخ» مش ظاهر في الموقع لحد ما تكتبها.», «مستنيين قرار الشيخ. الموقع بيعرض حرف «ش» مكان الصورة.» |
+| The tab عام (D10) | «السطر اللي تحت اسم الشيخ في القايمة», «اسم المسجد», «عنوان المسجد», «رابط المسجد على الخريطة», «السطر اللي تحت اسم الشيخ في صفحة «عن الشيخ»» and the line under each, «فاضي، فمش ظاهر في الموقع لحد ما تكتبه.», «فاضية، فقسم «ترجمة الشيخ» مش ظاهر في الموقع لحد ما تكتبها.», «مستنيين قرار الشيخ. الموقع بيعرض حرف «ش» مكان الصورة.» |
 | Sharing (D7) | «نسخ الرابط», «اتنسخ الرابط», «مقدرناش ننسخ الرابط. انسخه من هنا:», «واتساب», «تليجرام», «إغلاق» |
-| For screen readers only | «نوع المحتوى», «حالة السلسلة», «باقي السلاسل», «باقي الدروس», «مكان التشغيل» |
+| For screen readers only | «نوع المحتوى», «حالة السلسلة», «باقي السلاسل», «باقي الدروس», «مكان التشغيل», «المشغّل», «إغلاق المشغّل», «شغّل الدرس التالي», «سمعته», «بدأته» |
 
 ## Screens and their differences from the artboards (T072)
 
 Each screen is in `frontend/e2e/visual/pages.ts` under its name, at 390 and 1440 px in light and dark. The design decisions
-D1–D16 are described in [spec.md](spec.md#design-references). For all of them: the small player is not on the pictures,
+D1–D16 are described in [spec.md](spec.md#design-references). For all of them: the small player is on `mini-player` alone,
 the content is the test data, and a date of another year has its year.
 
 | Screen | Artboard | Differences |
@@ -182,7 +205,11 @@ the content is the test data, and a date of another year has its year.
 | `not-found`, the error state | none | D4, D16 |
 | `series`, `series-category` | Series | D1, D3; the cards show the pattern, not the uploaded cover (Q8) |
 | `series-detail` | SeriesDetail | D3, D6; no exam card (007); «ابدأ من الدرس 1» until there is a place to go on from |
-| `lesson-video`, `lesson-audio` | Lesson, LessonDesktop | no exam card; no «علّم كمسموع» and no marks before T037; a link to YouTube under the video, for a visitor whose network stops the frame |
+| `series-detail-marks` | SeriesDetail | the same, on a device that heard two lessons and stopped in the third |
+| `lesson-video`, `lesson-audio` | Lesson, LessonDesktop | no exam card; a border around the video box in dark mode (Ahmed); a link to YouTube under the video, for a visitor whose network stops the frame |
+| `lesson-resume` | Lesson, LessonDesktop | D5: the resume line stands in a row of its own under the times |
+| `lesson-ended` | none | D11: the next lesson, offered under the player |
+| `mini-player` | MiniPlayer, HomeDesktop | D11: two skip buttons with their 15, and on a phone no square with the headphones |
 | `lesson-share` | none | D7 |
 | `home`, `home-menu` | Main, HomeDesktop, Menu | the state without a live stream: the hero is the newest ongoing series, with one gold button and its facts from 1024 px (D8); no اسأل الشيخ card (Q5); «عرض الكل» for «كل السلاسل»; three ongoing series in the test data; a cancelled lesson of the week is grey and struck through |
 | `lectures`, `lecture` | Series, Lesson | D1, D3; no number, list, previous or next |
@@ -191,7 +218,7 @@ the content is the test data, and a date of another year has its year.
 | `schedule`, `schedule-empty` | Schedule | D3, D13, D14; «خطبة الجمعة» has no علم |
 | `about`, `about-empty` | About | D3, D13 |
 | `admin-settings-tab-schedule` with its form and its empty state | none | D9 |
-| the four settings screens of 002 | AdminSettings | a fifth tab, so on a phone the tabs stand closer (D9); in عام four more fields, a line under each empty one, and another line beside the photo (D10) |
+| the four settings screens of 002 | AdminSettings | the old «المسجد» is «السطر اللي تحت اسم الشيخ في القايمة» (Ahmed); a fifth tab, so on a phone the tabs stand closer (D9); in عام four more fields, a line under each empty one, and another line beside the photo (D10) |
 
 ## Tests of 001 and 002 that were changed (T074)
 
@@ -207,7 +234,7 @@ No test was deleted, and none checks less than before. `git diff d27cad1 -- '*_t
 | `components/layout/navigation.test.ts`, `config/site.test.ts` | cases added | `/lectures/…`, `/category/…`; `mosque_name` |
 | `e2e/layout.spec.ts` | `/schedule` and `/about` left the list of "coming soon" pages | they are real pages, tested in `e2e/public/` |
 | `e2e/a11y.spec.ts` | the tab «الجدول» added | T060 |
-| `e2e/admin-settings.spec.ts` | «المسجد» is found by its exact label, twice | the new labels hold the same word (choice 38) |
+| `e2e/admin-settings.spec.ts` | the field «المسجد» is found by its new label, twice | Ahmed's new label (choice 38) |
 | `e2e/lighthouse/lighthouse.spec.ts` | two pages added, same limits (85 and 95), and the public data | SC-006 (T069) |
 | `e2e/global-setup.ts` | the seeder gets the storage settings that the API already had, and the name of the data set | the public data stores real files |
 | `e2e/visual/{baselines,open-page,screenshots}.spec.ts` | the pages come from one list, `pages.ts`; all 18 accepted pages are still compared pixel by pixel | two data sets (T078). A baseline changes only after Ahmed's answer, see below |
@@ -216,11 +243,14 @@ No test was deleted, and none checks less than before. `git diff d27cad1 -- '*_t
 
 | Phase | Shown on | Ahmed's answer | Baselines commit |
 |---|---|---|---|
-| US1 (T080) | 2026-12-22 | waiting | |
-| US2 (T083) | 2026-12-22 | waiting | |
-| US3 (T085) | | | |
-| US4 (T086) | 2026-12-22 | waiting | |
-| US5 (T087) | 2026-12-22 | waiting | |
-| US6 (T088) | 2026-12-22 | waiting | |
-| US7 (T090) | 2026-12-22 | waiting | |
-| US8 (T092) | 2026-12-22 | waiting | |
+| US1 (T080) | 2026-12-22 | accepted 2026-12-22 | `a276268` |
+| US2 (T083) | 2026-12-22 | the series list, one علم and a series accepted 2026-12-22; `lesson-video`, `lesson-audio` and `lesson-share` changed after that (his border and his 15, the listening mark) and wait for his next look | `a276268` |
+| US3 (T085) | | `mini-player`, `lesson-resume`, `lesson-ended`, `series-detail-marks` wait for his first look | |
+| US4 (T086) | 2026-12-22 | accepted 2026-12-22 | `a276268` |
+| US5 (T087) | 2026-12-22 | the علم accepted 2026-12-22; `lectures` (his two words) and `lecture` (as the lesson) wait for his next look | `a276268` |
+| US6 (T088) | 2026-12-22 | accepted 2026-12-22 | `a276268` |
+| US7 (T090) | 2026-12-22 | the schedule, the home page, «الجدول» and three settings tabs accepted 2026-12-22; `admin-settings` (عام, his new label) waits for his next look and keeps its old baseline, so it is red until then | `a276268` |
+| US8 (T092) | 2026-12-22 | accepted 2026-12-22 | `a276268` |
+
+The pictures of `a276268` are those of CI run 51111616003 on `ea15f60`, which are the ones Ahmed was shown. Of the pictures
+accepted before, 22 changed: `/`, `/#menu`, `/series`, and three of the four settings screens.

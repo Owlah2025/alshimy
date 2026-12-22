@@ -44,9 +44,13 @@ who arrived from WhatsApp.
 - `PlayerProvider` wraps the public layout and fills 001's `PlayerSlot` with the small player (**MiniPlayer**; from
   1024 px the bottom bar of **HomeDesktop** with seek bar and speed).
 - Hidden on the page of the lesson it holds; shown on another lesson's page (Q15, D11).
-- When it is shown the page gets 64 px more bottom padding, so it never covers the end of the page.
-- Pressing its title opens the lesson. It has a close button on desktop only; on mobile it goes away when the lesson
-  ends or another is marked. *(Design decision, part of D11.)*
+- When it is shown the page gets as much more space at its end as the player is high (64 px at the normal text size), so it
+  never covers the end of the page.
+- Pressing its title opens the lesson. Both skip buttons show their 15 seconds, also on a phone. It has a close button on
+  desktop only; on mobile it goes away when the lesson ends without a next one, or is marked as heard while it is paused.
+  *(Design decision, part of D11.)*
+- At the end of a lesson nothing starts by itself: the large player on the lesson's page, and the small player on every other
+  page, offer the next public lesson with one play button. There the small player can be closed on a phone too.
 
 ## States of every page (D4)
 

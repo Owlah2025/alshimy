@@ -48,7 +48,8 @@ out; **later** means the spec named in the notes does it.
 | Quiz / exam module | **Build** (checked 2026-12-18: Gradex has none) | §4 tables | later |
 | PDF generation | **Build** (checked 2026-12-18: Gradex has none) | Gotenberg (§7) | later |
 | Background job queue | **Take** (checked 2026-12-18) | Gradex `internal/queue`: asynq on Redis, with its `worker` binary and outbox | done: kept |
-| **New:** YouTube import/sync/live, Q&A + Telegram bot, awards + verify, schedule, audio player, search | **Build** | | later |
+| **New:** public pages, audio player, search, schedule | **Build** | §3, §8 | done in 003 |
+| **New:** YouTube import/sync/live, Q&A + Telegram bot, awards + verify | **Build** | | later |
 
 ### 2.1 What 001 kept
 
@@ -70,6 +71,9 @@ out; **later** means the spec named in the notes does it.
     settings are kept for up to 60 s. The CDN must not cache HTML or `/api/` (009).
   - Admin UI.
   - Players: YouTube iframe (privacy-enhanced domain), Gradex HLS player, custom audio player (Media Session API, speed, resume).
+    The public site has one `<audio>`, in the public layout, so the sound goes on from page to page; one tab
+    plays at a time (`BroadcastChannel`). What was heard and where it stopped stays in the browser's
+    `localStorage` and is never sent (003, FR-021; `007` adds the sync for students).
   - The voice recorder in the admin uses `MediaRecorder`.
 - **api (Go/Gin)**, REST JSON. Modules:
   `auth` · `content` · `media` · `youtube` · `live` · `questions` · `answers` · `telegram` · `exams` · `awards` · `schedule` · `settings` · `publicsite` · `audit`.

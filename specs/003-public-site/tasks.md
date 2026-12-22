@@ -94,7 +94,7 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T015 [US1] Routes `GET /series`, `/series/:slug`, `/series/:slug/lessons`, `/series/:slug/index`, `/series/:slug/lessons/:number` in `public_handlers.go`, with their sweep cases
 - [x] T016 [US1] `frontend/src/app/(public)/series/[slug]/page.tsx` and `[number]/page.tsx` read their content before rendering and answer a real 404 status; the full screens follow in US2
 - [x] T079 [US1] The "not found" page and the error state inside the public layout: one `components/public/not-found-content.tsx`, shown by `app/(public)/not-found.tsx` for a missing record and by `app/not-found.tsx`, which wears the public layout, for a wrong address; `app/(public)/error.tsx` with `ErrorState` and a retry (FR-002, research R4) — D4, D16
-- [ ] T080 [US1] **Acceptance**: `/not-a-page`, and the error state shown with the API stopped (SC-008)
+- [x] T080 [US1] **Acceptance**: `/not-a-page`, and the error state shown with the API stopped (SC-008)
 
 **Checkpoint**: the sweep passes on real routes, and a hidden lesson's address answers 404 on the next load.
 
@@ -166,7 +166,7 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T043 [P] [US4] `frontend/src/components/public/hero.tsx`: series hero with stats on desktop, hero without a series — artboards Main and HomeDesktop, promo state; D8
 - [x] T044 [P] [US4] `frontend/src/components/public/{latest-list,category-tiles,week-list}.tsx` — artboards Main, HomeDesktop
 - [x] T045 [US4] `frontend/src/app/(public)/page.tsx`: sections in the artboards' order, a section without content left out, no اسأل الشيخ card before 006 (Q5), one gold button in the view (FR-012); add home → latest lesson → sound in three taps to `frontend/e2e/public/listen.spec.ts` (SC-001)
-- [ ] T086 [US4] **Acceptance**: `/` and `/#menu`, which replace the accepted ones; this week's lessons join them in US7 (SC-008)
+- [x] T086 [US4] **Acceptance**: `/` and `/#menu`, which replace the accepted ones; this week's lessons join them in US7 (SC-008)
 
 ---
 
@@ -192,7 +192,7 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T053 [US6] `backend/internal/publicsite/search.go` and `GET /search` with its sweep case; search policy in `backend/internal/ratelimit/` with a test for 429 and `Retry-After` (FR-027, research R6, R7)
 - [x] T054 [US6] `frontend/src/app/(public)/search/page.tsx` and `components/public/search-results.tsx`: field with «ابحث في الدروس والسلاسل» (D15), hint, groups with counts, empty, limit and error states, `q` in the address, results announced to screen readers — artboard Search without سؤال وجواب
 - [x] T055 [P] [US6] `frontend/e2e/public/search.spec.ts`: three spellings, a secret title gives nothing, open a result, no results
-- [ ] T088 [US6] **Acceptance**: search with and without results (SC-008)
+- [x] T088 [US6] **Acceptance**: search with and without results (SC-008)
 
 ---
 
@@ -218,7 +218,7 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T091 [US8] `GET /about` with its sweep case: biography, line under the name and mosque details, each `null` when empty (FR-032, FR-040)
 - [x] T064 [US8] `frontend/src/app/(public)/about/page.tsx`: band with the letter mark, the line under the name when it is set, biography as plain paragraphs or no section at all, `mosque-card.tsx` of T059, channels with a link, ask note (FR-032, FR-040) — artboard About; D13
 - [x] T065 [P] [US8] `frontend/e2e/public/about.spec.ts`: with cleared settings (put back at the end), no biography section, no mosque card, and no square brackets around Arabic text in the text, the metadata or the structured data (JSON-LD) of any page in `public/pages.ts`, without exceptions (research R16); with a saved text, markup shown as text; only the mosque's name filled; channel without a link hidden; no WhatsApp number in any public page (FR-032, FR-040)
-- [ ] T092 [US8] **Acceptance**: `/about` with everything filled and with empty settings (SC-008)
+- [x] T092 [US8] **Acceptance**: `/about` with everything filled and with empty settings (SC-008)
 
 ---
 
