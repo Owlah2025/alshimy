@@ -43,8 +43,8 @@ Later the same day he answered what those three left open:
 - Q: Are the other links to اسأل الشيخ hidden before 006? → A: They stay for now. Whether to hide them must be decided
   before any publication that comes before 006 (see [Before going online](#before-going-online)).
 - Q: May the published site depart from principle VI of the constitution? → A: Yes. An empty section is hidden on the
-  published site; placeholders stay for design and testing. He approves the final wording before it is merged; the
-  proposal is in [plan.md](plan.md#proposed-wording-for-principle-vi).
+  published site; placeholders stay for design and testing. He approved the final wording the same day, unchanged; it is in
+  [plan.md](plan.md#approved-wording-for-principle-vi).
 
 This specification follows those answers. None of them changes a [DECIDED] rule.
 

@@ -31,7 +31,7 @@ All were fixed in the documents, except O2 and O3, which wait for the build. O1 
 
 | ID | Category | Severity | Location | Finding | Resolution |
 |----|----------|----------|----------|---------|------------|
-| K3 | Constitution VI | HIGH | FR-040, Q14 | The constitution, `DESIGN_SYSTEM.md` §9 rule 5 and `CLAUDE.md` ask for marked placeholders in the UI; Ahmed wants none on the published site | Exception approved by Ahmed. The proposed text is in plan.md; T003 applies it only after he approves it |
+| K3 | Constitution VI | HIGH | FR-040, Q14 | The constitution, `DESIGN_SYSTEM.md` §9 rule 5 and `CLAUDE.md` ask for marked placeholders in the UI; Ahmed wants none on the published site | Exception and wording approved by Ahmed on 2026-12-22. The text is in plan.md; T003 applies it word for word |
 | C3 | Conflict | HIGH | data-model.md, Q6 | The migration gave the mosque's name and the line under the sheikh's name default values from the prototype | Both start empty; T005 checks it |
 | E3 | Coverage | HIGH | FR-040 | "No square brackets" had no check, and the seeded test settings would hide a failure | T065 clears the settings and opens every page of one shared list, which T013 compares with the app's files |
 | I5 | Inconsistent | MEDIUM | T073, Q14 | The real biography was still a condition of 010 | Removed: the section is hidden instead |
@@ -80,7 +80,7 @@ Tasks without a requirement: T001–T003, T071, T073–T077 (process and constit
 ## Metrics
 
 40 functional requirements, 9 success criteria, 77 tasks, 100% coverage, 0 critical findings, 0 unresolved placeholders,
-0 questions that hold up the build. Waiting for Ahmed later: the wording for principle VI (before the merge) and O4 (before a
-publication that comes before 006).
+0 questions that hold up the build. Waiting for Ahmed later: O4 (before a publication that comes
+before 006).
 
 Tasks per story: setup 3, foundation 8, US1 5, US2 13, US3 11, US4 5, US5 6, US6 4, US7 6, US8 4, polish 12.

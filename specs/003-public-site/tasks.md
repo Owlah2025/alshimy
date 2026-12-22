@@ -33,7 +33,7 @@ description: "Task list for 003 Public Site"
 
 - [ ] T001 Rebase `003-public-site` on `main` after 002 is merged; point `.specify/feature.json` to `specs/003-public-site`; record baseline build and test results in `specs/003-public-site/review-notes.md`
 - [ ] T002 Check assumptions A1–A24 of spec.md against the merged code and write one line for each in `specs/003-public-site/review-notes.md`. If A3, A4 or A5 no longer holds, update `data-model.md` and the visibility table before any code
-- [ ] T003 Write Ahmed's answers of 2026-12-22 into the product documents, before any code (constitution I): `docs/product/PRD.md` §3 (`/lectures/{slug}`), §4.1 (5 latest lessons; ask card with 006), §4.4 and §4.11 (listening marks for everyone on the device, schedule fields), §4.12 (an empty part is hidden) and §5.7 (four settings); `docs/product/ARCHITECTURE.md` §4 (`schedule_entries`, `site_settings`) and §8 (search); the MiniPlayer row of `docs/product/DESIGN_SYSTEM.md`. In a commit of its own, and **only after Ahmed has approved the final text**: the wording in plan.md, "Proposed wording for principle VI", in `.specify/memory/constitution.md` (through `/speckit-constitution`), `CLAUDE.md` and `docs/product/DESIGN_SYSTEM.md` §9 rule 5
+- [ ] T003 Write Ahmed's answers of 2026-12-22 into the product documents, before any code (constitution I): `docs/product/PRD.md` §3 (`/lectures/{slug}`), §4.1 (5 latest lessons; ask card with 006), §4.4 and §4.11 (listening marks for everyone on the device, schedule fields), §4.12 (an empty part is hidden) and §5.7 (four settings); `docs/product/ARCHITECTURE.md` §4 (`schedule_entries`, `site_settings`) and §8 (search); the MiniPlayer row of `docs/product/DESIGN_SYSTEM.md`. In a commit of its own, word for word: the three texts that Ahmed approved on 2026-12-22 (plan.md, "Approved wording for principle VI"), in `.specify/memory/constitution.md` (through `/speckit-constitution`, version 1.1.0), `CLAUDE.md` and `docs/product/DESIGN_SYSTEM.md` §9 rule 5
 
 ---
 
@@ -196,7 +196,7 @@ description: "Task list for 003 Public Site"
 - [ ] T074 List in `review-notes.md` every test that was changed or deleted, with its reason; the reviewer checks that no security test was weakened
 - [ ] T075 Run quickstart.md and record the results in `review-notes.md`
 - [ ] T076 After Ahmed accepts the screens, replace the accepted pictures of `/`, `/#menu` and `/series` and add the new ones in `frontend/e2e/visual/baselines.spec.ts`, in a commit of their own
-- [ ] T077 Open the PR "003: public site" with the commit range, review notes, design decisions and questions; do not merge, and say in it whether Ahmed has approved the wording for principle VI, without which it cannot be merged
+- [ ] T077 Open the PR "003: public site" with the commit range, review notes, design decisions and questions; name the amendment of principle VI and Ahmed's approval of 2026-12-22; do not merge
 
 ---
 

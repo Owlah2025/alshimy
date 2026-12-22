@@ -139,12 +139,12 @@ query. Public components in their own folder; the player apart from the pages, b
 
 | Exception | Why | Approved |
 |---|---|---|
-| Constitution VI and `DESIGN_SYSTEM.md` §9 rule 5 ask for clearly marked placeholders where the sheikh's content is missing. 003 leaves the part out instead (FR-040) | A bracketed text on the published site looks broken. The purpose of the principle, that nobody writes in the sheikh's name, is kept | The exception: Ahmed, 2026-12-22. The wording below: **not yet** |
+| Constitution VI and `DESIGN_SYSTEM.md` §9 rule 5 ask for clearly marked placeholders where the sheikh's content is missing. 003 leaves the part out instead (FR-040) | A bracketed text on the published site looks broken. The purpose of the principle, that nobody writes in the sheikh's name, is kept | Ahmed, 2026-12-22: the exception and the wording below |
 
-### Proposed wording for principle VI
+### Approved wording for principle VI
 
-Ahmed approves the final text before it is merged. Nothing outside this folder has been changed. T003 puts it in place, as
-approved and in a commit of its own.
+**Approved by Ahmed on 2026-12-22, all three texts as written here.** T003 puts them in place word for word, in a commit of
+its own. Any other wording needs his approval again. The planner has changed nothing outside this folder.
 
 **1. `.specify/memory/constitution.md`, principle VI.** The second point stays as it is. This point is added after it:
 
@@ -152,7 +152,7 @@ approved and in a commit of its own.
 >   with its heading, until an admin enters the content. Placeholders stay for design, tests and test data. Leaving a
 >   section out never allows anyone to write its content instead of the sheikh.
 
-The version becomes 1.1.0 (MINOR): guidance is added, the ban on writing the sheikh's words is unchanged, and no existing
+The version becomes 1.1.0 (MINOR), last amended 2026-12-22: guidance is added, the ban on writing the sheikh's words is unchanged, and no existing
 page stops complying.
 
 **2. `CLAUDE.md`.** "Use the bracketed placeholders from the prototype." becomes:
