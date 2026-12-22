@@ -1111,6 +1111,9 @@ func (c *Config) validate(p *parser) {
 	}
 	// The .env.example placeholders are a real deployment hazard: each is a
 	// valid non-empty string, so an emptiness check alone would accept it.
+	// localStorageKey is the storage login of the same example file and of
+	// docker-compose.yml.
+	const localStorageKey = "alshimyminio"
 	for _, secret := range []struct {
 		name  string
 		value Secret
@@ -1124,7 +1127,7 @@ func (c *Config) validate(p *parser) {
 		{"S3_ACCESS_KEY", c.s3AccessKey},
 		{"S3_SECRET_KEY", c.s3SecretKey},
 	} {
-		if strings.HasPrefix(secret.value.Expose(), "changeme") {
+		if value := secret.value.Expose(); strings.HasPrefix(value, "changeme") || value == localStorageKey {
 			p.errf("%s is still the example placeholder", secret.name)
 		}
 	}

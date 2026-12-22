@@ -435,6 +435,14 @@ func TestProductionRefusesExamplePlaceholderSecrets(t *testing.T) {
 			}, name+" is still the example placeholder")
 		})
 	}
+	// The storage login that .env.example and docker-compose.yml share.
+	for _, name := range []string{"S3_ACCESS_KEY", "S3_SECRET_KEY"} {
+		t.Run(name+" of the local storage server", func(t *testing.T) {
+			wantErrContaining(t, func(_ map[string]string, sec MapSecretResolver) {
+				sec[name] = "alshimyminio"
+			}, name+" is still the example placeholder")
+		})
+	}
 }
 
 func TestDisabledGatedProviders(t *testing.T) {
