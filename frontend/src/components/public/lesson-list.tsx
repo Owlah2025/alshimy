@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useSeriesProgress } from "@/components/player/use-listening";
+import { HeardBar } from "@/components/public/heard-bar";
 import { LessonDot } from "@/components/public/lesson-dot";
 import type { LessonRow } from "@/lib/api/public-types";
 import { shortLength } from "@/lib/formatters/count";
@@ -18,10 +20,11 @@ export function LessonList({
   lessons,
   current,
 }: {
-  series: { slug: string; title: string; lesson_count: number };
+  series: { id: string; slug: string; title: string; lesson_count: number };
   lessons: LessonRow[];
   current: number;
 }) {
+  const progress = useSeriesProgress(series);
   const box = React.useRef<HTMLUListElement>(null);
   React.useEffect(() => {
     const row = box.current?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -32,14 +35,17 @@ export function LessonList({
 
   return (
     <section aria-label={strings.public.series.lessons} className="overflow-hidden rounded-lg border border-border bg-card">
-      <h2 className="border-b border-table-line px-4 pb-3 pt-4 text-h2 text-heading">
-        <Link
-          href={seriesHref(series.slug)}
-          className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {series.title}
-        </Link>
-      </h2>
+      <div className="border-b border-table-line px-4 pb-3 pt-4">
+        <h2 className="text-h2 text-heading">
+          <Link
+            href={seriesHref(series.slug)}
+            className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {series.title}
+          </Link>
+        </h2>
+        <HeardBar progress={progress} words={strings.public.lesson.heardOf} className="mt-2" />
+      </div>
       <ul ref={box} className="relative max-h-[440px] overflow-y-auto">
         {lessons.map((lesson) => {
           const open = lesson.number === current;
@@ -54,7 +60,7 @@ export function LessonList({
                   open ? "bg-badge-ongoing font-semibold" : "hover:bg-accent",
                 )}
               >
-                <LessonDot small number={lesson.number} current={open} />
+                <LessonDot small id={lesson.id} number={lesson.number} current={open} />
                 <span className="min-w-0 flex-1">{lesson.title}</span>
                 {lesson.duration_sec === null ? null : (
                   <span className="shrink-0 text-xs font-normal text-muted-foreground">{shortLength(lesson.duration_sec)}</span>

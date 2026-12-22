@@ -2,6 +2,7 @@ import { FileText } from "lucide-react";
 import { DownloadLink } from "@/components/player/download-link";
 import { MediaSwitch } from "@/components/player/media-switch";
 import { AttachmentRow, fileType } from "@/components/public/attachment-row";
+import { HeardButton } from "@/components/public/heard-button";
 import { lessonAction } from "@/components/public/lesson-action";
 import { ShareMenu } from "@/components/public/share-menu";
 import type { PublicItem } from "@/lib/api/public-types";
@@ -54,6 +55,7 @@ export function LessonView({
         <ShareMenu title={item.title} url={absoluteUrl(path)} className={lessonAction}>
           {strings.public.lesson.share}
         </ShareMenu>
+        <HeardButton id={item.id} seriesID={seriesID} duration={item.duration_sec} />
         {item.attachments.map((attachment) => (
           <a key={attachment.url} href={attachment.url} className={cn(lessonAction, "hidden lg:flex")}>
             <FileText strokeWidth={1.75} aria-hidden />

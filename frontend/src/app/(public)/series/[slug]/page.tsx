@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FileText } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
-import { PlayIcon } from "@/components/player/icons";
+import { ContinueButton, SeriesHeard } from "@/components/public/series-listening";
 import { JsonLd } from "@/components/public/json-ld";
 import { LessonRows } from "@/components/public/lesson-row";
 import { PageMain } from "@/components/public/page-main";
@@ -19,7 +19,7 @@ import { readLessonNumbers, readLessons, readSeries } from "@/lib/api/public";
 import { pageParam, publicPath, textParam, type QueryValue } from "@/lib/api/public-params";
 import { formatLessonDate } from "@/lib/formatters/lesson-date";
 import { todayInCairo } from "@/lib/formatters/relative-day";
-import { absoluteUrl, lessonHref, seriesHref } from "@/lib/public-links";
+import { absoluteUrl, seriesHref } from "@/lib/public-links";
 import { breadcrumbData, seriesData } from "@/lib/seo/json-ld";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { getSite } from "@/lib/site-settings";
@@ -98,12 +98,7 @@ export default async function SeriesPage({ params, searchParams }: Props) {
         {series.first_number !== null || series.matn ? (
           <div className="mt-4 flex flex-wrap gap-2.5">
             {series.first_number !== null ? (
-              <Button asChild variant="gold" className="flex-1 text-[15px] focus-visible:ring-sh-gold-300 lg:flex-none lg:px-8">
-                <Link href={lessonHref(series.slug, series.first_number)}>
-                  <PlayIcon size={16} />
-                  {words.start(series.first_number)}
-                </Link>
-              </Button>
+              <ContinueButton series={series} first={series.first_number} />
             ) : null}
             {series.matn ? (
               <a
@@ -123,6 +118,7 @@ export default async function SeriesPage({ params, searchParams }: Props) {
             {series.description}
           </p>
         ) : null}
+        <SeriesHeard series={series} />
         <div className="mt-5 flex items-center justify-between lg:mt-8">
           <h2 className="text-h2 text-heading">{words.lessons}</h2>
           {lessons.total > 1 ? (

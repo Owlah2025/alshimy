@@ -24,7 +24,7 @@ export function LessonRows({ seriesSlug, lessons, today }: { seriesSlug: string;
             prefetch={false}
             className="flex items-center gap-3 px-3.5 py-3 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:px-4 lg:py-3.5"
           >
-            <LessonDot number={lesson.number} />
+            <LessonDot id={lesson.id} number={lesson.number} />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="text-[15px] font-semibold leading-[1.6] lg:text-base">{lesson.title}</span>
               <span className="text-caption text-muted-foreground">{facts(lesson, today)}</span>
