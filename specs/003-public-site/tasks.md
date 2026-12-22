@@ -203,10 +203,10 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T056 [P] [US7] Integration tests in `backend/internal/schedule/`: order Saturday to Friday, checks, `NoticeEnds` with a fixed clock on both sides of Cairo midnight, entry of a hidden series has no link and no علم, inactive entry not public, conflict, audit event per write, series purge leaves the entry (FR-028–FR-030)
 - [x] T057 [US7] `backend/internal/schedule/` service and `backend/internal/httpapi/schedule_handlers.go`: the five admin routes with `ADMIN_OPERATIONS`; add them to the frozen route list; the permission sweep covers them (FR-030)
 - [x] T058 [US7] `GET /schedule` with its sweep case, and `week` in `GET /home`
-- [ ] T059 [US7] `frontend/src/app/(public)/schedule/page.tsx` and `components/public/{notice-box,mosque-card}.tsx`; `week-list.tsx` on the home page; the mosque card and line show only what is filled; the line under the week keeps its first sentence only (FR-029, FR-040) — artboards Schedule, Main, HomeDesktop; D12, D13, D14
-- [ ] T060 [US7] `frontend/src/components/admin/{schedule-list,schedule-form}.tsx` and the tab «الجدول» in `app/admin/settings/` with the kept conflict message and unsaved-changes guard (FR-028) — artboard AdminSettings pattern; D9
-- [ ] T089 [US7] The four fields in the عام tab, `frontend/src/components/admin/settings-form.tsx`: a hint under each empty field and an empty biography that its part of the site is hidden until it is filled, and the new photo hint (FR-031, Q7). Here and not in US8, so that the four settings screens change once — D10
-- [ ] T061 [P] [US7] `frontend/e2e/public/schedule.spec.ts`: admin adds, orders, cancels with an end date, visitor sees it on both pages; a student is refused; the page does not mention the admin panel (SC-009, FR-029)
+- [x] T059 [US7] `frontend/src/app/(public)/schedule/page.tsx` and `components/public/{notice-box,mosque-card}.tsx`; `week-list.tsx` on the home page; the mosque card and line show only what is filled; the line under the week keeps its first sentence only (FR-029, FR-040) — artboards Schedule, Main, HomeDesktop; D12, D13, D14
+- [x] T060 [US7] `frontend/src/components/admin/{schedule-list,schedule-form}.tsx` and the tab «الجدول» in `app/admin/settings/` with the kept conflict message and unsaved-changes guard (FR-028) — artboard AdminSettings pattern; D9
+- [x] T089 [US7] The four fields in the عام tab, `frontend/src/components/admin/settings-form.tsx`: a hint under each empty field and an empty biography that its part of the site is hidden until it is filled, and the new photo hint (FR-031, Q7). Here and not in US8, so that the four settings screens change once — D10
+- [x] T061 [P] [US7] `frontend/e2e/public/schedule.spec.ts`: admin adds, orders, cancels with an end date, visitor sees it on both pages; a student is refused; the page does not mention the admin panel (SC-009, FR-029)
 - [ ] T090 [US7] **Acceptance**: the schedule with entries and without any, the home page with this week's lessons, the tab «الجدول», and the four settings screens, which replace the accepted ones. Check that no other admin picture changed (SC-008, FR-041)
 
 ---
@@ -215,21 +215,21 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 
 **Independent Test**: quickstart.md §8.
 
-- [ ] T091 [US8] `GET /about` with its sweep case: biography, line under the name and mosque details, each `null` when empty (FR-032, FR-040)
-- [ ] T064 [US8] `frontend/src/app/(public)/about/page.tsx`: band with the letter mark, the line under the name when it is set, biography as plain paragraphs or no section at all, `mosque-card.tsx` of T059, channels with a link, ask note (FR-032, FR-040) — artboard About; D13
-- [ ] T065 [P] [US8] `frontend/e2e/public/about.spec.ts`: with cleared settings (put back at the end), no biography section, no mosque card, and no square brackets around Arabic text in the text, the metadata or the structured data (JSON-LD) of any page in `public/pages.ts`, without exceptions (research R16); with a saved text, markup shown as text; only the mosque's name filled; channel without a link hidden; no WhatsApp number in any public page (FR-032, FR-040)
+- [x] T091 [US8] `GET /about` with its sweep case: biography, line under the name and mosque details, each `null` when empty (FR-032, FR-040)
+- [x] T064 [US8] `frontend/src/app/(public)/about/page.tsx`: band with the letter mark, the line under the name when it is set, biography as plain paragraphs or no section at all, `mosque-card.tsx` of T059, channels with a link, ask note (FR-032, FR-040) — artboard About; D13
+- [x] T065 [P] [US8] `frontend/e2e/public/about.spec.ts`: with cleared settings (put back at the end), no biography section, no mosque card, and no square brackets around Arabic text in the text, the metadata or the structured data (JSON-LD) of any page in `public/pages.ts`, without exceptions (research R16); with a saved text, markup shown as text; only the mosque's name filled; channel without a link hidden; no WhatsApp number in any public page (FR-032, FR-040)
 - [ ] T092 [US8] **Acceptance**: `/about` with everything filled and with empty settings (SC-008)
 
 ---
 
 ## Phase 11: Polish
 
-- [ ] T066 [P] `GET /sitemap` with its sweep case, `frontend/src/app/sitemap.ts` with its own `dynamic = "force-dynamic"` (it is outside the public group, research R3), `robots.ts`, canonical addresses and titles of every page, `noindex` on `/search`; in `visibility.spec.ts`, a lesson leaves `/sitemap.xml` on the first request after it is hidden (FR-004, FR-033, FR-034)
-- [ ] T067 [P] Speed test in `backend/internal/publicsite/speed_integration_test.go`: 600 lessons and 200 items, every public route, search included, within 300 ms (SC-007)
+- [x] T066 [P] `GET /sitemap` with its sweep case, `frontend/src/app/sitemap.ts` with its own `dynamic = "force-dynamic"` (it is outside the public group, research R3), `robots.ts`, canonical addresses and titles of every page, `noindex` on `/search`; in `visibility.spec.ts`, a lesson leaves `/sitemap.xml` on the first request after it is hidden (FR-004, FR-033, FR-034)
+- [x] T067 [P] Speed test in `backend/internal/publicsite/speed_integration_test.go`: 600 lessons and 200 items, every public route, search included, within 300 ms (SC-007)
 - [ ] T068 [P] Write `frontend/e2e/public/a11y.spec.ts` over `public/pages.ts` (light and dark, 390 and 1440), check the keyboard order, reduced motion and text at 200% by hand (FR-037)
 - [ ] T069 [P] Add the seeded series and lesson to `frontend/e2e/lighthouse/lighthouse.spec.ts` with the 001 thresholds, and to the summary step of the Lighthouse job in `.github/workflows/ci.yml`, which names its two reports (FR-038, SC-006)
-- [ ] T070 [P] Test that no public page calls `/session` and that signed-in and signed-out visitors get the same page source, in `frontend/e2e/public/visibility.spec.ts` (FR-039)
-- [ ] T071 [P] Delete what the real pages replaced: "coming soon" copy and unused strings of the built routes (constitution III)
+- [x] T070 [P] Test that no public page calls `/session` and that signed-in and signed-out visitors get the same page source, in `frontend/e2e/public/visibility.spec.ts` (FR-039)
+- [x] T071 [P] Delete what the real pages replaced: "coming soon" copy and unused strings of the built routes (constitution III)
 - [ ] T072 Put the review package together in `review-notes.md`: every accepted screen with the date of Ahmed's answer, every difference from its artboard, D1–D16 and every new interface word (constitution II, FR-036, SC-008)
 - [ ] T073 [P] Final pass over `docs/product/`: what 003 built (tables, search, player, schedule), and that the ask card with its Q&A on the home page, and Q&A in search, are left to 006; and, in the 009 row of `PRD.md` §8, that hiding the other links to اسأل الشيخ is decided before any publication that comes before 006 (constitution I, Q5, spec "Before going online")
 - [ ] T074 List in `review-notes.md` every test that was changed or deleted, with its reason; the reviewer checks that no security test was weakened

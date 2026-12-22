@@ -108,6 +108,37 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
 34. **T054.** The address holds the text, so "back" from a result finds the same list. A group that is longer than what is
     shown (10 series, 30 lessons) says so under it. From 1024 px the page is one column of 768 px; the artboard exists for
     the phone only.
+35. **T059.** An entry without a public series has no علم in its line and no link; the artboard gives «خطبة الجمعة» a علم of
+    its own, which the record does not have. From 1024 px the mosque card stands beside the week, as the week does on `/`;
+    the artboard exists for the phone only. On `/` a cancelled lesson has its words in grey and struck through, with the
+    notice under it, which the artboards do not draw.
+36. **T060, D9.** «الجدول» is the last tab, so the four accepted ones keep their places. The form takes the place of the
+    list, and closing it gives the focus back to «إضافة درس للجدول». The arrows move an entry within its day; the day itself
+    is changed in the form. Emptying the text of a notice takes the notice away, with its day.
+37. **T060.** The seeded notice of the public data ends on a fixed day in 2099 instead of a week from today: the admin panel
+    writes the day out, and its pictures have to stay the same from one day to the next.
+38. **T089, D10.** The label «المسجد» of 002 (the line in the menu and the footer) stands beside «اسم المسجد» now, so
+    `admin-settings.spec.ts` finds it by its exact name. The four new fields say «(اختياري)».
+39. **T091, T064, `BR-G7`.** «عن الشيخ» takes the sheikh's name and the bot's name («بوت الشيخ الشيمي») from the settings. The
+    biography is plain text: a blank line starts a new paragraph, and no HTML is read. It has no dashed frame, which marks a
+    placeholder in the artboard. From 1024 px it stands beside the channels and the mosque card; without a biography the page
+    is one column of 768 px. The artboard exists for the phone only.
+40. **T064.** The public test data has four example channel links now, so «عن الشيخ» and the footer of every public picture show
+    the channels as the artboards do. The base data has none, and its accepted pictures stay as they are.
+41. **T066, FR-034.** The site map has the five pages with content, the علوم, every listed series, every lesson and every
+    standalone item. The pages still to come and `/search` are not in it. A filter or an order is left out of a list's canonical
+    address, a page number stays in it. The root layout no longer says that every page's address is `/`.
+42. **T066, a mistake it found.** `GET /lectures/:slug` did not answer the item's own `slug`, so the canonical address, the
+    shared link and the structured data of a standalone item said `/lectures/undefined` since T049. The answer has it now,
+    the contract says so, and `pages.spec.ts` compares the canonical address of every public page with its own.
+43. **T067, SC-007.** The limit in the test is 100 ms for each read of the store, because a page makes at most three. With 600
+    lessons and 200 items on this machine the slowest, a search with many results, takes about 13 ms.
+44. **T070, FR-039.** `/me` is the one page of the public group that asks for the session: it is the student's account, still a
+    "coming soon" page of 001, and 001's `usesSession` names it. The test names it as the exception; its page source is
+    compared like the others.
+45. **T071.** The words that the real pages replaced went away with each page. What is left of "coming soon" is still used by
+    `/ask`, `/qa`, `/exams`, `/me` and seven admin pages. Two unused words, `layout.openMenu` and `auth…attemptsLeft`, are
+    older than 003 and stay.
 
 ## New interface words
 
@@ -122,18 +153,40 @@ Words that the prototype does not have, in `frontend/src/lib/strings.ts`:
 | A series (D4) | «ابدأ من الدرس 1», «لسه مفيش دروس منشورة في السلسلة دي» |
 | A lesson | «شغّل الفيديو», «افتح على يوتيوب», «كل دروس السلسلة», «الدرس ده لسه مالوش تسجيل على الموقع.», «الصوت مش راضي يشتغل. اتأكد من النت.» |
 | `/search` (D4, FR-027) | «بندوّر…», «لقينا 10 نتائج», «مفيش نتايج لكلمة «…»», «جرّب كلمة تانية أو كلمات أقل، أو اتفرّج على السلاسل.», «دي أول 30 نتيجة. زوّد كلمة عشان تقرّب من اللي بتدوّر عليه.», «بحثت كتير في وقت قصير», «استنى دقيقة وحاول تاني.», «مقدرناش نبحث دلوقتي», «البحث محتاج جافاسكريبت شغّال في المتصفح.» |
+| `/schedule` | «لسه مفيش مواعيد في الجدول» |
+| The tab «الجدول» (D9) | all of `strings.settings.schedule` |
+| The tab عام (D10) | «اسم المسجد», «عنوان المسجد», «رابط المسجد على الخريطة», «السطر اللي تحت اسم الشيخ في صفحة «عن الشيخ»» and the line under each, «فاضي، فمش ظاهر في الموقع لحد ما تكتبه.», «فاضية، فقسم «ترجمة الشيخ» مش ظاهر في الموقع لحد ما تكتبها.», «مستنيين قرار الشيخ. الموقع بيعرض حرف «ش» مكان الصورة.» |
 | Sharing (D7) | «نسخ الرابط», «اتنسخ الرابط», «مقدرناش ننسخ الرابط. انسخه من هنا:», «واتساب», «تليجرام», «إغلاق» |
 | For screen readers only | «نوع المحتوى», «حالة السلسلة», «باقي السلاسل», «باقي الدروس», «مكان التشغيل» |
+
+## Tests of 001 and 002 that were changed (T074)
+
+No test was deleted, and none checks less than before. `git diff d27cad1 -- '*_test.go' '*.test.ts' frontend/e2e` shows each one.
+
+| Test | Change | Reason |
+|---|---|---|
+| `cmd/api/main_test.go`, `cmd/migrate/main_test.go`, `internal/db/schema_test.go` | the schema that the program needs is 0003 instead of 0002 | migration `0003_public_site` (T004, T005) |
+| `internal/httpapi/authorization_test.go` | **security:** 15 new anonymous `GET` routes in the matrix; the router is built by a function of its own, so the sweep of the public routes can give it a real database | every public route of `contracts/http-api.md`. No entry of 001 or 002 was changed or removed; the new admin routes need no entry, because the test holds every `/admin` route to the admin role |
+| `internal/settings/settings_integration_test.go` | tests added, none changed | the four new fields (T062) |
+| `internal/media/publish_integration_test.go`, `internal/storage/{public_integration,storage}_test.go` | the copy takes the file's name, and its download header is checked | FR-023 (T025) |
+| `cmd/e2e-seed/seed_test.go` | chooses one of two data sets; without the variable it is 002's, unchanged | research R15 (T006) |
+| `components/layout/navigation.test.ts`, `config/site.test.ts` | cases added | `/lectures/…`, `/category/…`; `mosque_name` |
+| `e2e/layout.spec.ts` | `/schedule` and `/about` left the list of "coming soon" pages | they are real pages, tested in `e2e/public/` |
+| `e2e/a11y.spec.ts` | the tab «الجدول» added | T060 |
+| `e2e/admin-settings.spec.ts` | «المسجد» is found by its exact label, twice | the new labels hold the same word (choice 38) |
+| `e2e/lighthouse/lighthouse.spec.ts` | two pages added, same limits (85 and 95), and the public data | SC-006 (T069) |
+| `e2e/global-setup.ts` | the seeder gets the storage settings that the API already had, and the name of the data set | the public data stores real files |
+| `e2e/visual/{baselines,open-page,screenshots}.spec.ts` | the pages come from one list, `pages.ts`; all 18 accepted pages are still compared pixel by pixel | two data sets (T078). A baseline changes only after Ahmed's answer, see below |
 
 ## Acceptance
 
 | Phase | Shown on | Ahmed's answer | Baselines commit |
 |---|---|---|---|
-| US1 (T080) | | | |
-| US2 (T083) | | | |
+| US1 (T080) | 2026-12-22 | waiting | |
+| US2 (T083) | 2026-12-22 | waiting | |
 | US3 (T085) | | | |
-| US4 (T086) | | | |
-| US5 (T087) | | | |
-| US6 (T088) | | | |
+| US4 (T086) | 2026-12-22 | waiting | |
+| US5 (T087) | 2026-12-22 | waiting | |
+| US6 (T088) | 2026-12-22 | waiting | |
 | US7 (T090) | | | |
 | US8 (T092) | | | |
