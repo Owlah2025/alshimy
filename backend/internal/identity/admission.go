@@ -593,8 +593,7 @@ func activateStudent(
 	); err != nil {
 		return err
 	}
-	// BR-A6: an address waiting on the admins list becomes an admin once its
-	// owner has proved it.
-	_, err := activatePendingAdmin(ctx, tx, request.accountID, request.requestID, request.now)
-	return err
+	// Verifying never makes an admin, not even of an address on the admins list:
+	// the password was chosen before the mailbox was proved (BR-A6).
+	return nil
 }

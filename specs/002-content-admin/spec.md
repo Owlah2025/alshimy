@@ -147,7 +147,8 @@ and adds the sheikh's and the supervisor's emails as admins.
 can change (`BR-G7`). The admins list is how the site is handed over (`BR-A6`).
 
 **Independent Test**: Change the site name and a channel link in settings and see the header and
-footer change without a redeploy; add an admin email, sign up with it and reach the admin area;
+footer change without a redeploy; add an admin email, sign up with it, set a new password from the
+emailed link and reach the admin area;
 try to add a fifth admin and to remove the last admin.
 
 **Acceptance Scenarios**:
@@ -159,8 +160,10 @@ try to add a fifth admin and to remove the last admin.
    Telegram bot links, **Then** the footer shows exactly the links that are set; invalid web
    addresses are refused.
 3. **Given** the tab المديرين with fewer than 4 admins, **When** an admin adds an email, **Then** it
-   is listed as "مستني يعمل حساب" until an account with that email exists; at that moment, or at
-   once if a student account already has that email, the account becomes an admin.
+   is listed as "مستني يعمل حساب" until a verified account with that email exists, then as "مستني
+   كلمة مرور جديدة" until the owner sets a new password from the link emailed to them. At that moment
+   the account becomes an admin. Entering the sign-up code, signing in, or already having a verified
+   account does not make anyone an admin.
 4. **Given** 4 admins (active or pending), **When** an admin tries to add another, **Then** it is
    refused with "وصلت للحد: 4 مديرين".
 5. **Given** the admins list, **When** an admin removes another admin, **Then** that account becomes
@@ -242,8 +245,9 @@ try to add a fifth admin and to remove the last admin.
   defaults when unset (`BR-G7`). The about text is the sheikh's content: it MUST start empty, never
   pre-filled with invented text (constitution VI).
 - **FR-018**: The admins list MUST hold at most 4 entries counting active and pending admins; an
-  added email MUST grant admin when an account with that email exists or is created; removing an
-  admin MUST demote the account to student; removing yourself or the last active admin MUST be
+  added email MUST grant admin only when its owner sets a new password from the emailed link after
+  being listed, so that a password chosen before the mailbox was proved never becomes an admin's
+  (Ahmed, 2026-12-22); removing an admin MUST demote the account to student; removing yourself or the last active admin MUST be
   refused (`BR-A6`).
 - **FR-019**: Every create, change, publish, hide, delete, restore, upload, settings change and
   admin-list change MUST be written to the audit log with who, what and when (`BR-G6`).

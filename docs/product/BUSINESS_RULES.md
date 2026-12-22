@@ -95,7 +95,8 @@
 - **BR-A6** [DECIDED] **Two account types only: `admin` and `student`.**
   - An admin is the sheikh, a supervisor acting for him, or Ahmed. All admins have the **same full permissions**.
   - **Max 4 admins:** Ahmed alone until handover, then 3 more emails.
-  - [PROPOSAL] An existing admin adds an email to the admin list. That person signs up with the normal code flow, or is promoted if they already have a student account.
+  - [PROPOSAL] An existing admin adds an email to the admin list. That person signs up with the normal code flow, unless they already have a student account.
+  - [DECIDED 2026-12-22] **A password chosen before the mailbox was proved never becomes an admin's password.** After being listed, the new admin sets a new password from the link emailed to them ("forgot password"), and only then do the admin rights start. Entering the sign-up code, signing in, or being added with a verified account gives no rights by itself: somebody else may have registered the address first.
   - [PROPOSAL] Any admin can remove another admin, but the last admin can't be removed. Every change is audit-logged.
 
 ## Q — Questions (اسأل الشيخ)

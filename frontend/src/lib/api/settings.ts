@@ -14,6 +14,8 @@ export type AdminEntry = {
   name: string | null;
   self: boolean;
   added_at: string;
+  /** Pending with an account already: only the new password is missing (BR-A6). */
+  needs_new_password: boolean;
 };
 
 export const settingsApi = {

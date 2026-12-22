@@ -50,7 +50,8 @@ the count).
 ## 6. Settings and admins (US5, SC-007)
 
 Change the mosque line and the YouTube link in `/admin/settings`, reload `/`: header, menu and footer
-show the new values. Add `second@example.com` (pending), sign up with it, open `/admin` (allowed).
+show the new values. Add `second@example.com` (pending), sign up with it, open `/admin`
+(refused), set a new password from `/auth/reset` and its email, sign in, open `/admin` (allowed).
 Try a fifth admin (refused), removing yourself (refused), removing the last active admin (refused).
 
 ## 7. Permissions and audit (FR-019, FR-020, SC-004, SC-005)

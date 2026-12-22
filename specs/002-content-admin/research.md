@@ -82,10 +82,12 @@ Today `media_asset_kind` is `VIDEO, RESOURCE, LAB_MATERIAL, PREVIEW, THUMBNAIL`,
 
 - **Decision**: `admin_entries(email citext unique, status active|pending, added_by, added_at)`.
   - Adding: count of entries < 4 (checked in one transaction with a row lock on `site_settings`);
-    if an account with that email exists, set its role `ADMIN` and the entry `active`; else
-    `pending`.
-  - On sign-up or sign-in of an email with a pending entry, the identity service promotes the
-    account and marks the entry active (hook in the existing account-creation path).
+    the entry is always `pending`, whether or not an account with that email exists.
+  - When the owner of a pending email completes a password reset (the emailed link), the identity
+    service promotes the account and marks the entry active, in the same transaction. Nothing else
+    promotes. Changed on 2026-12-22 after the review: the first plan promoted at sign-up, at sign-in
+    and at once for an existing account, which could make a password that somebody else chose an
+    admin's (review-notes.md, "The review of 2026-12-22").
   - Removing: refuse self and the last `active` entry; demote the account to `STUDENT`, revoke its
     admin capability on the next request (role is read per request in 001's principal).
   - Bootstrap: `bootstrap-admin` also writes Ahmed's entry as `active`.

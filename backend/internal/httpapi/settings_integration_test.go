@@ -10,6 +10,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
@@ -17,8 +20,8 @@ import (
 )
 
 // US5, scenarios 3 and 5, through the real session, boundary and database: a
-// student is promoted, uses the admin area, is removed, and the session they
-// already hold is refused on its very next admin request.
+// student is listed, becomes an admin, uses the admin area, is removed, and the
+// session they already hold is refused on its very next admin request.
 func TestRemovedAdminsExistingSessionIsRefusedAtOnce(t *testing.T) {
 	pool := freshHTTPAdmissionPool(t)
 	insertHTTPSessionAccount(t, pool, "first@example.com", identity.StatusActive, true)
@@ -27,6 +30,22 @@ func TestRemovedAdminsExistingSessionIsRefusedAtOnce(t *testing.T) {
 		INSERT INTO admin_entries (email, status) VALUES ('first@example.com', 'pending')`); err != nil {
 		t.Fatal(err)
 	}
+	// Stands in for the new password that makes a listed email an admin; the real
+	// one is tested in internal/identity.
+	activate := func(email string) {
+		t.Helper()
+		if err := pgx.BeginFunc(context.Background(), pool, func(tx pgx.Tx) error {
+			var accountID string
+			if err := tx.QueryRow(context.Background(), `UPDATE admin_entries e SET status = 'active', account_id = a.id, activated_at = now()
+				FROM accounts a WHERE e.email = $1 AND a.normalized_email = $1 RETURNING a.id::text`, email).Scan(&accountID); err != nil {
+				return err
+			}
+			return identity.SetRoleInTransaction(context.Background(), tx, accountID, identity.RoleAdmin, time.Now().UTC())
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	activate("first@example.com")
 	router, sessions := realSessionRouterWithFoundation(t, pool, testCompromisedSource(t))
 	service, err := settings.NewService(pool)
 	if err != nil {
@@ -73,10 +92,15 @@ func TestRemovedAdminsExistingSessionIsRefusedAtOnce(t *testing.T) {
 	first, second := signIn("first@example.com"), signIn("second@example.com")
 	call(second, http.MethodGet, "/api/v1/admin/admins", "", http.StatusForbidden, "NOT_AUTHORIZED")
 	call(second, http.MethodPost, "/api/v1/admin/admins", `{"email":"second@example.com"}`, http.StatusForbidden, "NOT_AUTHORIZED")
-	call(first, http.MethodPost, "/api/v1/admin/admins", `{"email":" Second@Example.com "}`, http.StatusCreated, `"status":"active"`)
+	call(first, http.MethodPost, "/api/v1/admin/admins", `{"email":" Second@Example.com "}`, http.StatusCreated, `"needs_new_password":true`)
+
+	// Being listed gives nothing by itself, whatever the password (BR-A6).
+	call(second, http.MethodGet, "/api/v1/admin/admins", "", http.StatusForbidden, "NOT_AUTHORIZED")
+	call(signIn("second@example.com"), http.MethodGet, "/api/v1/admin/admins", "", http.StatusForbidden, "NOT_AUTHORIZED")
 
 	// The promotion ended the student session: an admin's session has the
 	// admin's shorter limits.
+	activate("second@example.com")
 	call(second, http.MethodGet, "/api/v1/admin/admins", "", http.StatusUnauthorized, "")
 	second = signIn("second@example.com")
 	call(second, http.MethodGet, "/api/v1/admin/admins", "", http.StatusOK, `"limit":4`)

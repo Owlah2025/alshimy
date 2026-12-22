@@ -219,7 +219,7 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 ### 5.7 Other
 - Schedule CRUD.
 - About page content.
-- **Users:** students list, edit a locked name, deactivate. **Admins list:** add an email, remove (max 4; you can't remove yourself; the last admin can't be removed; `BR-A6`). An added email gets admin rights when it signs up or logs in; no invitation email (`BR-T1`).
+- **Users:** students list, edit a locked name, deactivate. **Admins list:** add an email, remove (max 4; you can't remove yourself; the last admin can't be removed; `BR-A6`). An added email gets admin rights once its owner has an account and sets a new password from the emailed link; signing up or logging in is not enough. No invitation email (`BR-T1`).
 - **Site settings** (tabs: عام · المديرين · القنوات · الأسئلة): site name, domain (read-only), mosque, about text, sheikh photo and logo; admins; YouTube channel, Facebook page, Telegram channel, Telegram bot; question intake toggle, daily limit per email, closed message, answer channels.
   - Built in 002: names, mosque, about text, domain, admins, and the four links. The photo and logo come with the about page (003), automatic YouTube and bot connections with their specs, and the questions tab with 006.
 - Audit log: who did what, including which admin answered each question or decided each ijazah.

@@ -45,7 +45,7 @@ Migration `backend/internal/db/migrations/0002_content.up.sql` (+ `.down.sql`). 
 | Table | Fields | Rules |
 |---|---|---|
 | `site_settings` | `id smallint primary key check (id = 1)`, `site_name`, `sheikh_name`, `sheikh_short_name`, `mosque_line`, `about_text` (empty by default), `youtube_url?`, `facebook_url?`, `telegram_url?`, `telegram_bot_url?`, `version`, `updated_by?` | one row, created by the migration with the 001 defaults and an empty `about_text`; URLs must be `https://` |
-| `admin_entries` | `email citext unique`, `status active\|pending`, `account_id? → accounts`, `added_by → accounts`, `added_at` | at most 4 rows (checked under a lock on `site_settings`); never fewer than 1 `active` (FR-018) |
+| `admin_entries` | `email citext unique`, `status active\|pending`, `account_id? → accounts`, `added_by → accounts`, `added_at` | at most 4 rows (checked under a lock on `site_settings`); never fewer than 1 `active`; `pending` becomes `active` only when the owner sets a new password from the emailed link (FR-018) |
 
 ## Audit
 

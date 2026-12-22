@@ -169,18 +169,6 @@ func (r *SessionRepository) Login(
 	if !found || !candidate.loginAllowed() {
 		return SessionGrant{}, ErrAuthenticationFailed
 	}
-	promoted, err := r.promoteOnLogin(ctx, candidate, request.RequestID)
-	if err != nil {
-		return SessionGrant{}, err
-	}
-	if promoted {
-		if candidate, found, err = r.loginCandidate(ctx, request.Email); err != nil {
-			return SessionGrant{}, err
-		}
-		if !found || !candidate.loginAllowed() {
-			return SessionGrant{}, ErrAuthenticationFailed
-		}
-	}
 	return r.createSession(ctx, request, candidate)
 }
 

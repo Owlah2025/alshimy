@@ -37,9 +37,13 @@ func SetRoleInTransaction(ctx context.Context, tx pgx.Tx, accountID string, role
 	return nil
 }
 
-// activatePendingAdmin makes the account an admin when its proven email is
-// waiting on the admins list, and reports whether it did. An unverified address
-// proves nothing, so it never matches.
+// activatePendingAdmin makes the account an admin when its email is waiting on the
+// admins list, and reports whether it did. It has one caller, the end of a
+// password reset, and must keep only that one: an admin's password is always
+// chosen with the emailed link in hand, after the address was listed. Entering
+// the sign-up code or signing in is not enough, because anyone can register an
+// address they do not own first, with a password only they know, and wait for its
+// owner to prove it (BR-A6).
 func activatePendingAdmin(ctx context.Context, tx pgx.Tx, accountID, requestID string, now time.Time) (bool, error) {
 	var entryID, email string
 	err := tx.QueryRow(ctx, `
@@ -63,26 +67,10 @@ func activatePendingAdmin(ctx context.Context, tx pgx.Tx, accountID, requestID s
 		INSERT INTO audit_events
 		  (actor_role, actor_descriptor, action, module, target_type, target_id, reason, metadata, correlation_id)
 		VALUES ('SYSTEM', 'admins list', 'ADMIN_ACTIVATED', 'SETTINGS', 'ADMIN_ENTRY', $1,
-		        'The owner of a listed email signed up or signed in',
+		        'The owner of a listed email set a new password from the emailed link',
 		        jsonb_build_object('email', $2::text, 'account_id', $3::text), NULLIF($4, ''))`,
 		entryID, email, accountID, requestID); err != nil {
 		return false, fmt.Errorf("recording a pending admin's activation: %w", err)
 	}
 	return true, nil
-}
-
-// promoteOnLogin covers a listed address whose account was already there but
-// could not be promoted then (suspended, or verified in the same instant). The
-// password is already proven when it runs.
-func (r *SessionRepository) promoteOnLogin(ctx context.Context, candidate loginCandidate, requestID string) (bool, error) {
-	if candidate.role != RoleStudent {
-		return false, nil
-	}
-	promoted := false
-	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
-		var err error
-		promoted, err = activatePendingAdmin(ctx, tx, candidate.accountID, requestID, r.now().UTC())
-		return err
-	})
-	return promoted, err
 }

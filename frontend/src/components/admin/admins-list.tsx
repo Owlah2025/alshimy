@@ -36,7 +36,7 @@ export function AdminsList({ initial, limit }: { initial: AdminEntry[]; limit: n
       const added = await settingsApi.addAdmin(email.trim());
       setAdmins((list) => [...list, added]);
       setEmail("");
-      setDone(added.status === "active" ? copy.addedActive(added.email) : copy.addedPending(added.email));
+      setDone(added.needs_new_password ? copy.addedNeedsPassword(added.email) : copy.addedPending(added.email));
     });
 
   return (
@@ -72,7 +72,7 @@ export function AdminsList({ initial, limit }: { initial: AdminEntry[]; limit: n
                     : "bg-sh-navy-50 text-sh-navy-700 dark:bg-secondary dark:text-primary",
                 )}
               >
-                {copy.status[admin.status]}
+                {admin.needs_new_password ? copy.status.needsPassword : copy.status[admin.status]}
               </span>
               {admin.self ? null : (
                 <Button

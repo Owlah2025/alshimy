@@ -11,13 +11,16 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Owlah2025/alshimy/backend/internal/content"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
 )
 
 const (
@@ -91,6 +94,21 @@ func (f *fixture) account(email, role, status string) string {
 		f.Fatal(err)
 	}
 	return id
+}
+
+// activate stands in for the new password that makes a listed email an admin;
+// the real one is tested in internal/identity.
+func (f *fixture) activate(accountID string) {
+	f.Helper()
+	if err := pgx.BeginFunc(f.ctx, f.pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(f.ctx, `UPDATE admin_entries e SET status = 'active', account_id = a.id, activated_at = now()
+			FROM accounts a WHERE a.id = $1::uuid AND e.email = a.normalized_email`, accountID); err != nil {
+			return err
+		}
+		return identity.SetRoleInTransaction(f.ctx, tx, accountID, identity.RoleAdmin, time.Now().UTC())
+	}); err != nil {
+		f.Fatal(err)
+	}
 }
 
 func (f *fixture) role(accountID string) string {
@@ -197,14 +215,15 @@ func TestAdminsList(t *testing.T) {
 	student := f.account("student@example.test", "STUDENT", "ACTIVE")
 	unverified := f.account("unverified@example.test", "STUDENT", "PENDING_VERIFICATION")
 
-	if added := f.add(" Student@Example.test "); added.Status != "active" || added.Name == nil || f.role(student) != "ADMIN" {
-		t.Fatalf("an existing student was not promoted at once: %+v, %s", added, f.role(student))
+	// The password of an existing account may be somebody else's, even when the
+	// address is verified, so listing it promotes nobody (BR-A6).
+	if added := f.add(" Student@Example.test "); added.Status != "pending" || !added.NeedsNewPassword || f.role(student) != "STUDENT" {
+		t.Fatalf("an existing student was promoted without a new password: %+v, %s", added, f.role(student))
 	}
-	// An address nobody has proved stays pending.
-	if added := f.add("unverified@example.test"); added.Status != "pending" || f.role(unverified) != "STUDENT" {
-		t.Fatalf("an unverified account was promoted: %+v", added)
+	if added := f.add("unverified@example.test"); added.Status != "pending" || added.NeedsNewPassword || f.role(unverified) != "STUDENT" {
+		t.Fatalf("an unverified account: %+v", added)
 	}
-	if added := f.add("nobody@example.test"); added.Status != "pending" || added.Name != nil {
+	if added := f.add("nobody@example.test"); added.Status != "pending" || added.NeedsNewPassword || added.Name != nil {
 		t.Fatalf("an unknown email: %+v", added)
 	}
 	f.audited("ADMIN_ADDED", 3)
@@ -220,8 +239,9 @@ func TestAdminsList(t *testing.T) {
 		t.Fatalf("a fifth admin was answered %v (BR-A6)", err)
 	}
 
+	f.activate(student)
 	list, err := f.service.ListAdmins(f.ctx, f.actor)
-	if err != nil || len(list) != 4 || !list[0].Self || list[1].Self {
+	if err != nil || len(list) != 4 || !list[0].Self || list[1].Self || list[1].Status != "active" || list[1].NeedsNewPassword || list[1].Name == nil {
 		t.Fatalf("list %+v (%v)", list, err)
 	}
 
@@ -282,6 +302,7 @@ func TestTheSiteNeverLosesItsLastAdmin(t *testing.T) {
 	f := newFixture(t)
 	other := content.Actor{AccountID: f.account("second@example.test", "STUDENT", "ACTIVE")}
 	f.add("second@example.test")
+	f.activate(other.AccountID)
 	var wait sync.WaitGroup
 	errs := make([]error, 2)
 	for i, removal := range []struct {

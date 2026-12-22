@@ -27,23 +27,28 @@ var (
 	ErrNotAdmin = errors.New("the caller is no longer an admin")
 )
 
-// Admin is one entry of the list. A pending one waits for its owner to create
-// an account; no invitation is sent (BR-T1).
+// Admin is one entry of the list. A pending one waits for its owner to have an
+// account and then to set a new password from the emailed link; no invitation is
+// sent (BR-T1). NeedsNewPassword says that only the second step is left.
 type Admin struct {
 	Email   string    `json:"email"`
 	Status  string    `json:"status"`
 	Name    *string   `json:"name"`
 	Self    bool      `json:"self"`
 	AddedAt time.Time `json:"added_at"`
+
+	NeedsNewPassword bool `json:"needs_new_password"`
 }
 
 const adminSQL = `
-	SELECT e.email, e.status, a.display_name, COALESCE(e.account_id = $1::uuid, false), e.added_at
+	SELECT e.email, e.status, a.display_name, COALESCE(e.account_id = $1::uuid, false), e.added_at,
+	       e.status = 'pending' AND EXISTS (SELECT 1 FROM accounts p
+	         WHERE p.normalized_email = e.email AND p.status = 'ACTIVE' AND p.email_verified_at IS NOT NULL)
 	  FROM admin_entries e LEFT JOIN accounts a ON a.id = e.account_id `
 
 func scanAdmin(row pgx.CollectableRow) (Admin, error) {
 	var entry Admin
-	err := row.Scan(&entry.Email, &entry.Status, &entry.Name, &entry.Self, &entry.AddedAt)
+	err := row.Scan(&entry.Email, &entry.Status, &entry.Name, &entry.Self, &entry.AddedAt, &entry.NeedsNewPassword)
 	return entry, err
 }
 
@@ -78,8 +83,9 @@ func (s *Service) changeAdmins(ctx context.Context, actor content.Actor, change 
 	})
 }
 
-// AddAdmin lists an email. A verified account with it becomes an admin now;
-// otherwise the entry waits for one (US5, scenario 3).
+// AddAdmin lists an email. It promotes nobody, not even a verified account with
+// that email: its password may be somebody else's. The rights come with the new
+// password the owner sets from the emailed link (US5, scenario 3).
 func (s *Service) AddAdmin(ctx context.Context, actor content.Actor, email string) (Admin, error) {
 	normalized, err := identity.NormalizeEmail(email)
 	if err != nil {
@@ -99,29 +105,11 @@ func (s *Service) AddAdmin(ctx context.Context, actor content.Actor, email strin
 			return ErrAdminLimit
 		}
 
-		now := s.now().UTC()
-		var accountID *string
-		// Waits for a sign-up that is proving this address right now.
-		err := tx.QueryRow(ctx, `
-			SELECT id::text FROM accounts
-			 WHERE normalized_email = $1 AND status = 'ACTIVE' AND email_verified_at IS NOT NULL
-			   FOR UPDATE`, normalized).Scan(&accountID)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("finding the account: %w", err)
-		}
-		status := "pending"
-		var activatedAt *time.Time
-		if accountID != nil {
-			status, activatedAt = "active", &now
-			if err := identity.SetRoleInTransaction(ctx, tx, *accountID, identity.RoleAdmin, now); err != nil {
-				return err
-			}
-		}
 		var entryID string
 		if err := tx.QueryRow(ctx, `
-			INSERT INTO admin_entries (email, status, account_id, added_by, added_at, activated_at)
-			VALUES ($1, $2, $3::uuid, $4::uuid, $5, $6) RETURNING id::text`,
-			normalized, status, accountID, actor.AccountID, now, activatedAt).Scan(&entryID); err != nil {
+			INSERT INTO admin_entries (email, status, added_by, added_at)
+			VALUES ($1, 'pending', $2::uuid, $3) RETURNING id::text`,
+			normalized, actor.AccountID, s.now().UTC()).Scan(&entryID); err != nil {
 			return fmt.Errorf("adding an admin: %w", err)
 		}
 		rows, err := tx.Query(ctx, adminSQL+`WHERE e.id = $2::uuid`, actor.AccountID, entryID)
@@ -132,7 +120,7 @@ func (s *Service) AddAdmin(ctx context.Context, actor content.Actor, email strin
 			return fmt.Errorf("reading the new admin: %w", err)
 		}
 		return audit(ctx, tx, actor, "ADMIN_ADDED", "ADMIN_ENTRY", entryID, nil,
-			map[string]any{"email": normalized, "status": status})
+			map[string]any{"email": normalized, "status": added.Status})
 	})
 	return added, err
 }

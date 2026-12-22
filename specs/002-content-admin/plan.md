@@ -81,7 +81,7 @@ backend/
 ├── internal/content/      (new: store, service, slug, youtube, purge job, tests)
 ├── internal/settings/     (new: site settings, admins list, tests)
 ├── internal/media/        (adapt: kinds, limits, visibility, public copy, ffprobe duration)
-├── internal/identity/     (adapt: promote pending admin on account creation / sign-in)
+├── internal/identity/     (adapt: promote a pending admin at the end of a password reset)
 ├── internal/storage/      (adapt: public bucket client, public URL)
 ├── internal/httpapi/      (new: content_handlers.go, settings_handlers.go; router + route test)
 ├── internal/db/migrations/0002_content.{up,down}.sql
