@@ -1,0 +1,62 @@
+import { SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "../session/principals";
+import type { SeedSet } from "../seed-set";
+
+/**
+ * Every page that CI photographs, by data set, and which of them Ahmed has accepted. The pictures
+ * (screenshots.spec.ts), the comparison with the baselines (baselines.spec.ts) and the number of
+ * pictures CI expects all come from this list, so a new screen is added here and nowhere else.
+ *
+ * `accepted: true` means that the page has its pictures in `baselines/` and that any changed pixel
+ * fails the check. To accept a page, copy the pictures of CI's Screenshots job into `baselines/` and
+ * set it to true, in a commit of its own, once Ahmed has accepted them (constitution II).
+ *
+ * A route ending in `#menu` is that page with the menu open, which exists below 1024 px only.
+ */
+export type Picture = {
+  route: string;
+  /** The file name before `-390-light.png`. */
+  name: string;
+  accepted: boolean;
+};
+
+const accepted = (name: string, route: string): Picture => ({ route, name, accepted: true });
+const review = (name: string, route: string): Picture => ({ route, name, accepted: false });
+
+const series = `/admin/series/${SEEDED_SERIES_ID}`;
+
+export const PICTURES: Record<SeedSet, Picture[]> = {
+  // Ahmed accepted the layouts of 001 on 2026-12-19 and the content admin of 002 on 2026-12-21.
+  base: [
+    accepted("auth-login", "/auth/login"),
+    accepted("admin", "/admin"),
+    accepted("admin-menu", "/admin#menu"),
+    accepted("admin-series", "/admin/series"),
+    accepted("admin-series-tab-items", "/admin/series?tab=items"),
+    accepted("admin-series-tab-taxonomy", "/admin/series?tab=taxonomy"),
+    accepted("admin-series-tab-trash", "/admin/series?tab=trash"),
+    accepted("admin-series-new", "/admin/series/new"),
+    accepted("admin-series-one-lesson-4", `${series}?lesson=4`),
+    accepted("admin-series-one-bulk-audio", `${series}/bulk-audio#files`),
+    accepted("admin-items-one", `/admin/items/${SEEDED_ITEM_ID}`),
+    accepted("admin-settings", "/admin/settings"),
+    accepted("admin-settings-tab-admins", "/admin/settings?tab=admins"),
+    accepted("admin-settings-tab-channels", "/admin/settings?tab=channels"),
+    accepted("admin-settings-tab-questions", "/admin/settings?tab=questions"),
+    // A development page, never a baseline.
+    review("styleguide", "/styleguide"),
+  ],
+  public: [
+    accepted("home", "/"),
+    accepted("home-menu", "/#menu"),
+    accepted("series", "/series"),
+  ],
+};
+
+export function opensMenu(route: string): boolean {
+  return route.endsWith("#menu");
+}
+
+/** Whether a picture exists at this width. */
+export function photographedAt(picture: Picture, width: number): boolean {
+  return width < 1024 || !opensMenu(picture.route);
+}

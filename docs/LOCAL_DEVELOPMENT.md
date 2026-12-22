@@ -105,12 +105,18 @@ cd frontend && npm run lint && npm run typecheck && npm test && npm run build
 # Chromium installed with `npx playwright install chromium`)
 cd frontend && npx playwright test --project chromium
 
-# Screenshots at 390×844 and 1440×900, light and dark, into frontend/screenshots/<branch>/
-cd frontend && npm run screenshots -- / /series /admin /styleguide
+# The public pages (needs MinIO too): the public test data on a production build
+cd frontend && npm run test:e2e:public
+
+# Screenshots at 390×844 and 1440×900, light and dark, into frontend/screenshots/<branch>/: every
+# page of the data set (frontend/e2e/visual/pages.ts), or the given paths alone
+cd frontend && npm run screenshots -- /admin /styleguide
+cd frontend && ALSHIMY_E2E_SEED=public npm run screenshots
 
 # The layout baselines (frontend/e2e/visual/baselines/) are checked in CI only, against CI's own
 # pictures of a production build; fonts render differently on other machines. To accept a new
-# layout, copy the pictures CI commits under specs/<feature>/screenshots/ over the baselines.
+# layout, copy the pictures of CI's Screenshots job over the baselines and set `accepted: true` in
+# pages.ts, in a commit of its own, once Ahmed has accepted them.
 
 # Repository guards
 ./scripts/product-guard.sh

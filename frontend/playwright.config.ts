@@ -75,7 +75,13 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: ["**/visual/**", "**/lighthouse/**"],
+      testIgnore: ["**/visual/**", "**/lighthouse/**", "**/public/**"],
+    },
+    {
+      // The public pages, on the public data and the production build: `npm run test:e2e:public`.
+      name: "public",
+      testMatch: "**/public/**/*.spec.ts",
+      use: { ...devices["Desktop Chrome"] },
     },
     ...visualCells.map((cell) => ({
       name: cell.name,
