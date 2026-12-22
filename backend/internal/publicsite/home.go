@@ -49,21 +49,39 @@ type LatestRow struct {
 	Category    *Term       `json:"category,omitempty"`
 }
 
-func scanLatest(row pgx.CollectableRow) (LatestRow, error) {
-	var latest LatestRow
-	var series, seriesSlug, itemType, typeSlug, category, categorySlug *string
-	err := row.Scan(&latest.ID, &latest.Number, &latest.Title, &latest.RecordedAt, &latest.DurationSec, &latest.HasVideo, &latest.HasAudio,
-		&latest.Slug, &series, &seriesSlug, &itemType, &typeSlug, &category, &categorySlug)
-	if err != nil {
-		return latest, err
-	}
-	if series != nil && seriesSlug != nil {
-		latest.Kind, latest.Series, latest.Slug = "lesson", &SeriesName{Title: *series, Slug: *seriesSlug}, nil
+// Lessons and standalone items together, as a LatestRow has them.
+const (
+	latestColumns = rowColumns + `, i.slug, s.title, s.slug, t.name, t.slug, c.name, c.slug`
+	latestTables  = `
+		  FROM public_items i
+		  LEFT JOIN public_series s ON s.id = i.series_id
+		  LEFT JOIN item_types t ON t.id = i.item_type_id
+		  LEFT JOIN categories c ON c.id = i.category_id`
+
+	// newestRecording is the order of recordings: by the day they were given.
+	newestRecording = `i.recorded_at DESC, i.published_at DESC, i.id`
+)
+
+// scanLatest reads the latestColumns, and into more what a query adds to them.
+func scanLatest(more ...any) func(pgx.CollectableRow) (LatestRow, error) {
+	return func(row pgx.CollectableRow) (LatestRow, error) {
+		var latest LatestRow
+		var series, seriesSlug, itemType, typeSlug, category, categorySlug *string
+		err := row.Scan(append([]any{
+			&latest.ID, &latest.Number, &latest.Title, &latest.RecordedAt, &latest.DurationSec, &latest.HasVideo, &latest.HasAudio,
+			&latest.Slug, &series, &seriesSlug, &itemType, &typeSlug, &category, &categorySlug,
+		}, more...)...)
+		if err != nil {
+			return latest, err
+		}
+		if series != nil && seriesSlug != nil {
+			latest.Kind, latest.Series, latest.Slug = "lesson", &SeriesName{Title: *series, Slug: *seriesSlug}, nil
+			return latest, nil
+		}
+		latest.Kind = "lecture"
+		latest.Type, latest.Category = term(itemType, typeSlug), term(category, categorySlug)
 		return latest, nil
 	}
-	latest.Kind = "lecture"
-	latest.Type, latest.Category = term(itemType, typeSlug), term(category, categorySlug)
-	return latest, nil
 }
 
 func term(name, slug *string) *Term {
@@ -97,13 +115,8 @@ func (s *Store) Home(ctx context.Context) (Home, error) {
 	if err != nil {
 		return home, err
 	}
-	home.Latest, err = collect(ctx, s.db, "the latest lessons", scanLatest, `
-		SELECT `+rowColumns+`, i.slug, s.title, s.slug, t.name, t.slug, c.name, c.slug
-		  FROM public_items i
-		  LEFT JOIN public_series s ON s.id = i.series_id
-		  LEFT JOIN item_types t ON t.id = i.item_type_id
-		  LEFT JOIN categories c ON c.id = i.category_id
-		 ORDER BY i.recorded_at DESC, i.published_at DESC, i.id LIMIT $1`, latestOnHome)
+	home.Latest, err = collect(ctx, s.db, "the latest lessons", scanLatest(),
+		`SELECT `+latestColumns+latestTables+` ORDER BY `+newestRecording+` LIMIT $1`, latestOnHome)
 	if err != nil {
 		return home, err
 	}

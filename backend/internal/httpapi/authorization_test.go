@@ -209,7 +209,7 @@ func productionRouter(
 	if err != nil {
 		t.Fatalf("creating public store: %v", err)
 	}
-	publicFoundation, err := NewPublicFoundation(publicStore)
+	publicFoundation, err := NewPublicFoundation(publicStore, limiter)
 	if err != nil {
 		t.Fatalf("creating public foundation: %v", err)
 	}
@@ -305,6 +305,7 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 	"GET /api/v1/series/:slug/lessons":         {Method: http.MethodGet, Path: "/api/v1/series/:slug/lessons", Class: ClassAnonymous},
 	"GET /api/v1/series/:slug/index":           {Method: http.MethodGet, Path: "/api/v1/series/:slug/index", Class: ClassAnonymous},
 	"GET /api/v1/series/:slug/lessons/:number": {Method: http.MethodGet, Path: "/api/v1/series/:slug/lessons/:number", Class: ClassAnonymous},
+	"GET /api/v1/search":                       {Method: http.MethodGet, Path: "/api/v1/search", Class: ClassAnonymous},
 	"GET /api/v1/items/:id/playback":           {Method: http.MethodGet, Path: "/api/v1/items/:id/playback", Class: ClassAnonymous},
 
 	"GET /api/v1/session":           {Method: http.MethodGet, Path: "/api/v1/session", Class: ClassAuthenticatedSessionLifecycle},

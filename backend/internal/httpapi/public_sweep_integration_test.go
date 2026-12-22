@@ -185,6 +185,8 @@ func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// Search is limited by the visitor's address, and answers nobody without one.
+		req.RemoteAddr = "192.0.2.1:1234"
 		rec := do(r, req)
 		return rec.Code, rec.Body.String()
 	}

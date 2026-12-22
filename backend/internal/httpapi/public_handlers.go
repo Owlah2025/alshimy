@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -14,23 +15,27 @@ import (
 
 	"github.com/Owlah2025/alshimy/backend/internal/problem"
 	"github.com/Owlah2025/alshimy/backend/internal/publicsite"
+	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 	"github.com/Owlah2025/alshimy/backend/internal/requestid"
 )
 
 // PublicFoundation is what any visitor may read (spec 003).
-type PublicFoundation struct{ store *publicsite.Store }
+type PublicFoundation struct {
+	store   *publicsite.Store
+	limiter *ratelimit.Limiter
+}
 
-func NewPublicFoundation(store *publicsite.Store) (*PublicFoundation, error) {
-	if store == nil {
-		return nil, errors.New("public store is required")
+func NewPublicFoundation(store *publicsite.Store, limiter *ratelimit.Limiter) (*PublicFoundation, error) {
+	if store == nil || limiter == nil {
+		return nil, errors.New("the public reads require a store and a rate limiter")
 	}
-	return &PublicFoundation{store: store}, nil
+	return &PublicFoundation{store: store, limiter: limiter}, nil
 }
 
 // WithPublicFoundation mounts the public reads.
 func WithPublicFoundation(foundation *PublicFoundation) RouterOption {
 	return func(options *routerOptions) error {
-		if foundation == nil || foundation.store == nil {
+		if foundation == nil || foundation.store == nil || foundation.limiter == nil {
 			return fmt.Errorf("complete public foundation is required")
 		}
 		if options.public != nil {
@@ -60,7 +65,7 @@ func storable(value string) string {
 // publicRead mounts one GET route for anyone. The answer is never stored, so a
 // record an admin hides is gone on the next load (FR-004), and a record that is
 // missing, a draft, hidden or deleted has one and the same answer (FR-002).
-func publicRead[T any](v1 *gin.RouterGroup, path string, read func(ctx context.Context, request publicRequest) (T, error)) {
+func publicRead[T any](v1 gin.IRoutes, path string, read func(ctx context.Context, request publicRequest) (T, error)) {
 	v1.GET(path, func(c *gin.Context) {
 		c.Header("Cache-Control", "no-store")
 		value, err := read(c.Request.Context(), publicRequest{param: c.Param, query: c.Request.URL.Query()})
@@ -73,6 +78,27 @@ func publicRead[T any](v1 *gin.RouterGroup, path string, read func(ctx context.C
 			c.JSON(http.StatusOK, value)
 		}
 	})
+}
+
+// limited lets a request through while its visitor is inside the policy. The key
+// is the visitor's address, so a page must ask from the browser: the web server
+// has one address for everyone (research R7).
+func (f *PublicFoundation) limited(policy ratelimit.Policy) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		decision := f.limiter.Decide(c.Request.Context(), policy, ratelimit.Input{ClientIP: c.ClientIP()})
+		c.Set(limiterOutcomeContextKey, string(decision.Outcome))
+		switch decision.Outcome {
+		case ratelimit.OutcomeAllowed, ratelimit.OutcomeFallbackAllowed:
+			c.Next()
+		case ratelimit.OutcomeDenied, ratelimit.OutcomeFallbackDenied:
+			c.Header("Cache-Control", "no-store")
+			c.Header("Retry-After", strconv.Itoa(int(math.Ceil(decision.RetryAfter.Seconds()))))
+			writeProblem(c, problem.RateLimited())
+		default:
+			c.Header("Cache-Control", "no-store")
+			writeProblem(c, problem.RateLimitingUnavailable())
+		}
+	}
 }
 
 var (
@@ -187,6 +213,10 @@ func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 		}
 		return store.Lesson(ctx, r.Param("slug"), number)
 	})
+	publicRead(v1.Group("", foundation.limited(ratelimit.PublicSearchPolicy())), "/search",
+		func(ctx context.Context, r publicRequest) (publicsite.Search, error) {
+			return store.Search(ctx, r.Query("q"))
+		})
 	publicRead(v1, "/items/:id/playback", func(ctx context.Context, r publicRequest) (playbackAnswer, error) {
 		playback, err := store.Playback(ctx, r.Param("id"))
 		return playbackAnswer{Playback: playback, URL: pagePath(playback.Page)}, err

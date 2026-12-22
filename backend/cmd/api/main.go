@@ -113,7 +113,17 @@ func main() {
 	if err != nil {
 		log.Fatalf("building public store: %v", err)
 	}
-	publicFoundation, err := httpapi.NewPublicFoundation(publicStore)
+	searchRedis := redisConnection.NewRedisClient()
+	defer searchRedis.Close()
+	searchLimiter, err := ratelimit.New(
+		ratelimit.NewRedisStore(searchRedis),
+		[]byte(cfg.Admission().LimiterHMACKey().Expose()),
+		cfg.Admission().RateLimitTimeout(),
+	)
+	if err != nil {
+		log.Fatalf("building search limiter: %v", err)
+	}
+	publicFoundation, err := httpapi.NewPublicFoundation(publicStore, searchLimiter)
 	if err != nil {
 		log.Fatalf("building public foundation: %v", err)
 	}

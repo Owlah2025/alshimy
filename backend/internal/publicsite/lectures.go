@@ -69,7 +69,7 @@ func (s *Store) ListLectures(ctx context.Context, query LecturesQuery) (Lectures
 	}
 	lectures.Data, err = collect(ctx, s.db, "the lectures", scanLecture,
 		`SELECT i.id::text, i.slug, `+mediaColumns+`, t.name, t.slug, c.name, c.slug`+chosen+`
-		  ORDER BY i.recorded_at DESC, i.published_at DESC, i.id LIMIT $3 OFFSET $4`, itemType, category, PageSize, offset)
+		  ORDER BY `+newestRecording+` LIMIT $3 OFFSET $4`, itemType, category, PageSize, offset)
 	if err != nil {
 		return lectures, err
 	}

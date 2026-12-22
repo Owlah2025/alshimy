@@ -147,6 +147,20 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 		}
 		return requests
 	},
+	"/api/v1/search": func(sweepRecords) []sweepRequest {
+		path := func(query string) string { return "/api/v1/search?q=" + url.QueryEscape(query) }
+		return []sweepRequest{
+			{path: path("سلسلة"), says: "PUBLIC-سلسلة"},
+			{path: path("درس"), says: "PUBLIC-درس"},
+			{path: path("مفردة"), says: "PUBLIC-مفردة"},
+			// Words of descriptions, which every record has.
+			{path: path("وصف"), says: "PUBLIC-سلسلة"},
+			{path: path("شرح"), says: "PUBLIC-مفردة"},
+			// Words that only secret records have find nothing and count nothing.
+			{path: path("secret"), says: `"series":{"total":0,"data":[]},"lessons":{"total":0,"data":[]}`},
+			{path: path("hidden"), says: `"series":{"total":0,"data":[]},"lessons":{"total":0,"data":[]}`},
+		}
+	},
 	"/api/v1/items/:id/playback": func(records sweepRecords) []sweepRequest {
 		var requests []sweepRequest
 		for _, lesson := range records.lessons {
