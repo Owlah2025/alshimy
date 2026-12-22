@@ -58,9 +58,21 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
 9. **T009.** The counts zero, one and two are written as words («لا دروس», «درس واحد», «درسان»), and a series shorter than
    an hour is given in minutes.
 
+10. **T011, T079.** `SiteHeader` is a client component now, because the error state, which Next.js runs in the browser,
+    shows it too. It reads the site's name from the provider that the root layout already had.
+11. **T013.** 002 does not let an admin turn a published record into a draft directly, only through "hidden". The test walks
+    the states in the order that 002 allows.
+12. **T025.** Only MP3 files get a download name. A PDF keeps opening in the browser, which is what a phone does best with it.
+13. **T078, measured.** The Screenshots job took 19 minutes with the two data sets (run 51058278995); End-to-end took 15.
+14. **T042, first half.** `GET /categories` is already there, because the filter of `/series` needs the names (D1).
+
 ## New interface words
 
-None yet.
+Words that the prototype does not have, in `frontend/src/lib/strings.ts`:
+
+| Where | Words |
+|---|---|
+| A page that could not be read (D4) | «مقدرناش نفتح الصفحة», «اتأكد من النت وحاول تاني.», «حاول تاني» |
 
 ## Acceptance
 
