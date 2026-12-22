@@ -18,12 +18,17 @@ export function WeekList({ entries, mosqueName }: { entries: WeekEntry[]; mosque
               href="/schedule"
               className={cn(
                 "flex items-stretch overflow-hidden rounded-lg border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                entry.cancelled && "opacity-60",
+                entry.cancelled && "text-muted-foreground",
               )}
             >
-              <span className="my-3 flex w-[76px] shrink-0 flex-col items-center justify-center border-e border-border px-1 text-center lg:my-0 lg:w-[86px] lg:border-e-0 lg:bg-sh-navy-900 lg:py-2.5">
-                <span className="text-xs text-muted-foreground lg:text-[15px] lg:font-bold lg:text-white">{strings.public.weekdays[entry.weekday - 1]}</span>
-                <span className="text-sm font-semibold text-heading lg:text-xs lg:font-normal lg:text-sh-gold-300">{entry.time_text}</span>
+              <span
+                className={cn(
+                  "my-3 flex w-[76px] shrink-0 flex-col items-center justify-center border-e border-border px-1 text-center lg:my-0 lg:w-[86px] lg:border-e-0 lg:py-2.5",
+                  entry.cancelled ? "lg:bg-muted" : "lg:bg-sh-navy-900",
+                )}
+              >
+                <span className={cn("text-xs text-muted-foreground lg:text-[15px] lg:font-bold", !entry.cancelled && "lg:text-white")}>{strings.public.weekdays[entry.weekday - 1]}</span>
+                <span className={cn("text-sm font-semibold lg:text-xs lg:font-normal", !entry.cancelled && "text-heading lg:text-sh-gold-300")}>{entry.time_text}</span>
               </span>
               <span className="flex min-w-0 flex-col justify-center p-3 lg:px-3.5">
                 <span className={cn("text-[15px] font-semibold", entry.cancelled && "line-through")}>{entry.title}</span>

@@ -246,11 +246,14 @@ func seedPublicContent(ctx context.Context, tx pgx.Tx) error {
 	return nil
 }
 
-// settings are the prototype's own words (Schedule.dc.html, About.dc.html).
+// settings are the prototype's own words (Schedule.dc.html, About.dc.html), and
+// links that lead to nobody's channel.
 func (s *publicSeeder) settings() error {
 	return s.exec(`UPDATE site_settings SET mosque_name = 'مسجد الدفراوي', mosque_address = '[عنوان المسجد]',
 		mosque_map_url = 'https://maps.example.com/mosque', sheikh_role_line = 'مدرّس بمسجد الدفراوي',
-		about_text = '[نشأة الشيخ وطلبه للعلم وشيوخه ومؤلفاته، بالنص اللي يكتبه الشيخ]' WHERE id = 1`)
+		about_text = '[نشأة الشيخ وطلبه للعلم وشيوخه ومؤلفاته، بالنص اللي يكتبه الشيخ]',
+		youtube_url = 'https://youtube.example.com/channel', facebook_url = 'https://facebook.example.com/page',
+		telegram_url = 'https://telegram.example.com/channel', telegram_bot_url = 'https://telegram.example.com/bot' WHERE id = 1`)
 }
 
 func (s *publicSeeder) taxonomy() error {
@@ -461,7 +464,8 @@ func (s *publicSeeder) secrets() error {
 }
 
 // schedule is the week of Schedule.dc.html, and one entry that is switched off
-// and points to the hidden series.
+// and points to the hidden series. The last day of a notice is written out in the
+// admin panel, so it is a fixed one: the pictures stay the same from day to day.
 func (s *publicSeeder) schedule() error {
 	for order, v := range []struct {
 		weekday                 int
@@ -479,7 +483,7 @@ func (s *publicSeeder) schedule() error {
 		if err := s.exec(`
 			INSERT INTO schedule_entries (weekday, time_text, title, note, series_id, sort_order, active, notice, notice_until, cancelled)
 			VALUES ($1, $2, $3, $4, (SELECT id FROM series WHERE slug = NULLIF($5, '')), $6, $7, $8,
-			        CASE WHEN $8::text IS NOT NULL THEN `+today+` + 7 END, $8::text IS NOT NULL)`,
+			        CASE WHEN $8::text IS NOT NULL THEN DATE '2099-12-31' END, $8::text IS NOT NULL)`,
 			v.weekday, v.time, v.title, v.note, v.slug, order+1, v.active, v.notice); err != nil {
 			return fmt.Errorf("%s: %w", v.title, err)
 		}

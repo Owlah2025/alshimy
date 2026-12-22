@@ -12,7 +12,8 @@ import type { SeedSet } from "../seed-set";
  * set it to true, in a commit of its own, once Ahmed has accepted them (constitution II).
  *
  * A route ending in `#menu` is that page with the menu open, which exists below 1024 px only; `#audio` and
- * `#share` are a lesson with «صوت فقط» chosen and with the share menu open.
+ * `#share` are a lesson with «صوت فقط» chosen and with the share menu open, and `#cancelled` is the schedule's form of the
+ * cancelled lesson.
  */
 export type Picture = {
   route: string;
@@ -47,6 +48,9 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("admin-settings-tab-admins", "/admin/settings?tab=admins"),
     accepted("admin-settings-tab-channels", "/admin/settings?tab=channels"),
     accepted("admin-settings-tab-questions", "/admin/settings?tab=questions"),
+    // The base data has no schedule and no mosque details.
+    review("schedule-empty", "/schedule"),
+    review("admin-settings-tab-schedule-empty", "/admin/settings?tab=schedule"),
     // A development page, never a baseline.
     review("styleguide", "/styleguide"),
   ],
@@ -62,6 +66,9 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     review("lectures", "/lectures"),
     review("lecture", `/lectures/${QASWA.slug}`),
     review("category", "/category/رقائق"),
+    review("schedule", "/schedule"),
+    review("admin-settings-tab-schedule", "/admin/settings?tab=schedule"),
+    review("admin-settings-tab-schedule-form", "/admin/settings?tab=schedule#cancelled"),
     review("search", "/search?q=الصلاة"),
     review("search-none", "/search?q=زلزال"),
     { ...review("not-found", "/not-a-page"), status: 404 },

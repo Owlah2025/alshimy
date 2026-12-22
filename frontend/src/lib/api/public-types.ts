@@ -97,6 +97,12 @@ export type WeekEntry = {
   cancelled: boolean;
 };
 
+/** Where the lessons are given; a part that no admin has filled is null. */
+export type Mosque = { name: string | null; address: string | null; map_url: string | null };
+
+/** The week from Saturday to Friday, and the notices in force. Without any detail of the mosque, it is null. */
+export type Schedule = { mosque: Mosque | null; notices: string[]; entries: WeekEntry[] };
+
 export type Home = {
   hero: { kind: "series"; series: HeroSeries } | { kind: "none" };
   ongoing_series: SeriesCard[];

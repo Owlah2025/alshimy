@@ -677,6 +677,12 @@ export const strings = {
       wholeSchedule: "الجدول كامل",
       categories: "تصفّح حسب العلم",
     },
+    schedule: {
+      map: "الخريطة",
+      cancelled: "ملغي هذا الأسبوع",
+      prayerTimes: "مواعيد الدروس مرتبطة بأوقات الصلاة في القاهرة.",
+      empty: "لسه مفيش مواعيد في الجدول",
+    },
     library: {
       title: "المكتبة",
       kind: "نوع المحتوى",

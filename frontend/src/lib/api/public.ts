@@ -14,6 +14,7 @@ import type {
   LessonNumber,
   LessonRow,
   PublicList,
+  Schedule,
   SeriesCard,
   SeriesHeader,
 } from "./public-types";
@@ -48,6 +49,11 @@ function orNotFound<T>(value: T | null): T {
 /** Everything on the front page. */
 export async function readHome(): Promise<Home> {
   return (await publicRead("/home")) as Home;
+}
+
+/** The weekly lessons at the mosque. */
+export async function readSchedule(): Promise<Schedule> {
+  return (await publicRead("/schedule")) as Schedule;
 }
 
 /** The علوم that have public content. */

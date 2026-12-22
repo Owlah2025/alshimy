@@ -8,7 +8,7 @@ test("the parts stand in the order of the design, and nothing is empty", async (
   await expect(page).toHaveTitle("موقع الشيخ أحمد بن علي الشيمي");
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toHaveText(TAWHID.title);
-  await expect(main.getByRole("heading", { level: 2 })).toHaveText(["السلاسل الجارية", "آخر الدروس", "تصفّح حسب العلم"]);
+  await expect(main.getByRole("heading", { level: 2 })).toHaveText(["السلاسل الجارية", "آخر الدروس", "دروس هذا الأسبوع", "تصفّح حسب العلم"]);
   // The card of اسأل الشيخ waits for its form (Q5), and a view has one gold button.
   await expect(main.getByText("اسأل الشيخ")).toHaveCount(0);
   await expect(main.locator(".bg-sh-gold-500")).toHaveCount(1);
