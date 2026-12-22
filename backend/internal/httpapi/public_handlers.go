@@ -97,6 +97,24 @@ func wholeNumber(format *regexp.Regexp, value string) (int, error) {
 	return strconv.Atoi(value)
 }
 
+type playbackAnswer struct {
+	publicsite.Playback
+	URL string `json:"url"`
+}
+
+// pagePath is the address of a record's page on the site (contracts/ui-routes.md).
+// Its Arabic name is escaped, as the site's own links are.
+func pagePath(page publicsite.Page) string {
+	switch {
+	case page.SeriesSlug != nil && page.Number != nil:
+		return "/series/" + url.PathEscape(*page.SeriesSlug) + "/" + strconv.Itoa(*page.Number)
+	case page.Slug != nil:
+		return "/lectures/" + url.PathEscape(*page.Slug)
+	default:
+		return ""
+	}
+}
+
 // mountPublicRoutes mounts the public reads of contracts/http-api.md. A new one
 // needs a case in public_sweep_test.go, which fails without it.
 func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
@@ -143,5 +161,9 @@ func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 			return publicsite.Lesson{}, err
 		}
 		return store.Lesson(ctx, r.Param("slug"), number)
+	})
+	publicRead(v1, "/items/:id/playback", func(ctx context.Context, r publicRequest) (playbackAnswer, error) {
+		playback, err := store.Playback(ctx, r.Param("id"))
+		return playbackAnswer{Playback: playback, URL: pagePath(playback.Page)}, err
 	})
 }

@@ -112,6 +112,7 @@ func (s *sweepStore) records() sweepRecords {
 			public := public && lessonState == "published"
 			lesson := sweepLesson{series: series, number: index + 1, public: public, marker: marked(public, "درس "+seriesState+" "+lessonState)}
 			lessonID := s.id(public)
+			lesson.id = lessonID
 			audio := s.file("AUDIO", "audio/mpeg", "mp3", lesson.marker, public)
 			s.exec(`INSERT INTO items (id, series_id, number, title, description, recorded_at, duration_sec, video_source, youtube_video_id,
 					audio_asset_id, created_by, updated_by)
@@ -122,6 +123,30 @@ func (s *sweepStore) records() sweepRecords {
 			s.state("items", lessonID, lessonState)
 			records.lessons = append(records.lessons, lesson)
 		}
+	}
+
+	types := map[bool]string{}
+	for _, public := range []bool{true, false} {
+		types[public] = s.id(public)
+		s.exec(`INSERT INTO item_types (id, name, slug) VALUES ($1::uuid, $2, $2)`, types[public], marked(public, "نوع"))
+	}
+	for _, state := range sweepStates {
+		video++
+		public := state == "published"
+		single := sweepSingle{id: s.id(public), slug: marked(public, "مفردة-"+state), marker: marked(public, "مفردة "+state), public: public}
+		in := category
+		if !public {
+			in = secretCategory
+		}
+		s.exec(`INSERT INTO items (id, item_type_id, category_id, slug, title, description, recorded_at, duration_sec, video_source, youtube_video_id,
+				audio_asset_id, created_by, updated_by)
+			VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, '2026-12-01', 60, 'youtube', $7, $8::uuid, $9::uuid, $9::uuid)`,
+			single.id, types[public], in, single.slug, single.marker, marked(public, "شرح"), youtubeID(public, video),
+			s.file("AUDIO", "audio/mpeg", "mp3", single.marker, public), s.account)
+		s.exec(`INSERT INTO item_attachments (id, item_id, asset_id, title) VALUES ($1::uuid, $2::uuid, $3::uuid, $4)`,
+			s.id(public), single.id, s.file("DOCUMENT", "application/pdf", "pdf", single.marker, public), marked(public, "مرفق"))
+		s.state("items", single.id, state)
+		records.singles = append(records.singles, single)
 	}
 	return records
 }

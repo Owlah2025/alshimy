@@ -40,6 +40,7 @@ type sweepRequest struct {
 type sweepRecords struct {
 	series  []sweepSeries
 	lessons []sweepLesson
+	singles []sweepSingle
 }
 
 type sweepSeries struct {
@@ -49,8 +50,17 @@ type sweepSeries struct {
 }
 
 type sweepLesson struct {
+	id     string
 	series sweepSeries
 	number int
+	marker string
+	public bool
+}
+
+// sweepSingle is a standalone item.
+type sweepSingle struct {
+	id     string
+	slug   string
 	marker string
 	public bool
 }
@@ -108,7 +118,19 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 		}
 		return requests
 	},
+	"/api/v1/items/:id/playback": func(records sweepRecords) []sweepRequest {
+		var requests []sweepRequest
+		for _, lesson := range records.lessons {
+			requests = append(requests, sweepRequest{path: playbackPath(lesson.id), secret: !lesson.public, says: lesson.marker})
+		}
+		for _, single := range records.singles {
+			requests = append(requests, sweepRequest{path: playbackPath(single.id), secret: !single.public, says: single.marker})
+		}
+		return requests
+	},
 }
+
+func playbackPath(id string) string { return "/api/v1/items/" + id + "/playback" }
 
 // unsweptReads are the readable addresses that neither the cases nor the
 // exceptions name. It does not ask how a route is classified, so one that is
