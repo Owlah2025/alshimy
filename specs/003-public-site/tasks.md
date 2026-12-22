@@ -107,23 +107,23 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 ### Tests
 
 - [x] T017 [P] [US2] Integration tests in `backend/internal/publicsite/series_integration_test.go`: filters and sort, 120 lessons in pages of 50, both orders, page out of range, lesson 0, gaps in numbers, total hours null when one duration is missing, a series without public lessons not listed but open (FR-007–FR-009)
-- [ ] T018 [P] [US2] `frontend/e2e/public/listen.spec.ts` at 390 px: series → lesson → sound in three taps, media switch, ±15 s, seek and speed by keyboard, no request to a YouTube address before the press, MP3 is a download, previous and next (SC-001, FR-015–FR-018, FR-023)
-- [ ] T081 [P] [US2] `frontend/e2e/public/no-js.spec.ts`, with JavaScript off: every page of `public/pages.ts` shows its title, its content (on `/search`, the field) and working links, the lesson has the browser's own audio control, a wrong address shows the "not found" page; a hidden lesson answers 404 and a page without data 500, the two known empty pages (FR-033, research R4). Pages join as they are built
-- [ ] T082 [P] [US2] `frontend/e2e/public/share.spec.ts`: with a share sheet it gets the title and the canonical address; without one, copy puts that address on the clipboard, and WhatsApp and Telegram get it in their links; the menu works with the keyboard and closes with Escape (FR-035)
+- [x] T018 [P] [US2] `frontend/e2e/public/listen.spec.ts` at 390 px: series → lesson → sound in three taps, media switch, ±15 s, seek and speed by keyboard, no request to a YouTube address before the press, MP3 is a download, previous and next (SC-001, FR-015–FR-018, FR-023)
+- [x] T081 [P] [US2] `frontend/e2e/public/no-js.spec.ts`, with JavaScript off: every page of `public/pages.ts` shows its title, its content (on `/search`, the field) and working links, the lesson has the browser's own audio control, a wrong address shows the "not found" page; a hidden lesson answers 404 and a page without data 500, the two known empty pages (FR-033, research R4). Pages join as they are built
+- [x] T082 [P] [US2] `frontend/e2e/public/share.spec.ts`: with a share sheet it gets the title and the canonical address; without one, copy puts that address on the clipboard, and WhatsApp and Telegram get it in their links; the menu works with the keyboard and closes with Escape (FR-035)
 
 ### Implementation
 
-- [ ] T019 [P] [US2] `frontend/src/components/public/{series-card,filter-chips,sort-button,pager}.tsx` — artboard Series (card, chips); sort and status filter are D1
-- [ ] T020 [US2] `frontend/src/app/(public)/series/page.tsx`: title header, tabs, chips, count line, cards, empty state; filters in the address (FR-007, FR-014) — artboard Series; desktop D3
-- [ ] T021 [US2] `frontend/src/components/public/lesson-row.tsx` and the full `series/[slug]/page.tsx`: band, badges, meta, main button, matn PDF, description, lessons with the order switch and pages (FR-008) — artboard SeriesDetail without the exam card; D3, D6
-- [ ] T022 [P] [US2] `frontend/src/lib/player/machine.ts` with tests: load, play, pause, seek, ±15 s at both ends, speed order, end, error and retry, one source at a time (FR-017, FR-018)
-- [ ] T023 [US2] `frontend/src/components/player/{audio-panel,seek-bar,speed-button}.tsx` on one `<audio>` element, with the browser's own control before hydration — artboard Lesson (audio panel), labels copied from it
-- [ ] T024 [P] [US2] `frontend/src/components/player/{media-switch,youtube-frame}.tsx` per research R9 (FR-015, FR-016) — artboard Lesson (video panel)
+- [x] T019 [P] [US2] `frontend/src/components/public/{series-card,filter-chips,sort-button,pager}.tsx` — artboard Series (card, chips); sort and status filter are D1
+- [x] T020 [US2] `frontend/src/app/(public)/series/page.tsx`: title header, tabs, chips, count line, cards, empty state; filters in the address (FR-007, FR-014) — artboard Series; desktop D3
+- [x] T021 [US2] `frontend/src/components/public/lesson-row.tsx` and the full `series/[slug]/page.tsx`: band, badges, meta, main button, matn PDF, description, lessons with the order switch and pages (FR-008) — artboard SeriesDetail without the exam card; D3, D6
+- [x] T022 [P] [US2] `frontend/src/lib/player/machine.ts` with tests: load, play, pause, seek, ±15 s at both ends, speed order, end, error and retry, one source at a time (FR-017, FR-018)
+- [x] T023 [US2] `frontend/src/components/player/{audio-panel,seek-bar,speed-button}.tsx` on one `<audio>` element, with the browser's own control before hydration — artboard Lesson (audio panel), labels copied from it
+- [x] T024 [P] [US2] `frontend/src/components/player/{media-switch,youtube-frame}.tsx` per research R9 (FR-015, FR-016) — artboard Lesson (video panel)
 - [x] T025 [P] [US2] Set the download name on audio copies in `backend/internal/storage/public.go` and `backend/internal/media/publish.go`: cleaned upload name, `lesson.mp3` when there is none; unit tests for Arabic, quotes, slashes, control characters and length; MinIO test that the header is served and the copy stays public (FR-023, research R10)
-- [ ] T026 [US2] Lesson page, mobile: `series/[slug]/[number]/page.tsx` with `components/public/{attachment-row,prev-next}.tsx` and `components/player/download-link.tsx` (FR-009) — artboard Lesson
-- [ ] T027 [US2] Lesson page, desktop: breadcrumb and `components/public/lesson-list.tsx` beside the player: the 50 lessons around the current one, scrolled to it, with a link to the whole series — artboard LessonDesktop without the exam card
-- [ ] T028 [P] [US2] `frontend/src/components/public/share-menu.tsx`: share sheet, else copy, WhatsApp, Telegram (FR-035) — D7
-- [ ] T029 [US2] `frontend/src/lib/seo/{metadata,json-ld}.ts` with tests (escaped `<`, an empty field adds nothing, cover over 600 KB falls back) and `frontend/public/og-default.png` without a name; use them on series and lesson pages (FR-033, research R13)
+- [x] T026 [US2] Lesson page, mobile: `series/[slug]/[number]/page.tsx` with `components/public/{attachment-row,prev-next}.tsx` and `components/player/download-link.tsx` (FR-009) — artboard Lesson
+- [x] T027 [US2] Lesson page, desktop: breadcrumb and `components/public/lesson-list.tsx` beside the player: the 50 lessons around the current one, scrolled to it, with a link to the whole series — artboard LessonDesktop without the exam card
+- [x] T028 [P] [US2] `frontend/src/components/public/share-menu.tsx`: share sheet, else copy, WhatsApp, Telegram (FR-035) — D7
+- [x] T029 [US2] `frontend/src/lib/seo/{metadata,json-ld}.ts` with tests (escaped `<`, an empty field adds nothing, cover over 600 KB falls back) and `frontend/public/og-default.png` without a name; use them on series and lesson pages (FR-033, research R13)
 - [ ] T083 [US2] **Acceptance**: the series list, a series, and a lesson as video and as audio. Replaces the accepted `/series` (SC-008)
 
 **Checkpoint**: the public can browse and listen on mobile (the milestone's "done when").

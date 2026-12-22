@@ -65,6 +65,19 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
 12. **T025.** Only MP3 files get a download name. A PDF keeps opening in the browser, which is what a phone does best with it.
 13. **T078, measured.** The Screenshots job took 19 minutes with the two data sets (run 51058278995); End-to-end took 15.
 14. **T042, first half.** `GET /categories` is already there, because the filter of `/series` needs the names (D1).
+15. **T023.** The speed button's name is its text («السرعة 1×»). The artboard's «سرعة التشغيل» would hide the speed from a
+    screen reader, and WCAG 2.5.3 asks for the visible words in the name.
+16. **T024, R9.** The link «افتح على يوتيوب» stands under every YouTube video, also where the artboard draws nothing.
+17. **T020, FR-033.** Tabs, filters, order and pages are links. The media switch, «مشاركة» and the video's play button do
+    nothing without JavaScript, so they are not shown then (`@media (scripting: none)`).
+18. **T021.** The rows to the other pages of a long series say the real numbers of their lessons, from
+    `GET /series/:slug/index`, which is asked only when a series has more than one page.
+19. **T026.** A lesson whose number is over the count of public lessons (an earlier one is hidden) says «الدرس 25», not
+    «الدرس 25 من 24».
+20. **T029.** With a video and a sound, the structured data describes the video. The share picture is
+    `share_image_url`, which the API already leaves out above 600 KB, or `og-default.png`.
+21. **T081.** The error state is tested on the same build, served a second time with an API that is not there
+    (`error-state.spec.ts`), because the run's own API cannot be stopped in the middle.
 
 ## New interface words
 
@@ -73,6 +86,11 @@ Words that the prototype does not have, in `frontend/src/lib/strings.ts`:
 | Where | Words |
 |---|---|
 | A page that could not be read (D4) | «مقدرناش نفتح الصفحة», «اتأكد من النت وحاول تاني.», «حاول تاني» |
+| `/series` (D1, D4) | «رتّب بالاسم», «رتّب بالأحدث», «لسه مفيش سلاسل منشورة», «مفيش سلاسل بالاختيار ده», «كل السلاسل» |
+| A series (D4) | «ابدأ من الدرس 1», «لسه مفيش دروس منشورة في السلسلة دي» |
+| A lesson | «شغّل الفيديو», «افتح على يوتيوب», «كل دروس السلسلة», «الدرس ده لسه مالوش تسجيل على الموقع.», «الصوت مش راضي يشتغل. اتأكد من النت.» |
+| Sharing (D7) | «نسخ الرابط», «اتنسخ الرابط», «مقدرناش ننسخ الرابط. انسخه من هنا:», «واتساب», «تليجرام», «إغلاق» |
+| For screen readers only | «نوع المحتوى», «حالة السلسلة», «باقي السلاسل», «باقي الدروس», «مكان التشغيل» |
 
 ## Acceptance
 
