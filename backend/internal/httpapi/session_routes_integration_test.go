@@ -206,6 +206,8 @@ func TestSessionHiddenLoginStatesHaveEquivalentHTTPContract(t *testing.T) {
 		postSessionLogin(t, router, "active@example.com", "wrong password"),
 		postSessionLogin(t, router, "unverified@example.com", httpSessionPassword),
 		postSessionLogin(t, router, "inactive@example.com", httpSessionPassword),
+		// The right password, with a letter that lowercases to the account's "i" (BR-A7).
+		postSessionLogin(t, router, "act\u0130ve@example.com", httpSessionPassword),
 	}
 	wantProblem := normalizedAuthenticationProblem(t, responses[0])
 	for i, response := range responses {

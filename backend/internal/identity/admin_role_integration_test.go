@@ -62,11 +62,14 @@ func loginRole(t *testing.T, pool *pgxpool.Pool, email, password string) Role {
 
 // setPasswordFromTheLink is what makes a listed address an admin: the owner of
 // the mailbox sets a new password from the link that reached them.
-func setPasswordFromTheLink(t *testing.T, pool *pgxpool.Pool) {
+func setPasswordFromTheLink(t *testing.T, pool *pgxpool.Pool, email string) {
 	t.Helper()
 	recovery := recoveryService(t, pool, time.Now().UTC(), 0x91)
+	if err := recovery.RequestPasswordReset(context.Background(), PasswordResetRequest{Email: email, RequestID: "request-owner-link"}); err != nil {
+		t.Fatalf("asking for the link: %v", err)
+	}
 	if err := recovery.CompletePasswordReset(context.Background(), PasswordResetCompletion{
-		Token: issuedResetBearer(t, pool, recovery, 0x91), Password: config.NewSecret(chosenFromTheLink), RequestID: "request-owner-reset",
+		Token: deterministicBearer(0x91), Password: config.NewSecret(chosenFromTheLink), RequestID: "request-owner-reset",
 	}); err != nil {
 		t.Fatalf("setting the new password: %v", err)
 	}
@@ -81,7 +84,7 @@ func assertOnlyTheNewPasswordIsAnAdmins(t *testing.T, pool *pgxpool.Pool, accoun
 	}
 	assertPromoted(t, pool, accountID, false)
 
-	setPasswordFromTheLink(t, pool)
+	setPasswordFromTheLink(t, pool, email)
 	assertPromoted(t, pool, accountID, true)
 	var live int
 	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM sessions WHERE account_id = $1::uuid AND state = 'ACTIVE'`, accountID).Scan(&live); err != nil || live != 0 {
@@ -185,6 +188,117 @@ func TestPreRegistrationCannotTakeOverAListedAdmin(t *testing.T) {
 	}
 }
 
+// lookAlikes are spellings that lowercase to a listed ASCII address while their
+// mail goes elsewhere. The second review of 002 found this (BR-A7).
+var lookAlikes = []struct{ name, listed, typed string }{
+	{"dotted I in the domain", "admin@masjid.example", "admin@masj\u0130d.example"},
+	{"dotted I before the at", "admin@masjid.example", "adm\u0130n@masjid.example"},
+	{"Kelvin sign in the domain", "admin@markaz.example", "admin@mar\u212Aaz.example"},
+	{"Kelvin sign before the at", "mark@masjid.example", "mar\u212A@masjid.example"},
+}
+
+// Somebody who owns no mailbox signs up once with a look-alike and never
+// verifies it. The listed person still signs up, gets the mail, and becomes an
+// admin.
+func TestALookAlikeSignUpCannotLockOutAListedAdmin(t *testing.T) {
+	for _, tc := range lookAlikes {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			pool := admissionPool(t)
+			start := time.Now().UTC().Add(-10 * time.Minute)
+			registration := studentRegistration()
+			registration.Email = tc.typed
+			registration.Password = config.NewSecret(chosenBeforeProof)
+			_, refusal := admissionService(t, pool, start, 0x44).RegisterStudent(ctx, registration)
+			listPending(t, pool, tc.listed)
+
+			owner := admissionService(t, pool, start.Add(5*time.Minute), 0x52)
+			registration.Email = tc.listed
+			registration.RequestID = "request-owner-signup"
+			challenge := mustRegister(t, owner, registration)
+			var mailbox string
+			if err := pool.QueryRow(ctx, `SELECT email FROM accounts WHERE normalized_email = $1`, tc.listed).Scan(&mailbox); err != nil {
+				t.Fatal(err)
+			}
+			if mailbox != tc.listed {
+				t.Fatalf("the mail of %q goes to %q", tc.listed, mailbox)
+			}
+			if _, err := owner.VerifyEmailOTP(ctx, challenge.ChallengeID, deterministicCode(0x52, 0), "request-owner-verify"); err != nil {
+				t.Fatalf("the listed person cannot verify: %v", err)
+			}
+			assertOnlyTheNewPasswordIsAnAdmins(t, pool, onlyAccountID(t, pool), tc.listed)
+			if !errors.Is(refusal, ErrInvalidEmail) {
+				t.Fatalf("signing up as %q was answered %v, want ErrInvalidEmail", tc.typed, refusal)
+			}
+		})
+	}
+}
+
+// Every step is taken by the person who owns the look-alike mailbox; the listed
+// person does nothing.
+func TestALookAlikeMailboxNeverBecomesAdmin(t *testing.T) {
+	for _, tc := range lookAlikes {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			pool := admissionPool(t)
+			service := admissionService(t, pool, time.Now().UTC().Add(-time.Minute), 0x44)
+			registration := studentRegistration()
+			registration.Email = tc.typed
+			registration.Password = config.NewSecret(chosenBeforeProof)
+			challenge, refusal := service.RegisterStudent(ctx, registration)
+			if refusal == nil {
+				if _, err := service.VerifyEmailOTP(ctx, challenge.ChallengeID, deterministicCode(0x44, 0), "request-verify"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			listPending(t, pool, tc.listed)
+
+			recovery := recoveryService(t, pool, time.Now().UTC(), 0x91)
+			if err := recovery.RequestPasswordReset(ctx, PasswordResetRequest{Email: tc.listed, RequestID: "request-reset"}); err != nil {
+				t.Fatal(err)
+			}
+			completed := recovery.CompletePasswordReset(ctx, PasswordResetCompletion{
+				Token: deterministicBearer(0x91), Password: config.NewSecret(chosenFromTheLink), RequestID: "request-complete",
+			})
+			if role := loginRole(t, pool, tc.listed, chosenFromTheLink); role != "" {
+				t.Fatalf("the mailbox of %q signs in as %q with the role %q", tc.typed, tc.listed, role)
+			}
+			if completed == nil {
+				t.Fatal("a reset link was issued for a look-alike account")
+			}
+			if !errors.Is(refusal, ErrInvalidEmail) {
+				t.Fatalf("signing up as %q was answered %v, want ErrInvalidEmail", tc.typed, refusal)
+			}
+		})
+	}
+}
+
+// Asking with a look-alike of a real account reaches that account nowhere, and
+// the answers are those of an address nobody has.
+func TestALookAlikeReachesNoAccount(t *testing.T) {
+	ctx := context.Background()
+	pool := admissionPool(t)
+	start := time.Now().UTC().Add(-time.Minute)
+	for _, tc := range lookAlikes[1:3] {
+		insertSessionAccount(t, pool, tc.listed, StatusActive, true)
+		if role := loginRole(t, pool, tc.listed, sessionTestPassword); role != RoleStudent {
+			t.Fatalf("%q signs in as %q, want STUDENT", tc.listed, role)
+		}
+		if role := loginRole(t, pool, tc.typed, sessionTestPassword); role != "" {
+			t.Errorf("%q signs in to the account of %q", tc.typed, tc.listed)
+		}
+		if err := recoveryService(t, pool, time.Now().UTC(), 0x91).RequestPasswordReset(ctx, PasswordResetRequest{Email: tc.typed, RequestID: "request-reset"}); err != nil {
+			t.Errorf("a reset for %q was answered %v, want no error", tc.typed, err)
+		}
+		if live := countLiveResetSecrets(t, pool); live != 0 {
+			t.Errorf("a reset for %q issued a link for %q", tc.typed, tc.listed)
+		}
+		if _, err := admissionService(t, pool, start, 0x44).RequestEmailVerification(ctx, VerificationRequest{Email: tc.typed, RequestID: "request-code"}); !errors.Is(err, ErrInvalidEmail) {
+			t.Errorf("a code for %q was answered %v, want ErrInvalidEmail", tc.typed, err)
+		}
+	}
+}
+
 // Signing in to a verified account whose address is on the list promotes nobody:
 // this is the state AddAdmin leaves such an account in.
 func TestSignInWithAListedEmailStaysAStudent(t *testing.T) {
@@ -209,7 +323,7 @@ func TestANewPasswordOfAnUnlistedEmailPromotesNobody(t *testing.T) {
 	pool := admissionPool(t)
 	activeStudent(t, pool, 0x81)
 	listPending(t, pool, "somebody.else@example.com")
-	setPasswordFromTheLink(t, pool)
+	setPasswordFromTheLink(t, pool, studentRegistration().Email)
 	assertPromoted(t, pool, onlyAccountID(t, pool), false)
 }
 
@@ -222,7 +336,7 @@ func TestAPromotedAdminsSessionHasTheAdminLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	listPending(t, pool, email)
-	setPasswordFromTheLink(t, pool)
+	setPasswordFromTheLink(t, pool, studentRegistration().Email)
 	now := time.Now().UTC()
 	repository := sessionRepository(t, pool, now)
 	grant, err := repository.Login(context.Background(), LoginRequest{

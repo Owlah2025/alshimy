@@ -48,6 +48,16 @@ func TestNormalizeEmailRejects(t *testing.T) {
 		"inner space":        "ad min@alshimy.example",
 		"inner newline":      "admin\n@alshimy.example",
 		"inner tab":          "admin\t@alshimy.example",
+		// Go and PostgreSQL lowercase these two to an ASCII "i" and "k" (BR-A7).
+		"dotted I in the domain":         "admin@alsh\u0130my.example",
+		"dotted I before the at":         "adm\u0130n@alshimy.example",
+		"Kelvin sign in the domain":      "admin@mar\u212Aaz.example",
+		"Kelvin sign before the at":      "mar\u212A@alshimy.example",
+		"dotless i":                      "adm\u0131n@alshimy.example",
+		"Cyrillic look-alike":            "\u0430dmin@alshimy.example",
+		"Arabic":                         "\u0623\u062D\u0645\u062F@alshimy.example",
+		"zero-width space":               "admin\u200B@alshimy.example",
+		"a byte that is no UTF-8 letter": "admin\xff@alshimy.example",
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := NormalizeEmail(input); !errors.Is(err, ErrInvalidEmail) {

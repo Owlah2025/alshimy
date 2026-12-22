@@ -641,6 +641,8 @@ func TestPasswordResetRequestIsHTTPEquivalentAcrossAccountStates(t *testing.T) {
 		{"unverified", "pending@example.com"},
 		{"active", "active@example.com"},
 		{"suspended", "suspended@example.com"},
+		// It lowercases to the active address, and must not reach it (BR-A7).
+		{"look-alike of the active one", "act\u0130ve@example.com"},
 	}
 
 	responses := make(map[string]privacyResponse, len(states))
@@ -663,9 +665,14 @@ func TestPasswordResetRequestIsHTTPEquivalentAcrossAccountStates(t *testing.T) {
 		assertSameTimingClass(t, baseline.duration, responses[state.name].duration)
 	}
 
-	// Exactly one of the four states is eligible, so the observable HTTP
-	// equivalence above is hiding a real difference rather than describing four
-	// identical no-ops.
+	// Exactly one of the states is eligible, so the observable HTTP equivalence
+	// above is hiding a real difference rather than describing identical no-ops.
+	var issued int
+	if err := pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM identity_action_secrets WHERE purpose = 'PASSWORD_RESET'`,
+	).Scan(&issued); err != nil || issued != 1 {
+		t.Fatalf("%d reset secrets were issued, want 1 (%v)", issued, err)
+	}
 	if live := liveResetSecretCount(t, pool); live != 1 {
 		t.Fatalf("live reset secrets = %d, want exactly 1 (the active Account)", live)
 	}
@@ -681,6 +688,34 @@ func TestPasswordResetRequestIsHTTPEquivalentAcrossAccountStates(t *testing.T) {
 	}
 	if owner != "active@example.com" {
 		t.Fatalf("reset secret issued to %q, want the active Account", owner)
+	}
+}
+
+// A letter outside ASCII is refused on the email field when signing up and when
+// asking for a code (BR-A7). The answer depends on what was typed, never on
+// whether the address it lowercases to has an account.
+func TestALookAlikeAddressIsRefusedWhetherOrNotAnAccountExists(t *testing.T) {
+	pool := freshHTTPAdmissionPool(t)
+	router := realAdmissionRouter(t, pool, admissionRateStore{allowed: true})
+	cookie, csrf := bootstrapAdmissionBrowser(t, router)
+	registerAccountInState(t, router, pool, cookie, csrf, "active@example.com", "ACTIVE", true)
+
+	for _, request := range []struct{ path, body string }{
+		{"/api/v1/student-registrations", `{"display_name":"Nora Ahmed","email":"%s","password":"correct horse battery staple","locale":"ar"}`},
+		{"/api/v1/email-verification-requests", `{"email":"%s"}`},
+	} {
+		known := postAdmission(router, request.path, fmt.Sprintf(request.body, "act\u0130ve@example.com"), cookie, csrf)
+		unknown := postAdmission(router, request.path, fmt.Sprintf(request.body, "nat\u0130ve@example.com"), cookie, csrf)
+		if known.status != http.StatusUnprocessableEntity || !strings.Contains(known.body, `"pointer":"#/email"`) {
+			t.Errorf("%s answered %d %s, want 422 on the email field", request.path, known.status, known.body)
+		}
+		if unknown.status != known.status || !strings.Contains(unknown.body, `"pointer":"#/email"`) {
+			t.Errorf("%s answered an address nobody has with %d %s", request.path, unknown.status, unknown.body)
+		}
+	}
+	var accounts int
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM accounts`).Scan(&accounts); err != nil || accounts != 1 {
+		t.Fatalf("%d accounts, want 1 (%v)", accounts, err)
 	}
 }
 

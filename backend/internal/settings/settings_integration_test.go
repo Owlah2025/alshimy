@@ -232,8 +232,11 @@ func TestAdminsList(t *testing.T) {
 	if _, err := f.service.AddAdmin(f.ctx, f.actor, "nobody@example.test"); !errors.As(err, &field) || field.Code != CodeAlreadyListed {
 		t.Fatalf("a listed email was answered %v", err)
 	}
-	if _, err := f.service.AddAdmin(f.ctx, f.actor, "not-an-email"); !errors.As(err, &field) || field.Code != content.CodeInvalid {
-		t.Fatalf("a malformed email was answered %v", err)
+	// The last two lowercase to an ASCII address, and one of them to a listed one (BR-A7).
+	for _, malformed := range []string{"not-an-email", "f\u0130fth@example.test", "un\u212Anown@example.test", "ver\u0130fied@example.test"} {
+		if _, err := f.service.AddAdmin(f.ctx, f.actor, malformed); !errors.As(err, &field) || field.Field != "email" || field.Code != content.CodeInvalid {
+			t.Fatalf("the malformed email %q was answered %v", malformed, err)
+		}
 	}
 	if _, err := f.service.AddAdmin(f.ctx, f.actor, "fifth@example.test"); !errors.Is(err, ErrAdminLimit) {
 		t.Fatalf("a fifth admin was answered %v (BR-A6)", err)

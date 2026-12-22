@@ -10,6 +10,7 @@ import (
 	"hash"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -122,6 +123,11 @@ func hashNewPassword(
 // intact: stripping dots or +tags is provider-specific behavior, and applying
 // Gmail's rules to every domain would silently merge addresses that are
 // genuinely distinct elsewhere.
+//
+// An address with any character outside ASCII is refused, before the folding
+// (BR-A7). Unicode folds letters such as İ (U+0130) and the Kelvin sign (U+212A)
+// to an ASCII "i" and "k", so a look-alike would take the key of another
+// person's account while its mail went to its own mailbox.
 func NormalizeEmail(email string) (string, error) {
 	trimmed := strings.TrimSpace(email)
 	if trimmed == "" {
@@ -129,6 +135,9 @@ func NormalizeEmail(email string) (string, error) {
 	}
 	if utf8.RuneCountInString(trimmed) > 320 {
 		return "", fmt.Errorf("%w: longer than 320 characters", ErrInvalidEmail)
+	}
+	if strings.ContainsFunc(trimmed, func(r rune) bool { return r > unicode.MaxASCII }) {
+		return "", fmt.Errorf("%w: contains a character outside ASCII", ErrInvalidEmail)
 	}
 
 	at := strings.LastIndex(trimmed, "@")

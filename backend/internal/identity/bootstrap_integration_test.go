@@ -461,6 +461,8 @@ func TestBootstrapRejectsMalformedInput(t *testing.T) {
 		"email without dot":        func(r *BootstrapRequest) { r.Email = "admin@localhost" },
 		"email with inner space":   func(r *BootstrapRequest) { r.Email = "ad min@alshimy.example" },
 		"email with inner newline": func(r *BootstrapRequest) { r.Email = "admin\n@alshimy.example" },
+		"email with a dotted I":    func(r *BootstrapRequest) { r.Email = "admin@alsh\u0130my.example" },
+		"email with a Kelvin sign": func(r *BootstrapRequest) { r.Email = "mar\u212A@alshimy.example" },
 		"empty display name":       func(r *BootstrapRequest) { r.DisplayName = " " },
 		"missing principal":        func(r *BootstrapRequest) { r.DeploymentPrincipal = "" },
 	}
