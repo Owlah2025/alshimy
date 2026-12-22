@@ -120,11 +120,11 @@ decisions. Part A may be built on them, because each is one setting or one list.
 
 ## Phase 8: User Story 4 - Releases (P1)
 
-- [ ] T037 [US4] The rehearsal's parts `release`, `broken`, `rollback`, `migrate`, `migrate-broken`, `settings`, `data-image`, `gate`, written before the scripts. For `migrate` a third image from a temporary copy of the code with a patch that adds one migration and raises the newest version; the patch lives in `deploy/test/`, never in the product code
+- [ ] T037 [US4] The rehearsal's parts `release`, `broken`, `rollback`, `migrate`, `migrate-broken`, `migrate-fails`, `stopped`, `visitor`, `settings`, `data-image`, `gate`, written before the scripts. For `migrate` a third image from a temporary copy of the code with a patch that adds one migration and raises the newest version; for `migrate-fails` and `stopped` one whose migration fails in its second statement, or waits, so that the schema is dirty. The patches live in `deploy/test/`, never in the product code
 - [ ] T038 [US4] `deploy/scripts/release.sh` per contracts/operations.md: the lock and its inheritance, same schema, checks from the commit's own `deploy/checks.tsv` through the release certificate, automatic return, `restart` with `env-good`, history, cleaning (FR-023, FR-025)
-- [ ] T039 [US4] The way with a database change or another image of `postgres` or `redis`: maintenance page, `backup.sh --for-release`, the return with `restore.sh --for-release`, the undo by hand (FR-026, FR-027)
-- [ ] T040 [US4] `deploy/scripts/gate` with `deploy/test/gate_test.sh`: a list of 20 bad inputs, all exit 2; as the user `deploy`: no write in `/srv/alshimy`, no read of `env/`, no Docker, no other `sudo` (FR-024)
-- [ ] T041 [US4] `.github/workflows/deploy.yml` per contracts/operations.md. GitHub starts its real triggers only from the default branch, so here it is tried with a temporary `push` trigger for the build branch in a mode that ends before `production`: images as `trial-<commit>`, the rehearsal with them. The trigger goes in the last commit of the pull request; until then the guard of T002 is red on purpose, and the `[BUILDER]` comment says so. The real triggers are T058
+- [ ] T039 [US4] The way with a database change or another image of `postgres` or `redis`: maintenance page, `backup.sh --for-release`, the return with `restore.sh --for-release` after **any** failure from step 5 on, the stopped release that comes first, `opened`, the undo by hand (FR-026, FR-027)
+- [ ] T040 [US4] `deploy/scripts/gate` with `deploy/test/gate_test.sh`: a list of 20 bad inputs, all exit 2; as the user `deploy`: no write in `/srv/alshimy`, no read of `env/`, no Docker, no other `sudo`; the connection cut during a release: it ends by itself (FR-024)
+- [ ] T041 [US4] `.github/workflows/deploy.yml` per contracts/operations.md. GitHub starts its real triggers only from the default branch, so here it is tried with a temporary `push` trigger for the build branch; a run with `github.event_name == 'push'` ends before `production`: images as `trial-<commit>`, the rehearsal with them. The trigger goes in the last commit of the pull request; until then the guard of T002 is red on purpose, and the `[BUILDER]` comment says so. The real triggers are T058
 - [ ] T042 [US4] The job Rehearsal in `ci.yml`: on changes of `deploy/`, a Dockerfile, `internal/config`, `deploy.yml`, and on `main`; its time in `review-notes.md`
 
 ---
@@ -133,7 +133,7 @@ decisions. Part A may be built on them, because each is one setting or one list.
 
 - [ ] T043 [US5] The rehearsal's parts `backup` and `restore-test`, before the scripts
 - [ ] T044 [US5] `deploy/scripts/backup.sh` (FR-028)
-- [ ] T045 [US5] `deploy/scripts/restore.sh`, also for an empty server, and `--for-release`, which refuses in each of these cases: no release is running, the page is off, the API runs, another backup than the one of this release (FR-031)
+- [ ] T045 [US5] `deploy/scripts/restore.sh`: into a new database that changes names with the old one only when its numbers are right; also for an empty server; and `--for-release`, which refuses in each of these cases: no release is running, the page is off, the API runs, the site was `opened`, no name under the word. `--replace` by hand deletes `release.json` (FR-026, FR-031)
 - [ ] T046 [US5] `deploy/scripts/restore-test.sh`; the timers of backup and test (FR-030)
 
 ---
@@ -158,7 +158,7 @@ decisions. Part A may be built on them, because each is one setting or one list.
 ## Added by the first review
 
 - [ ] T056 [US3] `deploy/scripts/first-admin.sh` and `email-check.sh` per contracts/operations.md, before T036. A test looks for the typed value in the process list, the shell's history, `docker logs` and the container list, and finds it nowhere (FR-020, FR-021)
-- [ ] T057 [US4] In `deploy/RUNBOOK.md`: "change a setting" with the lines for `SITE_LISTED` and `HSTS_MAX_AGE`, "a release stopped half-way", "a certificate ends", with a new certificate for each of the six (FR-036, FR-041)
+- [ ] T057 [US4] In `deploy/RUNBOOK.md`: "change a setting" with the lines for `SITE_LISTED` and `HSTS_MAX_AGE`, "a release stopped half-way" (press release or rollback at GitHub), "the page came back on after a release" (exit 3 after `opened`: repair, then the same commit), "a certificate ends", with a new certificate for each of the six (FR-036, FR-041)
 
 T059 is free.
 

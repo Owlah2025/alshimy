@@ -32,11 +32,11 @@ For the 15-minute check (`host-check.sh`), read only:
 ├── repo/                    a clone of the public repository, read by the gate
 ├── releases/
 │   ├── <commit>/            the deploy/ folder of that commit
-│   ├── current              → <commit>
+│   ├── current              → <commit>, the last version that opened the site; a failed release returns to it
 │   └── history.jsonl        one line for each release, newest last
 ├── state/
 │   ├── release.lock         locked by release, rollback, backup and restore; free when the process ends
-│   ├── release.json         what a running release is doing; gone after a clean end
+│   ├── release.json         what a running or stopped release is doing (below)
 │   ├── env-good/            the env files of the last release or restart that passed its checks
 │   ├── maintenance          exists while the maintenance page is on
 │   └── last-backup.json     the numbers of the newest finished backup
@@ -55,7 +55,19 @@ For the 15-minute check (`host-check.sh`), read only:
 | `backup` | name of the backup made for it, or empty |
 | `previous` | the commit that ran before |
 
-`rollback` goes to `previous` of the newest line with the result `live`.
+`rollback` goes to `previous` of the newest line with the result `live`, except after a stopped release
+(contracts/operations.md).
+
+### `release.json`
+
+| Field | Meaning |
+|---|---|
+| `commit`, `started_at`, `pid`, `step` | what runs, and how far it is |
+| `backup` | the state to return to. Written only after `backup.sh` has ended well, and kept by the release that follows a stopped one |
+| `chosen` | in a rollback with `--restore-backup` only: the backup for which Ahmed typed the date |
+| `opened` | written just before the maintenance page goes off. From then on nothing is restored without a question |
+
+It is written to a new file and renamed, so a power cut leaves the old or the new one and never half of it.
 
 ## In `alshimy-backups`
 
@@ -77,17 +89,22 @@ stranger could read.
 asked ─ gate refuses ─────────────────────────────► refused (nothing changed)
   │
   ▼
-prepared (images pulled, folder ready)
+prepared (images pulled, folder ready; a stopped release first goes back to the start)
   │ same schema                     │ new schema
-  ▼                                 ▼
-switched ◄── started ◄── migrated ◄── backed up ◄── maintenance on, writers stopped
+  │                                 ▼
+  │                      maintenance on, writers stopped ─► backed up ─► migrated
+  ▼                                                                         │
+started ◄───────────────────────────────────────────────────────────────────┘
   │
-  ├─ checks pass ─► live
-  └─ checks fail ─► previous images (and the backup, if migrated) ─► returned
+  ├─ checks pass ─► opened ─► live
+  │                    └─ a visitor's request fails: without a page before ─► returned
+  │                                                  with one ─► failed, page on again, nothing restored
+  │
+  └─ anything fails before `opened`: backup, migration, start or check
+        ─► back to the start (with the backup, if one was made) ─► previous version ─► returned
                                         └─ this fails too ─► failed, maintenance page stays on, alert
 ```
 
-A release that stops half-way (power, network) leaves `release.json` with its step and process number, while the lock is free
-again. The 15-minute check reports it, `status` says where it stopped, and the next `release` starts from the beginning: every
-step can be repeated. When it had stopped with the maintenance page on, that next release takes over the backup that the file
-names, so its own return still works; by hand the same backup is reached with `release.sh --rollback --restore-backup`.
+A release that stops half-way (power, a killed process) leaves `release.json`, while the lock is free again. The 15-minute check
+reports it and `status` says where it stopped. The next `release` goes back to the start first and then does all its steps, the
+migration too; `rollback` goes back and stays there. Neither needs the console, as long as the site had not been opened.

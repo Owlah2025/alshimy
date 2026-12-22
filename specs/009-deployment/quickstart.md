@@ -59,6 +59,9 @@ at `https://alshimy.localhost:8443`; `--part <name>` runs one part.
 | `rollback` | from B to A |
 | `migrate` | a release with a test migration: backup, maintenance page for a visitor while the checks get 200, live; then its undo asks for the date and restores |
 | `migrate-broken` | the same with a version that never gets healthy after its migration: the backup is restored without a question, the old version answers, exit 1, the page is off |
+| `migrate-fails` | a release whose migration fails half-way and leaves the schema dirty: the backup is restored without a question, `alshimy-migrate version` is clean at the old number, the old version answers, exit 1, the page is off |
+| `stopped` | `release.sh` killed in three places: with a dirty schema, after a good migration, and just after `opened`. The first two, each once with the same good commit (restored first, no second backup, migrated, live) and once with `rollback` (old version, no question). The third: a row written after the stop is still there after the next release. With the page removed by hand: exit 2, nothing restored |
+| `visitor` | the checks pass but the request with Cloudflare's certificate fails, after a migration: page on again, exit 3, nothing restored; repaired, the same commit goes live. Without a migration: the old version is back, exit 1 |
 | `settings` | `SITE_LISTED` and `HSTS_MAX_AGE` changed, `release.sh restart`: both headers are new. A value the configuration refuses: exit 2, nothing changed. A wrong password in `DATABASE_URL`, which only the health check notices: the old file is back, the edited one beside it, exit 1 |
 | `data-image` | another image of Redis in a release: its container is new, the queue is still there |
 | `gate` | a commit outside `main`, extra words, a semicolon: exit 2, nothing changed |

@@ -3,7 +3,7 @@
 Run on 2026-12-22 following `/speckit-analyze` over spec.md, plan.md and tasks.md (and the design documents beside them)
 against constitution v1.1.0, and against the code of `003-public-site` at `d7dc083`. The planner wrote and analysed these
 documents in one session, so this is not a review; the reviewer checks them again. The findings V1–V14 come from the
-reviewer's first round on `da758a0`.
+reviewer's first round on `da758a0`, V15–V17 from the second on `b9baf9e`.
 
 The SpecKit shell scripts could not run in this environment (its command list does not allow them), so the folder, the
 templates and the prerequisites were handled by hand, in the same order: specify, clarify, plan, tasks, analyze.
@@ -49,6 +49,9 @@ All were fixed in the documents, except O1–O5, which are open.
 | V12 | Conflict | MEDIUM | contracts/operations.md | The checks after a return came from the newer version, so "`/ask` is 404" would fail once 006 is out | `deploy/checks.tsv` of the version being checked |
 | V13 | Inconsistent | MEDIUM | contracts/edge.md | The header of `media.alshimy.com` had no task; "004 adds nothing" to the content policy was wrong | T066; 004's T050 adds Facebook's frame |
 | V14 | Underspecified | MEDIUM | research R6 | Fixture mode did not say which site key it returns, and two suites that open the forms were not named | Cloudflare's published test key; T017 |
+| V15 | Conflict | CRITICAL | contracts/operations.md | A migration that fails had no way back: only a failed check led to the return, the schema stayed dirty, and the next release stopped at reading its version. What a release does after a stopped one could be read as "skip the migration" | Every failure from step 5 on leads to step 8; "back to the start"; a restore goes into a new database; `rollback` finishes a stopped release. FR-026, US4 scenarios 6 and 7, T037–T039, T045, rehearsal parts `migrate-fails` and `stopped` |
+| V16 | Underspecified | HIGH | contracts/operations.md | Nothing said what happens when the request as a visitor fails, after the page is off | `opened`; the page on again, 3, nothing restored; rehearsal part `visitor` |
+| V17 | Conflict | MEDIUM | T041 | "An input" of a `push` trigger does not exist | `github.event_name == 'push'` |
 | O1 | Open | HIGH | Q1–Q16 | All answers are assumed. Q1, Q2 and Q11 stop part B; the pictures of D1–D9 wait for his eyes | Ahmed; T026, T060 |
 | O2 | Open | HIGH | research R2 | Caddy's pages were read after the first round and say what the plan needs, but not for this combination of Cloudflare's header, fixed ranges and two client certificates | T003, before anything is built on it |
 | O3 | Open | MEDIUM | 003 | 003 is not merged; T040 and T084 (real phones) are open there | T001, T077 |

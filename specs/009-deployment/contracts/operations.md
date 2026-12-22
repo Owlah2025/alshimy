@@ -19,7 +19,7 @@ It reads `SSH_ORIGINAL_COMMAND`:
 | Words | Does |
 |---|---|
 | `release <40 hex characters>` | checks, then `release.sh <commit>` |
-| `rollback` | `release.sh --rollback` |
+| `rollback` | `release.sh --rollback`; after a stopped release it finishes that release's way back |
 | `status` | what runs, since when, database version, last backup, a stopped release |
 | anything else, extra words, other characters | exit 2 |
 
@@ -27,6 +27,9 @@ Checks for `release`: `git fetch` of `main` works; the commit is an ancestor of 
 exist in the registry. Images are pushed only after CI was green for that commit, also when `deploy.yml` was started by hand
 (below), so the third check is the CI check.
 The gate does not run anything from the commit before the first two checks pass.
+
+It starts `release.sh` in a session of its own, with the output in a log that the gate follows. So a cut SSH connection ends
+the gate and not the release; `status` shows how it ended.
 
 ## The lock
 
@@ -38,10 +41,11 @@ system frees it when the process ends, however it ends.
   `flock --nonblock 9` succeeds. The last is so for the same opened file, while every other process is refused (tried on
   2026-12-22). It is not enough alone, because it also succeeds for anyone when nobody holds the lock. Otherwise → 2.
 - Programs that are started and outlive the script (`docker compose`) get the descriptor closed (`9>&-`).
-- `state/release.json` says what is going on: commit, step, process number, start, and the name of the backup that this
-  release made. It is deleted at a clean end. A file without a running process is what "a stopped release" means.
-- **After a stopped release** the next one takes over the name of the backup from the file when the maintenance page is still
-  on, and counts as if its own step 5 had run. Otherwise a second try after a stop behind the migration would have no way back.
+- `state/release.json` says what is going on ([data-model.md](../data-model.md)). Step 4 writes it, or takes
+  over the one of a stopped release with its own process number. It is deleted at the end with 0 or 1, and stays after 3. A
+  file without a running process means "a stopped release": step 4 and `--rollback` say what happens with it.
+- While there is a stopped release, `release.sh restart` refuses (2), and the nightly `backup.sh` fails and reports it: a copy
+  of a half-changed database must not become the newest one.
 
 ## Checks while the maintenance page is on
 
@@ -63,21 +67,45 @@ Caddy shows the page as long as `state/maintenance` exists, except on a connecti
 3. Put the commit's `deploy/` folder in `releases/<commit>`, pull both images, start the new API image once with
    `alshimy-migrate max-version`, and check the settings by starting it with `-check-config` *(new flag of the API and the
    worker: load the configuration, print nothing but the names of what is wrong, exit)*.
-4. Compare database version and newest version of the image, and the images of `postgres` and `redis` with the running ones.
-   - Database newer than the image, or another main version of PostgreSQL → 2: "needs the console".
+4. First the stopped release, if there is one:
+   - It had not opened the site and names a backup → **back to the start** (below). The database is as it was when that backup
+     was made, clean, also when a migration had stopped half-way. The backup keeps its name and stays the one to return to.
+   - The same, but the maintenance page is off → 2: "needs the console". Somebody removed the page by hand, so visitors may
+     have written.
+   - It had opened the site → visitors may have written since. Nothing is restored, and the new release forgets its backup.
+   - It names no backup → it had not touched the database.
+
+   Then compare the database's version with the newest version of the image, and the images of `postgres` and `redis` with the
+   running ones.
+   - Database newer than the image, another main version of PostgreSQL, or `alshimy-migrate version` ends with an error (a
+     half-changed schema that no stopped release explains) → 2: "needs the console".
    - Everything the same → step 6.
    - Image newer, or a new image of `postgres` or `redis` → step 5.
-5. Maintenance on → stop `api` and `worker` → `backup.sh --for-release`, its name into `state/release.json` →
-   `alshimy-migrate up` when the image is newer → step 6.
+5. Maintenance on → stop `api` and `worker` → `backup.sh --for-release` and its name into `state/release.json`, **unless step 4
+   kept one** → `alshimy-migrate up` when the image is newer, also after a stopped release → step 6.
 6. Copy the commit's Caddy files to the fixed folder that `caddy` reads, after `caddy validate`. Then `docker compose up -d
    --wait` for `postgres` and `redis`, `api`, `worker`, `web`, `caddy`, in this order. Compose makes a container new exactly
    when its image, its settings or a value in its env files changed, and leaves the others alone. `caddy` gets a `reload` when
    it was left alone.
-7. Checks (table below), from the folder of the version that is being checked. All pass within 2 minutes → maintenance off
-   → the request as a visitor → write `live`, keep a copy of the env files as `state/env-good/` → delete images and folders
-   older than the last five → 0.
-8. A check fails → stop `api`, `worker` and `web`; when step 5 ran, `restore.sh --for-release`; previous folder and images,
-   steps 6 and 7 with them → write `returned` → 1. The previous version fails too → maintenance on, `failed` → 3.
+7. Checks (table below), from the folder of the version that is being checked. All pass within 2 minutes → `opened` into
+   `state/release.json` → maintenance off → the request as a visitor → write `live`, set `current`, keep a copy of the env
+   files as `state/env-good/` → delete images and folders older than the last five → 0.
+
+   The request as a visitor fails:
+   - The page had not been on → step 8. It restores nothing, because no backup is named.
+   - It had been on → maintenance on again, write `failed` → 3. **Nothing is restored**, because a visitor may have written in
+     between. The other checks have passed, so the fault lies between Cloudflare and Caddy: repair it, then `release.sh` with
+     the same commit.
+8. The way back. **Every failure from the start of step 5 on leads here**: the backup, the migration, `caddy validate`, Compose,
+   a check, or a signal that ends the script. Back to the start, then steps 6 and 7 with the version in `current` → write
+   `returned` → 1. Any failure on this way → maintenance on, `failed` → 3.
+
+A failure in steps 1 to 3 and a refusal in step 4 → 2, and the site is as before. After a stopped release this means that the
+maintenance page stays on and `state/release.json` stays. When going back to the start in step 4 fails → 3.
+
+**Back to the start**: stop `api`, `worker` and `web`; start `postgres` and `redis` as the folder of `current` says; when
+`state/release.json` names a backup, `restore.sh --for-release backup`. Before a backup is named nobody has changed the
+database, so there is nothing to restore.
 
 The list is a file of the commit, `deploy/checks.tsv`: address, status, text that must or must not be there. So a return or a
 rollback to an older version is measured by what that version promised, and "`/ask` is 404" ends with the release that builds
@@ -94,25 +122,30 @@ rollback to an older version is measured by what that version promised, and "`/a
 | `/ask` | 404 (until 006) |
 | `X-Robots-Tag` | as `SITE_LISTED` says |
 
-`release.sh restart` is for a change of an env file: steps 1, 2, the `-check-config` of 3, 6 and 7 with the running commit. In
-step 6 Compose makes the containers new whose values changed, `caddy` too, because it reads `SITE_LISTED` and `HSTS_MAX_AGE`
-only when it starts. That is a short gap, measured in the rehearsal. A reload would keep the old values. When a check fails,
-the files of `state/env-good/` come back, the edited ones stay beside them as `<name>.rejected`, and steps 6 and 7 run
-again → 1.
+`release.sh restart` is for a change of an env file: steps 1, 2, the `-check-config` of 3, 6 and 7 with the running commit.
+It never touches the database and writes no `state/release.json`. In step 6 Compose makes the containers new whose values
+changed, `caddy` too, because it reads `SITE_LISTED` and `HSTS_MAX_AGE` only when it starts. That is a short gap, measured
+in the rehearsal. A reload would keep the old values. When a check fails, the files of `state/env-good/` come back, the
+edited ones stay beside them as `<name>.rejected`, and steps 6 and 7 run again → 1.
 
 `release.sh --install <commit>` is the first release on an empty server, from its console: steps 1 to 4, an empty database,
 `alshimy-migrate up`, steps 6 and 7. There is no version to return to, so a failure stops with the maintenance page on (3).
+While there is no `live` line and no account, it can be started again: it deletes the database that it made and begins anew.
 
 ## `release.sh --rollback`
 
-Goes to `previous` of the newest `live` line.
+After a stopped release that had not opened the site, it is step 8 of that release: the backup comes back without a question,
+because no visitor could write, and the version in `current` answers again → `returned`, 0. This works from GitHub too. After
+one that had opened the site it answers 2: "repair, then release the same commit again".
+
+Otherwise it goes to `previous` of the newest `live` line.
 
 - Its newest database version equals the database's → steps 6 to 8 → `rolled_back`.
 - Otherwise → 2, and it prints: the backup made before the release, its time, and how many audit events, accounts, lessons
   and series are newer. On the server's console, `release.sh --rollback --restore-backup <name>` asks for the date to be
-  typed, turns maintenance on, stops `api` and `worker`, makes one more backup of the present state (`--for-release`), writes
-  the named one into `state/release.json` as the one to restore, calls `restore.sh --for-release`, and goes on with 6 to 8. When
-  its checks fail, step 8 restores the backup of the present state, made a moment before.
+  typed, turns maintenance on, stops `api` and `worker`, makes one more backup of the present state (`--for-release`), and
+  writes both names into `state/release.json`: the present state as `backup`, the one with the typed date as `chosen`. Then
+  `restore.sh --for-release chosen`, and steps 6 to 8. When something fails, step 8 brings the present state back.
 
 The gate never passes `--restore-backup` on.
 
@@ -134,18 +167,27 @@ The gate never passes `--restore-backup` on.
 | `restore.sh --list` | names, times and sizes in the bucket |
 | `restore.sh --newest` or `--name <n>` with an empty database | download, open, compare the SHA-256, restore, compare the row counts, `alshimy-migrate version` |
 | the same with a database that holds accounts | refuses, unless `--replace` and the date is typed; it makes a backup of the present state first |
-| `restore.sh --for-release` | the way without a question, for `release.sh` only (below) |
+| `restore.sh --for-release backup` or `chosen` | the way without a question, for `release.sh` only (below) |
 
-`restore.sh --for-release` takes no name and asks nothing. It goes on only when all of these are true, else → 2:
+Every restore goes into a new empty database beside the present one; a leftover of an earlier try is deleted first. Only when
+the row counts and the version are right do the two change names, in one transaction (tried on PostgreSQL 16 on 2026-12-22), and
+then the old one is deleted. So a half-changed schema is left behind with the database that has it, and a restore that fails has
+destroyed nothing.
+
+A restore by hand with `--replace` deletes `state/release.json`: the state it wanted to return to is gone, and a later release
+must not bring it back.
+
+`restore.sh --for-release` asks nothing and takes no name, only the word that says which of the two in `state/release.json` is
+meant. It goes on only when all of these are true, else → 2:
 
 - it runs inside a release ("The lock", above)
-- the maintenance page is on, and `api` and `worker` are stopped
-- `state/release.json` names the backup, which this release made or, in a rollback, for which Ahmed typed the date; its
-  SHA-256 is right
+- the maintenance page is on, `api` and `worker` are stopped, and `state/release.json` does not say `opened`
+- `state/release.json` has a name under that word, and the file's SHA-256 is right
 
-After a failed release nobody could have written anything since that backup except the new version itself, during its two
-minutes of checks. Two of its jobs reach outside: a file deleted for good is deleted again, and an email is sent again with the
-same idempotency key (`alshimy/` and the number of the event, `internal/email/dispatcher.go`), so Resend does not send it twice.
+After a failed release nobody could have written anything since that backup except the new version itself, while it was being
+checked. Two of its jobs reach outside: a file deleted for good is deleted again, and an email is sent again with the same
+idempotency key (`alshimy/` and the number of the event, `internal/email/dispatcher.go`). Resend honours the key for 24 hours,
+so a stopped release that waits longer could send a waiting email twice; `release-stopped` reports it after 30 minutes.
 
 On a new server: `server-setup.sh`, `make-secrets.sh`, the two files that Ahmed types, `backup.key` from the password
 manager, `release.sh --install <commit>` (starts everything but opens nothing), `restore.sh --newest`, `release.sh restart`,
@@ -219,12 +261,13 @@ never from asking the server. The last job writes the server's `status` into the
 **Before the server exists.** The jobs `production` and `rollback` run only when the repository variable `DEPLOY_READY` is
 `yes`, which T070 sets last. GitHub creates an environment that a workflow names and that does not exist, without protection
 rules or secrets. Its page does not say whether a skipped job does this too; T058 looks. Either way nothing can be released:
-the job is skipped, no secret exists, and T070 sets the protection before it adds the first secret. It is a variable of the repository and not of the environment, because a job's `if` is read
-before its environment is.
+the job is skipped, no secret exists, and T070 sets the protection before it adds the first secret. It is a variable of the
+repository and not of the environment, because a job's `if` is read before its environment is.
 
 **How it is tried.** GitHub starts `workflow_run` and `workflow_dispatch` only from a file on the default branch. So:
 
-1. On the build branch (T041) the file has one more trigger, `push` to that branch, and an input that ends the run before
-   `production`. It builds, pushes under the name `trial-<commit>`, and rehearses. A guard fails while this trigger is in the
-   file, so it cannot be merged with it; it is removed in the last commit.
+1. On the build branch (T041) the file has one more trigger, `push` to that branch. Such a run is recognised by
+   `github.event_name == 'push'`, because a `push` trigger has no inputs: it builds, pushes under the name `trial-<commit>` and
+   rehearses, and `production` and `rollback` have the condition that the event is another one. A guard fails while this trigger
+   is in the file, so it cannot be merged with it; it is removed in the last commit.
 2. After the merge and before any deploy secret exists (T058) the two real triggers are tried.

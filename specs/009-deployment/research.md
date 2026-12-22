@@ -99,8 +99,8 @@ the whole history).
 
 **Decision**: `make-secrets.sh` also makes a small private certificate authority and a certificate for the name `redis`, for
 ten years, like the authority and the two client certificates of R2. An expired one would stop the site as surely as an
-expired Origin certificate, so the 15-minute check watches all six dates. Redis listens with TLS only; the API and the worker get the authority's certificate
-(`REDIS_TLS_CA_CERT_FILE`).
+expired Origin certificate, so the 15-minute check watches all six dates. Redis listens with TLS only; the API and the
+worker get the authority's certificate (`REDIS_TLS_CA_CERT_FILE`).
 
 **Why**: `config.go` demands TLS outside development and the constitution forbids weakening a check to make something run.
 The code for it exists (`internal/queue/connection.go`). The cost is one script.
@@ -219,9 +219,15 @@ knows (`alshimy-migrate version` and `max-version`).
 
 - **Same version**: switch the images; the way back is to switch them again. Seconds.
 - **New version**: maintenance page on → stop API and worker → backup → migrate → start → check → maintenance page off. If
-  the check fails before the page goes off, the backup is restored without a question and the old images start: nothing is
-  lost, because nobody could write in between. This way exists only inside a running release (`restore.sh --for-release`); by
-  hand a restore over accounts always asks for the date.
+  anything fails before the page goes off, the backup is restored without a question and the old images start: nothing is
+  lost, because nobody could write in between. The most likely failure is the migration itself. It leaves the schema "dirty",
+  and then `alshimy-migrate` refuses everything, on purpose (`requireClean` and `report` in `cmd/migrate/main.go`). So the
+  way out is never a repair of that database but the backup, in a new database.
+- **Stopped in the middle** (power, a killed process): the next release or rollback restores the same backup first, always,
+  whether the schema is dirty or not. One rule and one path to rehearse, for a few seconds more.
+- **After the page is off** nothing is restored without a question, also when the last request, made as a visitor, fails.
+  The restore without a question exists only inside a running release (`restore.sh --for-release`); by hand a restore over
+  accounts always asks for the date.
 - **Undo later** (`rollback` when versions differ): it prints when the backup was made and how many audit events, accounts and
   lessons are newer, and stops. It runs only from the server's own console with `--restore-backup` and the date typed again.
   From GitHub the answer is always "needs the console".

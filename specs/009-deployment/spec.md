@@ -156,6 +156,10 @@ and see B come back by itself, then roll back from B to A.
    be lost since the release and needs one explicit confirmation before it restores the backup.
 5. **Given** a commit that is not on `main`, or whose CI is not green, **When** someone tries to release it, **Then** the
    server refuses, even with the right key.
+6. **Given** a release whose change of the database fails half-way, **When** it fails, **Then** the backup and the previous
+   version come back without anyone doing anything, and Ahmed is told.
+7. **Given** a release that was stopped half-way by a power cut, **When** Ahmed starts a release or the rollback from GitHub,
+   **Then** the site is back without anyone opening the server's console.
 
 ---
 
@@ -332,16 +336,17 @@ built, a password reset is the only way to close other sessions.
 
 **Releases**
 
-- **FR-023**: A release MUST be one commit of `main` whose CI is green, also when a person starts it by hand. It runs the images built from that commit, already
-  tested together, and needs Ahmed's approval.
+- **FR-023**: A release MUST be one commit of `main` whose CI is green, also when a person starts it by hand. It runs the
+  images built from that commit, already tested together, and needs Ahmed's approval.
 - **FR-024**: The server MUST check by itself that the commit belongs to `main` of this repository. The key that GitHub
   holds can ask for a release or a rollback of such a commit and nothing else.
 - **FR-025**: After the switch the release MUST check the home page, a lesson page, the API and the worker. If one of them
   fails, the previous version MUST come back by itself.
 - **FR-026**: A release that changes the database MUST back it up first and show the maintenance page until its checks have
-  passed. When they fail, that backup MUST come back by itself, because no visitor could write in between. Once the site is
-  open again, undoing such a release needs an explicit confirmation. The checks MUST be able to pass the maintenance page in a
-  way that no visitor can use.
+  passed. When anything fails before that, the change of the database itself included, the backup MUST come back by itself,
+  because no visitor could write in between. The same holds for a release that was stopped half-way: the next release or a
+  rollback restores it first. Once the site is open again, undoing such a release needs an explicit confirmation. The checks
+  MUST be able to pass the maintenance page in a way that no visitor can use.
 - **FR-027**: Migrations are never run backwards in production. The existing refusal stays.
 
 **Backups**
@@ -445,7 +450,7 @@ No new database table and no migration.
 | FR-018–FR-019, US3 | the rehearsal with MinIO behind HTTPS; by hand on R2 |
 | FR-020 | the existing `email-preflight` command, a test that starts each service with its production settings, and five real emails by hand |
 | FR-021–FR-022 | the rehearsal; a guard in CI for files that must not be committed |
-| FR-023–FR-027, US4 | the rehearsal: A, B, broken C, back to B, back to A; with a database change, once good and once broken; a changed setting; and two trials of the workflow (T041, T058) |
+| FR-023–FR-027, US4 | the rehearsal: A, B, broken C, back to B, back to A; with a database change: good, unhealthy after it, failed in the middle of it, and stopped; a changed setting; and two trials of the workflow (T041, T058) |
 | FR-028–FR-031, US5 | the rehearsal; once for real on the server before opening |
 | FR-032–FR-034, US6 | unit and integration tests with a fake Cloudflare and a fixed clock; by hand once on one real file |
 | FR-035–FR-038, US7 | the rehearsal stops each part in turn; by hand, one real alert of each kind |
