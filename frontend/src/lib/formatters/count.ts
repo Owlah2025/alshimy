@@ -40,6 +40,11 @@ export function lessonLength(seconds: number): string {
   return countOf(Math.round(seconds / 60), "minute");
 }
 
+/** The length of a lesson in a list: «38 د». */
+export function shortLength(seconds: number): string {
+  return `${Math.max(1, Math.round(seconds / 60))} د`;
+}
+
 /** The length of a whole series: «31 ساعة», or its minutes while it is under one hour. */
 export function totalLength(seconds: number): string {
   return seconds < 3600 ? lessonLength(seconds) : countOf(Math.round(seconds / 3600), "hour");

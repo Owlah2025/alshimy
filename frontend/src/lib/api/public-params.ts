@@ -2,7 +2,7 @@
  * What a public address holds, read strictly: anything malformed is null, and the page answers 404
  * (spec 003, research R4).
  */
-type QueryValue = string | string[] | undefined;
+export type QueryValue = string | string[] | undefined;
 
 /** The name in an address. Next.js hands Arabic over percent-encoded, and a broken escape throws. */
 export function slugParam(value: string): string | null {

@@ -38,6 +38,9 @@ export type LessonNumber = { id: string; number: number };
 
 export type Attachment = PublicFile & { title: string };
 
+/** A علم with how much of it a visitor can open. */
+export type CategoryCount = Term & { series_count: number; item_count: number };
+
 /** What a lesson and a standalone item have in common. */
 export type PublicItem = {
   id: string;

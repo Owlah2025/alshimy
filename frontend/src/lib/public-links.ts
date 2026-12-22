@@ -1,3 +1,5 @@
+import { siteConfig } from "../config/site";
+
 /** The addresses of public records. Their names are Arabic, so each is escaped here, once. */
 export function seriesHref(slug: string): string {
   return `/series/${encodeURIComponent(slug)}`;
@@ -5,4 +7,9 @@ export function seriesHref(slug: string): string {
 
 export function lessonHref(seriesSlug: string, number: number): string {
   return `${seriesHref(seriesSlug)}/${number}`;
+}
+
+/** The full address of a page, for sharing and for search engines. */
+export function absoluteUrl(path: string): string {
+  return path === "/" ? siteConfig.url : `${siteConfig.url}${path}`;
 }

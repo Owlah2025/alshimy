@@ -5,8 +5,8 @@ import { adminRequest } from "./admin";
 
 export type SiteSettings = PublicSettings & { about_text: string; version: number; updated_at: string };
 
-/** Everything an admin writes: the record without what the server keeps. */
-export type SiteSettingsInput = Omit<SiteSettings, "version" | "updated_at">;
+/** What the form sends: the record without what the server keeps, and without the field the form does not have yet. */
+export type SiteSettingsInput = Omit<SiteSettings, "version" | "updated_at" | "mosque_name">;
 
 export type AdminEntry = {
   email: string;

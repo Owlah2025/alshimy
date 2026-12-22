@@ -4,7 +4,7 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import { apiOrigin } from "@/lib/identity/require-admin";
 import { lessonNumberParam, publicPath, slugParam } from "./public-params";
-import type { Lesson, LessonRow, PublicList, SeriesHeader } from "./public-types";
+import type { CategoryCount, Lesson, LessonNumber, LessonRow, PublicList, SeriesCard, SeriesHeader } from "./public-types";
 
 /** How long a page waits for its content before it answers with the error state. */
 const LIMIT_MS = 3_000;
@@ -33,8 +33,27 @@ function orNotFound<T>(value: T | null): T {
   return value ?? notFound();
 }
 
+/** The علوم that have public content. */
+export async function readCategories(): Promise<CategoryCount[]> {
+  return ((await publicRead("/categories")) as { data: CategoryCount[] }).data;
+}
+
+export async function readSeriesList(query: {
+  category: string;
+  status: string;
+  sort: string;
+  page: number;
+}): Promise<PublicList<SeriesCard>> {
+  return (await publicRead(publicPath(["series"], query))) as PublicList<SeriesCard>;
+}
+
 export async function readSeries(slug: string): Promise<SeriesHeader> {
   return (await publicRead(publicPath(["series", orNotFound(slugParam(slug))]))) as SeriesHeader;
+}
+
+/** The numbers of all public lessons of a series, in their order. */
+export async function readLessonNumbers(slug: string): Promise<LessonNumber[]> {
+  return ((await publicRead(publicPath(["series", orNotFound(slugParam(slug)), "index"]))) as { data: LessonNumber[] }).data;
 }
 
 /** One page of a series' lessons: the page `page`, or the one that holds lesson `around`. */
