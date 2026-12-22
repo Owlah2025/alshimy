@@ -175,6 +175,10 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
 57. **T039, FR-024.** The next lesson is asked for at the end of the lesson, not before, so a lesson that was hidden in between is
     never offered. A next lesson with a video alone is not offered, because the player could not play it. The two
     requests, like the one for the counts, carry no cookie and do not say what was heard (FR-021, `BR-D3`).
+58. **T068, for the parts built after it.** The small player, the marks and the resume line were checked the same way, with each text
+    at twice its size and at 200% zoom: no page is wider than the screen and nothing is cut, except the two lines of the small
+    player, which end in «…» as in the artboard. The link has the whole title, and the time stays in full. The keyboard reaches
+    the small player after the page, before the bottom bar.
 
 ## New interface words
 

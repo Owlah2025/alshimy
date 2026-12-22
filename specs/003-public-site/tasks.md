@@ -235,7 +235,7 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T074 List in `review-notes.md` every test that was changed or deleted, with its reason; the reviewer checks that no security test was weakened
 - [x] T075 Run quickstart.md and record the results in `review-notes.md`
 - [ ] T076 Check the accepted pictures as a whole: every screen of contracts/ui-routes.md is in the accepted lists of `pages.ts`; against `main`, the only pictures of 002 that changed are `/`, `/#menu`, `/series` and the four settings screens; those of the ten other admin screens and of `/auth/login` are the same files (FR-036, FR-041)
-- [ ] T077 Open the PR "003: public site" with the commit range, review notes, design decisions and questions; name the amendment of principle VI and Ahmed's approval of 2026-12-22; do not merge
+- [x] T077 Open the PR "003: public site" with the commit range, review notes, design decisions and questions; name the amendment of principle VI and Ahmed's approval of 2026-12-22; do not merge
 
 ---
 
