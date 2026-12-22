@@ -36,6 +36,16 @@ Ahmed asked for all questions in one list instead of one at a time. The list, Q1
 - Q: What shows while the biography is empty? → A: Nothing. The section is hidden. No text in square brackets ever
   appears on the published site (Q14).
 
+Later the same day he answered what those three left open:
+
+- Q: Does the line «دروس ومحاضرات مسجد الدفراوي» (`mosque_line`, from 001 and 002) start empty too? → A: No. It
+  stays as it is. Only the four new fields start empty.
+- Q: Are the other links to اسأل الشيخ hidden before 006? → A: They stay for now. Whether to hide them must be decided
+  before any publication that comes before 006 (see [Before going online](#before-going-online)).
+- Q: May the published site depart from principle VI of the constitution? → A: Yes. An empty section is hidden on the
+  published site; placeholders stay for design and testing. He approves the final wording before it is merged; the
+  proposal is in [plan.md](plan.md#proposed-wording-for-principle-vi).
+
 This specification follows those answers. None of them changes a [DECIDED] rule.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -471,7 +481,7 @@ the admins.
 
 ## Assumptions that depend on 002
 
-002 is on branch `002-content-admin`, read at commit `8d528a9`. Its first review asked for changes; the
+002 is on branch `002-content-admin`, read at commit `b3584ad`. Its first review asked for changes; the
 fixes are pushed (`f8c73d5..8d528a9`) and wait for a second review, so any of these can still move. Those
 fixes changed no table and nothing that 003 reads. The builder checks each line against the merged code
 before starting (task T002).
@@ -498,7 +508,7 @@ before starting (task T002).
 | A18 | Schedule changes can be written to the audit log under the existing `SETTINGS` module, and guarded by the existing admin check | add a module value |
 | A19 | The frozen list of API routes and the permission sweep exist; every new route must be added to them | none |
 | A20 | The session check has a small shared budget, and all page rendering counts as one client. Public pages therefore never ask for the session (FR-039) | none |
-| A21 | The test stack (MinIO, seeded admin, silent MP3 fixtures, picture harness) works as in 002. Eight accepted pictures of 002's admin screens wait for Ahmed (T063 of 002) and fail until then | they must be settled before 003 adds its own |
+| A21 | The test stack (MinIO, seeded admin, silent MP3 fixtures, picture harness) works as in 002. The pictures of 002's admin screens are accepted (T063 of 002) | rebuild what is missing |
 | A22 | 002's accepted pictures include `/`, `/#menu` and `/series`. 003 replaces them on purpose, after Ahmed accepts the new screens | none |
 | A23 | An email on the admins list becomes an admin only after its owner sets a new password from the emailed link (`1246fa7`, `BR-A6`). Tests of 003 that need an admin use the seeded one, not a new sign-up | re-check A18 and the seed |
 | A24 | 002 left the sheikh's photo and the logo "for 003" and shows the photo disabled in settings | see Q7 |
@@ -514,8 +524,8 @@ recommendations as accepted.
 | Q2 | Time as text («بعد المغرب») or as a clock time? The prototype has text, `ARCHITECTURE.md` has `start_time` | **Text**, because the times follow the prayers. One mosque for all entries, taken from settings. A notice has an end date and disappears by itself | FR-028, `ARCHITECTURE.md` §4 |
 | Q3 | Admin-made promos for the hero (picture, title, button, dates): in 003 or in 004? | **004**, with the live screen they share. 003 shows the automatic hero, the most recently updated ongoing series | FR-013 |
 | Q4 | «علّم كمسموع», «سمعت 2 من 42» and «أكمل من الدرس 3»: the PRD gives them to students. Give them to everyone now, on the device? | **Yes**, on the device without an account. 007 syncs them for students | FR-021, FR-022 |
-| Q5 | The اسأل الشيخ card on the home page leads to a "coming soon" page until 006 | **Hidden** on the home page until 006 builds the form. The other ways to `/ask` (menu, bottom bar, desktop header, the note on `/about`) stay as they were accepted or drawn | FR-012 |
-| Q6 | Mosque name, address, map link and the line «مدرّس بمسجد الدفراوي» are not in settings. Add them? | **Yes**, as fields in the عام tab. The admin fills them. They start empty, no value is invented, and an empty one is not shown | FR-029, FR-031 |
+| Q5 | The اسأل الشيخ card on the home page leads to a "coming soon" page until 006 | **Hidden** on the home page until 006 builds the form. The other ways to `/ask` (menu, bottom bar, desktop header, the note on `/about`) stay for now; see [Before going online](#before-going-online) | FR-012 |
+| Q6 | Mosque name, address, map link and the line «مدرّس بمسجد الدفراوي» are not in settings. Add them? | **Yes**, as fields in the عام tab. The admin fills them. They start empty, no value is invented, and an empty one is not shown. The existing `mosque_line` keeps its value | FR-029, FR-031 |
 | Q7 | The sheikh's photo and logo: 002 left the upload for 003, and OQ-12 says no photo until he decides | **No photo**; the letter «ش» as drawn. Build the upload when he decides | A24 |
 | Q8 | An admin can upload a series cover, but the prototype draws every card with the pattern and the title | **Pattern everywhere on the site**; the uploaded cover is the picture shown when the link is shared | FR-007, FR-033 |
 | Q9 | `/lectures/{id}-{slug}` would carry a long technical id | **`/lectures/{slug}`**, already unique in 002 | FR-010, `PRD.md` §3 |
@@ -528,6 +538,18 @@ recommendations as accepted.
 | Q16 | When a lesson ends, start the next one by itself? | **No**, offer it with one tap, to save the visitor's data. A "keep playing" choice can come later | FR-024 |
 | Q17 | `/category/{slug}` is in the site map of the PRD but not drawn | **A simple page**: the علم's series, then its standalone items | FR-011, D2 |
 | Q18 | Filter by status, sorting, and علم on lectures are in the PRD but not drawn | **A second chip row and one small sort button** in the same style | FR-007, FR-010, D1 |
+
+## Before going online
+
+003 publishes nothing: 009 puts the site online, and `PRD.md` §8 lets 009 move earlier, even before 006. In that case this
+has to be settled first:
+
+| Decision | Who | When |
+|---|---|---|
+| Hide the links to اسأل الشيخ (menu, bottom bar, desktop header, the note on `/about`) until 006, or leave them on the "coming soon" page? Until it is taken, they stay | Ahmed | **Before any publication that comes before 006.** Such a publication must not go ahead without it |
+
+If 006 is built before the site goes online, the question falls away. T073 writes it into the 009 row of `PRD.md` §8, so
+that the planner of 009 meets it there.
 
 ## Out of scope
 

@@ -139,4 +139,28 @@ query. Public components in their own folder; the player apart from the pages, b
 
 | Exception | Why | Approved |
 |---|---|---|
-| Constitution VI and `DESIGN_SYSTEM.md` §9 rule 5 ask for clearly marked placeholders where the sheikh's content is missing. 003 leaves the part out instead (FR-040) | A bracketed text on the published site looks broken. The purpose of the principle, that nobody writes in the sheikh's name, is kept | Ahmed, 2026-12-22. T003 proposes the matching wording for principle VI, rule 5 and `CLAUDE.md`, which he approves before it is merged |
+| Constitution VI and `DESIGN_SYSTEM.md` §9 rule 5 ask for clearly marked placeholders where the sheikh's content is missing. 003 leaves the part out instead (FR-040) | A bracketed text on the published site looks broken. The purpose of the principle, that nobody writes in the sheikh's name, is kept | The exception: Ahmed, 2026-12-22. The wording below: **not yet** |
+
+### Proposed wording for principle VI
+
+Ahmed approves the final text before it is merged. Nothing outside this folder has been changed. T003 puts it in place, as
+approved and in a commit of its own.
+
+**1. `.specify/memory/constitution.md`, principle VI.** The second point stays as it is. This point is added after it:
+
+> - **Published site**: a public page never shows a placeholder. A section whose content is not yet supplied is left out,
+>   with its heading, until an admin enters the content. Placeholders stay for design, tests and test data. Leaving a
+>   section out never allows anyone to write its content instead of the sheikh.
+
+The version becomes 1.1.0 (MINOR): guidance is added, the ban on writing the sheikh's words is unchanged, and no existing
+page stops complying.
+
+**2. `CLAUDE.md`.** "Use the bracketed placeholders from the prototype." becomes:
+
+> Use the bracketed placeholders from the prototype in design and tests only; on the published site, leave out a section
+> whose content is missing.
+
+**3. `docs/product/DESIGN_SYSTEM.md` §9, rule 5** becomes:
+
+> 5. Placeholder copy for religious content (answers, biography) stays as `[…]` in design and tests until the sheikh
+>    provides text — never invented. On the published site, an empty section is hidden.

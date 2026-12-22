@@ -21,7 +21,8 @@ On the home page the ongoing series are 2 below 1024 px and 4 from 1024 px, as d
 (Q10). On the desktop lesson page the list beside the player holds the 50 lessons around the current one, with a link to
 the whole series.
 
-`/ask`, `/qa`, `/exams`, `/me` keep the "coming soon" page of 001.
+`/ask`, `/qa`, `/exams`, `/me` keep the "coming soon" page of 001. The links to `/ask` outside the home page stay; whether
+they are hidden is decided before any publication that comes before 006 (spec, "Before going online").
 
 ## Headers
 

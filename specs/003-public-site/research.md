@@ -1,6 +1,6 @@
 # Research: Public Site
 
-Decisions behind [plan.md](plan.md). "002" means branch `002-content-admin` at `8d528a9`. SQL marked
+Decisions behind [plan.md](plan.md). "002" means branch `002-content-admin` at `b3584ad`. SQL marked
 "tried" was run on 2026-12-22 on a throwaway PostgreSQL 16 with migrations 0001 and 0002 applied.
 
 ## R1. One place that decides what is public
