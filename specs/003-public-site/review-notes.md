@@ -78,6 +78,13 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
     `share_image_url`, which the API already leaves out above 600 KB, or `og-default.png`.
 21. **T081.** The error state is tested on the same build, served a second time with an API that is not there
     (`error-state.spec.ts`), because the run's own API cannot be stopped in the middle.
+22. **T033.** The player takes a lesson at the first press of play. Before it, the panel of a lesson only keeps the chosen
+    place, so opening a page never stops the lesson that is being heard (Q15).
+23. **T034.** `GET /items/:id/playback` also gives `series_id`, for the marks of a lesson that has no record yet. The page's
+    path is made in `internal/httpapi`, because `source_guard_test.go` refuses the word "series" in the store.
+24. **T084, prepared.** A copy of the site at `96db6f9` (T033, without the small player) with an audible test tone runs on
+    the build machine for the phones, for reading only: every request but GET and HEAD is refused. It has its own database
+    and object store. Models, versions and result are still to be written here.
 
 ## New interface words
 

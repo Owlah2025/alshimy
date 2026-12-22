@@ -144,7 +144,7 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T032 [US3] `frontend/src/lib/player/listening-store.ts` per data-model.md
 - [x] T033 [US3] `frontend/src/components/player/player-provider.tsx` in the public layout: owns the one `<audio>`, saves every 5 s, on pause and on `pagehide`; the lesson page's panel becomes a view of it (FR-019)
 - [ ] T084 [US3] **Quick trial on real phones**, before anything else is built on the player: on one iPhone and one Android phone, over the local network (the media address must be one that the phone can reach), start a lesson, open two other pages, lock the screen for two minutes, unlock. Write models, versions and result in `review-notes.md`. If the sound stops, change the design of research R8 now (FR-019, FR-020)
-- [ ] T034 [US3] `GET /items/:id/playback` in `backend/internal/publicsite/playback.go` and `public_handlers.go` with its sweep case; the provider asks it before offering a remembered lesson (FR-005)
+- [x] T034 [US3] `GET /items/:id/playback` in `backend/internal/publicsite/playback.go` and `public_handlers.go` with its sweep case; the provider asks it before offering a remembered lesson (FR-005)
 - [ ] T035 [US3] `frontend/src/components/player/mini-player.tsx` in 001's `PlayerSlot`: mobile bar and desktop bar with seek and speed, hidden on its own lesson's page, page padding while visible (FR-019) — artboards MiniPlayer, HomeDesktop (bottom bar); D11
 - [ ] T036 [P] [US3] `frontend/src/lib/player/media-session.ts` and `tabs-channel.ts` with tests (each handler may be unsupported) (FR-018, FR-020)
 - [ ] T037 [US3] Resume line in `audio-panel.tsx` («هنكمّل من …», «من الأول») — D5
@@ -161,8 +161,8 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 
 **Independent Test**: quickstart.md §4.
 
-- [ ] T041 [P] [US4] Integration tests in `backend/internal/publicsite/home_integration_test.go`: hero order (ongoing by newest lesson, then completed, then none), latest mixes lessons and items by lesson date, counts per علم, empty database (FR-012, FR-013, `BR-L1`)
-- [ ] T042 [US4] `backend/internal/publicsite/home.go` and `GET /home`, `GET /categories` with their sweep cases (`week` stays empty until T058)
+- [x] T041 [P] [US4] Integration tests in `backend/internal/publicsite/home_integration_test.go`: hero order (ongoing by newest lesson, then completed, then none), latest mixes lessons and items by lesson date, counts per علم, empty database (FR-012, FR-013, `BR-L1`)
+- [x] T042 [US4] `backend/internal/publicsite/home.go` and `GET /home`, `GET /categories` with their sweep cases (`week` stays empty until T058)
 - [ ] T043 [P] [US4] `frontend/src/components/public/hero.tsx`: series hero with stats on desktop, hero without a series — artboards Main and HomeDesktop, promo state; D8
 - [ ] T044 [P] [US4] `frontend/src/components/public/{latest-list,category-tiles,week-list}.tsx` — artboards Main, HomeDesktop
 - [ ] T045 [US4] `frontend/src/app/(public)/page.tsx`: sections in the artboards' order, a section without content left out, no اسأل الشيخ card before 006 (Q5), one gold button in the view (FR-012); add home → latest lesson → sound in three taps to `frontend/e2e/public/listen.spec.ts` (SC-001)
