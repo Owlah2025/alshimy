@@ -157,6 +157,9 @@ jobs:
           PUBLIC_MEDIA_BASE_URL: https://media.alshimy.example
           PASSWORD_SCREEN_MODE: adapter
           COMPROMISED_PASSWORD_ADAPTER_APPROVED: "true"
+          HUMAN_CHECK_MODE: turnstile
+          HUMAN_CHECK_SITE_KEY: ci-human-check-site-key-for-the-refusal-check
+          HUMAN_CHECK_SECRET_KEY: ci-human-check-secret-key-for-the-refusal-check
           SESSION_CSRF_KEY: ci-session-csrf-key-for-the-refusal-check-only
           ANONYMOUS_COOKIE_SIGNING_KEY: ci-anonymous-cookie-key-for-the-refusal-check
           ANONYMOUS_CSRF_KEY: ci-anonymous-csrf-key-for-the-refusal-check-only
@@ -632,3 +635,7 @@ jobs:
         run: ./scripts/docs-guard.sh
       - name: Secret exposure guard
         run: ./scripts/expose-guard.sh
+      - name: Deployment guard
+        run: |
+          ./scripts/deploy-guard.sh
+          ./scripts/deploy-guard-test.sh
