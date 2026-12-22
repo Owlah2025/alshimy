@@ -43,7 +43,7 @@ test("a new mosque line and YouTube link show in the header's menu and the foote
 
   await page.goto("/admin/settings");
   const save = page.getByRole("button", { name: "حفظ التغييرات" });
-  await page.getByLabel("المسجد", { exact: true }).fill("سطر مسجد للاختبار");
+  await page.getByLabel("السطر اللي تحت اسم الشيخ في القايمة", { exact: true }).fill("سطر مسجد للاختبار");
 
   // Unsaved changes are asked about before another tab replaces them.
   const tabs = page.getByRole("navigation", { name: "أقسام الإعدادات" });
@@ -79,7 +79,7 @@ test("a new mosque line and YouTube link show in the header's menu and the foote
   await save.click();
   await expect(page.getByTestId("notice")).toHaveText("اتحفظت التغييرات.");
   await tabs.getByRole("link", { name: "عام" }).click();
-  await page.getByLabel("المسجد", { exact: true }).fill(MOSQUE_LINE);
+  await page.getByLabel("السطر اللي تحت اسم الشيخ في القايمة", { exact: true }).fill(MOSQUE_LINE);
   await save.click();
   await expect(page.getByTestId("notice")).toHaveText("اتحفظت التغييرات.");
   await site.setViewportSize({ width: 1440, height: 900 });

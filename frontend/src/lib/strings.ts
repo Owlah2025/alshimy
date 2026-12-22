@@ -344,7 +344,7 @@ export const strings = {
       site_name: "اسم الموقع",
       sheikh_name: "اسم الشيخ",
       sheikh_short_name: "اسم الشيخ المختصر",
-      mosque_line: "المسجد",
+      mosque_line: "السطر اللي تحت اسم الشيخ في القايمة",
       about_text: "نبذة عن الشيخ (صفحة «عن الشيخ»)",
       mosque_name: "اسم المسجد",
       mosque_address: "عنوان المسجد",
@@ -712,6 +712,8 @@ export const strings = {
     },
     lectures: {
       types: "نوع المحاضرة",
+      allTypes: "كل الأنواع",
+      allCategories: "كل العلوم",
       back: "رجوع للمحاضرات",
       empty: "لسه مفيش محاضرات منشورة",
       noMatch: "مفيش محاضرات بالاختيار ده",

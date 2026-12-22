@@ -1,12 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { RotateCcw, RotateCw } from "lucide-react";
 import { isRunning, nextSpeed } from "@/lib/player/machine";
 import { formatDuration } from "@/lib/formatters/size";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
-import { PauseIcon, PlayIcon } from "./icons";
+import { PauseIcon, PlayIcon, SkipIcon } from "./icons";
 import { SeekBar } from "./seek-bar";
 import { SpeedButton } from "./speed-button";
 import type { AudioPlayer } from "./use-audio";
@@ -47,7 +46,7 @@ export function AudioPanel({ audio, url, className }: { audio: Omit<AudioPlayer,
             </div>
             <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 lg:mt-3.5 lg:gap-x-7">
               <button type="button" aria-label={words.back} onClick={() => audio.skip(-1)} className={skipButton}>
-                <RotateCcw strokeWidth={1.75} aria-hidden />
+                <SkipIcon way="back" />
               </button>
               <button
                 type="button"
@@ -62,7 +61,7 @@ export function AudioPanel({ audio, url, className }: { audio: Omit<AudioPlayer,
                 {running ? <PauseIcon size={26} /> : <PlayIcon size={26} />}
               </button>
               <button type="button" aria-label={words.forward} onClick={() => audio.skip(1)} className={skipButton}>
-                <RotateCw strokeWidth={1.75} aria-hidden />
+                <SkipIcon way="forward" />
               </button>
               <span className="flex basis-full justify-center lg:basis-auto">
                 <SpeedButton speed={state.speed} onPress={() => audio.setSpeed(nextSpeed(state.speed))} />

@@ -37,7 +37,7 @@ export function YouTubeFrame({
     <div data-testid="video-panel">
       <div
         className={cn(
-          "relative aspect-video overflow-hidden rounded-lg bg-sh-navy-950 text-xs text-on-navy-muted lg:rounded-[16px] lg:text-caption",
+          "relative aspect-video overflow-hidden rounded-lg bg-sh-navy-950 text-xs text-on-navy-muted dark:border dark:border-border lg:rounded-[16px] lg:text-caption",
           !started && "no-js:hidden",
         )}
       >

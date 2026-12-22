@@ -21,7 +21,7 @@ import { strings } from "@/lib/strings";
 type Props = { searchParams: Promise<Record<string, QueryValue>> };
 
 const words = strings.public.lectures;
-const { title, all, categories } = strings.public.library;
+const { title, categories } = strings.public.library;
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const { type, category, page } = await searchParams;
@@ -34,7 +34,7 @@ export default async function LecturesPage({ searchParams }: Props) {
   const view = { type: textParam(query.type), category: textParam(query.category) };
   const list = await readLectures({ ...view, page: pageParam(query.page) ?? notFound() });
   const href = (change: Partial<typeof view> & { page?: number | "" }) => publicPath(["lectures"], { ...view, ...change });
-  const chips = (filter: keyof typeof view, terms: Term[]) => [
+  const chips = (filter: keyof typeof view, all: string, terms: Term[]) => [
     { label: all, href: href({ [filter]: "" }), active: view[filter] === "" },
     ...terms.map(({ name, slug }) => ({ label: name, href: href({ [filter]: slug }), active: slug === view[filter] })),
   ];
@@ -49,8 +49,8 @@ export default async function LecturesPage({ searchParams }: Props) {
       <PageMain>
         {list.types.length > 0 ? (
           <>
-            <FilterChips wide label={words.types} chips={chips("type", list.types)} />
-            <FilterChips wide label={categories} chips={chips("category", list.categories)} />
+            <FilterChips wide label={words.types} chips={chips("type", words.allTypes, list.types)} />
+            <FilterChips wide label={categories} chips={chips("category", words.allCategories, list.categories)} />
           </>
         ) : null}
         {list.total > 0 ? (
