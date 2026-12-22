@@ -40,7 +40,7 @@ them into decisions. Part A may be built on them. Nothing goes online before his
 - [ ] T001 Compare `main` with `d7dc083` and with the plan of 009: the assumptions A1–A16 of [spec.md](spec.md), the next migration number, the accepted pictures. Correct the documents of this feature before any code when something moved
 - [ ] T002 [P] `YOUTUBE_API_KEY`, `YOUTUBE_API_BASE_URL`, `LIVE_CHECK_INTERVAL`, `SYNC_INTERVAL` in `backend/internal/config/` with tests first for every line of "Settings" in contracts/youtube.md in all environments; `backend/.env.example`, `backend/docker-compose.yml`, `frontend/src/lib/api/e2e-infrastructure.ts`, CI (FR-037)
 - [ ] T003 **Try**, half a day at most, results in research R11: a local page with 009's security headers and an `iframe` of `https://www.facebook.com/plugins/video.php` with a real public video, compared with the code that Facebook gives for that video. Does it play after a press, on a phone's width, with a `facebook.com/…/videos/…` and a `/watch?v=` link, without a Facebook account? What shows for a post that is not public? If the `iframe` does not work, Facebook becomes a card and T036 gets smaller (FR-031, Q8)
-- [ ] T004 [P] `docs/product/BUSINESS_RULES.md`: `BR-Y4` as in Q1, still `[PROPOSAL]`, with the reason; `BR-L7` with the button text; where the marks of `BR-Y3` show until 006 (Q13). `docs/product/PRD.md` §5.2 and §5.3 the same, and without the thumbnail and the numbers that are edited before the import: the artboard has neither (FR-040)
+- [ ] T004 [P] `docs/product/BUSINESS_RULES.md`: `BR-Y4` as in Q1, still `[PROPOSAL]`, with the reason; `BR-L7` with the button text; where the marks of `BR-Y3` show until 006 (Q13). `docs/product/PRD.md` §5.2 and §5.3 the same, and without the thumbnail and the numbers that are edited before the import: the artboard has neither. `PRD.md` §4.1: an open page asks every 30 seconds, not 60, so that `BR-L2` holds (research R8) (FR-040)
 - [ ] T005 [P] `docs/product/ARCHITECTURE.md` §4 (new tables, `site_settings` without `youtube_channel_id`), §5.1 (units, no cache, 30 seconds for an open page, six hours for completed series, the result of T064 later), `docs/product/OPERATIONS_COSTS.md` §1 and the checklist line about the channel ID, which nobody has to look up any more (FR-040)
 
 ---
@@ -53,7 +53,7 @@ them into decisions. Part A may be built on them. Nothing goes online before his
 - [ ] T009 [P] Unit tests for `backend/internal/youtube/`: the four calls and their `fields`; each line of "Failures"; one second try after a network error or 5xx and none after 4xx; an answer over 4 MB; ISO lengths (`PT1H2M3S`, `P0D`, `P1DT2S`, nonsense); **no error, `%v` or log line contains the key or the address** (FR-037, SC-009)
 - [ ] T010 `backend/internal/youtube/{client,types,duration}.go`; one line in `scripts/expose-guard.sh` with its reason
 - [ ] T011 `backend/internal/youtube/budget.go` with integration tests: a unit is counted before the call; the three limits of research R10; the day changes at midnight in California, also on the two days when its clock changes; two programs count together; `quota` from YouTube stops the syncs of that day (FR-035)
-- [ ] T012 In `backend/internal/content/` with tests: writes by the system (`SYSTEM`, `youtube-sync`, no account); `locally_edited` as in data-model.md's table; every change of state or video by an admin clears `review_reason`; the constraint names of the new unique index in `refusal`. A test for the trap in data-model.md: a lesson without sound keeps `duration_sec` null after an edit (FR-014, FR-039)
+- [ ] T012 In `backend/internal/content/` with tests: writes by the system (`SYSTEM`, `youtube-sync`, no account); `locally_edited` as in data-model.md's table; every change of state or video by an admin clears `review_reason`, another video or none also `video_gone`, and no other edit writes that column; the constraint names of the new unique index in `refusal`. A test for the trap in data-model.md: a lesson without sound keeps `duration_sec` null after an edit (FR-014, FR-039)
 
 **Checkpoint**: everything runs as before, with no key.
 
@@ -79,8 +79,8 @@ them into decisions. Part A may be built on them. Nothing goes online before his
 
 **Goal**: the playlist is the only thing the team has to touch. **Independent test**: quickstart A2.
 
-- [ ] T020 [P] [US2] Integration tests in `backend/internal/content/youtube_sync_integration_test.go` with a moved clock: two new videos, from both ends; 100 runs without a change leave `version`, `updated_at` and the audit log as they were (SC-004); an edited title, a moved number, a hidden, a deleted, a purged lesson and one with another video make no second lesson; a manual lesson with the next number; left-out videos that become usable; a stream in the playlist that ends; sync off; series in the trash; series hidden or a draft; an old reading that arrives after a newer one is thrown away; every failure of contracts/youtube.md writes only the problem (FR-010–FR-013, FR-015)
-- [ ] T021 [US2] `backend/internal/content/youtube_sync.go` per research R5, without hiding (that is T040)
+- [ ] T020 [P] [US2] Integration tests in `backend/internal/content/youtube_sync_integration_test.go` with a moved clock: two new videos, from both ends; 100 runs without a change leave `version`, `updated_at` and the audit log as they were (SC-004); an edited title, a moved number, a hidden, a deleted, a purged lesson and one with another video make no second lesson; a video that a lesson of the series uses already makes none either: added by its link before it was in the playlist, as a draft that stays one, left out before and usable now, put into another lesson by an admin; the same video in a lesson in the trash, or in another series, does become a lesson; a lesson added by hand at the same moment as the sync; a manual lesson with the next number; left-out videos that become usable; a stream in the playlist that ends; sync off; series in the trash; series hidden or a draft; an old reading that arrives after a newer one is thrown away; every failure of contracts/youtube.md writes only the problem (FR-010–FR-013, FR-015)
+- [ ] T021 [US2] `backend/internal/content/youtube_sync.go` per research R5, without hiding (that is T040); `UpdateItem` locks the series' row when the video of a lesson changes
 - [ ] T022 [US2] The loop `youtube_sync` in `backend/cmd/worker/main.go`; a test with two workers that sync ten series once each; a worker that is stopped in the middle leaves a claim that ends
 - [ ] T023 [US2] `POST /admin/series/:id/sync`, the field `youtube` and the two new fields of `PATCH /admin/series/:id`; `sync_problem` in the list (FR-010, FR-015)
 - [ ] T024 [US2] `frontend/src/components/admin/series-youtube.tsx` in the series editor, D3; the badge «متزامنة مع يوتيوب» follows the switch
@@ -123,10 +123,10 @@ them into decisions. Part A may be built on them. Nothing goes online before his
 
 **Goal**: no dead player, no lost lesson. **Independent test**: quickstart A5.
 
-- [ ] T039 [P] [US5] Integration tests, for the sync and for the daily check: missing once, twice, twice within ten minutes; private, deleted, removed from the playlist; back; error, half a list, empty list, playlist gone: 0 lessons hidden (SC-007); 3 of 4, 11 of 20 and 10 of 20 at once; confirm; a draft, a lesson hidden by hand, one with sound; each decision stays after ten more runs; not embeddable; a manual lesson and a lecture (FR-016–FR-018)
-- [ ] T040 [US5] Hiding, returning and the brake in `youtube_sync.go` and `youtube_videos.go`; `POST /admin/items/:id/video-review`, `confirm_missing`, `needs_review`, `review_reason`
-- [ ] T041 [US5] `frontend/src/components/admin/video-review.tsx` in the lesson panel and on the page of a lecture, the label in `series-table.tsx`, the brake in `series-youtube.tsx`, D4
-- [ ] T042 [US5] End-to-end in `admin-import.spec.ts`: gone, sound only, back; the public page answers 404 while hidden; axe; pictures (US5 scenarios 1–6)
+- [ ] T039 [P] [US5] Integration tests, for the sync and for the daily check: missing once, twice, twice within ten minutes; private, deleted, removed from the playlist; back; error, half a list, empty list, playlist gone: 0 lessons hidden (SC-007); 3 of 4, 11 of 20 and 10 of 20 at once, for the sync, and for the daily check with a series made by hand and one with sync off, **where the second run holds only the missing videos**; 120 lessons in three calls; the brake ends when videos come back; confirm: hides, finds them back, finds more than `expected`, no answer; sync turned off while the brake holds; one video in two series of which one is held; an imported lesson that got another video or sound only: the old video leaves the playlist and comes back, and the lesson keeps its state and has no mark; a draft, a lesson hidden by hand, one with sound; each decision stays after ten more runs; not embeddable; a manual lesson; a lecture, hidden without a brake (FR-012, FR-016–FR-018)
+- [ ] T040 [US5] Hiding, returning and the brake in `youtube_sync.go` and `youtube_videos.go`; one function for both; `POST /admin/items/:id/video-review`, `POST /admin/series/:id/confirm-missing`, `needs_review`, `missing_held`, `missing`, `review_reason`
+- [ ] T041 [US5] `frontend/src/components/admin/video-review.tsx` in the lesson panel and on the page of a lecture, the label in `series-table.tsx`, `missing-videos.tsx` with the brake above the lessons of any series, D4
+- [ ] T042 [US5] End-to-end in `admin-import.spec.ts`: gone, sound only, back; the brake and its button in a series made by hand; the public page answers 404 while hidden; axe; pictures (US5 scenarios 1–6)
 
 ---
 
@@ -154,7 +154,7 @@ them into decisions. Part A may be built on them. Nothing goes online before his
 
 ## Phase 11: Finish
 
-- [ ] T050 009's files: `https://www.facebook.com` in the frame list of `deploy/caddy/Caddyfile`; `YOUTUBE_API_KEY` in `deploy/env/providers.env.example`, given to `api` and `worker`; the two alerts in `deploy/scripts/host-check.sh`, silent without a key; the migration in the rehearsal with the fake; a page of the runbook: "YouTube stopped", "change the key" (FR-041)
+- [ ] T050 009's files: `https://www.facebook.com` in the frame list of `deploy/caddy/Caddyfile`; `YOUTUBE_API_KEY` in `deploy/env/providers.env.example` and in `deploy/compose.yaml` for `api` and `worker`, as `${YOUTUBE_API_KEY:-}` and not `:?`, because a site without a key must start; 009's test "Different for each service" with and without it; the two alerts in `deploy/scripts/host-check.sh`, silent without a key; the migration in the rehearsal with the fake; a page of the runbook: "YouTube stopped", "change the key" (FR-041)
 - [ ] T051 Remove `opensIn` from `import` and `live` in `frontend/src/components/layout/navigation.ts`; the crawl of 009 and the access tests know both pages and `/privacy` (FR-041)
 - [ ] T052 The whole: a made-up day with 20 series of 200 videos stays under 5,000 units (SC-006); the public end-to-end run with the fake switched off passes (FR-034, SC-007); no public page asks another host (SC-008); the key is searched for in all logs, answers and built files (SC-009); Lighthouse of `/` with a live hero is inside 003's budget
 - [ ] T053 `docs/product/DESIGN_SYSTEM.md`: `LiveHero`, `Badge live` and the other new components as built; the notes for 006 (dashboard: what to read for the live pill, "محتاج منك", YouTube's use) in `docs/product/PRD.md` §5.1
@@ -170,7 +170,7 @@ channel id or a personal address. [owner-checklist.md](owner-checklist.md) is th
 
 ## Phase 12: The key and the answers
 
-- [ ] T060 **A** makes the Google project with the project's own email, switches on "YouTube Data API v3" and makes a key limited to this API and, after T061, to the server's address. No card: if Google asks for one, stop and say so (Q11)
+- [ ] T060 **A** makes the Google project with the project's own email, switches on "YouTube Data API v3" and makes a key limited to this API. After T063 he limits it to the server's address as well: T061 and T063 run on a laptop, which that limit would refuse. No card: if Google asks for one, stop and say so (Q11)
 - [ ] T061 **B** compares the fake with YouTube: **A** types the key into a local file outside the repository; a small script asks the four calls for a playlist with a hidden video, an unknown and a private playlist, a deleted video. Differences are corrected in the fake and in contracts/youtube.md, with invented titles
 - [ ] T062 **A** answers Q1–Q14, above all Q10: he reads the text of «الخصوصية». **B** writes the answers into spec.md
 - [ ] T063 **A** chooses two real playlists; **B** imports them on a laptop; **A** looks at order, numbers, titles and what was left out. The laptop's database is deleted afterwards
@@ -182,7 +182,7 @@ channel id or a personal address. [owner-checklist.md](owner-checklist.md) is th
 
 ## Phase 14: Online
 
-- [ ] T066 The key in `providers.env`, typed by **A**; the release with the migration (backup first, 009); «الخصوصية» is online with its contact line; `deploy/scripts/host-check.sh` sees both numbers
+- [ ] T066 The key in `providers.env`, typed by **A**. The line `YOUTUBE_API_KEY=` has to be there before the release, even empty, because `release.sh` asks for every name of the example files; the release with the migration (backup first, 009); «الخصوصية» is online with its contact line; `deploy/scripts/host-check.sh` sees both numbers
 - [ ] T067 On the real site, with times: an import (SC-001), a new video (SC-002), a stream (SC-003), a manual one from **A**'s phone (SC-005), the hours after a day (SC-010)
 - [ ] T068 One week later: units a day, alerts, lessons that need a look, and whether the sync's interval should change
 

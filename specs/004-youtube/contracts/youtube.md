@@ -42,7 +42,8 @@ The log has the outcome, the call's name and the HTTP code. Never the address, t
 | `SYNC_INTERVAL` | `30m` | 10 min to 60 min; shorter only in development |
 
 They go into `internal/config`, `backend/.env.example`, `docker-compose.yml`, `e2e-infrastructure.ts` and CI. In 009's files:
-`YOUTUBE_API_KEY` in `providers.env.example`, the two intervals in `app.env.example`.
+`YOUTUBE_API_KEY` in `providers.env.example`, and in `compose.yaml` as a value that may be missing; the two intervals in
+`app.env.example`.
 
 One line in the allowlist of `scripts/expose-guard.sh`: `internal/youtube/client.go`, "puts the key into the request header".
 

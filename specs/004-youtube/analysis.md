@@ -2,7 +2,8 @@
 
 Run on 2026-12-22 following `/speckit-analyze` over spec.md, plan.md and tasks.md (and the design documents beside them)
 against constitution v1.1.0, and against the code of `003-public-site` at `d7dc083`. The planner wrote and analysed these
-documents in one session, so this is not a review; the reviewer checks them again.
+documents in one session, so this is not a review; the reviewer checks them again. The findings V1–V7 come from the
+reviewer's first round on `100feda`, V3 from solving V2.
 
 The SpecKit shell scripts could not run in this environment (its command list does not allow them), so the folder, the
 templates and the prerequisites were handled by hand, in the same order: specify, clarify, plan, tasks, analyze.
@@ -35,6 +36,13 @@ All were fixed in the documents, except O1–O6, which are open.
 | I1 | Inconsistent | MEDIUM | `PRD.md` §5.2 | It asks for a thumbnail and for numbers that can be edited in the preview. The artboard has no picture and says that numbers are edited after the import | The artboard rules (constitution II); T004 |
 | I2 | Inconsistent | LOW | `ARCHITECTURE.md` §4, `OPERATIONS_COSTS.md` | Both plan a setting for the channel's id | Found from the link that is there; T005 |
 | I3 | Inconsistent | LOW | artboard, `BR-L4` | The artboard has three platforms and no title; the rules have four and an optional title | The rules, as D6 |
+| V1 | Conflict | CRITICAL | research R5, `series_videos` | A row knew "the lesson made from it", not the video that the lesson uses now. A replaced video that left the playlist would have hidden a lesson that plays, and a video added by link would have been published twice | Looked up by video at each reading, no pointer stored; FR-012, FR-016, US2 scenarios 3 and 7, T020, T039 |
+| V2 | Conflict | CRITICAL | research R7 | The brake of the daily check was counted over one run, whose second look holds only missing videos: they would never have been hidden. The question to an admin had a place only for a series with sync | Counted over the series; `missing_held_at`; a box and a route for every series; no brake for a lecture; FR-016, FR-018, T039–T042 |
+| V3 | Underspecified | HIGH | `youtube_videos`, `gone` | Found while solving V2: one video can be a lesson in two series, so "dealt with" cannot be written on the video | `items.video_gone`; T039 |
+| V4 | Inconsistent | HIGH | T050, T066 | 009 passes each service only named values, and refuses a release when a name of the example files is missing | Optional in `compose.yaml`; the line before the release |
+| V5 | Inconsistent | MEDIUM | owner-checklist | The key was limited to the server before the tries on a laptop | After T063 |
+| V6 | Underspecified | MEDIUM | FR-036 | Titles of left-out videos stayed after the sync was turned off; lessons' texts after 30 days without a key were not named | Deleted; Q1 names the second |
+| V7 | Coverage | LOW | `PRD.md` §4.1 | It still says 60 seconds | T004 |
 | O1 | Open | HIGH | Q1–Q14 | All answers are assumed. Q10 stops going online; the pictures of D1–D12 wait for his eyes | Ahmed; T054, T062 |
 | O2 | Open | HIGH | research R8 | No official page says how soon a stream is in the uploads list | T064 with a real stream before going online; three ways out |
 | O3 | Open | MEDIUM | research R11 | Facebook's page does not describe the address of its `iframe` | T003 before anything is built on it; the card is the other way |

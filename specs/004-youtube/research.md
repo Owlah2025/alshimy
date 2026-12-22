@@ -97,20 +97,26 @@ code from the API.
 - **One at a time**: taking a series is one `UPDATE … WHERE sync_next_at <= now() AND sync_claim_until < now()` that sets a
   random `sync_claim` for two minutes. The difference is written only if the claim is still the same. So an old reading never
   overwrites a newer one, and two workers or an admin's click cannot run together (409 for the click).
-- **Memory**: `series_videos` has one row for each video the playlist has or had (data-model.md). A video with a row never
+- **Memory**: `series_videos` has one row for each video the playlist has or had (data-model.md). A `handled` video never
   becomes a second lesson, whatever happened to the first (FR-012). It must be a table of its own: deleted lessons are
   removed for good after 30 days (`trash.go`), and an admin can give a lesson another video.
+- **Which lesson a row is about** is never stored, because an admin can change it. It is looked up at each reading: the lessons
+  of this series, not in the trash, whose video is this one *now*. So a lesson that got another video is not touched when the
+  old one leaves the playlist, and is never told that the old one is back.
+- **A video that is a lesson already**: before the sync makes a lesson, for a new video and for one that was left out before,
+  it looks for such a lesson. If there is one, added by link (`BR-Y6`) or by a changed video, the row becomes `handled` and no
+  lesson is made. A draft stays a draft. The sync's transaction locks the series' row; adding a lesson takes the same lock today
+  (`createItem`), and changing a lesson's video will.
 - **Complete readings only**: all pages, until there is no `nextPageToken`. Any error stops before writing. An empty answer
   for a playlist that had lessons is an error too.
 - **Gone** (FR-016): not in the list, or in it without a publication time. The first reading writes `missing_since` and moves
-  the next sync to 30 minutes later; a second complete reading at least 10 minutes after the first one makes it `gone`. Then a
-  published lesson becomes `hidden` with `removed_from_youtube`, a draft only gets the mark, and one hidden by hand is left
-  alone.
-- **Brake**: if one step would make more than half of a series with four lessons or more gone, nothing is hidden. The series
-  shows «أكتر من نص الفيديوهات اختفت من يوتيوب» and a button that confirms.
+  the next sync to 30 minutes later; a second complete reading at least 10 minutes after the first one makes it `gone`. What
+  then happens to its lessons, and the brake, are the same for the daily check: R7.
 - **The playlist itself is gone** (404): no lesson is touched. The series shows the error; the daily check (R7) still finds
   videos that are really gone.
-- **Back**: the mark changes to `video_back`; an admin publishes (`BR-Y3`).
+- **Off**: turning the sync off keeps every lesson. `missing_since` and `gone` are forgotten where no
+  lesson was hidden or marked for them, because no reading would correct them, and so are the titles of the videos that were
+  left out (FR-036).
 - **How often**: 30 minutes, 6 hours for a completed series (Q12). After a failure 30 minutes, whatever the series.
 - **No noise**: a run without a difference writes only the times, never `version` or `updated_at` (SC-004).
 
@@ -146,12 +152,46 @@ saves to one of the three, or another video, sets `locally_edited`, and from the
 - The loop takes up to 50 videos whose `check_next_at` has come and asks for them in one call: 1 unit. 4,000 videos are 80
   units a day. New videos of any origin are due at once, so a lesson typed by hand has its length after a minute or so.
 - It covers what the sync does not: lessons made by hand, lectures, series without sync.
-- A video that is not in the answer gets `missing_since` and a second look an hour later. Missing again: the rule and the
-  brake of R5, the brake counted over all videos of one run. `embeddable = false`: the lesson stays, with a mark for the
-  admin, because the player then shows YouTube's own sentence and the link under it works.
+- A video that is not in the answer gets `missing_since` and a second look an hour later; missing again makes it `gone`. The
+  first miss also makes the videos of all other lessons in the same series due at once. So at the second look the site knows
+  about the whole series, although that call asks only for the missing ones.
+- `embeddable = false`: the lesson stays, with a mark for the admin, because the player then shows YouTube's own sentence and
+  the link under it works.
 - "Unlisted" is not gone: such a video plays, and an admin may have chosen it.
 - A row that no lesson uses is deleted; the length of a gone video is deleted at once. Nothing is older than a day or two
-  while the site runs. If the key is missing for 30 days, the loop deletes all lengths (FR-036).
+  while the site runs. If the key is missing for 30 days, the loop deletes all lengths (FR-036), and the titles of
+  left-out videos whose playlist was not read for 30 days. The texts of lessons stay (Q1).
+
+**What happens to the lessons of a video that is gone**, in the sync and in the daily check. `items.video_gone` says whether
+this lesson has been dealt with already, because one video can be a lesson in two series:
+
+| Lesson | Gone, and `video_gone` is false | Found again, and `video_gone` is true |
+|---|---|---|
+| published | hidden with `removed_from_youtube`, mark `video_gone` | – |
+| draft | mark `video_gone` | mark `video_back` |
+| hidden by the site | – | mark `video_back`; an admin publishes (`BR-Y3`) |
+| hidden by an admin | nothing, `video_gone` stays false: if it is published later, the next look says so then | – |
+
+Both columns also turn `video_gone` round. An admin's decision clears the mark and leaves `video_gone`, so nothing happens
+again until the video changes (FR-017). Another video in the lesson, or none, sets it to false. "Gone" means gone in
+`series_videos` or in `youtube_videos`; "found again" means in neither.
+
+**The brake**: one rule for both, counted for one series and never for one run. Before lessons are hidden, the transaction locks
+the series' row and counts:
+
+- all its published lessons, not in the trash
+- those of them that are not dealt with and whose video is missing now, after the first look or the second, in either table
+
+Four lessons or more, and more than half of them missing: nothing in this series is hidden, and `series.missing_held_at` is set.
+It is cleared as soon as half or fewer are missing: the loop counts these series again at every turn, without a call, because an
+admin may have solved it by hand. While it is set, the daily check looks at the missing videos every six hours.
+It is counted this way because the second look asks mostly, often only, for missing videos: counted over the run, they would
+always be "more than half". A lecture belongs to no series and has no brake; two looks an hour apart are its protection.
+
+**An admin confirms** in the editor of the series, whatever kind of series it is, with `POST
+/admin/series/:id/confirm-missing`. It asks YouTube once more: for the missing videos, and when the sync is on for the
+playlist, as a normal sync does. Then it hides the lessons of those that are still missing, without the brake. When these
+are more than the admin saw, nothing is hidden and the new number is shown.
 
 **The check in the lesson panel** (FR-019): the same call for one video, asked by the admin's browser through the API, half a
 second after the last key. No answer, no key, no budget: the panel says nothing, and saving works.

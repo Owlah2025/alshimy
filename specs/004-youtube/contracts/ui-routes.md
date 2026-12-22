@@ -52,8 +52,11 @@ Reasons in the table: «هيتجاهل: خاص», «هيتجاهل: التضمي
   one sentence; and, closed at first, «فيديوهات من غير دروس (2)» with title and reason.
 - After «زامن دلوقتي»: «نزل درسين جداد» or «مفيش جديد». Busy while it runs.
 - Turning the sync off asks nothing: it can be turned on again.
-- **Brake**: «أكتر من نص الفيديوهات مش موجودة في القائمة. ماخفيناش حاجة. راجع القائمة على يوتيوب.», button «أيوه، اخفي {n}
-  درس», with the confirmation window of 002.
+- **Brake**, a box above the lessons in the editor of any series, also one without a playlist: «أكتر من نص دروس السلسلة
+  فيديوهاتها مش موجودة. ماخفيناش حاجة. بص عليها على يوتيوب الأول.»; closed at first, the lessons with their numbers; button
+  «أيوه، اخفي {n} درس», with the confirmation window of 002. When the number has grown: «العدد زاد وبقى {n}. راجعهم تاني.» When
+  they are back: «الفيديوهات رجعت. مفيش حاجة اتخفت.» The series list shows «محتاج مراجعة» all this time,
+  without a number.
 - **Box over a lesson**
 
 | Reason | Words | Buttons |
@@ -72,9 +75,9 @@ Reasons in the table: «هيتجاهل: خاص», «هيتجاهل: التضمي
 - **Detection card**: «يوتيوب: مفيش بث دلوقتي» / «يوتيوب: فيه بث دلوقتي» with its title / «يوتيوب: مش عارفين» when the last good
   check is old; line «بيتفحص أوتوماتيك كل دقيقة ونص · آخر فحص من 40 ثانية»; «المستهلك النهارده 1,820 من 10,000 وحدة». Asked
   again every 15 seconds while the page is visible.
-- **Manual**: four platform buttons, «رابط البث», «عنوان (اختياري)», for Facebook «مشغّل» or «كارت» and the preview, then the red
-  button. While one is on: the drawn status with its end time, «أوقف البث». Stopping asks for no confirmation: a wrong stop
-  costs one press.
+- **Manual**: four platform buttons, «رابط البث», «عنوان (اختياري)», for Facebook «مشغّل» or «كارت» and the preview, then
+  the red button. While one is on: the drawn status with its end time, «أوقف البث». Stopping asks for no confirmation: a
+  wrong stop costs one press.
 - **Announcements**: list with title, days, state (ظاهر دلوقتي / جاي / خلص), and a form: عنوان, سطر تحته, صورة, كلام الزرار,
   الرابط, من يوم, لحد يوم. Deleting uses the confirmation window.
 

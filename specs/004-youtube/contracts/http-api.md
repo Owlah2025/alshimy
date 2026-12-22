@@ -40,6 +40,7 @@ is named. A student gets 403 `ROLE_LACKS_CAPABILITY`, a signed-out caller 401.
 | `POST /admin/youtube/series-imports` | *import* → 201 `{series, imported, left_out, without_description: [number]}` |
 | `POST /admin/youtube/video-checks` | `{url}` → 200 `{youtube_id, title, duration_sec, playable, reason\|null}` |
 | `POST /admin/series/:id/sync` | → 200 `{added, hidden, updated, left_out}` |
+| `POST /admin/series/:id/confirm-missing` | `{expected: number}` → 200 `{hidden}`. Any series, with or without a playlist |
 | `POST /admin/items/:id/video-review` | `{decision: "publish"\|"audio_only"\|"keep_hidden"}`, `If-Match` → 200 *item* |
 
 ```text
@@ -54,8 +55,11 @@ reason   private | deleted | unlisted | not_embeddable | processing | live | rep
 - `number` in the preview is counted in the playlist's order; the browser turns it round for "from the end".
 - `ours` is null when the channel of the settings is not known.
 - `video-checks` answers 200 also for a video that is not there (`playable: false`, `reason: "deleted"`).
-- `sync` with `{"confirm_missing": true}` is the button after the brake (FR-016). It reads the playlist again first.
-- **Limits** for one admin: previews, imports and syncs together 20 a minute, video checks 60 a minute; 429 `RATE_LIMITED`.
+- `confirm-missing` is the button after the brake (FR-016). It asks YouTube again first, and hides nothing when it gets no
+  answer. `expected` is the number the admin saw; when more would be hidden → 409 `MISSING_CHANGED` with the new one. When the
+  videos are back: `{hidden: 0}`. It uses the same claim as a sync, so 409 `SYNC_RUNNING` is possible.
+- **Limits** for one admin: previews, imports, syncs and confirmations together 20 a minute, video checks 60 a minute; 429
+  `RATE_LIMITED`.
 
 ### Problems
 
@@ -66,14 +70,18 @@ reason   private | deleted | unlisted | not_embeddable | processing | live | rep
 | 422 | `PLAYLIST_EMPTY`, `PLAYLIST_TOO_LONG` | nothing to import; more than 1,000 |
 | 409 | `PLAYLIST_ALREADY_IMPORTED`, with `series_id` | also when a series is restored whose playlist was imported again |
 | 409 | `SYNC_RUNNING` | someone or the worker is syncing this series |
+| 409 | `MISSING_CHANGED`, with `count` | more lessons than the admin confirmed |
 | 409 | `EDIT_CONFLICT`, `NO_PLAYABLE_MEDIA` | as in 002 |
 | 503 | `YOUTUBE_NOT_CONNECTED`, `YOUTUBE_LIMIT_REACHED`, `YOUTUBE_UNAVAILABLE` | contracts/youtube.md |
 
 ### Changed answers of 002
 
-- `GET /admin/series` rows gain `needs_review` (number of lessons) and `sync_problem`.
+- `GET /admin/series` rows gain `needs_review` (number of lessons), `missing_held` (true while the brake holds) and
+  `sync_problem`.
+- `GET /admin/series/:id` gains `missing`: `null`, or `{held_since, lessons: [{id, number, title}]}` while the brake holds, for
+  every series.
 - `GET /admin/series/:id` gains `youtube`: `null`, or `{playlist_url, sync_enabled, from_end, last_synced_at, next_sync_at,
-  problem|null, missing_count, left_out: [{youtube_id, title|null, reason}]}`.
+  problem|null, left_out: [{youtube_id, title|null, reason}]}`.
 - `PATCH /admin/series/:id` accepts `sync_enabled` and `sync_from_end` for an imported series, 422 for another one.
 - Items gain `review_reason`, `video_duration_sec`, `follows_youtube` (the opposite of `locally_edited`).
 - `POST /admin/items/:id/state`: a change of the state clears `review_reason`, as another video does in `PATCH`. «سيبه مخفي»

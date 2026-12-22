@@ -12,7 +12,8 @@ versions).
 | `sync_next_at` | timestamptz, null | when the next sync is due; null without a playlist or with sync off |
 | `sync_claim`, `sync_claim_until` | uuid, timestamptz, null | who is syncing now, and until when that is believed |
 | `sync_failed_at` | timestamptz, null | first failure since the last good sync |
-| `sync_problem` | text, null | `playlist_gone`, `too_many_missing`, `quota`, `unavailable`, `key_refused`, `too_long` |
+| `missing_held_at` | timestamptz, null | since when the brake holds: more than half of the lessons would be hidden (research R7). For every series, with or without a playlist |
+| `sync_problem` | text, null | `playlist_gone`, `quota`, `unavailable`, `key_refused`, `too_long` |
 
 `last_synced_at` (exists) is the last **good** sync. Rules in the database:
 
@@ -20,13 +21,15 @@ versions).
 - `sync_enabled` needs `youtube_playlist_id`; `sync_problem` is one of the list
 - the playlist's id has 12 to 64 letters, digits, `-` or `_`
 
-The columns of the sync change without `version` and `updated_at`. `youtube_playlist_id` is written once, by the import.
+The columns of the sync and `missing_held_at` change without `version` and `updated_at`. `youtube_playlist_id` is written
+once, by the import.
 
-## `items`: one new column, one changed value
+## `items`: two new columns, one changed value
 
 | Column | Type | Meaning |
 |---|---|---|
 | `review_reason` | text, null | `video_gone`, `video_back`, `not_embeddable` (research R14) |
+| `video_gone` | boolean, default false | the lesson has been hidden or marked because its video is gone. False again when the video is found or an admin gives it another one (research R7) |
 
 `UPDATE items SET locally_edited = true`: all of them were typed by an admin (A2). From here on:
 
@@ -45,17 +48,17 @@ One row for each video of an imported series. It answers "have we seen this one?
 |---|---|---|
 | `series_id` | uuid, → `series` on delete cascade | |
 | `youtube_video_id` | text, 11 characters | primary key together with `series_id` |
-| `item_id` | uuid, null, → `items` on delete set null | the lesson made from it |
-| `handled` | boolean | true once a lesson was made, whatever happened to it later |
+| `handled` | boolean | true once a lesson was made from it, or the series had one with this video already; whatever happened to it later |
 | `left_out` | text, null | `private`, `deleted`, `unlisted`, `not_embeddable`, `processing`, `live` |
-| `title` | text, null | only for a video that is left out and has a title, for the admin's list |
+| `title` | text, null | only for a video that is left out and has a title, for the admin's list. Emptied when the sync is turned off, and after 30 days without a good reading |
 | `position` | integer | place in the playlist at the last complete reading |
 | `missing_since` | timestamptz, null | first complete reading without it |
 | `gone` | boolean, default false | missing in a second one |
 | `created_at`, `read_at` | timestamptz | `read_at`: last complete reading that had it |
 
 Exactly one of `handled` and `left_out` is set. A video that is twice in a playlist has one row, for its first place; "repeated"
-exists only in the preview. A row that was left out and disappears from the playlist is deleted; a
+exists only in the preview. The row does not name its lesson: which lessons use the video is looked up each time (research R5).
+A row that was left out and disappears from the playlist is deleted; a
 handled one stays as long as its series.
 
 ## `youtube_videos`: facts about the videos in use
@@ -68,7 +71,7 @@ handled one stays as long as its series.
 | `missing_since` | timestamptz, null | first check that did not find it |
 | `gone` | boolean, default false | not found in a second one |
 | `checked_at` | timestamptz, null | last check that got an answer |
-| `check_next_at` | timestamptz | due time: now for a new row, a day later, an hour after a first miss |
+| `check_next_at` | timestamptz | due time: now for a new row, a day later, an hour after a first miss, at once when another video of the same series is missing, six hours while the brake holds |
 
 No foreign key: a lesson may get a video before anyone has asked about it. The loop first adds rows for videos that items not
 deleted use and that have none, and deletes rows that no such item uses.
@@ -177,6 +180,7 @@ newest ongoing series with a lesson (003) ─► series, else none
 | `SERIES_SYNCED` (only when something changed, with numbers) | `SYSTEM`, `youtube-sync`; or the admin who pressed | series |
 | `LESSON_CREATED`, `LESSON_HIDDEN`, `LESSON_UPDATED`, `ITEM_HIDDEN`, `ITEM_UPDATED` | `SYSTEM`, `youtube-sync` | lesson, item |
 | `LESSON_VIDEO_REVIEWED` with the choice | the admin | lesson, item |
+| `SERIES_MISSING_CONFIRMED` with the number | the admin | series |
 | `LIVE_STARTED`, `LIVE_STOPPED` | the admin | manual stream |
 | `PROMO_CREATED`, `PROMO_UPDATED`, `PROMO_DELETED` | the admin | announcement |
 

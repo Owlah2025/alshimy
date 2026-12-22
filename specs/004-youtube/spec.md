@@ -82,11 +82,14 @@ number, and nobody opened the admin panel.
    lessons 25 and 26 are published, in the order of the playlist.
 2. **Given** nothing changed on YouTube, **When** the sync runs again and again, **Then** nothing changes on the site.
 3. **Given** the admin edited a title, moved a number, hid a lesson, deleted one, or replaced its video, **When** the sync
-   runs, **Then** all of that stays as the admin left it, and no lesson is created a second time.
+   runs, **Then** all of that stays as the admin left it, and no lesson is created a second time. When the old video of a
+   replaced one later leaves the playlist or comes back, the lesson is not touched.
 4. **Given** the playlist gets a video that is still being processed, is scheduled, or is live now, **When** the sync runs,
    **Then** it becomes a lesson only when it can be watched from its beginning.
 5. **Given** the admin turns the sync off, **When** a video is added, **Then** nothing happens, and all lessons stay.
 6. **Given** an admin does not want to wait, **When** they press «زامن دلوقتي», **Then** they see at once what was added.
+7. **Given** the admin added a video by its link, **When** the same video is in the playlist too, **Then** no second lesson is
+   made.
 
 ---
 
@@ -152,8 +155,9 @@ them.
 1. **Given** a video is gone in two readings of the playlist, one after the other, **When** the second is finished, **Then**
    its lesson is hidden with the reason "removed from YouTube", never deleted, and the series is marked in the admin list.
 2. **Given** YouTube answers with an error, half a list or an empty list, **When** the sync runs, **Then** no lesson is hidden.
-3. **Given** more than half of a series would disappear at once, **When** the sync runs, **Then** it hides nothing and asks an
-   admin to look. The admin can confirm it with one press.
+3. **Given** more than half of a series would disappear at once, **When** the sync or the daily check runs, **Then** it hides
+   nothing and asks an admin to look, in the series list and in the series' editor. The admin can confirm it with one press.
+   The same holds for a series that was made by hand or whose sync is off.
 4. **Given** the video came back, **When** the admin opens the lesson, **Then** they are told so and can publish it with one
    press. The site never does it by itself.
 5. **Given** the lesson has its own sound file, **When** its video is gone, **Then** the admin can publish it as sound only.
@@ -265,21 +269,23 @@ away, and the import and the live detection with it.
 - **FR-011**: A new video that can be imported MUST become a published lesson with the number after the highest one; several
   at once in the order of the playlist, or from its end when the series was imported that way.
 - **FR-012**: The sync MUST NOT change the status of a series, a number or the order of lessons, delete or restore anything,
-  or create a second lesson for a video it has already handled, whatever an admin did with the first.
+  or create a second lesson for a video it has already handled, whatever an admin did with the first, or for a video that a
+  lesson of the series already uses.
 - **FR-013**: The sync MUST come back to a video that was left out and make it a lesson once FR-003 allows it.
 - **FR-014**: The title, description and date of an imported lesson MUST follow YouTube until an admin changes one of them;
   from then on the admin's text stays (Q1).
 - **FR-015**: An admin MUST be able to turn the sync of a series off and on. Turning it off keeps every lesson.
 - **FR-016**: A lesson whose video left the playlist, or became private or deleted, MUST be hidden with the reason
   `removed_from_youtube` after it was missing in two complete readings. An error, an incomplete or an empty reading hides
-  nothing. When more than half of a series with four lessons or more would go in one step, nothing is hidden and an admin is
-  asked.
+  nothing. Only a lesson that uses the video now is touched. When the videos of more than half of the published lessons of a
+  series are missing, and it has four or more, nothing is hidden and an admin is asked. This is counted over the series, never
+  over the videos of one run.
 - **FR-017**: Admins MUST see which lessons need them and why, in the series list, in the series' editor and on the lesson:
   the video is gone, it is back, or it may no longer be embedded. What an admin then decides is not touched by the sync until
   the video changes again.
 - **FR-018**: Every video used on the site MUST be looked at once a day for its length and whether it can still be watched and
   embedded; also those added by hand and those of series without sync. One that is gone in two such checks is treated as in
-  FR-016.
+  FR-016, with the same question to an admin; a lecture belongs to no series and is hidden without one.
 - **FR-019**: The lesson panel MUST say whether a pasted video can be played on the site. It informs, and does not prevent
   saving.
 - **FR-020**: A lesson without a sound file MUST show the length of its video everywhere a length is shown; one with a sound
@@ -327,7 +333,8 @@ away, and the import and the live detection with it.
   stop until the next day; previews, imports and checks by an admin stop at 8,000; the live detection never stops by itself.
   The count is on the live screen.
 - **FR-036**: What the site keeps from YouTube MUST be refreshed at least every 30 days, or deleted. Data about a video that no
-  lesson and no playlist uses is deleted.
+  lesson and no playlist uses is deleted, and so are the titles of left-out videos when the sync is turned off. The texts of
+  lessons stay (Q1).
 - **FR-037**: The key MUST be known only to the server's two programs. It is in no log, no error, no answer and no address.
   Production refuses to start with the fake YouTube.
 - **FR-038**: A public page «الخصوصية» MUST say what the site stores, that it uses YouTube API Services, and link to
@@ -353,7 +360,7 @@ Artboards: **AdminImport**, **Admin** (the live tab), **AdminSettings** (channel
 | D1 | Import: a switch «ابدأ العد من آخر القائمة», warnings above the table, and «اعرض الباقي» for the videos after the tenth | AdminImport |
 | D2 | Import on a phone: settings under the table; the table keeps number, title and state, and puts date and length under the title | the tables of 002 |
 | D3 | Series form: a block «يوتيوب» with the switch, the last sync, «زامن دلوقتي», and the videos left out with their reasons | AdminImport's switch, AdminContent's panel |
-| D4 | A lesson with a missing video: a box above its form with the reason and its buttons («انشره تاني», «خليه صوت بس وانشره», «سيبه مخفي»). In the series list, a small label «محتاج مراجعة» with the number | the notice of 002 |
+| D4 | A lesson with a missing video: a box above its form with the reason and its buttons («انشره تاني», «خليه صوت بس وانشره», «سيبه مخفي»). When more than half of a series is missing: one box above its lessons, with one button. In the series list, a small label «محتاج مراجعة» with the number | the notice of 002 |
 | D5 | The live screen on a desktop: the detection and the manual stream in the first column, the announcements in the second. The artboard draws the phone only | Admin, AdminSettings |
 | D6 | The manual stream has a fourth platform «أخرى» and an optional title (both in `PRD.md` §5.3, not drawn), and for Facebook the choice «مشغّل» or «كارت» | Admin |
 | D7 | Announcements: list and form | the schedule tab of 003 |
@@ -401,7 +408,7 @@ D12 changes the end of every accepted public picture. Their baselines are replac
 |---|---|
 | FR-001–FR-009, US1 | unit (links, choice of videos), integration with the fake, end-to-end, pictures; once by hand with a real playlist |
 | FR-010–FR-015, US2 | integration with the fake and a moved clock; end-to-end for one new video |
-| FR-016–FR-017, US5 | integration: gone, back, half a list, error, empty list, half of the series; end-to-end for the three buttons |
+| FR-016–FR-017, US5 | integration: gone, back, half a list, error, empty list, half of the series in the sync and in the daily check, a replaced video; end-to-end for the three buttons and the confirmation |
 | FR-018–FR-020, US7 | unit and integration; end-to-end for the hours of a series; pictures |
 | FR-021–FR-028, US3 | integration for the state machine; end-to-end with one page opened before and one after; axe; by hand with a real test stream |
 | FR-029–FR-031, US4 | unit for links, integration, end-to-end at 390 px; by hand with a real public Facebook video |
@@ -421,7 +428,7 @@ All of these are **assumed, Ahmed to confirm**. The one marked ⛔ stops going o
 
 | # | Question | Assumed answer | Changes |
 |---|---|---|---|
-| Q1 | `BR-Y4` proposes that a title changed on YouTube later is not brought over. YouTube's rules say that stored data must be refreshed or deleted after 30 days, and should follow changes | **Follow YouTube until an admin edits the lesson on the site**, then keep the admin's text. Local edits still always win. A hidden lesson whose video is gone keeps its title (`BR-Y3`: never deleted); read strictly, YouTube's rule would have it deleted, but it is the sheikh's own title | FR-014, FR-036, `BR-Y4` |
+| Q1 | `BR-Y4` proposes that a title changed on YouTube later is not brought over. YouTube's rules say that stored data must be refreshed or deleted after 30 days, and should follow changes | **Follow YouTube until an admin edits the lesson on the site**, then keep the admin's text. Local edits still always win. A hidden lesson whose video is gone keeps its title (`BR-Y3`: never deleted); read strictly, YouTube's rule would have it deleted, but it is the sheikh's own title. The same when the site has no working key for 30 days: the lessons keep their titles, descriptions and dates, although nobody could refresh them | FR-014, FR-036, `BR-Y4` |
 | Q2 | Some channels keep playlists with the newest video first. `BR-Y1` numbers by playlist order | **The order of the playlist, with a switch to count from its end.** Off by default; the preview suggests it when the dates go down | FR-004, D1 |
 | Q3 | Are imported series public at once? | **Yes, as drawn** («24 درس منشور»). Whoever wants to check first hides the series after | FR-004 |
 | Q4 | A video that is "unlisted" inside a public playlist | **Left out**, with the reason. `BR-Y1` says public videos; unlisted may mean "not for everyone" | FR-003 |

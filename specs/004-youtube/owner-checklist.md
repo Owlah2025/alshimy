@@ -37,7 +37,8 @@
 - [ ] من APIs & Services ← Library، دوّر على **YouTube Data API v3** واضغط Enable.
 - [ ] من Credentials ← Create credentials ← **API key**.
 - [ ] في إعدادات المفتاح: API restrictions ← Restrict key ← اختار **YouTube Data API v3** بس.
-- [ ] لما السيرفر يبقى موجود: Application restrictions ← **IP addresses**، وحط عنوان السيرفر. كده المفتاح لو اتسرق مينفعش حد.
+- [ ] **مش دلوقتي، بعد ما نجرّب المفتاح معاك على اللابتوب (هنقولك إمتى):** Application restrictions ← **IP addresses**، وحط
+      عنوان السيرفر. كده المفتاح لو اتسرق مينفعش حد. لو عملتها قبل التجربة، يوتيوب هيرفض اللابتوب.
 - [ ] احفظ المفتاح في برنامج الباسوردات.
 
 الحد المجاني **10,000 وحدة في اليوم**، والموقع هيستخدم أقل من نصهم. المصدر:

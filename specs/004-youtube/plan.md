@@ -31,8 +31,8 @@ as a third program; pictures at 390 and 1440 px, light and dark
 
 **Project Type**: web application (Go API + worker, Next.js)
 
-**Performance Goals**: SC-001 (26 videos in under a minute of the admin's time), SC-003 (live after about 2 minutes), a preview of
-1,000 videos under 15 s, and no slower home page: the budget of 003's Lighthouse run stays
+**Performance Goals**: SC-001 (26 videos in under a minute of the admin's time), SC-003 (live after about 2 minutes), a
+preview of 1,000 videos under 15 s, and no slower home page: the budget of 003's Lighthouse run stays
 
 **Constraints**: under 5,000 units a day (`BR-Y8`); no public request waits for an outside service; no request to YouTube or
 Facebook before a press; the key in no log; YouTube's Developer Policies (research R12)
@@ -116,7 +116,7 @@ frontend/src/
 ├── app/admin/live/page.tsx               # built
 ├── app/(public)/page.tsx                 # HeroSwitch
 ├── app/(public)/privacy/page.tsx         # new
-├── components/admin/{playlist-import,series-youtube,video-review,live-status,manual-live,promo-list,promo-form}.tsx
+├── components/admin/{playlist-import,series-youtube,missing-videos,video-review,live-status,manual-live,promo-list,promo-form}.tsx
 ├── components/public/{hero-switch,live-hero,promo-hero}.tsx
 ├── components/player/facebook-frame.tsx
 └── lib/{api/youtube.ts,api/live.ts,live/poll.ts,formatters/minutes-ago.ts}
@@ -148,7 +148,7 @@ YouTube.
 | Risk | What is done |
 |---|---|
 | A stream shows late, or not at all, in the uploads list | T064 tries it on a real stream before going online; three ways out in research R8; the manual stream works in seconds |
-| A bug or a half answer hides half of the site | Two complete readings, no hiding after an error, the brake, nothing is deleted, one press brings a lesson back (R5) |
+| A bug or a half answer hides half of the site | Two complete readings, no hiding after an error, the brake, counted over the series, nothing is deleted, one press brings a lesson back (R5) |
 | The daily budget runs out | Counted before each call; syncs stop first. First thing to change: 60 minutes for the sync of ongoing series, one setting |
 | YouTube takes the key away because of its rules | R12: privacy page, 30 days, nothing over the player, no `search.list` |
 | Someone imports another person's playlist | The channel's name in the preview and a warning; the audit log says who |
