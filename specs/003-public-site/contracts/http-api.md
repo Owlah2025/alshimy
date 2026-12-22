@@ -33,7 +33,7 @@ For anyone, `GET` only, no cookies read, no session looked up. Rules for all of 
 | `GET /schedule` | mosque and week | `mosque`, `notices: [text]`, `entries` |
 | `GET /about` | about page | `about_text`, `sheikh_role_line`, `mosque`; each null when empty |
 | `GET /search?q=` | grouped results | `query`, `series: {total, data}` (10), `lessons: {total, data}` (30) |
-| `GET /items/:id/playback` | what the small player needs, and the check of FR-005 | `id`, `series_id` (null for a standalone item), `title`, `subtitle` (the series, or the type), `url` (the page's path, escaped), `audio` (*file*), `duration_sec`; 404 when not public or without audio |
+| `GET /items/:id/playback` | what the small player needs, and the check of FR-005 | `id`, `series_id` (null for a standalone item), `title`, `subtitle` (the series, or the type), `url` (the page's path, escaped), `audio` (*file*, or null while the lesson has no sound), `duration_sec`; 404 when not public |
 | `GET /sitemap` | addresses for the site map | `data: [{path, updated_at}]` |
 
 `GET /site-settings` (002) gains `mosque_name` (null when empty), for the line under a lesson. It still leaves

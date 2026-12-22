@@ -124,6 +124,28 @@ test("a lesson that was hidden meanwhile is forgotten", async ({ page }) => {
   }
 });
 
+test("a lesson that has no sound for now keeps its place, and is offered again once it has one", async ({ page }) => {
+  await page.goto(fifth.path);
+  await play(page).click();
+  await seekBar(page).fill("900");
+  await expect.poll(async () => (await remembered(page, fifth.id))?.p).toBeGreaterThanOrEqual(900);
+
+  const playback = `**/api/v1/items/${fifth.id}/playback`;
+  await page.route(playback, async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), audio: null } });
+  });
+  const answer = page.waitForResponse(playback);
+  await page.goto("/series");
+  await (await answer).finished();
+  await expect(mini(page)).toHaveCount(0);
+  expect((await remembered(page, fifth.id)).p).toBeGreaterThanOrEqual(900);
+
+  await page.unroute(playback);
+  await page.reload();
+  await expect(mini(page)).toContainText("الحديث الخامس");
+});
+
 test("the small player shows on other pages only, also at another lesson, and its place opens the lesson again", async ({ page }) => {
   await page.goto(fifth.path);
   await play(page).click();

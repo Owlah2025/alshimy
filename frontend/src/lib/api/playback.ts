@@ -7,7 +7,8 @@ type Playback = {
   title: string;
   subtitle: string;
   url: string;
-  audio: PublicFile;
+  /** Null while the lesson has no sound. */
+  audio: PublicFile | null;
   duration_sec: number | null;
 };
 
@@ -25,10 +26,14 @@ async function ask<T>(path: string): Promise<T | "gone" | null> {
   }
 }
 
-/** The lesson that this device remembers, as it is now (FR-005). */
+/**
+ * The lesson that this device remembers, as it is now (FR-005). One that is public and has no sound for now is
+ * like no answer: nothing is offered, and nothing is forgotten.
+ */
 export async function readPlayback(id: string): Promise<LessonTrack | "gone" | null> {
   const lesson = await ask<Playback>(`/items/${encodeURIComponent(id)}/playback`);
   if (lesson === null || lesson === "gone") return lesson;
+  if (lesson.audio === null) return null;
   return {
     id: lesson.id,
     url: lesson.audio.url,

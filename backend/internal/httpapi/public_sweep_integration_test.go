@@ -7,6 +7,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
+	"reflect"
+	"sort"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -250,4 +254,43 @@ func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
 			}
 		})
 	}
+
+	// The site map holds addresses alone, so a secret lesson of a public series would show neither a
+	// marked text nor an id in it. It is compared as a whole.
+	t.Run("the site map has the public pages and no other", func(t *testing.T) {
+		_, body := get("/api/v1/sitemap")
+		var answer struct {
+			Data []struct {
+				Path string `json:"path"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(body), &answer); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, page := range answer.Data {
+			got = append(got, page.Path)
+		}
+		want := []string{"/category/" + url.PathEscape("PUBLIC-علم")}
+		for _, series := range records.series {
+			if series.public {
+				want = append(want, "/series/"+url.PathEscape(series.slug))
+			}
+		}
+		for _, lesson := range records.lessons {
+			if lesson.public {
+				want = append(want, "/series/"+url.PathEscape(lesson.series.slug)+"/"+strconv.Itoa(lesson.number))
+			}
+		}
+		for _, single := range records.singles {
+			if single.public {
+				want = append(want, "/lectures/"+url.PathEscape(single.slug))
+			}
+		}
+		sort.Strings(got)
+		sort.Strings(want)
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("site map = %q\nwant %q", got, want)
+		}
+	})
 }

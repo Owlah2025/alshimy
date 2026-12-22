@@ -14,10 +14,12 @@ type Playback struct {
 	SeriesID *string `json:"series_id"`
 	Title    string  `json:"title"`
 	// Subtitle is the series of a lesson, or the type of a standalone item.
-	Subtitle    string `json:"subtitle"`
-	Audio       File   `json:"audio"`
-	DurationSec *int   `json:"duration_sec"`
-	Page        Page   `json:"-"`
+	Subtitle string `json:"subtitle"`
+	// Audio is nil while a public lesson has no sound, so that a device does not
+	// take it for one that is not public and forget it.
+	Audio       *File `json:"audio"`
+	DurationSec *int  `json:"duration_sec"`
+	Page        Page  `json:"-"`
 }
 
 // Page says which page of the site shows a record: a lesson has its series and
@@ -28,8 +30,7 @@ type Page struct {
 	Slug       *string
 }
 
-// Playback finds a lesson by its id. One without a sound is not found either:
-// there is nothing to go on with.
+// Playback finds a public lesson by its id.
 func (s *Store) Playback(ctx context.Context, id string) (Playback, error) {
 	parsed, err := uuid.Parse(id)
 	if err != nil {
@@ -50,10 +51,6 @@ func (s *Store) Playback(ctx context.Context, id string) (Playback, error) {
 	if err := one(err, "a remembered lesson"); err != nil {
 		return Playback{}, err
 	}
-	file := s.file(audio)
-	if file == nil {
-		return Playback{}, ErrNotFound
-	}
-	playback.Audio = *file
+	playback.Audio = s.file(audio)
 	return playback, nil
 }

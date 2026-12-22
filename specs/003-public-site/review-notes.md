@@ -185,6 +185,11 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
     made on each request now, like the public pages, and `visibility.spec.ts` checks it. At 390 px the footer has the channel
     links, as on every other page: `not-found` at 390 px waits for Ahmed's next look, keeps its old baseline, and is red until
     then.
+60. **FR-005, found by the build review, round 1.** `GET /items/:id/playback` answered 404 for a public lesson without a sound
+    too, and the device then forgot its place and its «سمعت» mark. It answers 200 with `audio: null` now. The player offers
+    nothing, forgets nothing, and asks again at the next visit.
+61. **FR-006, found by the build review, round 1.** The visibility sweep compares the whole site map with the public pages,
+    because an address without a marked text or an id could hide a secret lesson of a public series.
 
 ## New interface words
 

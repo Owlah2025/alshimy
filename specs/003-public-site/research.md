@@ -201,8 +201,8 @@ contains a normal `<audio controls>`, which the provider replaces; that is also 
   `GET /api/v1/series/:slug/index` (id and number of every public lesson) and counts there. Lesson ids are used, not
   numbers, because an admin can swap numbers. A hidden lesson is not in the index, so it is not counted.
 - **What was playing**: key `alshimy.player.v1` holds only the lesson id. After a reload the provider asks
-  `GET /api/v1/items/:id/playback`; a 404 clears both keys for that lesson (FR-005), otherwise the small player
-  appears paused. Titles are never shown from storage, so a hidden lesson's title does not come back from it.
+  `GET /api/v1/items/:id/playback`; a 404 clears both keys for that lesson (FR-005). A public lesson that has no sound
+  for now offers nothing and clears nothing. Otherwise the small player appears paused. Titles are never shown from storage, so a hidden lesson's title does not come back from it.
 - **Lock screen**: `navigator.mediaSession` with metadata, `play`, `pause`, `seekbackward`/`seekforward` (15 s),
   `seekto` and `setPositionState`. Each handler is set in its own `try`, since browsers support different sets.
 - **One sound at a time**: a `BroadcastChannel` message pauses other tabs. The YouTube frame is removed when audio

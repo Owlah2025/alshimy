@@ -10,8 +10,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// FR-005: a remembered lesson is offered while it is public and has a sound,
-// under the title and on the page it has now.
+// FR-005: a remembered lesson is found while it is public, under the title and on
+// the page it has now. One that has no sound for now is not taken for a hidden one.
 func TestPlaybackOfARememberedLesson(t *testing.T) {
 	s := newSite(t)
 	s.category("عقيدة", 1)
@@ -31,9 +31,11 @@ func TestPlaybackOfARememberedLesson(t *testing.T) {
 
 	minute, one := 60, 1
 	seriesSlug, sermonSlug := "شرح-كتاب-التوحيد", "فضل-العشر"
-	file := File{URL: url, ContentType: "audio/mpeg", SizeBytes: 4000}
+	two := 2
+	file := &File{URL: url, ContentType: "audio/mpeg", SizeBytes: 4000}
 	for _, want := range []Playback{
 		{ID: lesson, SeriesID: &series, Title: "درس 1", Subtitle: "شرح كتاب التوحيد", Page: Page{SeriesSlug: &seriesSlug, Number: &one}, Audio: file, DurationSec: &minute},
+		{ID: silent, SeriesID: &series, Title: "درس 2", Subtitle: "شرح كتاب التوحيد", Page: Page{SeriesSlug: &seriesSlug, Number: &two}, DurationSec: &minute},
 		{ID: sermon, Title: "فضل العشر", Subtitle: "خطبة الاختبار", Page: Page{Slug: &sermonSlug}, Audio: file},
 	} {
 		got, err := s.store.Playback(s.ctx, want.ID)
@@ -44,7 +46,7 @@ func TestPlaybackOfARememberedLesson(t *testing.T) {
 	}
 
 	s.exec(`UPDATE series SET state = 'hidden', hidden_reason = 'manual'`)
-	for name, id := range map[string]string{"in a hidden series": lesson, "without a sound": silent, "unknown": uuid.NewString(), "not an id": "1", "empty": ""} {
+	for name, id := range map[string]string{"in a hidden series": lesson, "in a hidden series, without a sound": silent, "unknown": uuid.NewString(), "not an id": "1", "empty": ""} {
 		if got, err := s.store.Playback(s.ctx, id); !errors.Is(err, ErrNotFound) {
 			t.Errorf("a lesson %s answers %+v, %v", name, got, err)
 		}
