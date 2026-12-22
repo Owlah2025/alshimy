@@ -23,7 +23,8 @@ const ENDING_SECONDS = 30;
 /** The part of a lesson that makes it heard. */
 const HEARD_PART = 0.95;
 
-const NOTHING: Listening = Object.freeze({});
+/** What a device remembers that never listened, and what the server knows of any device. */
+export const NOTHING: Listening = Object.freeze({});
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -38,10 +39,15 @@ function isListened(value: unknown): value is Listened {
   return (s === null || typeof s === "string") && length(p) && length(d) && typeof done === "boolean" && length(at);
 }
 
+/** Whether a lesson was begun. A mark that was taken back clears the place, and with it this. */
+export function isStarted(listened: Listened | undefined): boolean {
+  return listened !== undefined && listened.p >= STARTED_SECONDS;
+}
+
 /** Where to go on in a lesson, or null when there is nothing worth offering. */
 export function offeredPosition(listened: Listened | undefined): number | null {
-  if (!listened) return null;
-  return listened.p >= STARTED_SECONDS && listened.p <= listened.d - ENDING_SECONDS ? listened.p : null;
+  if (!listened || !isStarted(listened)) return null;
+  return listened.p <= listened.d - ENDING_SECONDS ? listened.p : null;
 }
 
 export function createListeningStore(open: () => Store) {

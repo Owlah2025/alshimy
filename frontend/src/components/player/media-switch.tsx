@@ -1,8 +1,10 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { SegmentedList, SegmentedTrigger } from "@/components/ui/segmented";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { listening, offeredPosition } from "@/lib/player/listening-store";
 import { isRunning } from "@/lib/player/machine";
 import { strings } from "@/lib/strings";
 import { AudioPanel } from "./audio-panel";
@@ -35,6 +37,11 @@ export function MediaSwitch({
   React.useEffect(() => {
     if (running) setVideoStarted(false);
   }, [running]);
+  // A place is remembered of a sound only, so whoever left one comes back to the sound, ready to go on.
+  const id = track?.id;
+  React.useEffect(() => {
+    if (id !== undefined && offeredPosition(listening.all()[id]) !== null) setView("audio");
+  }, [id]);
 
   const video = youtubeID ? (
     <YouTubeFrame
@@ -78,5 +85,22 @@ export function MediaSwitch({
 }
 
 function LessonAudio({ track }: { track: LessonTrack }) {
-  return <AudioPanel audio={useLessonAudio(track)} url={track.url} />;
+  const { state, next, startNext } = usePlayer();
+  const router = useRouter();
+  const offer = next && state.track?.id === track.id ? next : null;
+  return (
+    <AudioPanel
+      audio={useLessonAudio(track)}
+      url={track.url}
+      next={
+        offer && {
+          title: offer.title,
+          onPlay: () => {
+            startNext();
+            router.push(offer.href);
+          },
+        }
+      }
+    />
+  );
 }

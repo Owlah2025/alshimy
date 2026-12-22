@@ -17,6 +17,18 @@ export function categoryHref(slug: string): string {
   return `/category/${encodeURIComponent(slug)}`;
 }
 
+/** Whether two paths are one page. A browser and this file may escape the same Arabic name differently. */
+export function samePage(one: string, other: string): boolean {
+  const plain = (path: string) => {
+    try {
+      return decodeURIComponent(path);
+    } catch {
+      return path;
+    }
+  };
+  return plain(one) === plain(other);
+}
+
 /** The full address of a page, for sharing and for search engines. */
 export function absoluteUrl(path: string): string {
   return path === "/" ? siteConfig.url : `${siteConfig.url}${path}`;

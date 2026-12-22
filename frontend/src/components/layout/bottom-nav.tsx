@@ -11,7 +11,7 @@ const itemBox = "flex min-h-16 flex-col items-center justify-center gap-[3px] te
 /**
  * The bottom navigation below 1024px (NavBar artboard): four equal targets, 64px high on a white bar
  * with a hairline above. The active item, taken from the path, is navy at weight 600; the others
- * are muted. Fixed to the bottom of the viewport, above the device's home indicator.
+ * are muted. Above the device's home indicator, at the bottom of the viewport, where `PublicFrame` puts it.
  */
 export function BottomNav() {
   const pathname = usePathname() ?? "/";
@@ -20,7 +20,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label={strings.nav.primaryNavigation}
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="grid grid-cols-4 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
       data-testid="bottom-nav"
     >
       {bottomItems.map((item) => {

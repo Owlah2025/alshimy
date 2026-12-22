@@ -10,9 +10,30 @@ function after(...events: PlayerEvent[]): PlayerState {
 }
 
 test("a lesson is loaded paused, at its start or at a remembered place", () => {
-  assert.deepEqual(after({ type: "load", track: third }), { track: third, status: "paused", position: 0, duration: 100, speed: 1 });
+  assert.deepEqual(after({ type: "load", track: third }), {
+    track: third,
+    status: "paused",
+    position: 0,
+    duration: 100,
+    speed: 1,
+    resumeFrom: null,
+  });
   assert.equal(after({ type: "load", track: third, position: 40 }).position, 40);
   assert.equal(after({ type: "load", track: third, position: 4000 }).position, 100);
+});
+
+test("a remembered place is offered until the sound plays or moves", () => {
+  const remembered = after({ type: "load", track: third, position: 40 });
+  assert.equal(remembered.resumeFrom, 40);
+  assert.equal(reducePlayer(remembered, { type: "duration", duration: 101 }).resumeFrom, 40);
+  assert.equal(reducePlayer(remembered, { type: "play" }).resumeFrom, null);
+  assert.equal(reducePlayer(remembered, { type: "seek", position: 0 }).resumeFrom, null);
+  assert.equal(reducePlayer(remembered, { type: "load", track: fourth }).resumeFrom, null);
+});
+
+test("a lesson that the player lets go of leaves only the speed", () => {
+  const playing = after({ type: "load", track: third, position: 40 }, { type: "speed", speed: 1.5 }, { type: "play" });
+  assert.deepEqual(reducePlayer(playing, { type: "unload" }), { ...initialPlayer, speed: 1.5 });
 });
 
 test("a press plays, and the element says when it is heard, waits and pauses", () => {
@@ -82,6 +103,7 @@ test("one lesson at a time: another one replaces it, the same one is left alone"
     position: 0,
     duration: 200,
     speed: 1,
+    resumeFrom: null,
   });
 });
 

@@ -139,6 +139,11 @@
     scroll-padding-block: 3.5rem 4rem;
   }
 
+  /* The small player stands above the bottom navigation, and alone from 1024px. */
+  html:has([data-bar="player"]) {
+    scroll-padding-bottom: 8rem;
+  }
+
   /* The bar of the library has a row of tabs under it. */
   html:has([data-bar="tabs"]) {
     scroll-padding-top: 6.5rem;

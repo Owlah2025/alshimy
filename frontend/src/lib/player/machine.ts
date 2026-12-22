@@ -26,11 +26,15 @@ export type PlayerState<T extends Track = Track> = {
   position: number;
   duration: number | null;
   speed: Speed;
+  /** Where the last visit stopped, until the sound plays or moves: «هنكمّل من 12:40» (D5). */
+  resumeFrom: number | null;
 };
 
 export type PlayerEvent<T extends Track = Track> =
   /** Another lesson takes the player, which holds one at a time (FR-018). */
   | { type: "load"; track: T; position?: number }
+  /** The player lets go of its lesson. */
+  | { type: "unload" }
   | { type: "play" }
   | { type: "retry" }
   | { type: "seek"; position: number }
@@ -44,7 +48,7 @@ export type PlayerEvent<T extends Track = Track> =
   | { type: "ended" }
   | { type: "failed" };
 
-export const initialPlayer: PlayerState<never> = { track: null, status: "paused", position: 0, duration: null, speed: 1 };
+export const initialPlayer: PlayerState<never> = { track: null, status: "paused", position: 0, duration: null, speed: 1, resumeFrom: null };
 
 /** A place inside the sound: never before its start, never after its end. */
 export function clampPosition(position: number, duration: number | null): number {
@@ -65,19 +69,21 @@ export function reducePlayer<T extends Track>(state: PlayerState<T>, event: Play
   if (event.type === "load") {
     const { track, position = 0 } = event;
     if (state.track?.id === track.id && state.track.url === track.url) return state;
-    return { ...state, track, status: "paused", position: clampPosition(position, track.duration), duration: track.duration };
+    const place = clampPosition(position, track.duration);
+    return { ...state, track, status: "paused", position: place, duration: track.duration, resumeFrom: place > 0 ? place : null };
   }
+  if (event.type === "unload") return { ...initialPlayer, speed: state.speed };
   if (event.type === "speed") return { ...state, speed: event.speed };
   if (state.track === null) return state;
 
   switch (event.type) {
     case "play":
-      return { ...state, status: "loading", position: state.status === "ended" ? 0 : state.position };
+      return { ...state, status: "loading", position: state.status === "ended" ? 0 : state.position, resumeFrom: null };
     case "retry":
       return state.status === "error" ? { ...state, status: "loading" } : state;
     case "seek": {
       const position = clampPosition(event.position, state.duration);
-      return { ...state, position, status: state.status === "ended" ? "paused" : state.status };
+      return { ...state, position, status: state.status === "ended" ? "paused" : state.status, resumeFrom: null };
     }
     case "playing":
       return { ...state, status: "playing" };

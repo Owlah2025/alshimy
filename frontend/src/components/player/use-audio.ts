@@ -16,7 +16,10 @@ import {
 export type AudioPlayer<T extends Track = Track> = {
   state: PlayerState<T>;
   load: (track: T, position?: number) => void;
-  /** Plays or pauses. It must run inside the press itself: a phone refuses to start a sound later. */
+  /** Stops, and lets go of the lesson. */
+  unload: () => void;
+  /** It must run inside the press itself: a phone refuses to start a sound later. */
+  play: () => void;
   toggle: () => void;
   pause: () => void;
   seek: (position: number) => void;
@@ -57,6 +60,26 @@ export function useAudio<T extends Track>(): AudioPlayer<T> {
       send({ type: "seek", position: place });
     };
 
+    const retry = () => {
+      if (!ref.current) return;
+      send({ type: "retry" });
+      ref.current.load();
+      ref.current.currentTime = current.current.position;
+      start();
+    };
+    const play = () => {
+      if (isRunning(current.current)) return;
+      // An element that failed plays nothing until its source is asked for again.
+      if (current.current.status === "error") return retry();
+      if (current.current.status === "ended" && ref.current) ref.current.currentTime = 0;
+      send({ type: "play" });
+      start();
+    };
+    const pause = () => {
+      ref.current?.pause();
+      send({ type: "paused" });
+    };
+
     return {
       load(track, position = 0) {
         const before = current.current;
@@ -65,20 +88,15 @@ export function useAudio<T extends Track>(): AudioPlayer<T> {
         ref.current.src = track.url;
         ref.current.currentTime = current.current.position;
       },
-      toggle() {
-        if (isRunning(current.current)) {
-          ref.current?.pause();
-          send({ type: "paused" });
-          return;
-        }
-        if (current.current.status === "ended" && ref.current) ref.current.currentTime = 0;
-        send({ type: "play" });
-        start();
-      },
-      pause() {
+      unload() {
+        send({ type: "unload" });
         ref.current?.pause();
-        send({ type: "paused" });
+        ref.current?.removeAttribute("src");
+        ref.current?.load();
       },
+      play,
+      toggle: () => (isRunning(current.current) ? pause() : play()),
+      pause,
       seek,
       skip: (direction) => seek(current.current.position + direction * SKIP_SECONDS),
       setSpeed(speed) {
@@ -88,13 +106,7 @@ export function useAudio<T extends Track>(): AudioPlayer<T> {
         }
         send({ type: "speed", speed });
       },
-      retry() {
-        if (!ref.current) return;
-        send({ type: "retry" });
-        ref.current.load();
-        ref.current.currentTime = current.current.position;
-        start();
-      },
+      retry,
       element: {
         ref,
         preload: "metadata",
