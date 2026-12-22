@@ -52,8 +52,9 @@ Answer each gate with ✅, ❌ (explain in Complexity Tracking) or N/A (say why)
   light and dark, PRD §7 performance targets.
 - **V. Server-enforced rules and security**: limits and permissions enforced on the server and
   audited; Turnstile and rate limits on public forms; no secrets; no weakened checks.
-- **VI. Religious content integrity**: no generated or invented religious text; placeholders only;
-  prototype sample data stays in test fixtures.
+- **VI. Religious content integrity**: no generated or invented religious text; placeholders in
+  design and tests only, and an empty section is hidden on the published site; prototype sample data
+  stays in test fixtures.
 - **VII. Traceability and tests**: `BR-` rules cited; each acceptance criterion has a named
   verification; required end-to-end journeys for this slice are listed.
 - **VIII. Simple, reusable**: no multi-tenancy; sheikh-specific values in settings or config.

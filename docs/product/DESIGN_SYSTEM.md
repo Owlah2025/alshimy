@@ -218,4 +218,5 @@ Every MVP screen in the PRD now has an artboard. Admin desktop screens not drawn
 2. Gold as text on light surfaces is `#7A5E33` only; `#B8935A` is for fills and borders.
 3. The pattern lives only on navy bands (see §5).
 4. All screens are mobile-first; desktop uses the 1200px container and the same tokens.
-5. Placeholder copy for religious content (answers, biography) stays as `[…]` until the sheikh provides text — never invented.
+5. Placeholder copy for religious content (answers, biography) stays as `[…]` in design and tests until the sheikh
+   provides text — never invented. On the published site, an empty section is hidden.
