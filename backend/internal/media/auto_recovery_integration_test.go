@@ -329,7 +329,7 @@ func TestAutoRecoveryNonPlayableStatesAreExcluded(t *testing.T) {
 			var assetID, versionID string
 			if err := f.pool.QueryRow(f.ctx, `
 				INSERT INTO media_assets (kind, owner_account_id, owner_kind, owner_id, visibility)
-				VALUES ('VIDEO', $1::uuid, 'series', $2::uuid, 'PROTECTED') RETURNING id::text
+				VALUES ('VIDEO', $1::uuid, 'series', $2::uuid, 'PRIVATE') RETURNING id::text
 			`, f.uploaderID, f.ownerID).Scan(&assetID); err != nil {
 				t.Fatalf("seeding asset: %v", err)
 			}
@@ -362,14 +362,14 @@ func TestAutoRecoveryNonVideoIsExcluded(t *testing.T) {
 	var assetID, versionID string
 	if err := f.pool.QueryRow(f.ctx, `
 		INSERT INTO media_assets (kind, owner_account_id, owner_kind, owner_id, visibility)
-		VALUES ('RESOURCE', $1::uuid, 'series', $2::uuid, 'PROTECTED') RETURNING id::text
+		VALUES ('DOCUMENT', $1::uuid, 'series', $2::uuid, 'PUBLIC') RETURNING id::text
 	`, f.uploaderID, f.ownerID).Scan(&assetID); err != nil {
 		t.Fatalf("seeding resource asset: %v", err)
 	}
 	if err := f.pool.QueryRow(f.ctx, `
 		INSERT INTO media_asset_versions
 		  (logical_asset_id, kind, state, storage_object_key, storage_object_version, content_type, size_bytes, sha256_hex)
-		VALUES ($1::uuid, 'RESOURCE', 'PLAYABLE', 'k', 'v', 'application/pdf', 10,
+		VALUES ($1::uuid, 'DOCUMENT', 'PLAYABLE', 'k', 'v', 'application/pdf', 10,
 		        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
 		RETURNING id::text
 	`, assetID).Scan(&versionID); err != nil {

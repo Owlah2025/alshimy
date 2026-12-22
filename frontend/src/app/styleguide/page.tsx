@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { MosqueIcon } from "@/components/brand/mosque-icon";
 import { styleguideEnabled } from "@/lib/styleguide";
-import { siteConfig } from "@/config/site";
+import { getSite } from "@/lib/site-settings";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -124,7 +124,7 @@ const sectionTitle = "mb-4 font-display text-h1 font-bold text-sh-navy-900";
 const badge = "rounded-sm px-2.5 py-[3px] text-caption font-semibold";
 const button = "inline-flex h-[46px] items-center rounded-md px-5";
 
-export default function StyleguidePage() {
+export default async function StyleguidePage() {
   if (!styleguideEnabled({ APP_ENV: process.env.APP_ENV, NODE_ENV: process.env.NODE_ENV })) notFound();
 
   // The artboard is a light page; the dark preview carries its own `.dark` box.
@@ -139,7 +139,7 @@ export default function StyleguidePage() {
         <header className="bg-pattern rounded-xl px-6 py-10 text-sh-ivory lg:px-12">
           <p className="text-[15px] text-sh-gold-300">الديزاين سيستم · نسخة 0.1</p>
           <h1 className="mt-2 font-display text-[40px] font-bold leading-[1.3] text-white lg:text-[52px]">
-            {siteConfig.name}
+            {(await getSite()).name}
           </h1>
           <p className="mt-2 max-w-[820px] text-lg leading-[1.7] text-on-navy-muted">
             هيكل جريدكس كما هو: tokens بأسلوب shadcn بقيم HSL للفاتح والداكن، شبكة مسافات 4px، أيكونات Lucide، مشغّل
@@ -166,7 +166,7 @@ export default function StyleguidePage() {
           </div>
         </section>
 
-        <section className="grid grid-cols-1 gap-8 lg:grid-cols-2" aria-labelledby="sg-dark">
+        <section className="grid grid-cols-1 gap-8 lg:grid-cols-2 [&>*]:min-w-0" aria-labelledby="sg-dark">
           <div>
             <h2 id="sg-dark" className={sectionTitle}>
               الوضع الداكن
@@ -247,7 +247,7 @@ export default function StyleguidePage() {
           </div>
         </section>
 
-        <section className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+        <section className="grid grid-cols-1 gap-8 lg:grid-cols-2 [&>*]:min-w-0">
           <div>
             <h2 className={sectionTitle}>الخطوط</h2>
             <div className={cn(card, "flex flex-col gap-3.5 px-6 py-5")}>
@@ -281,7 +281,7 @@ export default function StyleguidePage() {
           <div>
             <h2 className={sectionTitle}>الزوايا والمسافات</h2>
             <div className={cn(card, "px-6 py-5")}>
-              <div className="flex items-end gap-4">
+              <div className="flex items-end gap-4 overflow-x-auto">
                 {radii.map((radius) => (
                   <div key={radius.label} className="flex flex-col items-center gap-1.5">
                     <span className={cn("size-[72px] border-[1.5px] border-sh-navy-700 bg-sh-navy-50", radius.className)} />
@@ -289,7 +289,7 @@ export default function StyleguidePage() {
                   </div>
                 ))}
               </div>
-              <div className="mt-6 flex items-end gap-3">
+              <div className="mt-6 flex items-end gap-3 overflow-x-auto">
                 {spaces.map((space) => (
                   <div key={space.label} className="flex flex-col items-center gap-1.5">
                     <span className={cn("rounded-[2px] bg-sh-gold-500", space.className)} />
@@ -311,9 +311,9 @@ export default function StyleguidePage() {
           </h2>
           <div className="grid grid-cols-4 gap-3 sm:grid-cols-8">
             {icons.map(({ name, Icon }) => (
-              <div key={name} className={cn(card, "flex flex-col items-center gap-2 px-2 py-4 text-sh-navy-700")}>
+              <div key={name} className={cn(card, "flex min-w-0 flex-col items-center gap-2 px-2 py-4 text-sh-navy-700")}>
                 <Icon className="size-[26px]" strokeWidth={1.75} aria-hidden />
-                <span dir="ltr" className="text-xs text-sh-ink-500">
+                <span dir="ltr" className="max-w-full break-words text-center text-xs text-sh-ink-500">
                   {name}
                 </span>
               </div>
@@ -325,7 +325,7 @@ export default function StyleguidePage() {
           <h2 id="sg-components" className={sectionTitle}>
             المكوّنات
           </h2>
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 [&>*]:min-w-0">
             <div className={cn(card, "px-6 py-5")}>
               <p className="mb-3 text-small font-semibold text-sh-ink-500">الأزرار</p>
               <div className="flex flex-wrap gap-2.5">

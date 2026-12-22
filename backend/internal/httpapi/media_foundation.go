@@ -8,21 +8,27 @@ import (
 )
 
 // MediaFoundation is the media byte-pipeline boundary exposed to HTTP: upload
-// intents, completions, status and admin retries. Delivery to students is
-// rebuilt with series in spec 002.
+// intents, completions, status and admin retries.
 type MediaFoundation struct {
-	service *media.Service
+	service   *media.Service
+	publicURL func(key string) string
 }
 
 type MediaFoundationOptions struct {
 	Service *media.Service
+	// PublicURL returns the address a public key is served from, or "".
+	PublicURL func(key string) string
 }
 
 func NewMediaFoundation(options MediaFoundationOptions) (*MediaFoundation, error) {
 	if options.Service == nil {
 		return nil, errors.New("media service is required")
 	}
-	return &MediaFoundation{service: options.Service}, nil
+	publicURL := options.PublicURL
+	if publicURL == nil {
+		publicURL = func(string) string { return "" }
+	}
+	return &MediaFoundation{service: options.Service, publicURL: publicURL}, nil
 }
 
 // WithMediaFoundation mounts the media pipeline routes.

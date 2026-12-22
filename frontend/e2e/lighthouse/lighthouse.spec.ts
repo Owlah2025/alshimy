@@ -1,25 +1,27 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { chromium, test } from "@playwright/test";
+import { chromium, expect, test } from "@playwright/test";
 import { frontendOrigin } from "../../src/lib/api/e2e-ports";
 import { ADMIN } from "../session/principals";
 import { issueSession } from "../session/sign-in";
 
 /**
- * T069 — Lighthouse mobile scores for `/` and `/admin` (target ≥ 90 for performance and
- * accessibility). Run against a production build:
+ * Lighthouse mobile scores for `/` and `/admin`: below 85 for performance or 95 for accessibility the
+ * check fails (spec 002, FR-024). Run against a production build:
  *
  *   ALSHIMY_E2E_FRONTEND_MODE=production npx playwright test --project lighthouse
  *
  * Lighthouse is fetched by `npx` when this runs; it is not a dependency of the project. `/admin` is
  * measured signed in as the seeded admin, with the session cookie sent as a request header. The
- * scores are written to `ALSHIMY_LIGHTHOUSE_DIR` (default `test-results/lighthouse`) and printed;
- * they are recorded for the review rather than enforced here.
+ * scores are written to `ALSHIMY_LIGHTHOUSE_DIR` (default `test-results/lighthouse`) and printed
+ * before they are judged, so a failing run can still be read.
  */
 
 const LIGHTHOUSE = "lighthouse@12";
 const outputDirectory = process.env.ALSHIMY_LIGHTHOUSE_DIR || path.join(__dirname, "..", "..", "test-results", "lighthouse");
+
+const MINIMUM = { performance: 85, accessibility: 95 };
 
 type Scores = { route: string; performance: number; accessibility: number };
 
@@ -62,6 +64,10 @@ test("Lighthouse mobile scores for / and /admin", async () => {
   fs.writeFileSync(path.join(outputDirectory, "scores.json"), JSON.stringify(scores, null, 2));
   for (const score of scores) {
     console.log(`lighthouse ${score.route}: performance ${score.performance}, accessibility ${score.accessibility}`);
+  }
+  for (const score of scores) {
+    expect.soft(score.performance, `performance of ${score.route}`).toBeGreaterThanOrEqual(MINIMUM.performance);
+    expect.soft(score.accessibility, `accessibility of ${score.route}`).toBeGreaterThanOrEqual(MINIMUM.accessibility);
   }
 });
 

@@ -1,6 +1,20 @@
+import fs from "fs";
 import { expect, test } from "@playwright/test";
+import { apiLogPath, RUN_STATE_FILE_PATH } from "../src/lib/api/e2e-infrastructure";
 import { ADMIN, STUDENT } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";
+
+/** How many requests of this run spent the API's session-resolution budget, from its own log. */
+function sessionQuestions(): number {
+  const { runId } = JSON.parse(fs.readFileSync(RUN_STATE_FILE_PATH, "utf-8")) as { runId: string };
+  return fs
+    .readFileSync(apiLogPath(runId), "utf-8")
+    .split("\n")
+    .filter((line) => /"method":"GET","route_template":"\/api\/v1\/(admin\/ping|session)"/.test(line)).length;
+}
+
+/** Built by spec 002; every other section is still its coming-soon page. */
+const built = new Set(["/admin/series", "/admin/settings"]);
 
 /**
  * US2 — who reaches the admin area (`contracts/ui-routes.md`). The server decides: the admin layout
@@ -28,6 +42,7 @@ for (const [path] of sections) {
     await page.goto(path);
     await expect(page).toHaveURL(new RegExp(`/auth/login\\?returnTo=${encodeURIComponent(path)}$`));
     await expect(page.getByTestId("admin-sidebar")).toHaveCount(0);
+    await expect(page.getByTestId("admin-header")).toHaveCount(0);
   });
 }
 
@@ -45,11 +60,12 @@ for (const [path] of sections) {
     await expect(page).toHaveURL(/\/not-allowed$/);
     await expect(page.getByTestId("not-allowed")).toBeVisible();
     await expect(page.getByTestId("admin-sidebar")).toHaveCount(0);
+    await expect(page.getByTestId("admin-header")).toHaveCount(0);
     await expect(page.getByTestId("site-footer")).toBeVisible();
   });
 }
 
-test("an admin gets the sidebar, and every section lands on its coming-soon page with that item active", async ({
+test("an admin gets the sidebar, and every section opens with that item active", async ({
   context,
 }) => {
   const page = await signInWithSeededSession(context, ADMIN);
@@ -63,10 +79,65 @@ test("an admin gets the sidebar, and every section lands on its coming-soon page
   for (const [path, label] of sections) {
     await sidebar.getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
-    await expect(page.getByTestId("coming-soon")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByTestId("coming-soon")).toHaveCount(built.has(path) ? 0 : 1);
     await expect(page.getByTestId("admin-sidebar").locator('[aria-current="page"]')).toHaveText(label);
   }
 
   await sidebar.getByRole("link", { name: "عرض الموقع" }).click();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("on a phone the sections are behind a button, and choosing one closes the menu", async ({ context }) => {
+  const page = await signInWithSeededSession(context, ADMIN);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin");
+  const menu = page.getByTestId("admin-menu");
+  const button = page.getByTestId("admin-menu-button");
+  await expect(page.getByTestId("admin-sidebar")).toBeHidden();
+  await expect(menu).toHaveCount(0);
+  // The page itself starts right under the bar.
+  const top = await page.getByRole("heading", { level: 1 }).boundingBox();
+  expect(top!.y).toBeLessThan(400);
+
+  await button.click();
+  await expect(menu.getByRole("link")).toHaveCount(sections.length + 1);
+  await expect(menu.locator('[aria-current="page"]')).toHaveText("الرئيسية");
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(button).toBeFocused();
+
+  await button.click();
+  await menu.getByRole("link", { name: "الإعدادات", exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/settings$/);
+  await expect(menu).toHaveCount(0);
+  await button.click();
+  await expect(menu.locator('[aria-current="page"]')).toHaveText("الإعدادات");
+});
+
+test("moving between sections asks the API who the admin is once, not on every click", async ({ context }) => {
+  // Every such question spends a budget all admins share; clicking around used it up (429).
+  const page = await signInWithSeededSession(context, ADMIN);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const sidebar = page.getByTestId("admin-sidebar");
+  await page.goto("/admin/series");
+  await expect(sidebar).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const before = sessionQuestions();
+  for (const label of ["الإعدادات", "السلاسل والدروس", "الإعدادات", "السلاسل والدروس"]) {
+    await sidebar.getByRole("link", { name: label, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: label })).toBeVisible();
+  }
+  expect(sessionQuestions()).toBe(before);
+});
+
+test("a visitor reading the public pages does not ask the API who they are", async ({ page }) => {
+  await page.goto("/series");
+  await page.waitForLoadState("networkidle");
+  const before = sessionQuestions();
+  for (const path of ["/", "/series", "/about"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+  }
+  expect(sessionQuestions()).toBe(before);
 });

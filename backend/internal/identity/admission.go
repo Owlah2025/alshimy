@@ -578,7 +578,7 @@ func activateStudent(
 	); err != nil {
 		return fmt.Errorf("consuming verification secret: %w", err)
 	}
-	return appendIdentitySecurityEvent(
+	if err := appendIdentitySecurityEvent(
 		ctx, tx, securityEventAppend{
 			eventType:      "STUDENT_EMAIL_VERIFIED",
 			accountID:      request.accountID,
@@ -590,5 +590,10 @@ func activateStudent(
 				"outcome_class":  "VERIFIED",
 			},
 		},
-	)
+	); err != nil {
+		return err
+	}
+	// Verifying never makes an admin, not even of an address on the admins list:
+	// the password was chosen before the mailbox was proved (BR-A6).
+	return nil
 }

@@ -127,8 +127,8 @@ func TestMigrateUpDownUp(t *testing.T) {
 	if err := m.Up(); err != nil {
 		t.Fatalf("first up: %v", err)
 	}
-	if got := publicTables(t, pool); strings.Join(got, ",") != strings.Join(BaselineTables, ",") {
-		t.Fatalf("tables after up = %v, want %v", got, BaselineTables)
+	if got := publicTables(t, pool); strings.Join(got, ",") != strings.Join(AllTables(), ",") {
+		t.Fatalf("tables after up = %v, want %v", got, AllTables())
 	}
 	state, err := ReadSchemaState(ctx, pool)
 	if err != nil {

@@ -160,6 +160,15 @@ func TestBootstrapCreatesTheAdministrator(t *testing.T) {
 	if auditCount != 1 {
 		t.Fatalf("expected exactly 1 audit event, got %d", auditCount)
 	}
+
+	// The first admin is on the admins list (BR-A6).
+	var listed int
+	if err := conn.QueryRow(ctx,
+		`SELECT count(*) FROM admin_entries WHERE account_id = $1::uuid AND status = 'active' AND email = $2`,
+		result.AccountID, normalizedEmail,
+	).Scan(&listed); err != nil || listed != 1 {
+		t.Fatalf("the bootstrap Admin has %d active entries (%v), want 1", listed, err)
+	}
 }
 
 // Bootstrap close condition 1: bootstrap cannot complete twice — same
@@ -452,6 +461,8 @@ func TestBootstrapRejectsMalformedInput(t *testing.T) {
 		"email without dot":        func(r *BootstrapRequest) { r.Email = "admin@localhost" },
 		"email with inner space":   func(r *BootstrapRequest) { r.Email = "ad min@alshimy.example" },
 		"email with inner newline": func(r *BootstrapRequest) { r.Email = "admin\n@alshimy.example" },
+		"email with a dotted I":    func(r *BootstrapRequest) { r.Email = "admin@alsh\u0130my.example" },
+		"email with a Kelvin sign": func(r *BootstrapRequest) { r.Email = "mar\u212A@alshimy.example" },
 		"empty display name":       func(r *BootstrapRequest) { r.DisplayName = " " },
 		"missing principal":        func(r *BootstrapRequest) { r.DeploymentPrincipal = "" },
 	}

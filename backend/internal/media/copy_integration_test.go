@@ -57,10 +57,11 @@ func scheduleCopy(t *testing.T, f *trustedUploadFixture, request CopyRequest) (s
 // cannot be made is recorded FAILED and never becomes READY.
 func TestFullCopyDuplicatesMediaIntoTheDestinationOwner(t *testing.T) {
 	f := newTrustedUploadFixture(t)
-	source := f.mustStage(t, KindResource, "application/pdf", trustedPDF(), "object-v1")
-	if completed, err := f.trusted.CompleteUpload(f.ctx, source); err != nil || completed.State != StateReady {
+	source := f.mustStage(t, KindDocument, "application/pdf", trustedPDF(), "object-v1")
+	if completed, err := f.trusted.CompleteUpload(f.ctx, source); err != nil || completed.State != StateValidated {
 		t.Fatalf("source completion = %+v, %v", completed, err)
 	}
+	publishNow(t, f.mediaFixture, source.AssetVersionID)
 	targetOwner := uuid.NewString()
 	request := CopyRequest{
 		SourceAssetVersionID: source.AssetVersionID, TargetOwnerKind: "lesson",
@@ -80,7 +81,7 @@ func TestFullCopyDuplicatesMediaIntoTheDestinationOwner(t *testing.T) {
 	if _, err := scheduleCopy(t, f, foreign); !errors.Is(err, ErrCopySourceUnavailable) {
 		t.Fatalf("copying another uploader's media = %v, want ErrCopySourceUnavailable", err)
 	}
-	pending := f.mustStage(t, KindResource, "application/pdf", trustedPDF(), "object-v2")
+	pending := f.mustStage(t, KindDocument, "application/pdf", trustedPDF(), "object-v2")
 	unready := request
 	unready.SourceAssetVersionID = pending.AssetVersionID
 	if _, err := scheduleCopy(t, f, unready); !errors.Is(err, ErrCopySourceUnavailable) {
@@ -122,9 +123,11 @@ func TestFullCopyDuplicatesMediaIntoTheDestinationOwner(t *testing.T) {
 	if err != nil || done != 1 {
 		t.Fatalf("RunCopyJobs = %d, %v; want one copy", done, err)
 	}
-	if got := mediaState(t, f.pool, target); got != StateReady {
-		t.Fatalf("copied version state = %s, want READY", got)
+	// The copy is validated like an upload, then published (spec 002).
+	if got := mediaState(t, f.pool, target); got != StateValidated {
+		t.Fatalf("copied version state = %s, want VALIDATED", got)
 	}
+	publishNow(t, f.mediaFixture, target)
 	var jobState string
 	var targetObject, sourceObject string
 	if err := f.pool.QueryRow(f.ctx, `

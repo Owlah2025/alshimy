@@ -7,9 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -25,32 +28,26 @@ const (
 	mediaSourceModule       = "MEDIA_AND_ASSETS"
 
 	maxTypeProbeBytes int64 = 4096
+	// maxID3ProbeBytes bounds how far past the start the MP3 check reads to
+	// find the first audio frame behind an ID3 tag (cover art included).
+	maxID3ProbeBytes int64 = 16 * 1024 * 1024
 )
 
 var sha256Pattern = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
 
 var errCatalogueCallbackRace = errors.New("catalogue callback was recorded concurrently")
 
-// allowedContentTypes is the BR-067 bucket allowlist, which is wider than the
-// trusted-upload no-malware-scan profile. Membership here means the type may be uploaded
-// at all; TrustedProfileAdmits decides which of those may skip scanning.
+// allowedContentTypes is the upload allowlist per kind (spec 002, research
+// R2). Membership here means the type may be uploaded at all;
+// TrustedProfileAdmits decides which of those may skip scanning.
 var allowedContentTypes = map[AssetKind]map[string]struct{}{
 	KindThumbnail: {"image/jpeg": {}, "image/png": {}, "image/webp": {}},
 	KindVideo: {
 		"video/mp4": {}, "video/quicktime": {},
 	},
-	KindResource: {
-		"application/pdf": {}, ContentTypeDOCX: {},
-		"image/jpeg": {}, "image/png": {}, "image/webp": {},
-	},
-	KindLabMaterial: {
-		"application/pdf": {}, "image/jpeg": {}, "image/png": {}, "image/webp": {},
-		"application/zip": {}, "application/x-7z-compressed": {},
-	},
-	KindPreview: {
-		"video/mp4": {}, "video/quicktime": {}, "application/pdf": {},
-		"image/jpeg": {}, "image/png": {}, "image/webp": {},
-	},
+	KindAudio:    {"audio/mpeg": {}},
+	KindDocument: {"application/pdf": {}},
+	KindImage:    {"image/jpeg": {}, "image/png": {}, "image/webp": {}},
 }
 
 type Service struct {
@@ -164,7 +161,7 @@ func (s *Service) authorizeUploadMode(request UploadRequest) error {
 	}
 	if s.operatingMode == OperatingModeTrustedUpload && request.Kind != KindThumbnail && !TrustedProfileAdmits(request.Kind, request.ContentType) {
 		return fmt.Errorf(
-			"%w: this deployment accepts only MP4 video, PDF or DOCX resources, and an MP4 preview",
+			"%w: this deployment accepts only MP4 video, MP3 audio, PDF documents and JPEG, PNG or WebP images",
 			ErrValidation)
 	}
 	return nil
@@ -451,6 +448,9 @@ func (s *Service) applyCatalogueEvidence(ctx context.Context, tx pgx.Tx, evidenc
 	if kind == KindVideo {
 		return appendTranscodeWork(ctx, tx, s.outbox, evidence.AssetVersionID, "out-of-band:"+evidence.Reference)
 	}
+	if kind.Public() {
+		return appendPublishWork(ctx, tx, s.outbox, evidence.AssetVersionID, "out-of-band:"+evidence.Reference)
+	}
 	if _, err := tx.Exec(ctx, `UPDATE media_asset_versions SET state = 'READY' WHERE id = $1::uuid AND state = 'SCAN_PASSED'`, evidence.AssetVersionID); err != nil {
 		return fmt.Errorf("making scanned catalogue asset ready: %w", err)
 	}
@@ -464,14 +464,14 @@ func validateBeginUpload(request UploadRequest, maxUploadBytes int64) error {
 	if request.Kind == KindThumbnail && request.LogicalAssetID != "" {
 		return fmt.Errorf("%w: thumbnail uploads require a fresh asset", ErrValidation)
 	}
-	if request.Kind == KindPreview && strings.ToLower(strings.TrimSpace(request.ContentType)) != "video/mp4" {
-		return fmt.Errorf("%w: a preview must be an MP4 video", ErrValidation)
-	}
 	if (request.OwnerKind == "") != (request.OwnerID == "") {
 		return fmt.Errorf("%w: an owner reference needs both its kind and its ID", ErrValidation)
 	}
 	if len(request.OwnerKind) > 64 {
 		return fmt.Errorf("%w: owner kind is too long", ErrValidation)
+	}
+	if !validFilename(request.Filename) {
+		return fmt.Errorf("%w: the file name is too long or holds control characters", ErrValidation)
 	}
 	for _, identity := range []struct {
 		name     string
@@ -490,6 +490,11 @@ func validateBeginUpload(request UploadRequest, maxUploadBytes int64) error {
 		}
 	}
 	return nil
+}
+
+// validFilename accepts an absent name: only the content admin sends one.
+func validFilename(name string) bool {
+	return utf8.ValidString(name) && utf8.RuneCountInString(name) <= 255 && !strings.ContainsFunc(name, unicode.IsControl)
 }
 
 func newUploadRecord(request UploadRequest, now func() time.Time, expiry time.Duration) uploadRecord {
@@ -525,9 +530,6 @@ func (s *Service) persistUpload(ctx context.Context, request UploadRequest, reco
 			return fmt.Errorf("%w: cancel an existing upload before starting another", ErrConflict)
 		}
 	}
-	if err := s.enforceOwnerAggregate(ctx, tx, request); err != nil {
-		return err
-	}
 	logicalAssetID, err := s.ensureLogicalAsset(ctx, tx, request)
 	if err != nil {
 		return err
@@ -535,9 +537,9 @@ func (s *Service) persistUpload(ctx context.Context, request UploadRequest, reco
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO media_asset_versions (
 			id, logical_asset_id, kind, state, storage_object_key, storage_object_version,
-			content_type, size_bytes
-		) VALUES ($1::uuid, $2::uuid, $3::media_asset_kind, 'UPLOADED', $4, $5, $6, $7)
-	`, record.assetVersionID, logicalAssetID, request.Kind, record.objectKey, record.objectVersion, request.ContentType, request.SizeBytes); err != nil {
+			content_type, size_bytes, original_filename
+		) VALUES ($1::uuid, $2::uuid, $3::media_asset_kind, 'UPLOADED', $4, $5, $6, $7, NULLIF($8, ''))
+	`, record.assetVersionID, logicalAssetID, request.Kind, record.objectKey, record.objectVersion, request.ContentType, request.SizeBytes, request.Filename); err != nil {
 		return fmt.Errorf("creating media asset version: %w", err)
 	}
 	intentCreatedAt, err := reserveUploadIntentOrder(ctx, tx, request)
@@ -573,14 +575,15 @@ func (s *Service) persistUpload(ctx context.Context, request UploadRequest, reco
 // clock tick would otherwise tie, and the tiebreaker — a random UUID — is not
 // chronological, so a stale upload could win.
 //
-// Two buckets need it: the video of an owner and the preview of an owner.
-// Everything else is additive and has no selection to lose.
+// One bucket needs it: the video of an owner. Everything else is chosen by the
+// content service when it attaches a READY version, so it has no selection to
+// lose here.
 func reserveUploadIntentOrder(ctx context.Context, tx pgx.Tx, request UploadRequest) (*time.Time, error) {
-	if request.OwnerID == "" || (request.Kind != KindVideo && request.Kind != KindPreview) {
+	if request.OwnerID == "" || request.Kind != KindVideo {
 		return nil, nil
 	}
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1, $2)`,
-		replaceableIntentLockClass, ownerAggregateLockKey(request.OwnerKind, request.OwnerID, request.Kind)); err != nil {
+		replaceableIntentLockClass, intentOrderLockKey(request.OwnerKind, request.OwnerID, request.Kind)); err != nil {
 		return nil, fmt.Errorf("locking %s intent order: %w", request.Kind, err)
 	}
 	var createdAt time.Time
@@ -600,9 +603,19 @@ func reserveUploadIntentOrder(ctx context.Context, tx pgx.Tx, request UploadRequ
 	return &createdAt, nil
 }
 
-// One advisory namespace for both replaceable buckets. The key already mixes
-// the kind in, so a video and a preview of one owner cannot collide.
+// The advisory namespace of the replaceable video bucket. The key mixes the
+// kind in, so a later replaceable kind cannot collide with it.
 const replaceableIntentLockClass int32 = 0x766964 // "vid"
+
+func intentOrderLockKey(ownerKind, ownerID string, kind AssetKind) int32 {
+	digest := fnv.New32a()
+	_, _ = digest.Write([]byte(ownerKind))
+	_, _ = digest.Write([]byte{0})
+	_, _ = digest.Write([]byte(ownerID))
+	_, _ = digest.Write([]byte{0})
+	_, _ = digest.Write([]byte(kind))
+	return int32(digest.Sum32())
+}
 
 func (s *Service) ensureLogicalAsset(ctx context.Context, tx pgx.Tx, request UploadRequest) (string, error) {
 	if request.LogicalAssetID == "" {
@@ -910,21 +923,26 @@ func (s *Service) verifyObjectSize(ctx context.Context, request CompleteUploadRe
 	return nil
 }
 
-// verifyObjectContent proves the stored bytes really are the declared format.
-//
-// Most formats are decided by a bounded prefix. DOCX cannot be: an OOXML
-// package's manifest lives in the ZIP central directory at the end of the
-// object, so a prefix can only show a generic ZIP header and an arbitrary
-// archive renamed to .docx would pass. The whole object is therefore inspected
-// for DOCX, bounded by the intent's own configured size limit so an untrusted
-// archive can never cost more than the upload it was admitted as.
+// verifyObjectContent proves the stored bytes really are the declared format,
+// from a bounded prefix of the exact stored version.
 func (s *Service) verifyObjectContent(ctx context.Context, request CompleteUploadRequest, kind AssetKind, maxSize int64) error {
-	if strings.EqualFold(strings.TrimSpace(request.ContentType), ContentTypeDOCX) {
-		return s.verifyDOCXObject(ctx, request, maxSize)
-	}
 	prefix, err := s.store.DownloadPrefixVersion(ctx, request.StorageObjectKey, request.StorageObjectVersion, maxTypeProbeBytes)
 	if err != nil {
 		return fmt.Errorf("%w: inspecting uploaded object: %v", ErrUnavailable, err)
+	}
+	// An MP3's first frame follows its ID3 tag, which can hold cover art far
+	// longer than the usual probe. Read just past the tag, within a bound.
+	if strings.EqualFold(strings.TrimSpace(request.ContentType), "audio/mpeg") {
+		if tagLength, ok := id3TagLength(prefix); ok && int64(tagLength) >= int64(len(prefix))-16 && int64(len(prefix)) == maxTypeProbeBytes {
+			tag := int64(tagLength)
+			if tag > maxID3ProbeBytes {
+				return fmt.Errorf("%w: the MP3 tag is larger than %d bytes", ErrValidation, maxID3ProbeBytes)
+			}
+			prefix, err = s.store.DownloadPrefixVersion(ctx, request.StorageObjectKey, request.StorageObjectVersion, tag+maxTypeProbeBytes)
+			if err != nil {
+				return fmt.Errorf("%w: inspecting uploaded object: %v", ErrUnavailable, err)
+			}
+		}
 	}
 	if !contentMatchesDeclaredType(prefix, request.ContentType) {
 		if contentTypeMismatch(prefix, request.ContentType) {
@@ -934,31 +952,6 @@ func (s *Service) verifyObjectContent(ctx context.Context, request CompleteUploa
 			}
 		}
 		return fmt.Errorf("%w: uploaded bytes do not match the declared content type", ErrValidation)
-	}
-	return nil
-}
-
-// verifyDOCXObject reads the exact stored object and proves it is a macro-free
-// OOXML WordprocessingML package. Nothing in the package is executed or
-// written to disk; only its structure is parsed, under the bounds in
-// defaultArchiveLimits.
-func (s *Service) verifyDOCXObject(ctx context.Context, request CompleteUploadRequest, maxSize int64) error {
-	bound := maxSize
-	if bound <= 0 || bound > s.limits.perFile(KindResource) {
-		bound = s.limits.perFile(KindResource)
-	}
-	if request.SizeBytes > bound {
-		return fmt.Errorf("%w: the object is larger than the configured DOCX inspection bound", ErrValidation)
-	}
-	object, err := s.store.DownloadPrefixVersion(ctx, request.StorageObjectKey, request.StorageObjectVersion, bound)
-	if err != nil {
-		return fmt.Errorf("%w: inspecting uploaded object: %v", ErrUnavailable, err)
-	}
-	if int64(len(object)) != request.SizeBytes {
-		return fmt.Errorf("%w: the stored object could not be read completely for inspection", ErrValidation)
-	}
-	if err := validateDOCXObject(object, defaultArchiveLimits()); err != nil {
-		return fmt.Errorf("%w: %v", ErrValidation, err)
 	}
 	return nil
 }
@@ -981,12 +974,18 @@ func (s *Service) GetStatus(ctx context.Context, versionID string, viewer Viewer
 		       mav.size_bytes, mav.trusted_duration_ms, mav.created_at,
 		       mav.processing_stage, mav.processing_progress_percent, mav.processing_updated_at,
 		       mav.last_failure_category,
+		       COALESCE(mav.original_filename, ''), mav.content_type, mav.duration_sec, COALESCE(mav.public_key, ''),
+		       COALESCE(ui.multipart_status, ''), COALESCE(ui.multipart_verification_error, ''),
+		       COALESCE(ui.completed_at IS NULL AND ui.expires_at <= now(), false),
 		       ma.owner_account_id::text, viewer.role, viewer.status
 		FROM media_asset_versions mav
 		JOIN media_assets ma ON ma.id = mav.logical_asset_id
 		JOIN accounts viewer ON viewer.id = $2::uuid
+		LEFT JOIN upload_intents ui ON ui.asset_version_id = mav.id
 		WHERE mav.id = $1::uuid
-	`, versionID, viewer.AccountID).Scan(&status.AssetVersionID, &status.LogicalAssetID, &status.Kind, &status.State, &status.SizeBytes, &status.TrustedDurationMS, &status.CreatedAt, &stage, &percent, &status.ProcessingUpdatedAt, &status.FailureCategory, &owner, &viewerRole, &viewerStatus)
+	`, versionID, viewer.AccountID).Scan(&status.AssetVersionID, &status.LogicalAssetID, &status.Kind, &status.State, &status.SizeBytes, &status.TrustedDurationMS, &status.CreatedAt, &stage, &percent, &status.ProcessingUpdatedAt, &status.FailureCategory,
+		&status.Filename, &status.ContentType, &status.DurationSec, &status.PublicKey,
+		&status.multipartStatus, &status.verificationError, &status.intentExpired, &owner, &viewerRole, &viewerStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AssetStatus{}, ErrNotFound
 	}
@@ -1037,10 +1036,15 @@ func (s *Service) Retry(ctx context.Context, request RetryRequest) error {
 	if err != nil {
 		return err
 	}
-	if target.state != StateScanFailed && target.state != StateScanError && target.state != StateProcessFailed {
-		return fmt.Errorf("%w: media version is not failed", ErrConflict)
+	switch target.state {
+	case StateUploaded:
+		err = retryUnavailableVerification(ctx, tx, request)
+	case StateScanFailed, StateScanError, StateProcessFailed:
+		err = s.applyRetry(ctx, tx, request, target)
+	default:
+		err = fmt.Errorf("%w: media version is not failed", ErrConflict)
 	}
-	if err := s.applyRetry(ctx, tx, request, target); err != nil {
+	if err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -1302,10 +1306,10 @@ func validateUploadRequest(request UploadRequest, max int64) error {
 		return fmt.Errorf("%w: asset kind is invalid", ErrValidation)
 	}
 	if request.SizeBytes <= 0 || request.SizeBytes > max {
-		return fmt.Errorf("%w: upload size is outside the configured limit", ErrValidation)
+		return ErrFileTooLarge
 	}
 	if !isAllowedContentType(request.Kind, request.ContentType) {
-		return fmt.Errorf("%w: content type is not allowed", ErrValidation)
+		return ErrFileTypeNotAllowed
 	}
 	return nil
 }
@@ -1335,10 +1339,10 @@ func isAllowedContentType(kind AssetKind, contentType string) bool {
 }
 
 func visibilityForKind(kind AssetKind) string {
-	if kind == KindPreview {
-		return "PUBLIC_PREVIEW"
+	if kind.Public() {
+		return "PUBLIC"
 	}
-	return "PROTECTED"
+	return "PRIVATE"
 }
 
 func completionFingerprint(request CompleteUploadRequest) string {

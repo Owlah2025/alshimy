@@ -6,7 +6,7 @@ import { Search, UserRound } from "lucide-react";
 import { StarMark } from "@/components/brand/star-mark";
 import { Container } from "@/components/layout/container";
 import { activeDesktopItem, desktopItems } from "@/components/layout/navigation";
-import { siteConfig } from "@/config/site";
+import { useSite } from "@/components/site-provider";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
  * 72px high; it wraps rather than overflows on a narrow desktop window.
  */
 export function DesktopHeader() {
+  const site = useSite();
   const pathname = usePathname() ?? "/";
   const active = activeDesktopItem(pathname);
   const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -25,7 +26,7 @@ export function DesktopHeader() {
       <Container className="flex min-h-[72px] flex-wrap items-center justify-between gap-4 sm:px-6">
         <Link href="/" className={cn("flex items-center gap-2.5 rounded-md", focus)}>
           <StarMark size={26} />
-          <span className="font-display text-2xl font-bold text-heading">{siteConfig.sheikhName}</span>
+          <span className="font-display text-2xl font-bold text-heading">{site.sheikhName}</span>
         </Link>
         <nav aria-label={strings.layout.sections} className="flex flex-wrap gap-1">
           {desktopItems.map((item) => {
@@ -57,7 +58,7 @@ export function DesktopHeader() {
           <Link
             href="/me"
             className={cn(
-              "flex h-[42px] items-center gap-1.5 rounded-md border border-input px-[14px] text-small font-medium text-foreground",
+              "flex h-[42px] items-center gap-1.5 rounded-md border border-input px-[14px] font-medium text-foreground",
               focus,
             )}
           >
@@ -67,7 +68,7 @@ export function DesktopHeader() {
           <Link
             href="/ask"
             className={cn(
-              "flex h-[42px] items-center rounded-md bg-primary px-4 text-small font-semibold text-primary-foreground",
+              "flex h-[42px] items-center rounded-md bg-primary px-4 font-semibold text-primary-foreground",
               focus,
               "focus-visible:ring-offset-2",
             )}

@@ -2,9 +2,8 @@ package media
 
 import "testing"
 
-// The trusted-upload allowlist is deliberately narrow. Anything outside it — including
-// every other type the wider BR-067 resource bucket permits — must fail closed
-// rather than take the no-malware-scan path.
+// The trusted-upload allowlist is deliberately narrow. Anything outside it must
+// fail closed rather than take the no-malware-scan path.
 func TestTrustedProfileAdmitsOnlyTheApprovedLessonMediaTypes(t *testing.T) {
 	admitted := []struct {
 		kind        AssetKind
@@ -12,11 +11,12 @@ func TestTrustedProfileAdmitsOnlyTheApprovedLessonMediaTypes(t *testing.T) {
 	}{
 		{KindVideo, "video/mp4"},
 		{KindVideo, "VIDEO/MP4"},
-		{KindResource, "application/pdf"},
-		{KindResource, ContentTypeDOCX},
-		// D-096. The public preview joins the profile for MP4 only.
-		{KindPreview, "video/mp4"},
-		{KindPreview, "Video/MP4"},
+		{KindAudio, "audio/mpeg"},
+		{KindAudio, "Audio/MPEG"},
+		{KindDocument, "application/pdf"},
+		{KindImage, "image/jpeg"},
+		{KindImage, "image/png"},
+		{KindImage, "image/webp"},
 	}
 	for _, tc := range admitted {
 		if !TrustedProfileAdmits(tc.kind, tc.contentType) {
@@ -29,19 +29,19 @@ func TestTrustedProfileAdmitsOnlyTheApprovedLessonMediaTypes(t *testing.T) {
 		kind        AssetKind
 		contentType string
 	}{
-		{"public preview pdf", KindPreview, "application/pdf"},
-		{"public preview quicktime", KindPreview, "video/quicktime"},
-		{"public preview image", KindPreview, "image/png"},
-		{"lab material archive", KindLabMaterial, "application/zip"},
-		{"lab material pdf", KindLabMaterial, "application/pdf"},
 		{"quicktime video", KindVideo, "video/quicktime"},
-		{"resource pdf-like video", KindVideo, "application/pdf"},
-		{"resource image", KindResource, "image/png"},
-		{"resource archive", KindResource, "application/zip"},
-		{"macro-enabled word", KindResource, "application/vnd.ms-word.document.macroEnabled.12"},
-		{"legacy word", KindResource, "application/msword"},
+		{"pdf declared as video", KindVideo, "application/pdf"},
+		{"wav audio", KindAudio, "audio/wav"},
+		{"mp4 audio", KindAudio, "audio/mp4"},
+		{"image as document", KindDocument, "image/png"},
+		{"word document", KindDocument, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
+		{"archive document", KindDocument, "application/zip"},
+		{"svg image", KindImage, "image/svg+xml"},
+		{"gif image", KindImage, "image/gif"},
+		{"thumbnail", KindThumbnail, "image/png"},
 		{"unknown kind", AssetKind("OTHER"), "application/pdf"},
-		{"empty type", KindResource, ""},
+		{"retired resource kind", AssetKind("RESOURCE"), "application/pdf"},
+		{"empty type", KindDocument, ""},
 	}
 	for _, tc := range refused {
 		t.Run(tc.name, func(t *testing.T) {
@@ -52,17 +52,31 @@ func TestTrustedProfileAdmitsOnlyTheApprovedLessonMediaTypes(t *testing.T) {
 	}
 }
 
-// A trusted Lesson Resource becomes READY straight from VALIDATED. A trusted
-// Lesson video and, under D-096, a trusted public preview both still owe the
-// FFmpeg evidence and must go through PROCESSING.
+// A trusted video still owes the FFmpeg evidence and must go through
+// PROCESSING. A trusted audio file, PDF or image goes through the publish step
+// instead (publish.go), never through transcoding.
 func TestTrustedValidationRequiresProcessingForEveryVideoKind(t *testing.T) {
-	for _, kind := range []AssetKind{KindVideo, KindPreview} {
-		if !trustedRequiresProcessing(kind) {
-			t.Fatalf("a trusted %s skipped processing", kind)
+	if !trustedRequiresProcessing(KindVideo) {
+		t.Fatal("a trusted video skipped processing")
+	}
+	for _, kind := range []AssetKind{KindAudio, KindDocument, KindImage} {
+		if trustedRequiresProcessing(kind) {
+			t.Fatalf("a trusted %s was sent to video processing", kind)
 		}
 	}
-	if trustedRequiresProcessing(KindResource) {
-		t.Fatal("a trusted Lesson Resource was sent to processing")
+}
+
+// BR-C6: only audio, documents and images are served from the public bucket.
+func TestPublicKinds(t *testing.T) {
+	for kind, want := range map[AssetKind]bool{
+		KindVideo: false, KindThumbnail: false, KindAudio: true, KindDocument: true, KindImage: true,
+	} {
+		if kind.Public() != want {
+			t.Errorf("%s.Public() = %v, want %v", kind, kind.Public(), want)
+		}
+		if got := visibilityForKind(kind); (got == "PUBLIC") != want {
+			t.Errorf("visibilityForKind(%s) = %s", kind, got)
+		}
 	}
 }
 

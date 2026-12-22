@@ -50,6 +50,11 @@
     --badge-category-foreground: 212 50% 24%;  /* navy-700 #1F3B5C */
     --badge-award: 36 40% 54%;                 /* gold-500 #B8935A, the outline */
     --badge-award-foreground: 36 41% 34%;      /* gold-700 #7A5E33 */
+    --badge-youtube: 8 79% 96%;                /* #FDF0EE (AdminContent artboard) */
+    --badge-youtube-foreground: 5 75% 31%;     /* #8C1D14 */
+
+    /* The line between table rows (AdminContent, AdminImport artboards). */
+    --table-line: 40 33% 91%;                  /* #F0EBE1 */
 
     /* The switch track (DESIGN_SYSTEM.md §8): green when on, grey when off. */
     --switch-on: 150 61% 30%;                  /* #1E7A4C */
@@ -82,6 +87,9 @@
     --badge-category-foreground: 214 26% 95%;  /* --foreground #EEF1F5 */
     --badge-award: 36 40% 54%;                 /* gold-500 #B8935A */
     --badge-award-foreground: 38 45% 73%;      /* gold-300 #D9C29A */
+    --badge-youtube: 5 40% 17%;                /* #3D1D1A, not drawn in dark */
+    --badge-youtube-foreground: 6 81% 80%;     /* #F5ADA3 */
+    --table-line: 218 34% 23%;                 /* --border #27364F */
 
     /* Not drawn in dark: the switch keeps its light colours. */
     --switch-on: 150 61% 30%;                  /* #1E7A4C */
@@ -126,6 +134,8 @@
 
   html {
     scroll-behavior: smooth;
+    /* Below 1024px a 56px bar stays on top; a focused field is not hidden under it. */
+    scroll-padding-top: 3.5rem;
   }
 
   body {

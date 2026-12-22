@@ -38,30 +38,22 @@ type Violation struct {
 	Parameter string `json:"parameter,omitempty"`
 }
 
-// SubmissionViolation is the frozen S2 course-submission error shape. It is
-// intentionally distinct from generic request-field errors: target names a
-// graph entity and dimension identifies a missing or unavailable dependency.
-type SubmissionViolation struct {
-	Code      string `json:"code"`
-	Target    string `json:"target"`
-	Dimension string `json:"dimension,omitempty"`
-}
-
 // Problem is the response body. Field order follows §2.3's example.
 //
 // Nothing here may carry a stack trace, SQL or constraint text, storage object
 // key, provider payload, internal address, or another Account's state. Callers
 // construct Detail from fixed safe strings, not from a wrapped error.
 type Problem struct {
-	Type                 string                `json:"type"`
-	Title                string                `json:"title"`
-	Status               int                   `json:"status"`
-	Detail               string                `json:"detail,omitempty"`
-	Instance             string                `json:"instance,omitempty"`
-	Code                 string                `json:"code"`
-	RequestID            string                `json:"request_id,omitempty"`
-	Violations           []Violation           `json:"errors,omitempty"`
-	SubmissionViolations []SubmissionViolation `json:"violations,omitempty"`
+	Type       string      `json:"type"`
+	Title      string      `json:"title"`
+	Status     int         `json:"status"`
+	Detail     string      `json:"detail,omitempty"`
+	Instance   string      `json:"instance,omitempty"`
+	Code       string      `json:"code"`
+	RequestID  string      `json:"request_id,omitempty"`
+	Violations []Violation `json:"errors,omitempty"`
+	// UsageCount says how many records still use what IN_USE refused to delete.
+	UsageCount int `json:"usage_count,omitempty"`
 }
 
 // New builds a problem whose `type` URI and uppercase `code` are generated
@@ -279,6 +271,59 @@ func UnsupportedStateTransition() Problem {
 	return New(http.StatusConflict, "unsupported-state-transition",
 		"Unsupported state transition",
 		"This operation is not available for the resource in its current state.")
+}
+
+// EditConflict reports that someone else changed the record after the caller
+// read it, so saving would overwrite their change (spec 002, FR-010).
+func EditConflict() Problem {
+	return New(http.StatusConflict, "edit-conflict",
+		"Changed by someone else",
+		"The record changed since it was loaded. Reload it and try again.")
+}
+
+// InUse refuses deleting a category or item type that count records still use.
+func InUse(count int) Problem {
+	p := New(http.StatusConflict, "in-use",
+		"Still in use",
+		"The record is still in use and cannot be deleted.")
+	p.UsageCount = count
+	return p
+}
+
+// AdminLimit refuses a fifth entry on the admins list (BR-A6).
+func AdminLimit() Problem {
+	return New(http.StatusConflict, "admin-limit",
+		"The admins list is full",
+		"The site has at most four admins. Remove one before adding another.")
+}
+
+// CannotRemoveSelf refuses an admin who removes their own entry (BR-A6).
+func CannotRemoveSelf() Problem {
+	return New(http.StatusConflict, "cannot-remove-self",
+		"You cannot remove yourself",
+		"Another admin has to remove you from the list.")
+}
+
+// LastAdmin refuses removing the only active admin (BR-A6).
+func LastAdmin() Problem {
+	return New(http.StatusConflict, "last-admin",
+		"The last admin stays",
+		"The site needs at least one active admin.")
+}
+
+// NoPlayableMedia refuses a published lesson or item with neither a video nor
+// an audio file (BR-C3).
+func NoPlayableMedia() Problem {
+	return New(http.StatusUnprocessableEntity, "no-playable-media",
+		"Nothing to play",
+		"A published lesson or item needs a video or an audio file.")
+}
+
+// SeriesDeleted refuses restoring a lesson while its series is deleted.
+func SeriesDeleted() Problem {
+	return New(http.StatusConflict, "series-deleted",
+		"Series is deleted",
+		"Restore the series before restoring this lesson.")
 }
 
 // DependencyUnavailable reports a temporary failure of storage, the queue, or

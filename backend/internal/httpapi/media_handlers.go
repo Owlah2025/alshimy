@@ -7,10 +7,9 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 
-	"github.com/Owlah2025/alshimy/backend/internal/auth"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
-	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/problem"
 )
@@ -18,17 +17,28 @@ import (
 const mediaRequestBodyLimit int64 = 64 * 1024
 
 type mediaHandlers struct {
-	service *media.Service
+	service   *media.Service
+	publicURL func(key string) string
+}
+
+// uploadIntentBody opens an upload. The kinds are the content admin's files;
+// video arrives with spec 005. The size and type are the browser's claim: the
+// stored bytes are checked against them before the file is usable.
+type uploadIntentBody struct {
+	ClientRequestID string          `json:"client_request_id" binding:"omitempty,uuid"`
+	Kind            media.AssetKind `json:"kind" binding:"required,oneof=AUDIO DOCUMENT IMAGE"`
+	Filename        string          `json:"filename" binding:"required,max=255"`
+	ContentType     string          `json:"content_type" binding:"required"`
+	Size            int64           `json:"size" binding:"required,gt=0"`
 }
 
 type mediaUploadBody struct {
-	ClientRequestID string          `json:"client_request_id"`
-	OwnerKind       string          `json:"owner_kind"`
-	OwnerID         string          `json:"owner_id"`
-	LogicalAssetID  string          `json:"logical_asset_id"`
-	Kind            media.AssetKind `json:"kind" binding:"required"`
-	ContentType     string          `json:"content_type" binding:"required"`
-	SizeBytes       int64           `json:"size_bytes" binding:"required,gt=0"`
+	OwnerKind      string          `json:"owner_kind"`
+	OwnerID        string          `json:"owner_id"`
+	LogicalAssetID string          `json:"logical_asset_id"`
+	Kind           media.AssetKind `json:"kind" binding:"required"`
+	ContentType    string          `json:"content_type" binding:"required"`
+	SizeBytes      int64           `json:"size_bytes" binding:"required,gt=0"`
 }
 
 type mediaCompletionBody struct {
@@ -47,131 +57,51 @@ type mediaOutOfBandScanBody struct {
 	Reference            string `json:"reference" binding:"required"`
 }
 
-func mountMediaRoutes(v1 *gin.RouterGroup, foundation *MediaFoundation, sessionFoundation *SessionFoundation, authenticator auth.Authenticator, principals identity.PrincipalResolver, logger *logging.Logger) {
-	h := &mediaHandlers{service: foundation.service}
-	content := v1.Group("/media")
-	mountMediaUploadRoutes(content, h, sessionFoundation, authenticator, principals, logger)
-	mountMediaStatusRoute(content, h, authenticator, principals, logger)
-	if sessionFoundation != nil {
-		mountMediaRetryRoute(content, h, sessionFoundation, authenticator, principals, logger)
-		mountMediaEnhancementRetryRoute(content, h, sessionFoundation, authenticator, principals, logger)
-	}
-	mountMediaCatalogueRoutes(content, h, authenticator, principals, logger)
+// mountUploadRoutes mounts the file pipeline under /api/v1/admin/uploads
+// (contracts/http-api.md). An upload is always resumable: the browser sends the
+// file to storage in parts, so an interrupted one continues from the parts that
+// arrived and an abandoned one is removed by the multipart cleanup (FR-011,
+// FR-015). A small file is one part.
+func mountUploadRoutes(admin *gin.RouterGroup, foundation *MediaFoundation, boundary adminBoundary) {
+	h := &mediaHandlers{service: foundation.service, publicURL: foundation.publicURL}
+
+	uploads := boundary.group(admin, "/uploads", identity.CapContentManagement)
+	uploads.POST("", strictJSONMiddleware(func() any { return &uploadIntentBody{} }, mediaRequestBodyLimit), h.beginUpload)
+	uploads.GET("/multipart/requests/:requestID", h.getMultipartRequest)
+	uploads.GET("/:id", h.status)
+	uploads.GET("/:id/multipart", h.getMultipartUpload)
+	uploads.GET("/:id/multipart/verification", h.getMultipartVerification)
+	uploads.POST("/:id/multipart/parts/:partNumber", h.presignUploadPart)
+	uploads.POST("/:id/multipart/completions", strictJSONMiddleware(func() any { return &mediaMultipartCompletionBody{} }, mediaRequestBodyLimit), h.completeMultipartUpload)
+	uploads.DELETE("/:id/multipart", h.abortMultipartUpload)
+
+	// Re-running processing, and the two procedures of a deployment without
+	// ordinary upload, also need ADMIN_OPERATIONS, as in 001. Spec 005 uses
+	// retry-enhancements for video.
+	operations := uploads.Group("", requireCapability(boundary.principals, boundary.logger, identity.CapAdminOperations))
+	operations.POST("/:id/retry", h.retry)
+	operations.POST("/:id/retry-enhancements", h.retryEnhancements)
+	operations.POST("/:id/out-of-band-scan-evidence", strictJSONMiddleware(func() any { return &mediaOutOfBandScanBody{} }, mediaRequestBodyLimit), h.recordOutOfBandScanEvidence)
+	operations.POST("/catalogue-loads", strictJSONMiddleware(func() any { return &mediaUploadBody{} }, mediaRequestBodyLimit), h.beginCatalogueLoad)
+	operations.POST("/catalogue-loads/:id/completions", strictJSONMiddleware(func() any { return &mediaCompletionBody{} }, mediaRequestBodyLimit), h.completeCatalogueLoad)
 }
 
-func mountMediaCatalogueRoutes(content *gin.RouterGroup, h *mediaHandlers, authenticator auth.Authenticator, principals identity.PrincipalResolver, logger *logging.Logger) {
-	catalogue := content.Group("/catalogue-loads")
-	catalogue.Use(
-		requireAuth(authenticator),
-		requireCapability(principals, logger, identity.CapAdminOperations),
-		requireRole(identity.RoleAdmin),
-	)
-	catalogue.POST("", strictJSONMiddleware(func() any { return &mediaUploadBody{} }, mediaRequestBodyLimit), h.beginCatalogueLoad)
-	catalogue.POST("/:id/completions", strictJSONMiddleware(func() any { return &mediaCompletionBody{} }, mediaRequestBodyLimit), h.completeCatalogueLoad)
-	evidence := content.Group("/assets/:id/out-of-band-scan-evidence")
-	evidence.Use(
-		requireAuth(authenticator),
-		requireCapability(principals, logger, identity.CapAdminOperations),
-		requireRole(identity.RoleAdmin),
-	)
-	evidence.POST("", strictJSONMiddleware(func() any { return &mediaOutOfBandScanBody{} }, mediaRequestBodyLimit), h.recordOutOfBandScanEvidence)
-}
-
-func mountMediaUploadRoutes(content *gin.RouterGroup, h *mediaHandlers, sessions *SessionFoundation, authenticator auth.Authenticator, principals identity.PrincipalResolver, logger *logging.Logger) {
-	uploads := content.Group("/uploads")
-	uploads.Use(
-		requireAuth(authenticator),
-		requireCapability(principals, logger, identity.CapContentManagement),
-		requireRole(identity.RoleAdmin),
-	)
-	uploads.POST("", strictJSONMiddleware(func() any { return &mediaUploadBody{} }, mediaRequestBodyLimit), h.beginUpload)
-	uploads.POST("/:id/completions", strictJSONMiddleware(func() any { return &mediaCompletionBody{} }, mediaRequestBodyLimit), h.completeUpload)
-	mp := content.Group("/uploads")
-	if sessions != nil {
-		guard := sessions.requireSessionMutationSecurity()
-		mp.Use(func(c *gin.Context) {
-			if c.Request.Method == http.MethodGet {
-				c.Next()
-				return
-			}
-			guard(c)
-		})
-		mp.Use(func(c *gin.Context) {
-			if c.Request.Method == http.MethodGet {
-				c.Next()
-				return
-			}
-			view, err := sessions.repository.Resolve(c.Request.Context(), identity.SessionResolutionRequest{CredentialDigest: c.GetString(sessionCredentialDigestContextKey), UseKind: identity.UseStateChanging})
-			if err != nil {
-				writeProblem(c, problem.Unauthenticated())
-				return
-			}
-			if !view.CSRFToken.EqualString(c.GetHeader(csrfHeaderName)) {
-				writeProblem(c, problem.SessionCSRFFailed())
-				return
-			}
-			c.Next()
-		})
-	}
-	mp.Use(requireAuth(authenticator), requireCapability(principals, logger, identity.CapContentManagement), requireRole(identity.RoleAdmin))
-	mp.POST("/multipart", strictJSONMiddleware(func() any { return &mediaUploadBody{} }, mediaRequestBodyLimit), h.beginMultipartUpload)
-	mp.GET("/:id/multipart", h.getMultipartUpload)
-	mp.GET("/:id/multipart/verification", h.getMultipartVerification)
-	mp.GET("/multipart/requests/:requestID", h.getMultipartRequest)
-	mp.POST("/:id/multipart/parts/:partNumber", h.presignUploadPart)
-	mp.POST("/:id/multipart/completions", strictJSONMiddleware(func() any { return &mediaMultipartCompletionBody{} }, mediaRequestBodyLimit), h.completeMultipartUpload)
-	mp.DELETE("/:id/multipart", h.abortMultipartUpload)
-}
-
-func mountMediaStatusRoute(content *gin.RouterGroup, h *mediaHandlers, authenticator auth.Authenticator, principals identity.PrincipalResolver, logger *logging.Logger) {
-	status := content.Group("/assets/:id")
-	status.Use(
-		requireAuth(authenticator),
-		requireCapability(principals, logger, identity.CapContentManagement),
-	)
-	status.GET("", h.status)
-}
-
-func mountMediaRetryRoute(content *gin.RouterGroup, h *mediaHandlers, sessionFoundation *SessionFoundation, authenticator auth.Authenticator, principals identity.PrincipalResolver, logger *logging.Logger) {
-	retry := content.Group("/assets/:id/retries")
-	retry.Use(
-		sessionFoundation.requireSessionMutationSecurity(),
-		requireAuth(authenticator),
-		requireCapability(principals, logger, identity.CapAdminOperations),
-		requireRole(identity.RoleAdmin),
-	)
-	retry.POST("", h.retry)
-}
-
-func mountMediaEnhancementRetryRoute(content *gin.RouterGroup, h *mediaHandlers, sessionFoundation *SessionFoundation, authenticator auth.Authenticator, principals identity.PrincipalResolver, logger *logging.Logger) {
-	retry := content.Group("/assets/:id/retry-enhancements")
-	retry.Use(
-		sessionFoundation.requireSessionMutationSecurity(),
-		requireAuth(authenticator),
-		requireCapability(principals, logger, identity.CapAdminOperations),
-		requireRole(identity.RoleAdmin),
-	)
-	retry.POST("", h.retryEnhancements)
-}
-
+// beginUpload opens an upload, or returns the one already opened under the same
+// client_request_id with the parts storage holds, so a closed tab can resume.
 func (h *mediaHandlers) beginUpload(c *gin.Context) {
-	body := c.MustGet(strictJSONBodyContextKey).(*mediaUploadBody)
-	ticket, err := h.service.BeginUpload(c.Request.Context(), media.UploadRequest{
-		OwnerAccountID: c.GetString(ctxUserIDKey), OwnerKind: body.OwnerKind, OwnerID: body.OwnerID,
-		LogicalAssetID: body.LogicalAssetID, Kind: body.Kind,
-		ContentType: body.ContentType, SizeBytes: body.SizeBytes,
+	body := c.MustGet(strictJSONBodyContextKey).(*uploadIntentBody)
+	if body.ClientRequestID == "" {
+		body.ClientRequestID = uuid.NewString()
+	}
+	ticket, err := h.service.BeginMultipartUpload(c.Request.Context(), media.UploadRequest{
+		ClientRequestID: body.ClientRequestID, OwnerAccountID: c.GetString(ctxUserIDKey),
+		Kind: body.Kind, ContentType: body.ContentType, SizeBytes: body.Size, Filename: body.Filename,
 	})
 	if err != nil {
 		writeMediaProblem(c, err)
 		return
 	}
-	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusCreated, gin.H{
-		"asset_version_id":   ticket.AssetVersionID,
-		"upload_url":         ticket.UploadURL,
-		"storage_object_key": ticket.StorageObjectKey,
-		"expires_at":         ticket.ExpiresAt,
-	})
+	c.JSON(http.StatusCreated, ticket)
 }
 
 func (h *mediaHandlers) beginCatalogueLoad(c *gin.Context) {
@@ -186,21 +116,6 @@ func (h *mediaHandlers) beginCatalogueLoad(c *gin.Context) {
 	}
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusCreated, gin.H{"asset_version_id": ticket.AssetVersionID, "upload_url": ticket.UploadURL, "storage_object_key": ticket.StorageObjectKey, "expires_at": ticket.ExpiresAt})
-}
-
-func (h *mediaHandlers) completeUpload(c *gin.Context) {
-	body := c.MustGet(strictJSONBodyContextKey).(*mediaCompletionBody)
-	result, err := h.service.CompleteUpload(c.Request.Context(), media.CompleteUploadRequest{
-		OwnerAccountID: c.GetString(ctxUserIDKey), AssetVersionID: c.Param("id"),
-		ProviderEventID: body.ProviderEventID, StorageObjectKey: body.StorageObjectKey,
-		StorageObjectVersion: body.StorageObjectVersion, ContentType: body.ContentType,
-		SizeBytes: body.SizeBytes, SHA256Hex: body.SHA256Hex,
-	})
-	if err != nil {
-		writeMediaProblem(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"asset_version_id": result.AssetVersionID, "state": result.State, "duplicate": result.Duplicate})
 }
 
 func (h *mediaHandlers) completeCatalogueLoad(c *gin.Context) {
@@ -244,7 +159,15 @@ func (h *mediaHandlers) status(c *gin.Context) {
 	// polls rather than a second endpoint. The three fields are reported
 	// exactly as persisted — null when no attempt has measured anything — so a
 	// client can distinguish "no observation yet" from "0% done".
-	c.JSON(http.StatusOK, gin.H{
+	upload, failure, retryable := status.Upload()
+	response := gin.H{
+		"status":                      upload,
+		"error":                       nil,
+		"retryable":                   retryable,
+		"filename":                    status.Filename,
+		"content_type":                status.ContentType,
+		"duration_sec":                status.DurationSec,
+		"public_url":                  nil,
 		"asset_version_id":            status.AssetVersionID,
 		"logical_asset_id":            status.LogicalAssetID,
 		"kind":                        status.Kind,
@@ -257,7 +180,16 @@ func (h *mediaHandlers) status(c *gin.Context) {
 		"processing_progress_percent": status.ProcessingProgressPercent,
 		"processing_updated_at":       status.ProcessingUpdatedAt,
 		"failure_category":            status.FailureCategory,
-	})
+	}
+	if failure != "" {
+		response["error"] = failure
+	}
+	// The address is unguessable and shown only here until the lesson, item or
+	// series that holds the file is published (FR-014).
+	if address := h.publicURL(status.PublicKey); address != "" {
+		response["public_url"] = address
+	}
+	c.JSON(http.StatusOK, response)
 }
 
 func (h *mediaHandlers) retry(c *gin.Context) {
@@ -267,7 +199,7 @@ func (h *mediaHandlers) retry(c *gin.Context) {
 		writeMediaProblem(c, err)
 		return
 	}
-	c.JSON(http.StatusAccepted, gin.H{"asset_version_id": c.Param("id"), "state": media.StateQuarantined})
+	c.JSON(http.StatusAccepted, gin.H{"asset_version_id": c.Param("id"), "status": media.UploadProcessing})
 }
 
 func (h *mediaHandlers) retryEnhancements(c *gin.Context) {
@@ -295,6 +227,16 @@ func writeMediaProblem(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, media.ErrNotFound):
 		writeProblem(c, problem.NotFound())
+	case errors.Is(err, media.ErrFileTooLarge):
+		writeProblem(c, problem.ValidationFailed().WithViolations(problem.Violation{
+			Code: "FILE_TOO_LARGE", Detail: "The file is larger than the limit for its kind.",
+			Location: problem.LocationBody, Pointer: "#/size",
+		}))
+	case errors.Is(err, media.ErrFileTypeNotAllowed):
+		writeProblem(c, problem.ValidationFailed().WithViolations(problem.Violation{
+			Code: "FILE_TYPE_NOT_ALLOWED", Detail: "This kind does not accept files of this type.",
+			Location: problem.LocationBody, Pointer: "#/content_type",
+		}))
 	case errors.Is(err, media.ErrValidation):
 		writeProblem(c, mediaValidationProblem(err))
 	case errors.Is(err, media.ErrUnavailable):
@@ -349,27 +291,11 @@ type mediaMultipartCompletedPart struct {
 	ETag       string `json:"etag"`
 }
 
-func (h *mediaHandlers) beginMultipartUpload(c *gin.Context) {
-	body := c.MustGet(strictJSONBodyContextKey).(*mediaUploadBody)
-	ticket, err := h.service.BeginMultipartUpload(c.Request.Context(), media.UploadRequest{
-		ClientRequestID: body.ClientRequestID,
-		OwnerAccountID:  c.GetString(ctxUserIDKey), OwnerKind: body.OwnerKind, OwnerID: body.OwnerID,
-		LogicalAssetID: body.LogicalAssetID, Kind: body.Kind,
-		ContentType: body.ContentType, SizeBytes: body.SizeBytes,
-	})
-	if err != nil {
-		writeMediaProblem(c, err)
-		return
-	}
-	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusCreated, ticket)
-}
-
 func (h *mediaHandlers) presignUploadPart(c *gin.Context) {
 	partStr := c.Param("partNumber")
 	partNumber, err := strconv.ParseInt(partStr, 10, 32)
 	if err != nil || partNumber < 1 || partNumber > 10000 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid part number"})
+		writeProblem(c, problem.ValidationFailed())
 		return
 	}
 

@@ -19,6 +19,8 @@ func validSettings() map[string]string {
 		"REDIS_TLS_ENABLED":      "true",
 		"S3_ENDPOINT":            "https://storage.example",
 		"S3_BUCKET":              "alshimy-media",
+		"S3_PUBLIC_BUCKET":       "alshimy-public",
+		"PUBLIC_MEDIA_BASE_URL":  "https://media.alshimy.example",
 		"AUTH_FAKE_MODE":         "false",
 	}
 }
@@ -430,6 +432,14 @@ func TestProductionRefusesExamplePlaceholderSecrets(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			wantErrContaining(t, func(_ map[string]string, sec MapSecretResolver) {
 				sec[name] = "changeme-" + strings.Repeat("x", 40)
+			}, name+" is still the example placeholder")
+		})
+	}
+	// The storage login that .env.example and docker-compose.yml share.
+	for _, name := range []string{"S3_ACCESS_KEY", "S3_SECRET_KEY"} {
+		t.Run(name+" of the local storage server", func(t *testing.T) {
+			wantErrContaining(t, func(_ map[string]string, sec MapSecretResolver) {
+				sec[name] = "alshimyminio"
 			}, name+" is still the example placeholder")
 		})
 	}
@@ -853,5 +863,44 @@ func TestSiteSettingsDefaultToTheSheikhsSite(t *testing.T) {
 	}
 	if cfg.Email().FromName() != "اسم آخر" {
 		t.Fatalf("email sender name = %q, want the site name", cfg.Email().FromName())
+	}
+}
+
+// T002: the public bucket holds published media. Production must name it and
+// serve it over HTTPS; development gets the compose stack's defaults.
+func TestPublicMediaSettings(t *testing.T) {
+	cfg := mustLoad(t, nil)
+	if cfg.S3PublicBucket() != "alshimy-public" || cfg.PublicMediaBaseURL() != "https://media.alshimy.example" {
+		t.Fatalf("public media = %q %q", cfg.S3PublicBucket(), cfg.PublicMediaBaseURL())
+	}
+	wantErrContaining(t, func(s map[string]string, _ MapSecretResolver) { delete(s, "S3_PUBLIC_BUCKET") }, "S3_PUBLIC_BUCKET is required")
+	wantErrContaining(t, func(s map[string]string, _ MapSecretResolver) { delete(s, "PUBLIC_MEDIA_BASE_URL") }, "PUBLIC_MEDIA_BASE_URL is required")
+	wantErrContaining(t, func(s map[string]string, _ MapSecretResolver) {
+		s["PUBLIC_MEDIA_BASE_URL"] = "http://media.alshimy.example"
+	}, "PUBLIC_MEDIA_BASE_URL must use HTTPS")
+	wantErrContaining(t, func(s map[string]string, _ MapSecretResolver) {
+		s["PUBLIC_MEDIA_BASE_URL"] = "https://media.alshimy.example/?x=1"
+	}, "PUBLIC_MEDIA_BASE_URL must not contain")
+	wantErrContaining(t, func(s map[string]string, _ MapSecretResolver) { s["S3_PUBLIC_BUCKET"] = s["S3_BUCKET"] }, "S3_PUBLIC_BUCKET must differ")
+
+	trimmed := mustLoad(t, func(s map[string]string, _ MapSecretResolver) {
+		s["PUBLIC_MEDIA_BASE_URL"] = "https://media.alshimy.example/media/"
+	})
+	if trimmed.PublicMediaBaseURL() != "https://media.alshimy.example/media" {
+		t.Errorf("trailing slash kept: %q", trimmed.PublicMediaBaseURL())
+	}
+
+	dev := mustLoad(t, func(s map[string]string, secrets MapSecretResolver) {
+		for key := range s {
+			delete(s, key)
+		}
+		s["APP_ENV"] = "development"
+		s["REDIS_ADDR"] = "localhost:6379"
+		s["S3_ENDPOINT"] = "http://localhost:9000"
+		s["S3_BUCKET"] = "alshimy-video"
+		s["PUBLIC_ORIGIN"] = "http://localhost:3000"
+	})
+	if dev.S3PublicBucket() != DevelopmentPublicBucket || dev.PublicMediaBaseURL() != DevelopmentPublicMediaBaseURL {
+		t.Errorf("development defaults = %q %q", dev.S3PublicBucket(), dev.PublicMediaBaseURL())
 	}
 }

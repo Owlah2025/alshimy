@@ -10,6 +10,7 @@ import (
 	"hash"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -122,6 +123,11 @@ func hashNewPassword(
 // intact: stripping dots or +tags is provider-specific behavior, and applying
 // Gmail's rules to every domain would silently merge addresses that are
 // genuinely distinct elsewhere.
+//
+// An address with any character outside ASCII is refused, before the folding
+// (BR-A7). Unicode folds letters such as İ (U+0130) and the Kelvin sign (U+212A)
+// to an ASCII "i" and "k", so a look-alike would take the key of another
+// person's account while its mail went to its own mailbox.
 func NormalizeEmail(email string) (string, error) {
 	trimmed := strings.TrimSpace(email)
 	if trimmed == "" {
@@ -129,6 +135,9 @@ func NormalizeEmail(email string) (string, error) {
 	}
 	if utf8.RuneCountInString(trimmed) > 320 {
 		return "", fmt.Errorf("%w: longer than 320 characters", ErrInvalidEmail)
+	}
+	if strings.ContainsFunc(trimmed, func(r rune) bool { return r > unicode.MaxASCII }) {
+		return "", fmt.Errorf("%w: contains a character outside ASCII", ErrInvalidEmail)
 	}
 
 	at := strings.LastIndex(trimmed, "@")
@@ -329,6 +338,15 @@ func Bootstrap(ctx context.Context, conn *pgx.Conn, req BootstrapRequest) (Boots
 		accountID, hash.Expose(),
 	); err != nil {
 		return BootstrapResult{}, fmt.Errorf("creating bootstrap credential: %w", err)
+	}
+
+	// The first admin opens the admins list (BR-A6, spec 002 research R8).
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO admin_entries (email, status, account_id, added_by, activated_at)
+		 VALUES ($1, 'active', $2::uuid, $2::uuid, now())`,
+		normalizedEmail, accountID,
+	); err != nil {
+		return BootstrapResult{}, fmt.Errorf("listing the bootstrap Admin: %w", err)
 	}
 
 	// Audit evidence, in the same transaction as the change it evidences

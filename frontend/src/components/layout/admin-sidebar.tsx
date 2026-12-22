@@ -1,48 +1,49 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ExternalLink } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import { ExternalLink, Menu, X } from "lucide-react";
 import { StarMark } from "@/components/brand/star-mark";
 import { activeAdminItem, adminItems } from "@/components/layout/navigation";
-import { siteConfig } from "@/config/site";
+import { useSite } from "@/components/site-provider";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
-/**
- * The admin sidebar (AdminSidebar artboard): a navy column with the star, the sheikh's short name
- * and «لوحة التحكم», the ten sections in order, and «عرض الموقع» at the foot. The active section,
- * taken from the path, is navy-700 with white text at weight 600. Count badges arrive with their
- * features, so none is shown here.
- */
-export function AdminSidebar() {
-  const pathname = usePathname() ?? "/admin";
-  const active = activeAdminItem(pathname);
-  const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sh-gold-300";
+const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sh-gold-300";
+const iconButton = cn("flex size-11 items-center justify-center rounded-md text-sh-ivory", focus);
 
+/** The star, the sheikh's short name and «لوحة التحكم». */
+function AdminBrand() {
+  const site = useSite();
   return (
-    <nav
-      aria-label={strings.admin.title}
-      className="box-border flex flex-col gap-1 bg-sh-navy-900 px-3 py-5 text-sh-ivory lg:min-h-dvh"
-      data-testid="admin-sidebar"
-    >
-      <div className="flex items-center gap-2.5 px-2 pb-[18px]">
-        <StarMark size={24} />
-        <span className="flex flex-col">
-          <span className="font-display text-xl font-bold text-white">{siteConfig.sheikhShortName}</span>
-          <span className="text-xs text-sh-gold-300">{strings.admin.title}</span>
-        </span>
-      </div>
+    <span className="flex items-center gap-2.5">
+      <StarMark size={24} />
+      <span className="flex flex-col">
+        <span className="font-display text-xl font-bold text-white">{site.sheikhShortName}</span>
+        <span className="text-xs text-sh-gold-300">{strings.admin.title}</span>
+      </span>
+    </span>
+  );
+}
+
+/** The ten sections in order, and «عرض الموقع» at the foot. */
+function AdminLinks({ onChoose }: { onChoose?: () => void }) {
+  const active = activeAdminItem(usePathname() ?? "/admin");
+  return (
+    <>
       {adminItems.map((item) => {
         const on = item.id === active;
         return (
           <Link
             key={item.id}
             href={item.href}
+            onClick={onChoose}
             aria-current={on ? "page" : undefined}
             data-active={on ? "true" : undefined}
             className={cn(
-              "flex h-11 items-center gap-2.5 rounded-md px-3 text-small",
+              "flex h-11 shrink-0 items-center gap-2.5 rounded-md px-3",
               focus,
               on ? "bg-sh-navy-700 font-semibold text-white" : "font-normal text-on-navy-muted hover:text-white",
             )}
@@ -56,13 +57,80 @@ export function AdminSidebar() {
       <Link
         href="/"
         className={cn(
-          "mt-4 flex h-11 items-center gap-2.5 rounded-md border border-on-navy-border px-3 text-small text-on-navy-muted hover:text-white",
+          "mt-4 flex h-11 shrink-0 items-center gap-2.5 rounded-md border border-on-navy-border px-3 text-on-navy-muted hover:text-white",
           focus,
         )}
       >
         <ExternalLink className="size-[18px]" strokeWidth={1.75} aria-hidden />
         {strings.admin.viewSite}
       </Link>
+    </>
+  );
+}
+
+/**
+ * The admin sidebar (AdminSidebar artboard), from 1024px up: a navy column. The active section, taken
+ * from the path, is navy-700 with white text at weight 600. Count badges arrive with their features,
+ * so none is shown here.
+ */
+export function AdminSidebar() {
+  return (
+    <nav
+      aria-label={strings.admin.title}
+      className="box-border flex min-h-dvh flex-col gap-1 bg-sh-navy-900 px-3 py-5 text-sh-ivory"
+      data-testid="admin-sidebar"
+    >
+      <div className="px-2 pb-[18px]">
+        <AdminBrand />
+      </div>
+      <AdminLinks />
     </nav>
+  );
+}
+
+/**
+ * The admin bar below 1024px (the header of the Admin artboard): «لوحة التحكم» on navy, with a menu
+ * button in place of the back arrow. The menu is the sidebar's own list in a dialog that slides in
+ * from the start side; Radix traps focus in it, closes it on Escape and on a tap outside, and returns
+ * focus to the button.
+ */
+export function AdminHeader() {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <header
+      className="sticky top-0 z-40 flex h-14 items-center justify-between bg-sh-navy-900 px-2 text-sh-ivory lg:hidden"
+      data-testid="admin-header"
+    >
+      <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Trigger aria-label={strings.admin.menu} className={iconButton} data-testid="admin-menu-button">
+          <Menu className="size-6" strokeWidth={1.75} aria-hidden />
+        </Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-sh-navy-900/45 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+          <Dialog.Content
+            aria-describedby={undefined}
+            className="fixed inset-y-0 start-0 z-50 w-[300px] max-w-[85vw] bg-sh-navy-900 text-sh-ivory shadow-lg focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-base data-[state=open]:duration-slow data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right"
+            data-testid="admin-menu"
+          >
+            <nav aria-label={strings.admin.title} className="flex h-full flex-col gap-1 overflow-y-auto px-3 py-5">
+              <div className="flex items-center justify-between pb-[18px] ps-2">
+                {/* Not a heading element: h2 would set the second line in Amiri too. */}
+                <Dialog.Title asChild>
+                  <div>
+                    <AdminBrand />
+                  </div>
+                </Dialog.Title>
+                <Dialog.Close aria-label={strings.admin.closeMenu} className={iconButton}>
+                  <X className="size-[22px]" strokeWidth={1.75} aria-hidden />
+                </Dialog.Close>
+              </div>
+              <AdminLinks onChoose={() => setOpen(false)} />
+            </nav>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+      <span className="font-display text-[22px] font-bold text-white">{strings.admin.title}</span>
+      <span className="w-11 text-center text-xs text-sh-gold-300">{strings.admin.badge}</span>
+    </header>
   );
 }

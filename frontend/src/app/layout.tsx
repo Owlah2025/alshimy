@@ -2,7 +2,9 @@ import type { Metadata, Viewport } from "next";
 import { Amiri, IBM_Plex_Sans_Arabic } from "next/font/google";
 import { Providers } from "@/components/providers";
 import { SkipLink } from "@/components/common/skip-link";
+import { SiteProvider } from "@/components/site-provider";
 import { siteConfig } from "@/config/site";
+import { getSite } from "@/lib/site-settings";
 import "./globals.css";
 
 /**
@@ -31,27 +33,33 @@ const body = IBM_Plex_Sans_Arabic({
   preload: true,
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteConfig.url),
-  title: {
-    default: siteConfig.name,
-    template: `%s · ${siteConfig.name}`,
-  },
-  description: `${siteConfig.sheikhName} — ${siteConfig.mosqueLine}`,
-  applicationName: siteConfig.name,
-  authors: [{ name: siteConfig.sheikhName }],
-  creator: siteConfig.name,
-  alternates: { canonical: "/" },
-  openGraph: {
-    type: "website",
-    locale: "ar_AR",
-    url: siteConfig.url,
-    siteName: siteConfig.name,
-    title: siteConfig.name,
-    description: `${siteConfig.sheikhName} — ${siteConfig.mosqueLine}`,
-  },
-  robots: { index: true, follow: true },
-};
+/** How long a prerendered page may keep the settings it was made with (research R9). */
+export const revalidate = 60;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getSite();
+  return {
+    metadataBase: new URL(siteConfig.url),
+    title: {
+      default: site.name,
+      template: `%s · ${site.name}`,
+    },
+    description: `${site.sheikhName} — ${site.mosqueLine}`,
+    applicationName: site.name,
+    authors: [{ name: site.sheikhName }],
+    creator: site.name,
+    alternates: { canonical: "/" },
+    openGraph: {
+      type: "website",
+      locale: "ar_AR",
+      url: siteConfig.url,
+      siteName: site.name,
+      title: site.name,
+      description: `${site.sheikhName} — ${site.mosqueLine}`,
+    },
+    robots: { index: true, follow: true },
+  };
+}
 
 /** The browser chrome colour: the `--background` token of each theme (`DESIGN_SYSTEM.md` §2.2). */
 export const viewport: Viewport = {
@@ -65,7 +73,7 @@ export const viewport: Viewport = {
  * The root document. The site is Arabic only (`BR-G1`): every page is `lang="ar"` and
  * `dir="rtl"`, there is no locale segment and no language switch.
  */
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="ar"
@@ -75,8 +83,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body>
         <Providers>
-          <SkipLink />
-          {children}
+          <SiteProvider site={await getSite()}>
+            <SkipLink />
+            {children}
+          </SiteProvider>
         </Providers>
       </body>
     </html>

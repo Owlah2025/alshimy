@@ -93,6 +93,8 @@ export async function authenticatedRequest<T>(
   body?: unknown,
   /** Aborts the request; a resumable upload passes its stop signal so no run waits on the network. */
   signal?: AbortSignal,
+  /** The version the caller loaded: sent as `If-Match`, so a stale save is refused (spec 002, FR-010). */
+  version?: number,
 ): Promise<T | null> {
   const headers: Record<string, string> = {
     Accept: "application/json, application/problem+json",
@@ -100,6 +102,7 @@ export async function authenticatedRequest<T>(
   };
   if (csrf) headers["X-CSRF-Token"] = csrf;
   if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (version !== undefined) headers["If-Match"] = String(version);
 
   const response = await fetch(`${apiBase}${path}`, {
     method,

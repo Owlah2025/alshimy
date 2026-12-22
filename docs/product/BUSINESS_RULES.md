@@ -91,12 +91,18 @@
   - After that, only an admin can change it (audit-logged).
   - Issued awards keep the name snapshot they were issued with.
 - **BR-A4** [DECIDED 2026-12-18] Password reset uses a 6-digit email code.
+  - **Open for `007`** (recorded 2026-12-22): «نسيت كلمة المرور» sends nothing to an account whose email was never verified. A person whose address somebody else registered first must ask for a verification code before a reset can reach them, and no screen tells them so. `007` must settle this without revealing whether an account exists.
 - **BR-A5** [PROPOSAL] Students may link Telegram from their profile (bot deep link) to receive notifications.
 - **BR-A6** [DECIDED] **Two account types only: `admin` and `student`.**
   - An admin is the sheikh, a supervisor acting for him, or Ahmed. All admins have the **same full permissions**.
   - **Max 4 admins:** Ahmed alone until handover, then 3 more emails.
-  - [PROPOSAL] An existing admin adds an email to the admin list. That person signs up with the normal code flow, or is promoted if they already have a student account.
+  - [PROPOSAL] An existing admin adds an email to the admin list. That person signs up with the normal code flow, unless they already have a student account.
+  - [DECIDED 2026-12-22] **A password chosen before the mailbox was proved never becomes an admin's password.** After being listed, the new admin sets a new password from the link emailed to them ("forgot password"), and only then do the admin rights start. Entering the sign-up code, signing in, or being added with a verified account gives no rights by itself: somebody else may have registered the address first.
   - [PROPOSAL] Any admin can remove another admin, but the last admin can't be removed. Every change is audit-logged.
+- **BR-A7** [DECIDED 2026-12-22] **An email address with any character outside ASCII is refused**, before it is lowercased.
+  - It holds for sign-up, sign-in, the verification code, «نسيت كلمة المرور», adding an admin, and the first admin.
+  - Why: some letters, such as `İ` (U+0130) and the Kelvin sign (U+212A), lowercase to an ordinary `i` or `k`. A look-alike address would then share another person's account while its mail went elsewhere, which could lock out an admin or hand over the account.
+  - Sign-up and adding an admin say so in Arabic on the email field. Sign-in and «نسيت كلمة المرور» answer as they do for an address nobody has.
 
 ## Q — Questions (اسأل الشيخ)
 

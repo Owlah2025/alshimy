@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -211,5 +212,28 @@ func assertPresignedOrigin(t *testing.T, client *Client, method, scheme, host st
 	}
 	if parsed.Query().Get("X-Amz-Signature") == "" {
 		t.Fatalf("presigned %s URL has no signature", method)
+	}
+}
+
+func TestPublicURL(t *testing.T) {
+	for _, tc := range []struct{ base, key, want string }{
+		{"https://media.alshimy.example", "media/a/b.mp3", "https://media.alshimy.example/media/a/b.mp3"},
+		{"http://localhost:9000/alshimy-public/", "media/a/b.pdf", "http://localhost:9000/alshimy-public/media/a/b.pdf"},
+		{"", "media/a/b.pdf", ""},
+		{"https://media.alshimy.example", "", ""},
+	} {
+		if got := PublicURL(tc.base, tc.key); got != tc.want {
+			t.Errorf("PublicURL(%q, %q) = %q, want %q", tc.base, tc.key, got, tc.want)
+		}
+	}
+}
+
+func TestPublicCopyRefusesWithoutAPublicBucket(t *testing.T) {
+	var client Client
+	if err := client.CopyToPublic(context.Background(), "quarantine/x", "etag:\"a\"", "media/a/b.mp3", "audio/mpeg", 10); !errors.Is(err, ErrPublicBucketNotConfigured) {
+		t.Fatalf("err = %v", err)
+	}
+	if err := client.DeletePublicObject(context.Background(), "media/a/b.mp3"); !errors.Is(err, ErrPublicBucketNotConfigured) {
+		t.Fatalf("err = %v", err)
 	}
 }

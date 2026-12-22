@@ -15,3 +15,7 @@ export const STUDENT: SeededPrincipal = {
   email: "student@example.test",
   accountID: "a7000000-0000-0000-0000-000000000001",
 };
+
+/** The prototype's sample series and one standalone item, seeded beside the accounts. */
+export const SEEDED_SERIES_ID = "5e000000-0000-0000-0000-000000000001";
+export const SEEDED_ITEM_ID = "17e00000-0000-0000-0000-000000000001";

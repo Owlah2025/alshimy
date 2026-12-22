@@ -1,0 +1,227 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Upload } from "lucide-react";
+import { EmptyState } from "@/components/common/empty-state";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import type { Item, Series, Term } from "@/lib/api/content";
+import { strings } from "@/lib/strings";
+import { cn } from "@/lib/utils";
+import { FileName } from "./file-name";
+import { LessonPanel } from "./lesson-panel";
+import { useLeaveGuard } from "./leave-guard";
+import { PageHeader } from "./page-header";
+import { SeriesForm } from "./series-form";
+import { StateLabel } from "./state-label";
+import { AdminTable, Cell, RowHead, rowActionClass } from "./table";
+
+const copy = strings.content.series;
+/** The white buttons of the artboard's header: a sand border and navy text at weight 500. */
+const quietAction = "border-input bg-card px-4 text-small font-medium text-primary dark:text-foreground";
+
+type Selection = { kind: "series" } | { kind: "new" } | { kind: "lesson"; id: string };
+
+/** A lesson the server returned after a change takes its place, and the counts follow. */
+function withLessons(series: Series, lessons: Item[]): Series {
+  const sorted = [...lessons].sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
+  return {
+    ...series,
+    lessons: sorted,
+    lesson_count: sorted.length,
+    published_lesson_count: sorted.filter((lesson) => lesson.state === "published").length,
+  };
+}
+
+/**
+ * The series editor (AdminContent artboard): the head with its badges and actions, the lessons table,
+ * and beside it the panel of the selected lesson, of a new one, or of the series itself.
+ */
+export function SeriesEditor({
+  initial,
+  categories,
+  lessonNumber,
+}: {
+  initial: Series;
+  categories: Term[];
+  /** From `?lesson=`: the lesson to open. The latest one opens without it. */
+  lessonNumber: number | null;
+}) {
+  const router = useRouter();
+  const guard = useLeaveGuard();
+  const [series, setSeries] = React.useState(initial);
+  const lessons = series.lessons ?? [];
+  const [selection, setSelection] = React.useState<Selection>(() => {
+    const first = lessons.find((lesson) => lesson.number === lessonNumber) ?? lessons.at(-1);
+    return first ? { kind: "lesson", id: first.id } : { kind: "series" };
+  });
+  // A new choice starts a new panel. A new lesson that was just saved keeps its panel, with the
+  // result of the save in it.
+  const [panelKey, setPanelKey] = React.useState(0);
+  const heading = React.useRef<HTMLHeadingElement>(null);
+  const moveFocus = React.useRef(false);
+
+  React.useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    heading.current?.focus();
+  }, [panelKey]);
+
+  const open = (next: Selection) => {
+    moveFocus.current = true;
+    setPanelKey((key) => key + 1);
+    setSelection(next);
+  };
+  const select = (next: Selection) => guard.leave(() => open(next));
+
+  const selected = selection.kind === "lesson" ? (lessons.find((lesson) => lesson.id === selection.id) ?? null) : null;
+  const panelClass = "flex-[1_1_340px]";
+
+  return (
+    <>
+      <PageHeader
+        crumb={
+          <>
+            <Link href="/admin/series" className="text-primary hover:underline">
+              {copy.crumb}
+            </Link>{" "}
+            ‹ {series.category_name}
+          </>
+        }
+        title={series.title}
+        actions={
+          <>
+            <Button asChild variant="secondary" size="sm" className={quietAction}>
+              <Link href={`/admin/series/${series.id}/bulk-audio`}>
+                <Upload aria-hidden />
+                {copy.bulkAudio}
+              </Link>
+            </Button>
+            <Button type="button" variant="secondary" size="sm" disabled className={cn(quietAction, "flex-col gap-0 leading-tight disabled:opacity-70")}>
+              {copy.exam}
+              <span className="text-[11px] font-normal text-muted-foreground">{copy.examLater}</span>
+            </Button>
+            <Button type="button" variant="secondary" size="sm" className={quietAction} aria-pressed={selection.kind === "series"} onClick={() => select({ kind: "series" })}>
+              {copy.details}
+            </Button>
+            <Button type="button" size="sm" className="text-small" onClick={() => select({ kind: "new" })}>
+              {copy.addLesson}
+            </Button>
+          </>
+        }
+      >
+        <Badge size="sm" variant={series.status}>
+          {strings.content.status[series.status]}
+        </Badge>
+        {series.award_type !== "none" ? (
+          <Badge size="sm" variant="award">
+            {strings.content.awardBadge[series.award_type]}
+          </Badge>
+        ) : null}
+        <Badge size="sm" variant="category">
+          {series.sync_enabled ? copy.synced : copy.manual}
+        </Badge>
+        {series.state !== "published" ? (
+          <Badge size="sm" variant="quiet">
+            {strings.content.states[series.state]}
+          </Badge>
+        ) : null}
+      </PageHeader>
+
+      <div className="mt-[22px] flex flex-wrap items-start gap-5">
+        <div className="min-w-0 flex-[999_1_520px]">
+          {lessons.length === 0 ? (
+            <EmptyState headingLevel={2} title={copy.noLessons} description={copy.noLessonsBody} />
+          ) : (
+            <AdminTable
+              caption={copy.lessonsCaption}
+              testID="lessons-table"
+              columns={[
+                { label: copy.columns.number, className: "w-[7%]" },
+                { label: copy.columns.lesson, className: "w-[39%]" },
+                { label: copy.columns.video, className: "w-[20%]" },
+                { label: copy.columns.audio, className: "w-[17%]" },
+                { label: copy.columns.state, className: "w-[17%]" },
+              ]}
+            >
+              {lessons.map((lesson) => {
+                const on = lesson.id === selected?.id;
+                return (
+                  <tr key={lesson.id} className={on ? "bg-badge-ongoing" : undefined}>
+                    <Cell className="text-small">{lesson.number}</Cell>
+                    <RowHead className={on ? "font-semibold" : undefined}>
+                      <button type="button" aria-pressed={on} className={rowActionClass} onClick={() => (on ? undefined : select({ kind: "lesson", id: lesson.id }))}>
+                        {lesson.title}
+                      </button>
+                    </RowHead>
+                    <Cell>
+                      {lesson.video_source === "none" && !lesson.audio ? (
+                        copy.noMedia
+                      ) : (
+                        <Badge size="sm" className="px-2" variant={lesson.video_source === "youtube" ? "youtube" : "quiet"}>
+                          {copy.video[lesson.video_source]}
+                        </Badge>
+                      )}
+                    </Cell>
+                    <Cell className="break-words">
+                      {lesson.audio ? (
+                        <>
+                          <FileName name={lesson.audio.filename ?? "MP3"} /> {copy.uploaded}
+                        </>
+                      ) : (
+                        copy.noMedia
+                      )}
+                    </Cell>
+                    <Cell>
+                      <StateLabel state={lesson.state} />
+                    </Cell>
+                  </tr>
+                );
+              })}
+            </AdminTable>
+          )}
+        </div>
+
+        {selection.kind === "series" ? (
+          <SeriesForm
+            key={panelKey}
+            series={series}
+            categories={categories}
+            // A change to the series answers without its lessons, which it did not touch.
+            onSaved={(saved) => setSeries((current) => withLessons(saved, current.lessons ?? []))}
+            onDeleted={() => router.push("/admin/series")}
+            onDirty={guard.setDirty}
+            headingRef={heading}
+            className={panelClass}
+          />
+        ) : (
+          <LessonPanel
+            key={panelKey}
+            context={{ kind: "lesson", series }}
+            item={selected}
+            onSaved={(item) => {
+              setSeries((current) => {
+                const rest = (current.lessons ?? []).filter((lesson) => lesson.id !== item.id);
+                return withLessons(current, [...rest, item]);
+              });
+              if (!selected) setSelection({ kind: "lesson", id: item.id });
+            }}
+            onSeries={setSeries}
+            onDeleted={(item) => {
+              const rest = lessons.filter((lesson) => lesson.id !== item.id);
+              setSeries((current) => withLessons(current, rest));
+              const next = rest.at(-1);
+              open(next ? { kind: "lesson", id: next.id } : { kind: "series" });
+            }}
+            onDirty={guard.setDirty}
+            headingRef={heading}
+            className={panelClass}
+          />
+        )}
+      </div>
+      {guard.dialog}
+    </>
+  );
+}

@@ -25,6 +25,9 @@ const badgeVariants = cva(
         live: "rounded-pill bg-sh-live text-white",
         award: "border border-badge-award text-badge-award-foreground",
         category: "bg-badge-category text-badge-category-foreground",
+        // The video column of the AdminContent artboard: يوتيوب and صوت فقط.
+        youtube: "bg-badge-youtube text-badge-youtube-foreground",
+        quiet: "bg-secondary text-nav-muted",
       },
       size: {
         default: "px-2.5 py-[3px] text-[13px] leading-[1.5]",

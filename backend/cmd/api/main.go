@@ -14,6 +14,7 @@ import (
 
 	"github.com/Owlah2025/alshimy/backend/internal/auth"
 	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/db"
 	"github.com/Owlah2025/alshimy/backend/internal/health"
 	"github.com/Owlah2025/alshimy/backend/internal/httpapi"
@@ -23,6 +24,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 	"github.com/Owlah2025/alshimy/backend/internal/queue"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/settings"
 	"github.com/Owlah2025/alshimy/backend/internal/storage"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -59,6 +61,8 @@ func main() {
 		Bucket:          cfg.S3Bucket(),
 		Region:          cfg.S3Region(),
 		UsePathStyle:    cfg.S3UsePathStyle(),
+		PublicBucket:    cfg.S3PublicBucket(),
+		PublicBaseURL:   cfg.PublicMediaBaseURL(),
 	})
 	if err != nil {
 		log.Fatalf("connecting to storage: %v", err)
@@ -88,7 +92,27 @@ func main() {
 	if err != nil {
 		log.Fatalf("building media foundation: %v", err)
 	}
-	routerOptions = append(routerOptions, httpapi.WithMediaFoundation(mediaFoundation))
+	contentService, err := content.NewService(content.Options{DB: pool, PublicURL: storageClient.PublicURL})
+	if err != nil {
+		log.Fatalf("building content service: %v", err)
+	}
+	contentFoundation, err := httpapi.NewContentFoundation(contentService)
+	if err != nil {
+		log.Fatalf("building content foundation: %v", err)
+	}
+	settingsService, err := settings.NewService(pool)
+	if err != nil {
+		log.Fatalf("building settings service: %v", err)
+	}
+	settingsFoundation, err := httpapi.NewSettingsFoundation(settingsService)
+	if err != nil {
+		log.Fatalf("building settings foundation: %v", err)
+	}
+	routerOptions = append(routerOptions,
+		httpapi.WithMediaFoundation(mediaFoundation),
+		httpapi.WithContentFoundation(contentFoundation),
+		httpapi.WithSettingsFoundation(settingsFoundation),
+	)
 
 	var authenticator auth.Authenticator
 	if cfg.AuthFakeMode() {
@@ -268,8 +292,8 @@ func sessionPolicies(environment config.Environment) map[string]ratelimit.Policy
 	}
 }
 
-// requiredSchemaVersion is the migration floor this build's routes read. The
-// baseline schema is the only version, so the floor is the baseline.
+// requiredSchemaVersion is the migration floor this build's routes read: the
+// content admin and site settings need 0002_content.
 func requiredSchemaVersion(cfg *config.Config) int64 {
 	return db.APIRequiredSchemaVersion
 }
@@ -307,7 +331,7 @@ func buildMediaFoundation(
 	if err != nil {
 		return nil, err
 	}
-	return httpapi.NewMediaFoundation(httpapi.MediaFoundationOptions{Service: service})
+	return httpapi.NewMediaFoundation(httpapi.MediaFoundationOptions{Service: service, PublicURL: storageClient.PublicURL})
 }
 
 func buildAdmissionFoundation(

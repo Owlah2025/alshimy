@@ -35,7 +35,7 @@ out; **later** means the spec named in the notes does it.
 | Monorepo layout, Go/Gin API, Next.js app, Postgres + migrations | **Take** | Rename the module and brand | done: module `github.com/Owlah2025/alshimy/backend`, one baseline migration `0001_baseline` |
 | Auth & sessions | **Take + adapt** | Add the 6-digit email code at signup and reset (`BR-A1`, `BR-A4`) **[CHECK]** whether OTP exists | done: Gradex had the email code; kept with sessions, recovery and the compromised-password check. Policy-set acceptance at sign-up removed |
 | RBAC | **Take + simplify** | Two roles only: `admin` (max 4, all equal) and `student` (`BR-A6`) | done: roles `ADMIN` and `STUDENT` only (stored upper-case); the max-4 rule is spec 002 |
-| Admin shell / layout | **Take** | RTL, mobile-first answering and approval screens | done: new sidebar per the AdminSidebar artboard, gated by `GET /api/v1/admin/ping` |
+| Admin shell / layout | **Take** | RTL, mobile-first answering and approval screens | done: new sidebar per the AdminSidebar artboard, gated by `GET /api/v1/admin/ping` when a page loads; moving between pages is gated by the admin API's answer to the page's own read |
 | Signed-URL uploads to R2 | **Take** | Multipart for large videos | done: kept, owner reference is now `owner_kind`/`owner_id`, admin-only uploads |
 | HLS transcoding pipeline + player | **Take, remove protection** | Drop signed/tokenized playback; serve from the public bucket (`BR-C6`) | done for protection: the protected delivery layer is deleted; public delivery and the player are spec 003 |
 | Audit logging, soft-delete | **Take** | `BR-G5`, `BR-G6` | done: `internal/admin/audit.go` kept |
@@ -95,32 +95,38 @@ out; **later** means the spec named in the notes does it.
 Key fields only; all tables have `id`, `created_at`, `updated_at`, `deleted_at` (soft delete) unless noted.
 
 ```
-site_settings      site_name, sheikh_display_name, logo_asset_id, theme_tokens(jsonb),
-                   social_links(jsonb), youtube_channel_id, telegram_bot_username,
-                   question_intake_open, question_closed_message, question_daily_limit(=2),
-                   admin_emails(text[]), max_admins(=4),
-                   timezone(='Africa/Cairo')
+-- Built in 002 (one row, id = 1):
+site_settings      site_name, sheikh_name, sheikh_short_name, mosque_line, about_text(=''),
+                   youtube_url?, facebook_url?, telegram_url?, telegram_bot_url?,
+                   version, updated_by?
+                   -- later specs add: logo and photo, theme_tokens, youtube_channel_id,
+                   -- question_intake_open, question_closed_message, question_daily_limit(=2),
+                   -- timezone(='Africa/Cairo')
+admin_entries      email UNIQUE, status[active|pending], account_id?, added_by?, added_at,
+                   activated_at?                                  -- at most 4 rows (BR-A6);
+                   -- pending → active only at the end of a password reset by the emailed link
 
-categories         name, slug, sort_order
-item_types         name, slug, sort_order                         -- محاضرة / موعظة / خطبة (BR-C1)
+categories         name, slug, sort_order, version
+item_types         name, slug, sort_order, version                -- محاضرة / موعظة / خطبة (BR-C1)
 
-series             title, slug, description, category_id, cover_asset_id, matn_pdf_asset_id,
+series             title, slug, description, category_id, cover_asset_id?, matn_asset_id?,
                    status[ongoing|completed], award_type[none|certificate|ijazah],
-                   youtube_playlist_id?, sync_enabled, last_synced_at,
-                   state[draft|published|hidden]
+                   youtube_playlist_id?, sync_enabled, last_synced_at,   -- used from 004
+                   state[draft|published|hidden], hidden_reason?, version, deleted_at?
 
 items              series_id?  (null = standalone), item_type_id? (standalone only),
                    category_id? (standalone only), number? (required if series_id),
                    title, slug, description, recorded_at, duration_sec,
                    video_source[youtube|r2|none], youtube_video_id?, video_asset_id?,
                    audio_asset_id?, state[draft|published|hidden], hidden_reason?,
-                   locally_edited(bool)
-                   UNIQUE(series_id, number)
+                   locally_edited(bool), version, deleted_at?    -- locally_edited is used from 004
+                   UNIQUE(series_id, number) among items not deleted
 
-assets             kind[video_hls|audio|pdf|image|voice|signature|template_bg],
-                   bucket[public|private], r2_key, size_bytes, duration_sec?,
-                   status[uploaded|processing|ready|failed], error?
-item_attachments   item_id, asset_id, title
+-- The Gradex media tables, kept (002): a file, and each upload of it.
+media_assets       kind[VIDEO|DOCUMENT|AUDIO|IMAGE|THUMBNAIL], owner_kind?, owner_id?, visibility
+media_asset_versions  asset, storage_object_key (private bucket), public_key? (public bucket, once
+                   checked), original_filename, content_type, size_bytes, duration_sec?, state
+item_attachments   item_id, asset_id, title, sort_order, version
 
 users              full_name, email, password_hash, email_verified_at,
                    role[admin|student], name_locked_at?,
@@ -211,16 +217,18 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 - **R2 custom domain** `media.alshimy.com` on the public bucket (requires the zone on Cloudflare).
   - Cache rules for `.m3u8`, `.ts`/`.m4s`, `.mp3`, images.
   - Bucket CORS allows `https://alshimy.com`.
+  - Public copies are stored with `max-age=31536000, immutable`, so the CDN and browsers may serve a file for up to a year after it was hidden or deleted. **To decide before the first deployment:** purge the address on delete and hide, or a shorter time.
+- **Private bucket CORS:** the admin's browser uploads straight to it, so it must allow `PUT` from `https://alshimy.com` and expose the `ETag` header (002). Without it no upload works.
 
 ## 6. Media pipeline
 
-1. **Upload:** browser → signed PUT (multipart for large files) to `alshimy-private/uploads/…` → api registers the asset → job enqueued.
+1. **Upload:** browser → signed PUTs, always in parts, to the private bucket → api completes the upload → the worker checks what the bytes really are, reads an MP3's duration, and copies the file to the public bucket under an unguessable key (`BR-C6`). An interrupted upload goes on from the parts that arrived. Limits: MP3 500 MB, PDF 50 MB, image 5 MB.
 2. **R2 video** (`transcode_video`):
    - ffmpeg → HLS H.264/AAC, renditions 480p + 720p, 6 s segments [PROPOSAL], plus a poster frame and duration.
    - Output to `alshimy-media/video/{asset_id}/`.
    - Originals are kept in `alshimy-private/originals/` unless storage becomes significant [PROPOSAL, depends on OQ-3].
 3. **Audio extraction** (`BR-C7`): ffmpeg → MP3, mono, 64 kbps (speech) → `alshimy-media/audio/…`.
-4. **Uploaded MP3s:** kept as-is if ≤ 128 kbps; otherwise re-encoded to 64–96 kbps mono [PROPOSAL].
+4. **Uploaded MP3s:** published exactly as uploaded, at any bitrate [DECIDED by Ahmed, 2026-12-21]. Re-encoding files above 128 kbps to 64–96 kbps mono is **deferred** to a later slice.
 5. **Voice answers:**
    - `MediaRecorder` gives webm/opus (Chrome/Android) or mp4/aac (iOS Safari).
    - ffmpeg → **OGG/Opus** (Telegram `sendVoice`) + M4A/MP3 (web player).

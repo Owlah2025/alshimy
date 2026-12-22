@@ -12,39 +12,35 @@ import (
 // The trusted-upload launch profile.
 //
 // It defers production malware scanning for one deliberately narrow set of
-// media uploaded by an active admin: MP4 video, PDF or DOCX resources, and the
-// MP4 preview. Those uploads still enter private quarantine and must
-// pass exact-version validation — configured size bound, actual stored object
-// size, declared type against the real file format, and SHA-256 over the exact
-// stored version — before they may progress.
+// media uploaded by an active admin: MP4 video, MP3 audio, PDF documents and
+// JPEG, PNG or WebP cover images (spec 002). Those uploads still enter private
+// quarantine and must pass exact-version validation — configured size bound,
+// actual stored object size, declared type against the real file format, and
+// SHA-256 over the exact stored version — before they may progress.
 //
 // Nothing here claims, records, or implies that malware scanning happened.
 // Trusted validation is a separate honest evidence path with its own state,
-// its own attempt table, and its own provenance column. Lab Materials, every
-// non-MP4 preview, and every other kind or content type remain scanner-gated
-// in every operating mode, and this profile is the only place that boundary is
-// decided.
+// its own attempt table, and its own provenance column. Every other kind or
+// content type remains scanner-gated in every operating mode, and this profile
+// is the only place that boundary is decided.
 //
-// The public preview is the one admitted kind whose bytes become publicly
-// readable, which is why D-096 pairs its admission with the Lesson-video
-// processing requirement below: an unscanned preview is never deliverable on
-// validation evidence alone.
+// Audio, documents and images become publicly readable once READY (BR-C6).
+// They reach the public bucket only through the publish step, which runs only
+// from VALIDATED or SCAN_PASSED, so no unvalidated byte is ever public.
 
 // trustedProfileTypes is the complete trusted-upload allowlist. Adding a kind or
 // type here broadens the accepted-risk boundary and needs a product decision;
 // §9 names the reconsideration triggers.
 var trustedProfileTypes = map[AssetKind]map[string]struct{}{
 	KindVideo:    {"video/mp4": {}},
-	KindResource: {"application/pdf": {}, ContentTypeDOCX: {}},
-	// D-096. MP4 only: a preview is public, and the FFmpeg pass that
-	// trustedRequiresProcessing demands for it is a video pass.
-	KindPreview: {"video/mp4": {}},
+	KindAudio:    {"audio/mpeg": {}},
+	KindDocument: {"application/pdf": {}},
+	KindImage:    {"image/jpeg": {}, "image/png": {}, "image/webp": {}},
 }
 
 // TrustedProfileAdmits reports whether this exact kind and declared content
-// type may use the trusted-upload no-malware-scan validation path. It fails closed: an
-// unknown kind, an unlisted type, a non-MP4 public preview, and a Lab Material
-// all return false.
+// type may use the trusted-upload no-malware-scan validation path. It fails
+// closed: an unknown kind and an unlisted type both return false.
 func TrustedProfileAdmits(kind AssetKind, contentType string) bool {
 	if !kind.Valid() {
 		return false
@@ -55,15 +51,13 @@ func TrustedProfileAdmits(kind AssetKind, contentType string) bool {
 
 // trustedRequiresProcessing reports whether a validated asset of this kind
 // still owes trusted FFmpeg evidence before READY. The profile keeps video
-// processing integrity intact, and D-096 puts the MP4 public preview under the
-// same requirement; only a validated PDF or DOCX Lesson Resource may become
-// READY on validation evidence alone.
+// processing integrity intact.
 //
-// This is the Go half of the rule. The lifecycle trigger installed by
-// 0031_trusted_public_preview enforces the same thing in the database, so a
-// regression here cannot make an unprocessed trusted preview deliverable.
+// This is the Go half of the rule. The lifecycle trigger enforces the same
+// thing in the database, so a regression here cannot make an unprocessed
+// trusted video deliverable.
 func trustedRequiresProcessing(kind AssetKind) bool {
-	return kind == KindVideo || kind == KindPreview
+	return kind == KindVideo
 }
 
 // TrustedValidationProfile labels the validation evidence the site records, so a
@@ -83,9 +77,8 @@ const trustedValidatorIdentity = "alshimy-media-exact-version-validator"
 // exact stored version. This writes that proof down as validation — never as a
 // scan — and then progresses:
 //
-//	video    QUARANTINED -> VALIDATED, one committed transcode intent
-//	preview  QUARANTINED -> VALIDATED, one committed transcode intent
-//	resource QUARANTINED -> VALIDATED -> READY
+//	video                 QUARANTINED -> VALIDATED, one committed transcode intent
+//	audio, document, image QUARANTINED -> VALIDATED, one committed publish intent
 //
 // No scan attempt, scanner identity, or SCAN_PASSED state is created anywhere
 // on this path.
@@ -129,20 +122,16 @@ func (s *Service) applyTrustedValidation(ctx context.Context, tx pgx.Tx, complet
 		return StateValidated, nil
 	}
 
-	// The kind predicate repeats trustedRequiresProcessing as a statement-level
-	// guard: a kind that owes FFmpeg evidence must never reach READY here, even
-	// if this branch were entered by mistake.
-	commandTag, err = tx.Exec(ctx, `
-		UPDATE media_asset_versions SET state = 'READY'
-		WHERE id = $1::uuid AND state = 'VALIDATED' AND kind NOT IN ('VIDEO', 'PREVIEW')
-	`, request.AssetVersionID)
-	if err != nil {
-		return "", fmt.Errorf("making a validated Lesson Resource ready: %w", err)
+	// Audio, PDFs and images are made READY by the publish step, which copies
+	// the validated bytes to the public bucket first (spec 002). No other kind
+	// is in the trusted profile.
+	if !completion.kind.Public() {
+		return "", fmt.Errorf("%w: %s has no trusted path to READY", ErrValidation, completion.kind)
 	}
-	if commandTag.RowsAffected() != 1 {
-		return "", ErrConcurrentModification
+	if err := appendPublishWork(ctx, tx, s.outbox, request.AssetVersionID, correlation); err != nil {
+		return "", err
 	}
-	return StateReady, nil
+	return StateValidated, nil
 }
 
 // recordTrustedValidationAttempt appends immutable evidence for this exact

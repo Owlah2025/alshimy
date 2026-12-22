@@ -44,6 +44,8 @@ Notes from the rebuild:
 - Gradex had no plain `GET /me`. The signed-in account (role, display name, whether a password
   change is required) comes from `GET /session`, which the frontend already uses.
 - `GET /admin/ping` shares the per-session `session-resolution` rate budget.
+- Spec 002 moved the `/media/...` endpoints under `/admin/uploads/...` (T012) and adds its own
+  routes here (`specs/002-content-admin/contracts/http-api.md`).
 
 <!-- routes:begin -->
 ```
@@ -63,20 +65,55 @@ POST /api/v1/email-verifications
 POST /api/v1/password-reset-requests
 POST /api/v1/password-resets
 GET /api/v1/admin/ping
-POST /api/v1/media/uploads
-POST /api/v1/media/uploads/:id/completions
-POST /api/v1/media/uploads/multipart
-GET /api/v1/media/uploads/:id/multipart
-GET /api/v1/media/uploads/:id/multipart/verification
-GET /api/v1/media/uploads/multipart/requests/:requestID
-POST /api/v1/media/uploads/:id/multipart/parts/:partNumber
-POST /api/v1/media/uploads/:id/multipart/completions
-DELETE /api/v1/media/uploads/:id/multipart
-GET /api/v1/media/assets/:id
-POST /api/v1/media/assets/:id/retries
-POST /api/v1/media/assets/:id/retry-enhancements
-POST /api/v1/media/catalogue-loads
-POST /api/v1/media/catalogue-loads/:id/completions
-POST /api/v1/media/assets/:id/out-of-band-scan-evidence
+POST /api/v1/admin/uploads
+GET /api/v1/admin/uploads/multipart/requests/:requestID
+GET /api/v1/admin/uploads/:id
+GET /api/v1/admin/uploads/:id/multipart
+GET /api/v1/admin/uploads/:id/multipart/verification
+POST /api/v1/admin/uploads/:id/multipart/parts/:partNumber
+POST /api/v1/admin/uploads/:id/multipart/completions
+DELETE /api/v1/admin/uploads/:id/multipart
+POST /api/v1/admin/uploads/:id/retry
+POST /api/v1/admin/uploads/:id/retry-enhancements
+POST /api/v1/admin/uploads/:id/out-of-band-scan-evidence
+POST /api/v1/admin/uploads/catalogue-loads
+POST /api/v1/admin/uploads/catalogue-loads/:id/completions
+GET /api/v1/admin/categories
+POST /api/v1/admin/categories
+PATCH /api/v1/admin/categories/:id
+DELETE /api/v1/admin/categories/:id
+POST /api/v1/admin/categories/order
+GET /api/v1/admin/item-types
+POST /api/v1/admin/item-types
+PATCH /api/v1/admin/item-types/:id
+DELETE /api/v1/admin/item-types/:id
+POST /api/v1/admin/item-types/order
+GET /api/v1/admin/series
+POST /api/v1/admin/series
+GET /api/v1/admin/series/:id
+PATCH /api/v1/admin/series/:id
+POST /api/v1/admin/series/:id/state
+DELETE /api/v1/admin/series/:id
+POST /api/v1/admin/series/:id/restore
+POST /api/v1/admin/series/:id/lessons
+POST /api/v1/admin/series/:id/lessons/swap
+GET /api/v1/admin/items
+POST /api/v1/admin/items
+GET /api/v1/admin/items/:id
+PATCH /api/v1/admin/items/:id
+POST /api/v1/admin/items/:id/state
+DELETE /api/v1/admin/items/:id
+POST /api/v1/admin/items/:id/restore
+POST /api/v1/admin/items/:id/attachments
+POST /api/v1/admin/items/:id/attachments/order
+PATCH /api/v1/admin/attachments/:id
+DELETE /api/v1/admin/attachments/:id
+GET /api/v1/admin/trash
+GET /api/v1/site-settings
+GET /api/v1/admin/site-settings
+PUT /api/v1/admin/site-settings
+GET /api/v1/admin/admins
+POST /api/v1/admin/admins
+DELETE /api/v1/admin/admins/:email
 ```
 <!-- routes:end -->

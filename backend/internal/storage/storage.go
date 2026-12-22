@@ -36,6 +36,12 @@ type Client struct {
 	// version id can never be read back. The browser PUT path made the same
 	// choice in 62fc5b1; multipart completion must agree with it.
 	etagIdentity bool
+
+	// publicBucket and publicBaseURL describe the bucket that serves
+	// validated, published media (spec 002). Both are empty when the process
+	// does not publish media.
+	publicBucket  string
+	publicBaseURL string
 }
 
 type Options struct {
@@ -49,6 +55,10 @@ type Options struct {
 	// ETagObjectIdentity forces ETag identities. It is implied for a Cloudflare
 	// R2 endpoint.
 	ETagObjectIdentity bool
+	// PublicBucket and PublicBaseURL name the public media bucket and the
+	// address it is served from (S3_PUBLIC_BUCKET, PUBLIC_MEDIA_BASE_URL).
+	PublicBucket  string
+	PublicBaseURL string
 }
 
 // isCloudflareR2Endpoint mirrors the browser rule in media-upload.ts.
@@ -77,10 +87,12 @@ func New(ctx context.Context, opts Options) (*Client, error) {
 	presignClient := newS3Client(cfg, presignEndpoint, opts.UsePathStyle)
 
 	return &Client{
-		s3:           s3Client,
-		presign:      s3.NewPresignClient(presignClient),
-		bucket:       opts.Bucket,
-		etagIdentity: opts.ETagObjectIdentity || isCloudflareR2Endpoint(opts.Endpoint),
+		s3:            s3Client,
+		presign:       s3.NewPresignClient(presignClient),
+		bucket:        opts.Bucket,
+		etagIdentity:  opts.ETagObjectIdentity || isCloudflareR2Endpoint(opts.Endpoint),
+		publicBucket:  opts.PublicBucket,
+		publicBaseURL: strings.TrimRight(opts.PublicBaseURL, "/"),
 	}, nil
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -19,12 +20,17 @@ const (
 	// BaselineSchemaVersion is 0001_baseline: accounts and sessions, email
 	// codes, audit, outbox, transactional email and the media pipeline.
 	BaselineSchemaVersion = 1
+	// ContentSchemaVersion is 0002_content (spec 002): categories, item types,
+	// series, items and attachments, site settings, the admins list, and the
+	// media kinds, public copy and duration the content admin uses.
+	ContentSchemaVersion = 2
 
 	MinSchemaVersion = BaselineSchemaVersion
 	// APIRequiredSchemaVersion is the readiness floor for the API and worker.
-	// Migration tooling and readiness share this authority.
-	APIRequiredSchemaVersion = BaselineSchemaVersion
-	MaxSchemaVersion         = BaselineSchemaVersion
+	// Migration tooling and readiness share this authority. The content admin
+	// and the settings it reads need 0002.
+	APIRequiredSchemaVersion = ContentSchemaVersion
+	MaxSchemaVersion         = ContentSchemaVersion
 )
 
 // BaselineTables is the exact table list of 0001_baseline (data-model.md),
@@ -56,6 +62,24 @@ var BaselineTables = []string{
 	"upload_intents",
 	"validation_attempts",
 	"video_renditions",
+}
+
+// ContentTables are the tables 0002_content adds, sorted by name.
+var ContentTables = []string{
+	"admin_entries",
+	"categories",
+	"item_attachments",
+	"item_types",
+	"items",
+	"series",
+	"site_settings",
+}
+
+// AllTables is every table at MaxSchemaVersion, sorted by name.
+func AllTables() []string {
+	tables := append(append([]string(nil), BaselineTables...), ContentTables...)
+	sort.Strings(tables)
+	return tables
 }
 
 // schemaMigrationsTable is golang-migrate's bookkeeping table. cmd/migrate

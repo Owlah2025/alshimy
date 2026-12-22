@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { LockKeyhole } from "lucide-react";
 import { ThemeToggle } from "@/components/common/theme-toggle";
-import { siteConfig } from "@/config/site";
+import { useSite } from "@/components/site-provider";
 import { strings } from "@/lib/strings";
 import { AuthShellNavigation } from "./auth-shell-navigation";
 
@@ -39,6 +39,7 @@ export function AuthShell({
   activeStep?: number;
   children: React.ReactNode;
 }) {
+  const site = useSite();
   const panel = strings.auth.shell[audience];
   return (
     <main id="main" className="min-h-dvh bg-background lg:grid lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.72fr)]">
@@ -49,7 +50,7 @@ export function AuthShell({
             aria-label={strings.meta.logoHomeAria}
             className="font-display text-xl font-bold text-foreground"
           >
-            {siteConfig.sheikhShortName}
+            {site.sheikhShortName}
           </Link>
           <div className="ms-auto flex items-center gap-2">
             <ThemeToggle />
@@ -81,7 +82,7 @@ export function AuthShell({
       <aside className="relative hidden bg-sh-navy-900 text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:justify-between lg:self-start lg:overflow-y-auto lg:p-12 xl:p-16">
         <div className="relative">
           <span className="inline-flex rounded-pill border border-sh-gold-300/40 px-4 py-2 text-xs text-sh-gold-300">
-            {siteConfig.mosqueLine}
+            {site.mosqueLine}
           </span>
           <h2 className="mt-8 max-w-md font-display text-4xl font-bold leading-[1.45] text-white">
             {panel.sideTitle}

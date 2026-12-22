@@ -46,5 +46,7 @@ test("the admin sidebar lights the section of the path", () => {
   assert.equal(activeAdminItem("/admin"), "dashboard");
   assert.equal(activeAdminItem("/admin/settings"), "settings");
   assert.equal(activeAdminItem("/admin/series/42"), "series");
+  // Standalone items are a tab of that section (spec 002).
+  assert.equal(activeAdminItem("/admin/items/42"), "series");
   assert.equal(activeAdminItem("/admin/unknown"), null);
 });

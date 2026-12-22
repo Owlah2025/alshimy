@@ -48,7 +48,9 @@ redesign to the Auth and Reset artboards is spec 007.
 | `/admin/live` | Coming soon | البث والإعلانات |
 | `/admin/settings` | Coming soon | الإعدادات |
 
-- Every admin route is rendered on the server only after `GET /api/v1/admin/ping` returns 204.
+- Every admin route is rendered on the server only after `GET /api/v1/admin/ping` returns 204. Since
+  002, a page that reads admin data is gated by the API's answer to that read (401 to sign-in, 403 to
+  not-allowed), so moving between pages does not ask `ping` again.
   401 → redirect to `/auth/login?next=…`; 403 → the "not allowed" page inside the public layout.
 - Sidebar: `flex: 1 1 248px` navy column; content `flex: 999 1 560px`; badges hidden in 001
   (counts arrive with their features).

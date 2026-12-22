@@ -12,6 +12,8 @@ import { openForPicture, opensMenu, pictureName } from "./open-page";
  * visual projects (390×844 and 1440×900, light and dark). The folder is git-ignored. Admin paths
  * are taken signed in as the seeded admin. `/#menu` is the home page with the menu open, at 390 px.
  *
+ * `ALSHIMY_SCREENSHOT_FULL=1` takes the whole length of each page instead of its first screen.
+ *
  * The pictures are made to be byte-identical from run to run: the clock is fixed, motion is reduced,
  * animations and the caret are off, and the shot waits for the fonts. CI takes them twice and
  * compares the hashes (T066).
@@ -46,7 +48,7 @@ for (const route of requestedPaths()) {
     const file = path.join(directory, pictureName(route, testInfo));
     // Like toHaveScreenshot, keep shooting until two shots in a row are the same, so a picture never
     // catches the page between two states (the open menu once differed between runs without this).
-    const shoot = () => page.screenshot({ fullPage: false, animations: "disabled", caret: "hide", scale: "css" });
+    const shoot = () => page.screenshot({ fullPage: process.env.ALSHIMY_SCREENSHOT_FULL === "1", animations: "disabled", caret: "hide", scale: "css" });
     let previous = await shoot();
     for (let attempt = 0; attempt < 10; attempt += 1) {
       await page.waitForTimeout(100);

@@ -8,12 +8,9 @@ import { cn } from "@/lib/utils";
 /**
  * "Are you sure?", asked only where the answer can matter.
  *
- * This exists for actions that destroy work the product cannot give back. Deleting a section takes
- * its lessons with it, and each of those lessons may carry a video an admin spent an upload
- * on; the server has no undo for any of it. That is a different class of action from removing a
- * row that can be typed again in five seconds, and only the first kind belongs here. Wrapping every
- * destructive-looking control in a dialog teaches people to dismiss dialogs, which costs exactly
- * the protection it was meant to buy.
+ * It is for actions with a cost: deleting a series with its lessons, taking an admin off the list,
+ * leaving unsaved changes. A row that can be typed again in five seconds needs no question; asking
+ * every time teaches people to dismiss the dialog.
  *
  * Built on the Radix dialog already in the tree — the one the navigation sheet uses — so focus is
  * trapped while it is open, returned to the trigger when it closes, and Escape works. The
@@ -51,11 +48,7 @@ export function ConfirmDialog({
   /**
    * Something the confirmation itself needs to collect — a required reason, a typed acknowledgement.
    *
-   * This exists because the alternative is worse. An earlier admin screen put its required suspension
-   * reason in the table row, which meant every row carried a text field and a red button whether or
-   * not anyone was suspending anybody: three rows of standing red, and a directory that could no
-   * longer be scanned down a column. The field belongs where the consequence is stated, which is
-   * here.
+   * The field belongs here, where the consequence is stated, and not in every row of a table.
    *
    * A field in the dialog takes initial focus ahead of Cancel, and that is correct: the reason the
    * destructive button is not first in the DOM is that a reflexive Enter must not destroy anything,
@@ -70,8 +63,8 @@ export function ConfirmDialog({
 
   /*
     Radix restores focus to its own `Trigger`. This dialog is opened from controlled state instead
-    — the curriculum's delete controls are ordinary buttons inside rows — so there is no trigger for
-    it to return to, and closing dropped focus on the document body. A keyboard user who opened the
+    — the delete controls are ordinary buttons inside rows — so there is no trigger for it to return
+    to, and closing dropped focus on the document body. A keyboard user who opened the
     confirmation on lesson nine and cancelled it landed back at the top of the page.
   */
   const openerRef = React.useRef<HTMLElement | null>(null);

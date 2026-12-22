@@ -368,6 +368,8 @@ type Config struct {
 	s3Endpoint        string
 	s3PresignEndpoint string
 	s3Bucket          string
+	s3PublicBucket    string
+	publicMediaBase   string
 	s3Region          string
 	s3AccessKey       Secret
 	s3SecretKey       Secret
@@ -450,10 +452,19 @@ func (c *Config) Redis() RedisSettings { return c.redis }
 func (c *Config) S3Endpoint() string        { return c.s3Endpoint }
 func (c *Config) S3PresignEndpoint() string { return c.s3PresignEndpoint }
 func (c *Config) S3Bucket() string          { return c.s3Bucket }
-func (c *Config) S3Region() string          { return c.s3Region }
-func (c *Config) S3AccessKey() Secret       { return c.s3AccessKey }
-func (c *Config) S3SecretKey() Secret       { return c.s3SecretKey }
-func (c *Config) S3UsePathStyle() bool      { return c.s3UsePathStyle }
+
+// S3PublicBucket is the bucket that holds validated, published media (BR-C6).
+// Nothing reaches it before the media pipeline has validated (and, where a
+// scanner is configured, scanned) the private copy.
+func (c *Config) S3PublicBucket() string { return c.s3PublicBucket }
+
+// PublicMediaBaseURL is the address the public bucket is served from, without
+// a trailing slash: the R2 custom domain in production, MinIO locally.
+func (c *Config) PublicMediaBaseURL() string { return c.publicMediaBase }
+func (c *Config) S3Region() string           { return c.s3Region }
+func (c *Config) S3AccessKey() Secret        { return c.s3AccessKey }
+func (c *Config) S3SecretKey() Secret        { return c.s3SecretKey }
+func (c *Config) S3UsePathStyle() bool       { return c.s3UsePathStyle }
 
 func (c *Config) UploadURLExpiry() time.Duration { return c.uploadURLExpiry }
 func (c *Config) MaxUploadSizeBytes() int64      { return c.maxUploadSizeBytes }
@@ -563,6 +574,8 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 		s3Endpoint:        s3Endpoint,
 		s3PresignEndpoint: p.str("S3_PRESIGN_ENDPOINT", s3Endpoint),
 		s3Bucket:          p.str("S3_BUCKET", ""),
+		s3PublicBucket:    p.str("S3_PUBLIC_BUCKET", developmentDefault(environment, DevelopmentPublicBucket)),
+		publicMediaBase:   strings.TrimRight(p.str("PUBLIC_MEDIA_BASE_URL", developmentDefault(environment, DevelopmentPublicMediaBaseURL)), "/"),
 		s3Region:          p.str("S3_REGION", "us-east-1"),
 		s3UsePathStyle:    p.boolean("S3_USE_PATH_STYLE", true),
 
@@ -962,6 +975,14 @@ func (c *Config) validate(p *parser) {
 	if c.s3Bucket == "" {
 		p.errf("S3_BUCKET is required")
 	}
+	if c.s3PublicBucket == "" {
+		p.errf("S3_PUBLIC_BUCKET is required outside development")
+	} else if c.s3PublicBucket == c.s3Bucket {
+		p.errf("S3_PUBLIC_BUCKET must differ from S3_BUCKET: the private bucket holds unvalidated uploads")
+	}
+	if err := validatePublicMediaBaseURL(c.publicMediaBase, c.environment); err != nil {
+		p.errf("PUBLIC_MEDIA_BASE_URL %v", err)
+	}
 
 	for _, d := range []struct {
 		name string
@@ -1090,6 +1111,9 @@ func (c *Config) validate(p *parser) {
 	}
 	// The .env.example placeholders are a real deployment hazard: each is a
 	// valid non-empty string, so an emptiness check alone would accept it.
+	// localStorageKey is the storage login of the same example file and of
+	// docker-compose.yml.
+	const localStorageKey = "alshimyminio"
 	for _, secret := range []struct {
 		name  string
 		value Secret
@@ -1103,7 +1127,7 @@ func (c *Config) validate(p *parser) {
 		{"S3_ACCESS_KEY", c.s3AccessKey},
 		{"S3_SECRET_KEY", c.s3SecretKey},
 	} {
-		if strings.HasPrefix(secret.value.Expose(), "changeme") {
+		if value := secret.value.Expose(); strings.HasPrefix(value, "changeme") || value == localStorageKey {
 			p.errf("%s is still the example placeholder", secret.name)
 		}
 	}

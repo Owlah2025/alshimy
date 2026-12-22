@@ -100,6 +100,8 @@ func TestProductionBootstrapCompositionSelectsHIBP(t *testing.T) {
 		"REDIS_TLS_ENABLED":                     "true",
 		"S3_ENDPOINT":                           "https://storage.example",
 		"S3_BUCKET":                             "alshimy-media",
+		"S3_PUBLIC_BUCKET":                      "alshimy-public",
+		"PUBLIC_MEDIA_BASE_URL":                 "https://media.alshimy.example",
 		"AUTH_FAKE_MODE":                        "false",
 		"PASSWORD_SCREEN_MODE":                  "adapter",
 		"COMPROMISED_PASSWORD_ADAPTER_APPROVED": "true",

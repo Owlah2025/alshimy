@@ -7,11 +7,11 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { PasswordInput } from "@/components/ui/password-input";
-import { changePassword } from "@/lib/api/identity";
+import { changePassword, sessionCSRFToken } from "@/lib/api/identity";
 import { ProblemError } from "@/lib/api/problem";
 import { passwordMaximum, passwordMinimum, validPassword } from "@/lib/identity/validation";
 import { postPasswordChangeDestination, roleRoot } from "@/lib/identity/return-to";
-import { currentCSRFToken, setSession } from "@/lib/identity/session";
+import { setSession } from "@/lib/identity/session";
 import { useSessionView } from "@/lib/identity/use-session";
 import { strings } from "@/lib/strings";
 
@@ -102,20 +102,12 @@ export function PasswordChangeForm() {
       return;
     }
 
-    const csrf = currentCSRFToken();
-    if (!csrf) {
-      // No in-memory session: this document was opened without one, or the
-      // rehydrating read failed. Nothing here can proceed without it.
-      setError("signedOut");
-      return;
-    }
-
     setSubmitting(true);
     try {
       const rotated = await changePassword(
         fields.current,
         fields.next,
-        csrf,
+        await sessionCSRFToken(),
       );
       clearEntry();
       // The replacement session, including its new CSRF token, before any

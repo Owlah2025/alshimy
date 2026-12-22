@@ -19,6 +19,8 @@ func productionAdmissionConfig(t *testing.T) *config.Config {
 		"REDIS_TLS_ENABLED":                     "true",
 		"S3_ENDPOINT":                           "https://storage.example",
 		"S3_BUCKET":                             "alshimy-media",
+		"S3_PUBLIC_BUCKET":                      "alshimy-public",
+		"PUBLIC_MEDIA_BASE_URL":                 "https://media.alshimy.example",
 		"AUTH_FAKE_MODE":                        "false",
 		"STUDENT_REGISTRATION_ENABLED":          "true",
 		"PASSWORD_SCREEN_MODE":                  "adapter",

@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/db"
 	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
@@ -67,6 +68,8 @@ func main() {
 		Bucket:          cfg.S3Bucket(),
 		Region:          cfg.S3Region(),
 		UsePathStyle:    cfg.S3UsePathStyle(),
+		PublicBucket:    cfg.S3PublicBucket(),
+		PublicBaseURL:   cfg.PublicMediaBaseURL(),
 	})
 	if err != nil {
 		exitWorker(logger, "storage_connect", logging.ErrorClassOf(err))
@@ -117,6 +120,9 @@ func main() {
 	}
 	worker, err := media.NewWorker(media.WorkerOptions{
 		DB: pool, Scanner: scanner, Process: processor, Outbox: writer,
+		// Validated audio, PDFs and covers are copied to the public bucket,
+		// and audio durations read with ffprobe (spec 002).
+		Publisher: storageClient, AudioProber: processor,
 		ProcessingTimeout:    cfg.MediaProcessingTimeout(),
 		TranscodeConcurrency: cfg.MediaTranscodeConcurrency(),
 		ObserveTranscode: func(observation media.TranscodeObservation) {
@@ -163,6 +169,11 @@ func main() {
 		exitWorker(logger, "worker_registration", logging.ErrorClassOf(err))
 		return
 	}
+	contentService, err := content.NewService(content.Options{DB: pool})
+	if err != nil {
+		exitWorker(logger, "content_service_build", logging.ErrorClassOf(err))
+		return
+	}
 	server := redisConnection.NewServer(queue.ServerOptions{
 		Logger: workerQueueLogger{logger: logger},
 		ErrorHandler: asynq.ErrorHandlerFunc(func(ctx context.Context, task *asynq.Task, err error) {
@@ -203,6 +214,8 @@ func main() {
 
 	thumbnailCleanupDone := make(chan struct{})
 	go func() { defer close(thumbnailCleanupDone); runThumbnailCleanup(ctx, pool, storageClient, logger) }()
+	contentPurgeDone := make(chan struct{})
+	go func() { defer close(contentPurgeDone); runContentPurge(ctx, contentService, storageClient, logger) }()
 	dispatcherDone := make(chan struct{})
 	go func() {
 		defer close(dispatcherDone)
@@ -248,6 +261,7 @@ func main() {
 	<-autoRecoveryDone
 	<-emailDispatcherDone
 	<-thumbnailCleanupDone
+	<-contentPurgeDone
 	logger.WorkerLifecycle(logging.WorkerStopped)
 }
 
@@ -392,6 +406,25 @@ func runMultipartCleanup(ctx context.Context, pool *pgxpool.Pool, store media.Ob
 			logger.WorkerFailed(logging.WorkerFailureEvent{
 				Operation: "multipart_abandonment_cleanup", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1,
 			})
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// runContentPurge removes content deleted more than 30 days ago, with its files
+// (spec 002, FR-009): at start and then hourly. Like the reconcilers above it is
+// a bounded scan of durable state, so several workers, or a worker that dies
+// half-way, change nothing about the result.
+func runContentPurge(ctx context.Context, service *content.Service, store media.RetiredFileStore, logger *logging.Logger) {
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+	for {
+		if _, err := service.Purge(ctx, store); err != nil && !errors.Is(err, context.Canceled) {
+			logger.WorkerFailed(logging.WorkerFailureEvent{Operation: "content_purge", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1})
 		}
 		select {
 		case <-ctx.Done():

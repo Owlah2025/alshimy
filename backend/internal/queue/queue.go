@@ -15,6 +15,9 @@ const (
 	TypeMediaScan        = "media:scan"
 	TypeMediaTranscode   = "media:transcode"
 	TypeMediaEnhancement = "media:enhancement"
+	// TypeMediaPublish copies a validated audio file, PDF or image to the
+	// public bucket and marks it ready (spec 002, T008).
+	TypeMediaPublish = "media:publish"
 )
 
 // DefaultQueueName is the one asynq queue this deployment enqueues to and

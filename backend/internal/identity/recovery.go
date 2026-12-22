@@ -500,6 +500,10 @@ func (s *RecoveryService) CompletePasswordReset(
 	); err != nil {
 		return err
 	}
+	// BR-A6: this is where an address on the admins list gets its rights.
+	if _, err := activatePendingAdmin(ctx, tx, accountID, requestID, now); err != nil {
+		return err
+	}
 	// No completion email is sent: email is used only for the codes and
 	// answers BR-T1 lists. The security event above records the reset.
 	if err := tx.Commit(ctx); err != nil {
