@@ -1,0 +1,22 @@
+import { BottomNav } from "@/components/layout/bottom-nav";
+import { DesktopHeader } from "@/components/layout/desktop-header";
+import { PlayerSlot } from "@/components/layout/player-slot";
+import { SiteFooter } from "@/components/layout/site-footer";
+
+/**
+ * What every public page stands in (`contracts/ui-routes.md`). Below 1024px: the page with its own
+ * header, the footer, the player slot and the bottom navigation. At 1024px and wider: the HomeDesktop
+ * artboard's header, the page, the three-column footer and the bottom player slot, with no bottom
+ * navigation. The public layout wears it, and so does the page for an address that does not exist.
+ */
+export function PublicFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-dvh flex-col bg-background pb-16 lg:pb-0">
+      <DesktopHeader />
+      {children}
+      <SiteFooter />
+      <PlayerSlot />
+      <BottomNav />
+    </div>
+  );
+}

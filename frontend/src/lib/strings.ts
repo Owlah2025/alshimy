@@ -7,7 +7,7 @@
  * line and the channel links are not here: they come from `src/config/site.ts` (`BR-G7`).
  *
  * Never put the sheikh's words here (answers, biography, lesson text): those come only from an
- * admin, and missing content is shown with a bracketed placeholder.
+ * admin. On a public page, a part whose content is missing is left out (`DESIGN_SYSTEM.md` §9).
  */
 export const strings = {
   meta: {
@@ -609,6 +609,16 @@ export const strings = {
       currentStep: "أنت هنا",
       showPassword: "إظهار كلمة المرور",
       hidePassword: "إخفاء كلمة المرور",
+    },
+  },
+  /** The public pages (spec 003). A word that is not in the prototype is listed in its review notes. */
+  public: {
+    back: "رجوع",
+    backToSeries: "رجوع للسلسلة",
+    error: {
+      title: "مقدرناش نفتح الصفحة",
+      body: "اتأكد من النت وحاول تاني.",
+      retry: "حاول تاني",
     },
   },
   notFound: {

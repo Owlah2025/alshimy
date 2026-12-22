@@ -1,4 +1,5 @@
 import { ComingSoon } from "@/components/layout/coming-soon";
+import { SitePage } from "@/components/public/page-main";
 import { strings } from "@/lib/strings";
 
 const title = strings.layout.items.home;
@@ -7,5 +8,9 @@ const title = strings.layout.items.home;
 
 /** `/`: a coming-soon page in 001 (`contracts/ui-routes.md`). */
 export default function Page() {
-  return <ComingSoon title={title} />;
+  return (
+    <SitePage>
+      <ComingSoon title={title} />
+    </SitePage>
+  );
 }
