@@ -188,10 +188,10 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 
 **Independent Test**: quickstart.md §6.
 
-- [ ] T052 [P] [US6] Integration tests in `backend/internal/publicsite/search_integration_test.go`: a list of at least 20 spelling pairs with equal results, all words needed, title first, `%` `_` `\` as plain characters, short and very long queries, matching lessons per series (FR-025, FR-026, SC-005)
-- [ ] T053 [US6] `backend/internal/publicsite/search.go` and `GET /search` with its sweep case; search policy in `backend/internal/ratelimit/` with a test for 429 and `Retry-After` (FR-027, research R6, R7)
-- [ ] T054 [US6] `frontend/src/app/(public)/search/page.tsx` and `components/public/search-results.tsx`: field with «ابحث في الدروس والسلاسل» (D15), hint, groups with counts, empty, limit and error states, `q` in the address, results announced to screen readers — artboard Search without سؤال وجواب
-- [ ] T055 [P] [US6] `frontend/e2e/public/search.spec.ts`: three spellings, a secret title gives nothing, open a result, no results
+- [x] T052 [P] [US6] Integration tests in `backend/internal/publicsite/search_integration_test.go`: a list of at least 20 spelling pairs with equal results, all words needed, title first, `%` `_` `\` as plain characters, short and very long queries, matching lessons per series (FR-025, FR-026, SC-005)
+- [x] T053 [US6] `backend/internal/publicsite/search.go` and `GET /search` with its sweep case; search policy in `backend/internal/ratelimit/` with a test for 429 and `Retry-After` (FR-027, research R6, R7)
+- [x] T054 [US6] `frontend/src/app/(public)/search/page.tsx` and `components/public/search-results.tsx`: field with «ابحث في الدروس والسلاسل» (D15), hint, groups with counts, empty, limit and error states, `q` in the address, results announced to screen readers — artboard Search without سؤال وجواب
+- [x] T055 [P] [US6] `frontend/e2e/public/search.spec.ts`: three spellings, a secret title gives nothing, open a result, no results
 - [ ] T088 [US6] **Acceptance**: search with and without results (SC-008)
 
 ---

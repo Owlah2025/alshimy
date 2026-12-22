@@ -98,6 +98,16 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
     and both rows start with «الكل».
 30. **T049.** Above a standalone item from 1024 px the path is «محاضرات متفرقة ‹ the علم ‹ the title», because no other place on
     the page names its علم. The player is as wide as in a lesson, and the place of the lesson list stays empty.
+31. **T053, R6.** After normalising, a text has letters, digits and spaces only, so `%`, `_` and `\` separate words and never
+    reach `LIKE`; there is nothing left to escape. A query of such signs alone finds nothing.
+32. **T053, R7.** The limit is per address (`DimensionSourceAddr`), not per network of 256 addresses, which would join many
+    homes. It uses the kept limiter key of admission. While Redis does not answer, each API process counts by itself with
+    the same numbers.
+33. **T053, FR-026.** Results that are equally good are ordered by the newest date, so «كتاب الصلاة (8)» stands above
+    «باب صفة الصلاة» for the word «الصلاة». Both hold the word in their title.
+34. **T054.** The address holds the text, so "back" from a result finds the same list. A group that is longer than what is
+    shown (10 series, 30 lessons) says so under it. From 1024 px the page is one column of 768 px; the artboard exists for
+    the phone only.
 
 ## New interface words
 
@@ -111,6 +121,7 @@ Words that the prototype does not have, in `frontend/src/lib/strings.ts`:
 | `/series` (D1, D4) | «رتّب بالاسم», «رتّب بالأحدث», «لسه مفيش سلاسل منشورة», «مفيش سلاسل بالاختيار ده», «كل السلاسل» |
 | A series (D4) | «ابدأ من الدرس 1», «لسه مفيش دروس منشورة في السلسلة دي» |
 | A lesson | «شغّل الفيديو», «افتح على يوتيوب», «كل دروس السلسلة», «الدرس ده لسه مالوش تسجيل على الموقع.», «الصوت مش راضي يشتغل. اتأكد من النت.» |
+| `/search` (D4, FR-027) | «بندوّر…», «لقينا 10 نتائج», «مفيش نتايج لكلمة «…»», «جرّب كلمة تانية أو كلمات أقل، أو اتفرّج على السلاسل.», «دي أول 30 نتيجة. زوّد كلمة عشان تقرّب من اللي بتدوّر عليه.», «بحثت كتير في وقت قصير», «استنى دقيقة وحاول تاني.», «مقدرناش نبحث دلوقتي», «البحث محتاج جافاسكريبت شغّال في المتصفح.» |
 | Sharing (D7) | «نسخ الرابط», «اتنسخ الرابط», «مقدرناش ننسخ الرابط. انسخه من هنا:», «واتساب», «تليجرام», «إغلاق» |
 | For screen readers only | «نوع المحتوى», «حالة السلسلة», «باقي السلاسل», «باقي الدروس», «مكان التشغيل» |
 

@@ -62,6 +62,8 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     review("lectures", "/lectures"),
     review("lecture", `/lectures/${QASWA.slug}`),
     review("category", "/category/رقائق"),
+    review("search", "/search?q=الصلاة"),
+    review("search-none", "/search?q=زلزال"),
     { ...review("not-found", "/not-a-page"), status: 404 },
   ],
 };

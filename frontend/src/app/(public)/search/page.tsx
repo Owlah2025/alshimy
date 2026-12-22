@@ -1,17 +1,11 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/layout/coming-soon";
-import { SitePage } from "@/components/public/page-main";
+import { SearchView } from "@/components/public/search-view";
 import { strings } from "@/lib/strings";
 
-const title = strings.layout.items.search;
+/** Kept out of search engines (FR-034): what it lists has pages of its own. */
+export const metadata: Metadata = { title: strings.layout.items.search, robots: { index: false, follow: true } };
 
-export const metadata: Metadata = { title };
-
-/** `/search`: a coming-soon page in 001 (`contracts/ui-routes.md`). */
-export default function Page() {
-  return (
-    <SitePage>
-      <ComingSoon title={title} />
-    </SitePage>
-  );
+/** `/search` (Search artboard, without سؤال وجواب until 006). The browser searches (research R7). */
+export default function SearchPage() {
+  return <SearchView />;
 }

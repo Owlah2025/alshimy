@@ -144,6 +144,11 @@
     scroll-padding-top: 6.5rem;
   }
 
+  /* The bar of the search has the field and its hint. */
+  html:has([data-bar="search"]) {
+    scroll-padding-top: 9.5rem;
+  }
+
   body {
     @apply bg-background font-body text-foreground antialiased;
     /* Arabic needs generous line-height: never below 1.6 for body text (§3). */

@@ -76,6 +76,16 @@ export type LatestRow =
   | (LessonRow & { kind: "lesson"; series: { title: string; slug: string } })
   | (LectureRow & { kind: "lecture"; series: null });
 
+/** A series that a search found, with how many of its lessons match. */
+export type SeriesResult = SeriesCard & { matching_lessons: number };
+
+/** What a search found: the number of all results, and the first of them. */
+export type Search = {
+  query: string;
+  series: { total: number; data: SeriesResult[] };
+  lessons: { total: number; data: LatestRow[] };
+};
+
 /** A lesson of the week; 1 is Saturday. */
 export type WeekEntry = {
   weekday: number;
