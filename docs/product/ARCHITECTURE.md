@@ -72,7 +72,10 @@ out; **later** means the spec named in the notes does it.
   - Players: YouTube iframe (privacy-enhanced domain), Gradex HLS player, custom audio player (Media Session API, speed, resume).
   - The voice recorder in the admin uses `MediaRecorder`.
 - **api (Go/Gin)**, REST JSON. Modules:
-  `auth` · `content` · `media` · `youtube` · `live` · `questions` · `answers` · `telegram` · `exams` · `awards` · `schedule` · `settings` · `search` · `audit`.
+  `auth` · `content` · `media` · `youtube` · `live` · `questions` · `answers` · `telegram` · `exams` · `awards` · `schedule` · `settings` · `publicsite` · `audit`.
+  - `publicsite` (003) gives the visitors all content, search and site map included. It reads the database views
+    `public_series` and `public_items` only, which hold the published records and nothing else; a test fails when
+    another public route shows a record that is not in them.
 - **worker (Go)** — same binary, `--mode=worker` [PROPOSAL].
   - Queue: Gradex's asynq on Redis (`internal/queue`, `internal/outbox`, `cmd/worker`) [DECIDED 2026-12-18 by the reuse rule].
   - Scheduled jobs:

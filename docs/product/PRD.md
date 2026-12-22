@@ -146,7 +146,7 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
 - A part whose content is empty is hidden with its heading: no biography section, mosque card or channel until an admin fills it, and never a text in square brackets [DECIDED 2026-12-22].
 
 ### 4.13 Search — `/search`
-- Across series, lessons, standalone items and published Q&A. Arabic-normalized (diacritics, alef forms, ta marbuta, alef maqsura). Results grouped by type.
+- Across series, lessons, standalone items and, from `006`, published Q&A. Arabic-normalized (diacritics, alef forms, ta marbuta, alef maqsura). Results grouped by type.
 
 ### 4.14 Verify award — `/verify/{code}` [PROPOSAL]
 - Public confirmation of an award: name, type, series, issue date, status (صالحة / ملغاة). Linked from the QR code on each PDF.
@@ -223,7 +223,7 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 - Schedule CRUD: the tab «الجدول» of the settings (`003`).
 - About page content.
 - **Users:** students list, edit a locked name, deactivate. **Admins list:** add an email, remove (max 4; you can't remove yourself; the last admin can't be removed; `BR-A6`). An added email gets admin rights once its owner has an account and sets a new password from the emailed link; signing up or logging in is not enough. No invitation email (`BR-T1`).
-- **Site settings** (tabs: عام · المديرين · القنوات · الجدول · الأسئلة): site name, domain (read-only), mosque, about text, sheikh photo and logo; admins; YouTube channel, Facebook page, Telegram channel, Telegram bot; question intake toggle, daily limit per email, closed message, answer channels.
+- **Site settings** (tabs: عام · المديرين · القنوات · الأسئلة · الجدول): site name, domain (read-only), mosque, about text, sheikh photo and logo; admins; YouTube channel, Facebook page, Telegram channel, Telegram bot; question intake toggle, daily limit per email, closed message, answer channels.
   - Built in 002: names, mosque line, about text, domain, admins, and the four links. Automatic YouTube and bot connections come with their specs, and the questions tab with 006.
   - Added in 003: mosque name, mosque address, map link, and the line under the sheikh's name on `/about`. All four start empty, are filled by an admin only, and hide their part of the site while they are empty [DECIDED 2026-12-22].
   - The photo and logo wait for the sheikh's decision (OQ-12); until then the site shows the letter mark.
@@ -277,13 +277,13 @@ Each milestone is one numbered feature in `specs/`, built and reviewed as one sl
 |---|---|---|
 | `001` | M1 without deployment, plus the design foundation | Strip and rename Gradex; Arabic only; tokens, fonts, light/dark, pattern, base components, public and admin layouts, a living style-guide page, the screenshot harness. Done when the shell runs locally and CI is green |
 | `002` | M2 | Content model and admin CRUD |
-| `003` | M3 | Public site |
+| `003` | M3 | Public site, without the اسأل الشيخ card and the Q&A on the home page and without Q&A in the search; `006` adds the three |
 | `004` | M4 | YouTube import, sync, live |
 | `005` | M5 | R2 video |
-| `006` | M6 | Ask the sheikh |
+| `006` | M6 | Ask the sheikh, with its card and the latest Q&As on the home page, and published Q&A in the search |
 | `007` | M7 | Accounts and exams, including essay grading; Turnstile on sign-in and sign-up |
 | `008` | M8 | Awards |
-| `009` | Deployment | VPS, domain, Cloudflare, R2 buckets, backups. Can move earlier as soon as the VPS is bought, but not before Turnstile protects sign-in |
+| `009` | Deployment | VPS, domain, Cloudflare, R2 buckets, backups. Can move earlier as soon as the VPS is bought, but not before Turnstile protects sign-in. If it comes before `006`, Ahmed first decides whether the links to اسأل الشيخ (menu, bottom bar, desktop header, the note on `/about`) are hidden until `006` or lead to the "coming soon" page; the site does not go online without that decision |
 | `010` | M9 | Launch |
 
 ## 9. Open questions
