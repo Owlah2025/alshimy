@@ -41,7 +41,22 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
 
 ## Choices the reviewer should know about
 
-None yet.
+1. **T004.** `backend/cmd/migrate/main_test.go` also held the number of the last migration, beside the files the task names.
+2. **T062.** The four new settings are `null` when empty, in the public answer and in the admin answer. In a save, a missing
+   field or `null` keeps the stored value, and a blank text empties it.
+3. **T006.** The seeder writes the silent MP3 files itself, in Go, instead of storing a `silent-60s.mp3` or calling ffmpeg:
+   the lengths of the drawn lessons differ, and a repository file would have one. The lessons of one series share one file.
+4. **T006.** The channel links are not in the public data set yet. They are added with the screens that show them.
+5. **T005.** `arabic_normalize` also removes invisible direction marks and maps Persian digits, which come with text copied
+   from messages.
+6. **T007.** `source_guard_test.go` refuses the words `items` and `series` in every string of the package, error texts
+   included, unless they belong to a view. That is stricter than needed and simpler to trust.
+7. **T008, T012.** The 404 of a secret record and the 404 of an unknown one differ in one thing, the request id, which is
+   new in every answer. The sweep compares the bodies without it.
+8. **T014.** «الأحدث أولًا» is the highest number first. An unknown status in the address gives an empty list, as an unknown
+   علم does.
+9. **T009.** The counts zero, one and two are written as words («لا دروس», «درس واحد», «درسان»), and a series shorter than
+   an hour is given in minutes.
 
 ## New interface words
 
