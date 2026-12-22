@@ -58,6 +58,14 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     );
     await page.mouse.move(195, 720);
   }
+  if (route.endsWith("#audio")) {
+    await page.getByRole("tab", { name: "صوت فقط" }).click();
+    await expect(page.getByRole("button", { name: "تشغيل", exact: true })).toBeVisible();
+  }
+  if (route.endsWith("#share")) {
+    await page.getByRole("button", { name: "مشاركة", exact: true }).click();
+    await expect(page.getByTestId("share-menu")).toBeVisible();
+  }
   if (route.endsWith(FILES_SUFFIX)) {
     const files = FILES.map((name) => ({ name, mimeType: "audio/mpeg", buffer: Buffer.alloc(1_500_000) }));
     await page.getByTestId("drop-zone").locator('input[type="file"]').setInputFiles(files);

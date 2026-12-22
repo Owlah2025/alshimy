@@ -1,3 +1,4 @@
+import { NAWAWI } from "../public/pages";
 import { SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "../session/principals";
 import type { SeedSet } from "../seed-set";
 
@@ -10,7 +11,8 @@ import type { SeedSet } from "../seed-set";
  * fails the check. To accept a page, copy the pictures of CI's Screenshots job into `baselines/` and
  * set it to true, in a commit of its own, once Ahmed has accepted them (constitution II).
  *
- * A route ending in `#menu` is that page with the menu open, which exists below 1024 px only.
+ * A route ending in `#menu` is that page with the menu open, which exists below 1024 px only; `#audio` and
+ * `#share` are a lesson with «صوت فقط» chosen and with the share menu open.
  */
 export type Picture = {
   route: string;
@@ -25,6 +27,7 @@ const accepted = (name: string, route: string): Picture => ({ route, name, accep
 const review = (name: string, route: string): Picture => ({ route, name, accepted: false });
 
 const series = `/admin/series/${SEEDED_SERIES_ID}`;
+const nawawi = `/series/${NAWAWI.slug}`;
 
 export const PICTURES: Record<SeedSet, Picture[]> = {
   // Ahmed accepted the layouts of 001 on 2026-12-19 and the content admin of 002 on 2026-12-21.
@@ -51,6 +54,11 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("home", "/"),
     accepted("home-menu", "/#menu"),
     accepted("series", "/series"),
+    review("series-category", "/series?category=فقه"),
+    review("series-detail", nawawi),
+    review("lesson-video", `${nawawi}/3`),
+    review("lesson-audio", `${nawawi}/3#audio`),
+    review("lesson-share", `${nawawi}/3#share`),
     { ...review("not-found", "/not-a-page"), status: 404 },
   ],
 };

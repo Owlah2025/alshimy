@@ -28,7 +28,7 @@ export type PublicPage = {
 
 export const PUBLIC_PAGES: PublicPage[] = [
   { file: "page.tsx", path: "/", title: "الرئيسية" },
-  { file: "series/page.tsx", path: "/series", title: "السلاسل العلمية" },
+  { file: "series/page.tsx", path: "/series", title: "المكتبة" },
   { file: "series/[slug]/page.tsx", path: `/series/${NAWAWI.slug}`, title: NAWAWI.title },
   { file: "series/[slug]/[number]/page.tsx", path: `/series/${NAWAWI.slug}/3`, title: "الحديث الثالث: بني الإسلام على خمس" },
   { file: "lectures/page.tsx", path: "/lectures", title: "المحاضرات والمواعظ والخطب" },

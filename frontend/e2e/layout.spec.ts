@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
 
-const comingSoonRoutes = ["/", "/series", "/lectures", "/ask", "/qa", "/search", "/schedule", "/about", "/exams", "/me"];
+const comingSoonRoutes = ["/", "/lectures", "/ask", "/qa", "/search", "/schedule", "/about", "/exams", "/me"];
 
 async function activeBottomItem(page: Page): Promise<string | null> {
   const active = page.getByTestId("bottom-nav").locator('[aria-current="page"]');
