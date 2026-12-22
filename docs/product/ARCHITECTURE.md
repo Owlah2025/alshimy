@@ -103,7 +103,8 @@ site_settings      site_name, sheikh_name, sheikh_short_name, mosque_line, about
                    -- question_intake_open, question_closed_message, question_daily_limit(=2),
                    -- timezone(='Africa/Cairo')
 admin_entries      email UNIQUE, status[active|pending], account_id?, added_by?, added_at,
-                   activated_at?                                  -- at most 4 rows (BR-A6)
+                   activated_at?                                  -- at most 4 rows (BR-A6);
+                   -- pending → active only at the end of a password reset by the emailed link
 
 categories         name, slug, sort_order, version
 item_types         name, slug, sort_order, version                -- محاضرة / موعظة / خطبة (BR-C1)
@@ -216,6 +217,7 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 - **R2 custom domain** `media.alshimy.com` on the public bucket (requires the zone on Cloudflare).
   - Cache rules for `.m3u8`, `.ts`/`.m4s`, `.mp3`, images.
   - Bucket CORS allows `https://alshimy.com`.
+  - Public copies are stored with `max-age=31536000, immutable`, so the CDN and browsers may serve a file for up to a year after it was hidden or deleted. **To decide before the first deployment:** purge the address on delete and hide, or a shorter time.
 - **Private bucket CORS:** the admin's browser uploads straight to it, so it must allow `PUT` from `https://alshimy.com` and expose the `ETag` header (002). Without it no upload works.
 
 ## 6. Media pipeline

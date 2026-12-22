@@ -120,10 +120,10 @@ weaken a security or authorization check or its test. Commit small, Conventional
 
 **Independent Test**: quickstart.md §6.
 
-- [x] T045 [P] [US5] Integration tests in `backend/internal/settings/`: update with URL validation; `about_text` empty by default; admins: add up to 4 under concurrent requests, pending → active on sign-up and on sign-in, existing student promoted at once, removal demotes and the removed admin's existing session is refused on its very next admin request, self and last-active refused, every change audited
+- [x] T045 [P] [US5] Integration tests in `backend/internal/settings/`: update with URL validation; `about_text` empty by default; admins: add up to 4 under concurrent requests, pending → active on sign-up and on sign-in, existing student promoted at once (both replaced by T062), removal demotes and the removed admin's existing session is refused on its very next admin request, self and last-active refused, every change audited
 - [x] T046 [P] [US5] `frontend/e2e/admin-settings.spec.ts`: change mosque line and YouTube link and see header/footer change; add a pending admin, sign up with it, reach `/admin`; fifth admin refused; self-removal refused
 - [x] T047 [US5] `backend/internal/settings/` store and service (site settings, admins list with the lock on `site_settings`)
-- [x] T048 [US5] Promote a pending admin on account creation and on sign-in in `backend/internal/identity/` (shared SQL in `identity/admin_role.go`; review-notes.md, choice 11); `cmd/bootstrap-admin` writes the active entry
+- [x] T048 [US5] Promote a pending admin on account creation and on sign-in (replaced by T062) in `backend/internal/identity/` (shared SQL in `identity/admin_role.go`; review-notes.md, choice 11); `cmd/bootstrap-admin` writes the active entry
 - [x] T049 [US5] `backend/internal/httpapi/settings_handlers.go`: `GET /site-settings` (public fields), `GET|PUT /admin/site-settings`, `GET|POST|DELETE /admin/admins`
 - [x] T050 [US5] `frontend/src/config/site.ts` keeps only defaults; add `frontend/src/lib/site-settings.ts` fetching `GET /site-settings` on the server with 60 s revalidation and falling back to the defaults; header, menu, footer and metadata read from it (`BR-G7`, SC-007)
 - [x] T051 [US5] `frontend/src/app/admin/settings/page.tsx` + `components/admin/settings-tabs.tsx`, `admins-list.tsx` — artboard AdminSettings: tabs عام, المديرين (count badge «n من 4», list, empty slots, add field, limit message, شيل), القنوات (links with status lines), الأسئلة (coming-soon block)
@@ -142,6 +142,8 @@ weaken a security or authorization check or its test. Commit small, Conventional
 - [x] T059 Run quickstart.md and record results in review-notes.md
 - [x] T060 After Ahmed accepts the screens, add their baselines to `frontend/e2e/visual/baselines.spec.ts`
 - [x] T061 Open the PR "002: content admin" with the commit range, review notes, design decisions and questions; do not merge
+- [x] T062 Fix the review of 2026-12-22 (review-notes.md, "The review of 2026-12-22"): a listed email becomes an admin only with a new password from the emailed link (`identity/recovery.go`, `identity/admin_role.go`, `settings/admins.go`), with the reviewer's regression test; the local S3 login is refused in production; failed uploads are purged; one storage error no longer stops the purge; a lesson without video and audio says «مفيش لسه»
+- [ ] T063 After Ahmed accepts the two screens that T062 changed (المديرين, and the lessons table), replace their 8 baselines
 
 ---
 

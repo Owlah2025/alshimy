@@ -60,7 +60,8 @@ Docker daemon: the compose stack and the images run in CI only.
    is hidden first, and a hidden one can go back to draft. The lesson panel disables what is not
    allowed.
 8. **Files of replaced or removed audio, covers and PDFs** are kept 30 days like deleted content,
-   then deleted from both buckets by the daily purge. So is a finished upload that nobody saved.
+   then deleted from both buckets by the daily purge. So is an upload that
+   nobody saved, and one whose check failed.
 9. **Restore**: an address name taken meanwhile gets the next free suffix; a lesson number taken
    meanwhile refuses the restore, because a number is the admin's choice (`BR-C9`).
 10. **The purge is a worker loop, not a queue task** (T029 said "on the asynq queue").
@@ -68,13 +69,14 @@ Docker daemon: the compose stack and the images run in CI only.
     stays as it is; the purge runs at worker start and hourly, like the other cleanup loops.
 
 11. **Promotion lives in `internal/identity`** (T048 said "through an interface"). `settings` imports
-    `identity`, so the two promotion hooks and the settings service share `SetRoleInTransaction` and
-    one update there. No interface was needed.
-12. **A pending admin is promoted only by a proven address**: after the emailed code is accepted, or
-    at sign-in to a verified, active account once the password is right. Registering alone, or adding
-    the email of an unverified account, promotes nobody.
+    `identity`, so the promotion and the settings service share `SetRoleInTransaction`. No interface
+    was needed.
+12. **A pending admin is promoted in one place only: the end of a password reset** by the emailed
+    link, after the address was listed. The sign-up code, a sign-in, and adding the email of a
+    verified account promote nobody (Ahmed's rule of 2026-12-22, `BR-A6`; before the review all
+    three did).
 13. **A change of role ends the account's sessions.** An admin session has shorter limits than a
-    student's, so neither carries over. A student who is added signs in once more; the message says so.
+    student's, so neither carries over.
 14. **A caller who left the admins list while their request waited is refused** inside the lock, so
     two admins cannot remove each other.
 15. **The public pages keep the settings for 60 seconds**, and saving drops the kept copy, so a change
@@ -218,6 +220,8 @@ bulk audio. In them:
 | `media/media_integration_test.go`, `copy_integration_test.go`, `auto_recovery_integration_test.go` | New kind names; a checked file is scheduled for publishing where it used to become ready at once | T006, T009 |
 | `media/multipart_initialization_integration_test.go` | **A rule was removed**: Gradex limited the total size of one lesson's files. No product document has that rule. The limit per file is tested in its place | T006 |
 | `db/schema_test.go`, `db/migrate_integration_test.go`, `cmd/migrate/main_test.go`, `cmd/api/main_test.go` | Schema version 2 and its tables | T004 |
+| `identity/admin_role_integration_test.go`, `settings/settings_integration_test.go`, `httpapi/settings_integration_test.go`, `e2e/admin-settings.spec.ts` | They expected the promotion at the code, at sign-in and at once for an existing student. They now expect a student in all three, and an admin only after the new password | Ahmed's rule of 2026-12-22 |
+| `e2e/admin-lesson-details.spec.ts` | A lesson without video and audio is expected to say «مفيش لسه», in its own cell, where the row said «صوت فقط» | Review finding 6 |
 | `identity/bootstrap_integration_test.go`, `httpapi/session_routes_integration_test.go` | Added: the first admin is on the admins list. The router helper also returns its session foundation | T048 |
 
 Reviewer: apart from the lesson total above, no authorization, session, rate-limit or upload check lost
@@ -238,6 +242,45 @@ The styleguide still has no baseline, as in 001, because it is a development pag
 The first run on the pull request also failed on the header and sidebar of `/`, `/series` and `/admin`:
 the font-size fix in `cn()` (choice 17) had made their text 14px. They are back to the accepted size.
 
+## The review of 2026-12-22
+
+A separate session reviewed `78c4989..f8c73d5` and asked for changes (PR comment of 2026-12-22).
+
+**Blocking: a listed admin's account could be taken over.** Anyone could register a future admin's
+address with a password of their own. The owner then proved the address, with a code they asked for or
+through a link to the code screen that the other person sent them, and the account became an admin's
+with the first person's password. Reproduced before the fix: sign-up, the code inside the resend
+cooldown, an address listed later, and sign-in all gave `ADMIN`; adding a verified account did so by
+design. Fixed by choice 12. The reset replaces the first password and ends every session made with it.
+
+| Case | Test |
+|---|---|
+| Entering the emailed code | `TestSignUpWithAListedEmailBecomesAdminOnlyWithANewPassword`; the reviewer's own test, in three variants: `TestPreRegistrationCannotTakeOverAListedAdmin` |
+| Signing in | `TestSignInWithAListedEmailStaysAStudent` |
+| Adding a verified account | `settings` `TestAdminsList`; over HTTP in `TestRemovedAdminsExistingSessionIsRefusedAtOnce` |
+| The whole journey in a browser, the other person's link included | `e2e/admin-settings.spec.ts` |
+
+Feature 007 replaces the emailed link with a 6-digit code (`BR-A4`). The promotion must stay at the end
+of that reset.
+
+**Not fixed here, inherited:** an ordinary student whose address was registered first by somebody else
+and who then proves it also gets an account that opens with the other person's password. No admin right
+is involved. It belongs to the sign-up redesign in 007.
+
+**The other findings:**
+
+1. The local storage login (`alshimyminio`) is refused in production, like `changeme…`.
+2. Uploads whose check failed are purged 30 days after they were made. One still being checked is left.
+3. A storage error on one file no longer stops the purge of the others; every error is returned.
+4. The one-year cache of public files is a decision before the first deployment (below).
+5. The untrue comment on `FOR UPDATE` went away with the code it described.
+6. A lesson with neither video nor audio says «مفيش لسه» in the video column. «صوت فقط» is left for
+   lessons that have audio. The prototype has no lesson without both.
+
+Two accepted screens changed: the explanation on المديرين, and lessons 4 and 5 in the lessons table.
+Their 8 baselines stay as they are until Ahmed accepts the new pictures (T063), so those 8 comparisons
+fail until then.
+
 ## Decided by Ahmed during the build
 
 - 2026-12-21: uploaded MP3s are published exactly as uploaded; re-encoding files above 128 kbps is
@@ -249,10 +292,18 @@ the font-size fix in `cn()` (choice 17) had made their text 14px. They are back 
   simplest answer that agrees with the documents and are listed here. Merging, a change to a
   [DECIDED] rule, and accepting the screens (T060, accepted since) wait for Ahmed.
 
+- 2026-12-22: a password chosen before the mailbox was proved never becomes an admin's password. A new
+  admin sets a new password from the emailed link before the rights start (`BR-A6`).
+
 ## Waiting for Ahmed
 
 1. **The merge**, after a review in a separate session.
 2. **Before the first deployment**, the public R2 bucket needs its public address
    (`PUBLIC_MEDIA_BASE_URL`), and the private bucket the CORS rule in `ARCHITECTURE.md` §5.4.
+3. **Before the first deployment**, how long public files stay cached. They are stored with
+   `max-age=31536000, immutable`, so the CDN and browsers may serve a hidden or deleted file for up to
+   a year. The choices are purging its address on Cloudflare when it is hidden or deleted, or a shorter
+   time (`ARCHITECTURE.md` §5.4).
+4. **The new pictures** of المديرين and the lessons table, then their baselines (T063).
 
-No question is open: the simplest answers taken are the choices and design decisions above.
+No other question is open: the simplest answers taken are the choices and design decisions above.
