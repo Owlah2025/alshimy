@@ -110,6 +110,11 @@ PATCH /api/v1/admin/attachments/:id
 DELETE /api/v1/admin/attachments/:id
 GET /api/v1/admin/trash
 GET /api/v1/site-settings
+GET /api/v1/series
+GET /api/v1/series/:slug
+GET /api/v1/series/:slug/lessons
+GET /api/v1/series/:slug/index
+GET /api/v1/series/:slug/lessons/:number
 GET /api/v1/admin/site-settings
 PUT /api/v1/admin/site-settings
 GET /api/v1/admin/admins

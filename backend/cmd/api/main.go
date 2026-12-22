@@ -22,6 +22,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/publicsite"
 	"github.com/Owlah2025/alshimy/backend/internal/queue"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 	"github.com/Owlah2025/alshimy/backend/internal/settings"
@@ -108,10 +109,19 @@ func main() {
 	if err != nil {
 		log.Fatalf("building settings foundation: %v", err)
 	}
+	publicStore, err := publicsite.NewStore(pool, storageClient.PublicURL)
+	if err != nil {
+		log.Fatalf("building public store: %v", err)
+	}
+	publicFoundation, err := httpapi.NewPublicFoundation(publicStore)
+	if err != nil {
+		log.Fatalf("building public foundation: %v", err)
+	}
 	routerOptions = append(routerOptions,
 		httpapi.WithMediaFoundation(mediaFoundation),
 		httpapi.WithContentFoundation(contentFoundation),
 		httpapi.WithSettingsFoundation(settingsFoundation),
+		httpapi.WithPublicFoundation(publicFoundation),
 	)
 
 	var authenticator auth.Authenticator

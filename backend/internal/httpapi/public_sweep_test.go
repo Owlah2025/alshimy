@@ -1,0 +1,154 @@
+package httpapi
+
+import (
+	"net/http"
+	"net/url"
+	"reflect"
+	"sort"
+	"strconv"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+)
+
+// The visibility sweep (spec 003, FR-006, research R2). Every address that can
+// be read and is not under the admin area either has a case here, or is one of
+// four exceptions. public_sweep_integration_test.go asks every case about
+// records in every state and fails when a secret one gets out.
+
+// publicSweepExceptions answer nothing an admin wrote. The list is kept by hand
+// and does not grow without a decision.
+var publicSweepExceptions = map[string]bool{
+	"/healthz":                  true,
+	"/readyz":                   true,
+	"/api/v1/session":           true,
+	"/api/v1/session/bootstrap": true,
+}
+
+// sweepRequest is one address to ask. A list always answers; the address of a
+// record answers only when the record is public, and it then says its marker.
+type sweepRequest struct {
+	path string
+	// secret marks the address of a record that no visitor may see.
+	secret bool
+	// says is a text the answer must hold, so an empty answer proves nothing.
+	says string
+}
+
+// sweepRecords is what the integration test stored: series in the four states,
+// each with a lesson in the four states, and standalone items in the four.
+type sweepRecords struct {
+	series  []sweepSeries
+	lessons []sweepLesson
+}
+
+type sweepSeries struct {
+	slug   string
+	marker string
+	public bool
+}
+
+type sweepLesson struct {
+	series sweepSeries
+	number int
+	marker string
+	public bool
+}
+
+func seriesPath(slug string) string { return "/api/v1/series/" + url.PathEscape(slug) }
+
+// everySeries asks one address per series, which must show what want returns.
+func everySeries(suffix string, want func(sweepRecords, sweepSeries) string) func(sweepRecords) []sweepRequest {
+	return func(records sweepRecords) []sweepRequest {
+		var requests []sweepRequest
+		for _, series := range records.series {
+			requests = append(requests, sweepRequest{path: seriesPath(series.slug) + suffix, secret: !series.public, says: want(records, series)})
+		}
+		return requests
+	}
+}
+
+func seriesMarker(_ sweepRecords, series sweepSeries) string { return series.marker }
+
+func lessonMarker(records sweepRecords, series sweepSeries) string {
+	for _, lesson := range records.lessons {
+		if lesson.public && lesson.series == series {
+			return lesson.marker
+		}
+	}
+	return ""
+}
+
+// publicSweepCases has the requests of every public read. A new route adds its
+// own here, in the commit that mounts it.
+var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
+	"/api/v1/site-settings": func(sweepRecords) []sweepRequest {
+		return []sweepRequest{{path: "/api/v1/site-settings", says: "site_name"}}
+	},
+	"/api/v1/series": func(sweepRecords) []sweepRequest {
+		var requests []sweepRequest
+		for _, query := range []string{"", "?sort=title", "?sort=latest", "?status=ongoing", "?category=" + url.QueryEscape("PUBLIC-علم"), "?page=1"} {
+			requests = append(requests, sweepRequest{path: "/api/v1/series" + query, says: "PUBLIC-"})
+		}
+		return requests
+	},
+	"/api/v1/series/:slug":         everySeries("", seriesMarker),
+	"/api/v1/series/:slug/lessons": everySeries("/lessons?order=newest", lessonMarker),
+	"/api/v1/series/:slug/index":   everySeries("/index", func(sweepRecords, sweepSeries) string { return `"number"` }),
+	"/api/v1/series/:slug/lessons/:number": func(records sweepRecords) []sweepRequest {
+		var requests []sweepRequest
+		for _, lesson := range records.lessons {
+			requests = append(requests,
+				sweepRequest{path: seriesPath(lesson.series.slug) + "/lessons/" + strconv.Itoa(lesson.number), secret: !lesson.public, says: lesson.marker},
+				sweepRequest{path: seriesPath(lesson.series.slug) + "/lessons?around=" + strconv.Itoa(lesson.number), secret: !lesson.public, says: lesson.marker},
+			)
+		}
+		return requests
+	},
+}
+
+// unsweptReads are the readable addresses that neither the cases nor the
+// exceptions name. It does not ask how a route is classified, so one that is
+// forgotten, or marked as something else than anonymous, is found too.
+func unsweptReads(r *gin.Engine) []string {
+	var unswept []string
+	for _, route := range r.Routes() {
+		if route.Method != http.MethodGet || isAdminRoute(route.Path) || publicSweepExceptions[route.Path] {
+			continue
+		}
+		if publicSweepCases[route.Path] == nil {
+			unswept = append(unswept, route.Path)
+		}
+	}
+	sort.Strings(unswept)
+	return unswept
+}
+
+func TestPublicSweepCoversEveryReadableAddress(t *testing.T) {
+	r, _ := authzRouter(t, fixedPrincipals{})
+	if unswept := unsweptReads(r); len(unswept) > 0 {
+		t.Fatalf("these addresses can be read and are not swept: %v", unswept)
+	}
+	mounted := make(map[string]bool)
+	for _, route := range r.Routes() {
+		if route.Method == http.MethodGet {
+			mounted[route.Path] = true
+		}
+	}
+	for path := range publicSweepCases {
+		if !mounted[path] || isAdminRoute(path) || publicSweepExceptions[path] {
+			t.Errorf("the sweep has a case for %s, which is not a public address", path)
+		}
+	}
+	for path := range publicSweepExceptions {
+		if !mounted[path] {
+			t.Errorf("the exception %s is not mounted", path)
+		}
+	}
+
+	// A route nobody thought of must be named.
+	r.GET("/api/v1/forgotten", func(c *gin.Context) { c.Status(http.StatusNoContent) })
+	if unswept := unsweptReads(r); !reflect.DeepEqual(unswept, []string{"/api/v1/forgotten"}) {
+		t.Fatalf("a forgotten address was not found: %v", unswept)
+	}
+}

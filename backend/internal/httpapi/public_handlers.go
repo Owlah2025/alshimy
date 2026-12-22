@@ -1,0 +1,143 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/publicsite"
+	"github.com/Owlah2025/alshimy/backend/internal/requestid"
+)
+
+// PublicFoundation is what any visitor may read (spec 003).
+type PublicFoundation struct{ store *publicsite.Store }
+
+func NewPublicFoundation(store *publicsite.Store) (*PublicFoundation, error) {
+	if store == nil {
+		return nil, errors.New("public store is required")
+	}
+	return &PublicFoundation{store: store}, nil
+}
+
+// WithPublicFoundation mounts the public reads.
+func WithPublicFoundation(foundation *PublicFoundation) RouterOption {
+	return func(options *routerOptions) error {
+		if foundation == nil || foundation.store == nil {
+			return fmt.Errorf("complete public foundation is required")
+		}
+		if options.public != nil {
+			return fmt.Errorf("public foundation is already configured")
+		}
+		options.public = foundation
+		return nil
+	}
+}
+
+// publicRequest is all that a public read may know of its request. It has no
+// header and no cookie, so the answer cannot depend on who is asking (FR-039).
+type publicRequest struct {
+	param func(name string) string
+	query url.Values
+}
+
+// Param and Query replace what no address holds and PostgreSQL refuses, broken
+// UTF-8 and NUL, so such an address is an unknown one and not a server error.
+func (r publicRequest) Param(name string) string { return storable(r.param(name)) }
+func (r publicRequest) Query(name string) string { return storable(r.query.Get(name)) }
+
+func storable(value string) string {
+	return strings.ReplaceAll(strings.ToValidUTF8(value, "�"), "\x00", "�")
+}
+
+// publicRead mounts one GET route for anyone. The answer is never stored, so a
+// record an admin hides is gone on the next load (FR-004), and a record that is
+// missing, a draft, hidden or deleted has one and the same answer (FR-002).
+func publicRead[T any](v1 *gin.RouterGroup, path string, read func(ctx context.Context, request publicRequest) (T, error)) {
+	v1.GET(path, func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		value, err := read(c.Request.Context(), publicRequest{param: c.Param, query: c.Request.URL.Query()})
+		switch {
+		case errors.Is(err, publicsite.ErrNotFound):
+			writeProblem(c, problem.NotFound())
+		case err != nil:
+			writeProblem(c, problem.Internal(requestid.FromContext(c.Request.Context())))
+		default:
+			c.JSON(http.StatusOK, value)
+		}
+	})
+}
+
+var (
+	pageFormat         = regexp.MustCompile(`^[1-9][0-9]{0,5}$`)
+	lessonNumberFormat = regexp.MustCompile(`^(0|[1-9][0-9]{0,5})$`)
+)
+
+// page is the asked page of a list, the first one when none is asked.
+func (r publicRequest) page() (int, error) {
+	value := r.Query("page")
+	if value == "" {
+		return 1, nil
+	}
+	return wholeNumber(pageFormat, value)
+}
+
+// wholeNumber reads a number in its one spelling: 03 is not lesson 3.
+func wholeNumber(format *regexp.Regexp, value string) (int, error) {
+	if !format.MatchString(value) {
+		return 0, publicsite.ErrNotFound
+	}
+	return strconv.Atoi(value)
+}
+
+// mountPublicRoutes mounts the public reads of contracts/http-api.md. A new one
+// needs a case in public_sweep_test.go, which fails without it.
+func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
+	store := foundation.store
+
+	publicRead(v1, "/series", func(ctx context.Context, r publicRequest) (publicsite.List[publicsite.SeriesCard], error) {
+		page, err := r.page()
+		if err != nil {
+			return publicsite.List[publicsite.SeriesCard]{}, err
+		}
+		return store.ListSeries(ctx, publicsite.SeriesQuery{
+			Category: r.Query("category"), Status: r.Query("status"), Sort: r.Query("sort"), Page: page,
+		})
+	})
+	publicRead(v1, "/series/:slug", func(ctx context.Context, r publicRequest) (publicsite.SeriesHeader, error) {
+		return store.Series(ctx, r.Param("slug"))
+	})
+	publicRead(v1, "/series/:slug/lessons", func(ctx context.Context, r publicRequest) (publicsite.List[publicsite.LessonRow], error) {
+		var lessons publicsite.List[publicsite.LessonRow]
+		query := publicsite.LessonsQuery{Order: r.Query("order")}
+		var err error
+		if around := r.Query("around"); around != "" {
+			number, err := wholeNumber(lessonNumberFormat, around)
+			if err != nil {
+				return lessons, err
+			}
+			query.Around = &number
+		} else if query.Page, err = r.page(); err != nil {
+			return lessons, err
+		}
+		return store.Lessons(ctx, r.Param("slug"), query)
+	})
+	publicRead(v1, "/series/:slug/index", func(ctx context.Context, r publicRequest) (gin.H, error) {
+		numbers, err := store.Index(ctx, r.Param("slug"))
+		return gin.H{"data": numbers}, err
+	})
+	publicRead(v1, "/series/:slug/lessons/:number", func(ctx context.Context, r publicRequest) (publicsite.Lesson, error) {
+		number, err := wholeNumber(lessonNumberFormat, r.Param("number"))
+		if err != nil {
+			return publicsite.Lesson{}, err
+		}
+		return store.Lesson(ctx, r.Param("slug"), number)
+	})
+}

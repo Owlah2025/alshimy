@@ -108,6 +108,9 @@ func NewRouter(
 	if routerConfig.settings != nil {
 		mountPublicSettingsRoute(v1, routerConfig.settings)
 	}
+	if routerConfig.public != nil {
+		mountPublicRoutes(v1, routerConfig.public)
+	}
 
 	return r, nil
 }
@@ -212,6 +215,7 @@ type routerOptions struct {
 	media                *MediaFoundation
 	content              *ContentFoundation
 	settings             *SettingsFoundation
+	public               *PublicFoundation
 }
 
 // RouterOption adds a validated optional product boundary to the router.
