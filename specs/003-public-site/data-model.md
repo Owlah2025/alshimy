@@ -93,13 +93,14 @@ Public order: `weekday, sort_order, created_at`. Deleting removes the row and wr
 
 | Column | Type | Default | Shown |
 |---|---|---|---|
-| `mosque_name` | text, 1–200 | `مسجد الدفراوي` | schedule, lesson line, about |
-| `mosque_address` | text, 0–300 | empty | schedule; empty → `[عنوان المسجد]` |
-| `mosque_map_url` | text, null | null | «الخريطة»; hidden when null. `https://` only |
-| `sheikh_role_line` | text, 0–200 | `مدرّس بمسجد الدفراوي` | about |
+| `mosque_name` | text, 0–200 | empty | schedule, about, home week list, lesson line |
+| `mosque_address` | text, 0–300 | empty | schedule, about |
+| `mosque_map_url` | text, null | null | button «الخريطة» on the schedule and about. `https://` only |
+| `sheikh_role_line` | text, 0–200 | empty | under the name on about |
 
-The two defaults are the approved prototype's interface text, in the same way 0002 seeded `mosque_line`. `about_text`
-exists since 002 and stays empty (constitution VI).
+All start empty and are filled by an admin (Q6). An empty one is not shown, and neither is its label or button; the mosque
+card is not shown when all three mosque fields are empty. The migration writes no value into them. `about_text` exists since
+002, stays empty until an admin writes it, and its section is hidden until then (Q14).
 
 ## On the visitor's device
 

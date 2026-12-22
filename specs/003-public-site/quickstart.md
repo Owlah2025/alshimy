@@ -37,7 +37,7 @@ On a real iPhone and a real Android phone: lock the screen during a lesson. Expe
 ## 4. Home (US4)
 
 Compare `/` with `design/screens/Main.png` and `HomeDesktop.png` (promo state). Then, on an empty database: only the
-name, the ask card and the footer; no empty frames.
+name and the footer; no empty frames. No اسأل الشيخ card in either case.
 
 ## 5. Lectures and علوم (US5)
 
@@ -54,15 +54,22 @@ Expected: the same number three times. After 60 quick requests: 429, and the pag
 
 ## 7. Schedule (US7, SC-009)
 
-As the admin on a phone: الإعدادات → الجدول → an entry → notice «[نص التنبيه]», "cancelled", until this Thursday.
+As the admin on a phone: الإعدادات → الجدول → an entry → any notice text, "cancelled", until this Thursday.
 
 Expected: `/schedule` shows the notice in the red box and greys the entry; `/` greys it too. The fixed-clock test covers
 the day after: `go test -tags=integration ./internal/schedule/ -run NoticeEnds`. As a student, the same request answers 403.
 
 ## 8. About (US8)
 
-With an empty biography `/about` shows the placeholder box of the prototype. Save two paragraphs with `<b>` in them: both
-paragraphs show, and `<b>` is visible as text.
+On a database that was only migrated: `/about` has no «ترجمة الشيخ» section, `/schedule` has no mosque card, and no public
+page shows a text in square brackets:
+
+```bash
+cd frontend && npx playwright test public-about --trace off
+```
+
+Save two paragraphs with `<b>` in them: both paragraphs show, and `<b>` is visible as text. Fill the mosque's name only: the
+card shows the name, without an address line and without «الخريطة».
 
 ## 9. Speed and access (SC-006–SC-008)
 

@@ -235,8 +235,8 @@ YouTube frame, which waits for a press (R9), and the video library, which is not
   line), canonical address, OpenGraph and Twitter card. Canonical ignores `order`; `page` keeps its own.
 - Share picture: the uploaded cover when it is at most 600 KB, else `public/og-default.png` (1200 × 630, the pattern and
   the star mark, without a name, because names live in settings, `BR-G7`). WhatsApp drops large pictures.
-- JSON-LD: `VideoObject` or `AudioObject`, `BreadcrumbList`, `CreativeWorkSeries`. `<` is written as `<`, because
-  titles are typed by people. A placeholder text never enters metadata.
+- JSON-LD: `VideoObject` or `AudioObject`, `BreadcrumbList`, `CreativeWorkSeries`. `<` is written as `\u003c`, because
+  titles are typed by people. An empty field adds nothing to the metadata.
 - `sitemap.ts` reads `GET /api/v1/sitemap` on each request. `robots.ts` disallows `/admin`, `/auth`, `/me`, `/api`.
   `/search` has `noindex`. "Coming soon" pages (`/ask`, `/qa`, `/exams`, `/me`) stay out of the site map.
 
@@ -258,15 +258,41 @@ as «2 ديسمبر», with the year when it is not this year.
 
 ## R15. Test data and pictures
 
-**Decision**: The e2e seed gains the prototype's five series, enough lessons for each state, the five standalone items,
-the علوم, the five schedule entries, and one hidden, one draft and one deleted record of each kind with `SECRET-` in
-their titles. Dates that are shown in relative words are seeded relative to today; the others are fixed dates of an
-earlier year. Pictures are taken on a production build as in 001 and 002.
+**Decision**: The e2e seed gains the prototype's five series, enough lessons for each state, the five standalone
+items, the علوم, the five schedule entries, the four settings and the biography (R16), and one hidden, one draft
+and one deleted record of each kind with `SECRET-` in their titles. Dates that are shown in relative words are
+seeded relative to today; the others are fixed dates of an earlier year. Pictures are taken on a production
+build as in 001 and 002.
 
 **Rationale**: Relative words are computed on the server, where the picture harness cannot fix the clock, so a fixed
 seed date would change the picture every day. Sample titles are allowed in test data only (constitution VI).
 
-## R16. What stays as it is
+## R16. Missing content is left out
+
+**Decision**: The API answers `null` for an empty biography, line, mosque name, address or map link, and
+`mosque: null` when all three mosque fields are empty. A component that gets `null` renders nothing, heading
+included. Migration 0003 gives the four new settings an empty default. The admin form says under each empty
+field that its part is hidden until it is filled.
+
+One end-to-end test clears these settings, opens every public page, and fails on visible text or metadata that
+matches square brackets around Arabic letters. The only exception is the one record title in 002's test seed
+that has brackets, `[عنوان الخطبة]`, named exactly: it is a title, and changing it would change accepted
+pictures. The list of public pages is one file, `frontend/e2e/public-pages.ts`, shared with
+`public-visibility.spec.ts`; a test compares it with the `page.tsx` files of the public group, so a new page
+cannot be forgotten.
+
+**Rationale**: Ahmed's answers Q6 and Q14. Text such as `[عنوان المسجد]` on the published site looks like a
+fault, and an invented value would be worse. `null` rather than an empty string makes "nothing to show"
+impossible to miss in the types.
+
+**Alternatives**: showing placeholders outside production only (two behaviours, and the published one is the one nobody
+looks at while building); seeding the prototype's «مسجد الدفراوي» as a default (it is a value, and values come from the
+admin).
+
+The pictures next to the artboards need something in these places, so the test seed stores the prototype's own bracketed
+texts as if an admin had typed them, and an `example.com` address as the map link. That seed never runs outside tests.
+
+## R17. What stays as it is
 
 No new dependency, service or environment variable. `hls-player.tsx` stays unused until 005. `ComingSoon` stays for
 `/ask`, `/qa`, `/exams` and `/me`.

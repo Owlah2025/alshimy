@@ -29,13 +29,13 @@ For anyone, `GET` only, no cookies read, no session looked up. Rules for all of 
 | `GET /categories` | علوم with public content, in the admins' order | `data: [{name, slug, series_count, item_count}]` |
 | `GET /categories/:slug` | one علم | name, counts, its listed series and the first 50 standalone items; 404 when it has no public content |
 | `GET /schedule` | mosque and week | `mosque`, `notices: [text]`, `entries` |
-| `GET /about` | about page | `about_text`, `sheikh_role_line`, `mosque` |
+| `GET /about` | about page | `about_text`, `sheikh_role_line`, `mosque`; each null when empty |
 | `GET /search?q=` | grouped results | `query`, `series: {total, data}` (10), `lessons: {total, data}` (30) |
 | `GET /items/:id/playback` | what the small player needs, and the check of FR-005 | `id`, `title`, `subtitle`, `url`, `audio` (*file*), `duration_sec`; 404 when not public or without audio |
 | `GET /sitemap` | addresses for the site map | `data: [{path, updated_at}]` |
 
-`GET /site-settings` (002) gains `mosque_name`, for the line under a lesson. It still leaves out the biography, which
-`GET /about` carries, so that no other page downloads it.
+`GET /site-settings` (002) gains `mosque_name` (null when empty), for the line under a lesson. It still leaves
+out the biography, which `GET /about` carries, so that no other page downloads it.
 
 `GET /search`: `q` is trimmed and at most 100 characters; fewer than 2 letters after normalising → 200 with empty
 groups. Limit per network, 429 `RATE_LIMITED` with `Retry-After` (research R7).
@@ -60,7 +60,7 @@ hero         {kind: "series", series: series card + description + first_number}
 latest row   lesson row or lecture row + {kind: "lesson"|"lecture", series: {title, slug}|null}
 entry        {weekday, time_text, title, note, series: {slug, category}|null,
               notice|null, cancelled}
-mosque       {name, address, map_url|null}
+mosque       {name|null, address|null, map_url|null}, or null when all three are empty
 ```
 
 Dates are `YYYY-MM-DD`. `has_video` is true only for a source this version can play, so an R2 video counts from 005.
@@ -82,7 +82,7 @@ gets 403 `ROLE_LACKS_CAPABILITY`, a signed-out caller 401.
 A refused field is a 422 with `#/<field>` and `REQUIRED`, `INVALID_VALUE`, `TOO_LONG` or `UNKNOWN_REFERENCE`.
 
 `GET` and `PUT /admin/site-settings` (002) gain `mosque_name`, `mosque_address`, `mosque_map_url`,
-`sheikh_role_line`.
+`sheikh_role_line`. All four may be empty.
 
 ## Changed behaviour in 002's code
 

@@ -6,7 +6,7 @@ review; the reviewer checks them again.
 
 ## Findings
 
-All were fixed in the documents, except O1–O3, which wait for someone else.
+All were fixed in the documents, except O2 and O3, which wait for the build. O1 was closed by Ahmed's answers.
 
 | ID | Category | Severity | Location | Finding | Resolution |
 |----|----------|----------|----------|---------|------------|
@@ -23,9 +23,22 @@ All were fixed in the documents, except O1–O3, which wait for someone else.
 | U2 | Underspecified | MEDIUM | LessonDesktop | A series of 600 lessons has no drawn list beside the player | The 50 around the current lesson, T027 |
 | X1 | Duplicate | LOW | T052, T067 | Search speed tested twice | Kept in T067 |
 | I4 | Inconsistent | LOW | plan | Wrong task number and route count | Corrected |
-| O1 | Open | HIGH | spec Q1–Q18 | The spec is written on recommendations that Ahmed has not answered | Ahmed; T003 |
+| O1 | Open | HIGH | spec Q1–Q18 | The spec was written on recommendations that Ahmed had not answered | **Closed 2026-12-22**: answered; see the second run |
 | O2 | Open | HIGH | spec A1–A24 | 002 can still change | T002, before any code |
 | O3 | Open | MEDIUM | R10 | That R2 keeps the download header on a copy was not tested here | T025 on MinIO; the R2 test when credentials exist |
+
+## Second run, after Ahmed's answers (2026-12-22)
+
+| ID | Category | Severity | Location | Finding | Resolution |
+|----|----------|----------|----------|---------|------------|
+| K3 | Constitution VI | HIGH | FR-040, Q14 | The constitution, `DESIGN_SYSTEM.md` §9 rule 5 and `CLAUDE.md` ask for marked placeholders in the UI; Ahmed wants none on the published site | Exception in the plan's Complexity Tracking with his approval; T003 proposes the wording |
+| C3 | Conflict | HIGH | data-model.md, Q6 | The migration gave the mosque's name and the line under the sheikh's name default values from the prototype | Both start empty; T005 checks it |
+| E3 | Coverage | HIGH | FR-040 | "No square brackets" had no check, and the seeded test settings would hide a failure | T065 clears the settings and opens every page of one shared list, which T013 compares with the app's files |
+| I5 | Inconsistent | MEDIUM | T073, Q14 | The real biography was still a condition of 010 | Removed: the section is hidden instead |
+| I6 | Inconsistent | MEDIUM | T044, plan, quickstart, contracts | The ask card was still in the component list and the empty home page | Removed |
+| U3 | Underspecified | MEDIUM | FR-029 | Mosque fields can be filled in part | Each part shows alone; no card when all are empty (US8, D13) |
+| E4 | Coverage | MEDIUM | FR-032, `PRD.md` §4.12 | The PRD asks for the mosque's details on `/about`; the first version followed the artboard, which has none | The schedule's mosque card is used there too, D13 |
+| L1 | Wording | LOW | research R13 | The escape for `<` was lost in the text | Written as `\u003c` |
 
 ## Coverage summary
 
@@ -51,7 +64,7 @@ All were fixed in the documents, except O1–O3, which wait for someone else.
 | FR-024 end of a lesson | T039 |
 | FR-025–FR-027 search | T005, T052–T055 |
 | FR-028–FR-030 schedule | T056–T061 |
-| FR-031 settings fields | T004, T062, T063 |
+| FR-031 settings fields | T004, T005, T062, T063 |
 | FR-032 about | T064, T065 |
 | FR-033, FR-034 search engines, site map | T013, T029, T066 |
 | FR-035 sharing | T028 |
@@ -59,12 +72,13 @@ All were fixed in the documents, except O1–O3, which wait for someone else.
 | FR-037 access | T068 |
 | FR-038 speed | T069 |
 | FR-039 no session | T008, T070 |
+| FR-040 no placeholder on a public page | T013, T059, T062, T064, T065 |
 
 Tasks without a requirement: T001–T003, T071, T073–T077 (process and constitution).
 
 ## Metrics
 
-39 functional requirements, 9 success criteria, 77 tasks, 100% coverage, 0 critical findings, 0 unresolved
-placeholders, 18 questions waiting for Ahmed.
+40 functional requirements, 9 success criteria, 77 tasks, 100% coverage, 0 critical findings, 0 unresolved placeholders,
+0 questions waiting.
 
 Tasks per story: setup 3, foundation 8, US1 5, US2 13, US3 11, US4 5, US5 6, US6 4, US7 6, US8 4, polish 12.

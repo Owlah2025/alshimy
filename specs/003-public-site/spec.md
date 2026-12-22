@@ -4,8 +4,8 @@
 
 **Created**: 2026-12-22
 
-**Status**: Draft. Waiting for Ahmed's answers (see [Open questions](#open-questions-for-ahmed)) and
-for 002 to merge.
+**Status**: Accepted by Ahmed on 2026-12-22 (see [Questions and answers](#questions-and-answers)). The build
+starts after 002 is merged.
 
 **Input**: User description: "Feature 003, the public site (PRD milestone M3): home (promo hero),
 series, lesson, lectures, about, schedule, search, audio player with resume. Done when the public can
@@ -27,11 +27,16 @@ deployment (009). Nothing in 003 is reachable by the public before 009 puts the 
 
 ### Session 2026-12-22
 
-Ahmed asked for all questions in one list instead of one at a time. The clarify step therefore
-recorded every open point in [Open questions for Ahmed](#open-questions-for-ahmed) (Q1–Q18). Each has
-a recommendation, and this specification is written as if the recommendation were accepted. When
-Ahmed answers differently, the listed requirements change before the build starts. None of the
-recommendations changes a [DECIDED] rule.
+Ahmed asked for all questions in one list instead of one at a time. The list, Q1–Q18, is under
+[Questions and answers](#questions-and-answers). On 2026-12-22 he accepted every recommendation except three:
+
+- Q: Keep the اسأل الشيخ card on the home page before 006? → A: No. The card is hidden until 006 (Q5).
+- Q: Which values do the mosque fields start with? → A: None. Mosque name, address and map link are settings
+  fields that an admin fills. No value is invented (Q6).
+- Q: What shows while the biography is empty? → A: Nothing. The section is hidden. No text in square brackets ever
+  appears on the published site (Q14).
+
+This specification follows those answers. None of them changes a [DECIDED] rule.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -132,8 +137,7 @@ browser, and continue from the saved place.
 ### User Story 4 - The home page shows what is new (Priority: P2)
 
 A visitor opens the site and sees at once what the sheikh is teaching now: the main series, the ongoing
-series with their last lesson date, the latest lessons, this week's lessons at the mosque, the علوم,
-and the way to ask a question.
+series with their last lesson date, the latest lessons, this week's lessons at the mosque, and the علوم.
 
 **Why this priority**: It is the front door, but every page behind it works without it.
 
@@ -149,6 +153,7 @@ and the way to ask a question.
 3. **Given** a new site with nothing published, **When** the home page opens, **Then** it shows the
    site's name in the hero and the sections that have something to show, with no empty frames.
 4. **Given** a علم with no public content, **When** the home page opens, **Then** it has no tile.
+5. **Given** any content, **When** the home page opens before 006 is built, **Then** there is no اسأل الشيخ card.
 
 ---
 
@@ -230,25 +235,31 @@ address.
 
 **Why this priority**: Its main content is the sheikh's own text, which is not written yet.
 
-**Independent Test**: With an empty biography the page shows the prototype's placeholder; after an
-admin saves a text in settings, that text is shown exactly as written.
+**Independent Test**: With nothing filled in settings, the page has no biography section and no empty frame; after
+an admin saves a text, that text is shown exactly as written.
 
 **Acceptance Scenarios**:
 
-1. **Given** no biography has been saved, **When** the page opens, **Then** it shows the prototype's
-   bracketed placeholder and nothing written on the sheikh's behalf.
-2. **Given** a biography with several paragraphs, **When** it is shown, **Then** the paragraphs are
-   kept and any markup in it is shown as plain characters.
-3. **Given** a channel without a link in settings, **When** the page opens, **Then** that channel is
-   not listed, and the sheikh's personal WhatsApp appears nowhere.
-4. **Given** the mosque's address and map link in settings, **When** the schedule opens, **Then** both
-   are shown there.
+1. **Given** no biography has been saved, **When** the page opens, **Then** the biography section and its heading
+   are not there, and nothing is written on the sheikh's behalf.
+2. **Given** a biography with several paragraphs, **When** it is shown, **Then** the paragraphs are kept and any
+   markup in it is shown as plain characters.
+3. **Given** a channel without a link in settings, **When** the page opens, **Then** that channel is not listed,
+   and the sheikh's personal WhatsApp appears nowhere.
+4. **Given** the mosque's name, address and map link in settings, **When** the schedule or عن الشيخ opens, **Then**
+   all three are shown there; **Given** only some are filled, **Then** only those are shown; **Given** none,
+   **Then** there is no mosque card.
+5. **Given** a new site whose settings were never filled, **When** any public page opens, **Then** no text in square
+   brackets is visible on it.
 
 ### Edge Cases
 
 - **A published series with no public lesson**: its own link opens and says that no lesson is published
   yet. It is not listed on the home page, in `/series`, under its علم, or in search until its first
   lesson is public. *(Design decision.)*
+- **A settings field that is still empty** (biography, mosque name, address, map link, the line under the sheikh's
+  name): its part of the page is left out with its heading, label or button. The admin sees in settings that the
+  part is hidden until the field is filled.
 - **Gaps in lesson numbers** (a hidden lesson 2): the numbers of the others do not change. «الدرس 3 من
   42» uses the lesson's own number and the number of public lessons. When the numbers and the count
   disagree (lesson 45 of 42 public lessons), only «الدرس 45» is written.
@@ -302,16 +313,16 @@ admin saves a text in settings, that text is shown exactly as written.
   count, total hours when known, last lesson date, the matn PDF when there is one, sharing, and the
   lessons with number, title, date, duration and kind (فيديو / صوت), 50 to a page, in number order with a
   newest-first choice (`BR-C9`, `BR-C10`, `PRD.md` §4.3).
-- **FR-009**: `/series/{slug}/{number}` MUST show the lesson: media, title, date, duration, mosque,
-  description, attachments with type and size, MP3 download, sharing, and the previous and next public
-  lessons. On desktop the series' lesson list is beside it (`PRD.md` §4.4).
+- **FR-009**: `/series/{slug}/{number}` MUST show the lesson: media, title, date, duration, the mosque's
+  name when it is set, description, attachments with type and size, MP3 download, sharing, and the
+  previous and next public lessons. On desktop the series' lesson list is beside it (`PRD.md` §4.4).
 - **FR-010**: `/lectures` MUST list public standalone items, newest lesson date first, with a choice of
   type (from the admins' list) and of علم; `/lectures/{slug}` MUST be the lesson page without series
   parts (`PRD.md` §4.5).
 - **FR-011**: `/category/{slug}` MUST list the public series and the public standalone items of one علم.
 - **FR-012**: `/` MUST show, in the order of the artboards: the hero, the ongoing series, the latest
-  lessons, this week's lessons, the علوم with their counts, the ask card and the footer. A section with
-  nothing to show is left out (`PRD.md` §4.1).
+  lessons, this week's lessons, the علوم with their counts, and the footer. A section with nothing to show is left
+  out (`PRD.md` §4.1). The اسأل الشيخ card of the artboards MUST NOT be shown before 006 (Q5).
 - **FR-013**: The hero MUST present the most recently updated ongoing series (`BR-L1`, state 4); with no
   ongoing series, the most recently updated completed one; with no series, the site's name and mosque
   line. The live states and admin-made promos (states 1–3) are 004.
@@ -356,20 +367,24 @@ admin saves a text in settings, that text is shown exactly as written.
 - **FR-028**: Admins MUST be able to add, edit, order, switch off and delete weekly entries: day, time
   text, title, optional public series, short note, and an optional notice with an end date that can also
   mark the entry as cancelled (`PRD.md` §4.11, §5.7).
-- **FR-029**: `/schedule` MUST show the mosque's name, address and map link from settings, the notices in
-  force, and the active entries from Saturday to Friday; the home page shows the same entries in short.
-  A notice stops showing after its end date in Cairo (`BR-G4`).
+- **FR-029**: `/schedule` MUST show what is filled of the mosque's name, address and map link, the notices in
+  force, and the active entries from Saturday to Friday; the home page shows the same entries in short. A notice
+  stops showing after its end date in Cairo (`BR-G4`).
 - **FR-030**: Every schedule change MUST be admin-only, recorded in the audit log, and protected against
   overwriting another admin's change (`BR-G6`).
 
 **About and settings**
 
-- **FR-031**: Settings MUST gain: mosque name, mosque address, map link, and the line under the sheikh's
-  name on `/about`. No page may contain these values in its code (`BR-G7`).
-- **FR-032**: `/about` MUST show the letter mark, the sheikh's name and line, the biography saved in
-  settings as plain paragraphs, the channels that have a link, and the ask note. An empty biography shows
-  the prototype's placeholder `[نشأة الشيخ وطلبه للعلم وشيوخه ومؤلفاته، بالنص اللي يكتبه الشيخ]`, and an
-  empty address `[عنوان المسجد]` (constitution VI).
+- **FR-031**: Settings MUST gain four fields: mosque name, mosque address, map link, and the line under the
+  sheikh's name on `/about`. All four start **empty** and are filled by an admin only. Their values MUST NOT be
+  written in code, in a migration or in any seed other than test data (`BR-G7`, Q6).
+- **FR-032**: `/about` MUST show the letter mark, the sheikh's name and his line when it is set, the
+  biography saved in settings as plain paragraphs, the mosque card of `/schedule` (`PRD.md` §4.12), the
+  channels that have a link, and the ask note. With an empty biography the section «ترجمة الشيخ» is not
+  shown (Q14).
+- **FR-040**: No public page may show a placeholder in square brackets, in the page, its metadata or its structured
+  data. A part whose content is missing is left out. An automatic check MUST prove it on every public page with
+  empty settings (Q14, constitution VI).
 
 **Finding and sharing**
 
@@ -401,13 +416,13 @@ admin saves a text in settings, that text is shown exactly as written.
   last played.
 - **Schedule entry**: day of the week, time text, title, optional series, note, order, active or not, and an
   optional notice with an end date and a "cancelled" mark.
-- **Mosque details** (part of the settings): name, address, map link.
+- **Mosque details** (part of the settings): name, address, map link; each may be empty.
 
 ## Design References
 
 Pictures in `design/screens/`, exact values in `design/prototype/`:
 
-- **Main**, **HomeDesktop**: home, in the "no live" state (`liveNow: false`).
+- **Main**, **HomeDesktop**: home, in the "no live" state (`liveNow: false`), without the اسأل الشيخ card.
 - **Series**: `/series` and `/lectures`. **SeriesDetail**: series page without the exam card.
 - **Lesson**, **LessonDesktop**: lesson page, both media views, without the exam card.
 - **MiniPlayer**, and the bottom player bar of **HomeDesktop**: the small player.
@@ -430,6 +445,7 @@ Undrawn, therefore design decisions for the review. Each follows the pattern nam
 | D10 New fields in the عام tab of settings | AdminSettings fields |
 | D11 The small player on the page of another lesson | MiniPlayer (Q15) |
 | D12 Day names at weight 600 where the prototype has 700 | `DESIGN_SYSTEM.md` type rules |
+| D13 `/about` and `/schedule` with some or all settings empty; the biography as plain paragraphs, without the dashed frame that the prototype draws around its placeholder; the mosque card on `/about`, which the PRD asks for and the artboard does not draw | the same screens with the part left out; the mosque card of Schedule |
 
 ## Business Rules
 
@@ -450,7 +466,8 @@ Traces to: `PRD.md` §3, §4.1–§4.5, §4.11–§4.13, §5.7 (schedule, about)
 - Up to 500 lessons are remembered on a device; the oldest are forgotten first.
 
 Words in the interface that the prototype does not have are written in its tone and listed in the review
-notes. No religious text is written: titles, descriptions, notices and the biography come from the admins.
+notes. No religious text is written: titles, descriptions, notices, the biography and the mosque's details come from
+the admins.
 
 ## Assumptions that depend on 002
 
@@ -486,16 +503,19 @@ before starting (task T002).
 | A23 | An email on the admins list becomes an admin only after its owner sets a new password from the emailed link (`1246fa7`, `BR-A6`). Tests of 003 that need an admin use the seeded one, not a new sign-up | re-check A18 and the seed |
 | A24 | 002 left the sheikh's photo and the logo "for 003" and shows the photo disabled in settings | see Q7 |
 
-## Open questions for Ahmed
+## Questions and answers
 
-| # | Question | Recommendation (used in this spec) | Changes |
+Answered by Ahmed on 2026-12-22. Q5, Q6 and Q14 differ from what was recommended; the others are the
+recommendations as accepted.
+
+| # | Question | Answer | Changes |
 |---|---|---|---|
 | Q1 | The schedule needs an admin screen and no feature owns it. Build it in 003? | **Yes**, a small tab «الجدول» in الإعدادات, so the accepted sidebar stays as it is | US7, FR-028 |
 | Q2 | Time as text («بعد المغرب») or as a clock time? The prototype has text, `ARCHITECTURE.md` has `start_time` | **Text**, because the times follow the prayers. One mosque for all entries, taken from settings. A notice has an end date and disappears by itself | FR-028, `ARCHITECTURE.md` §4 |
 | Q3 | Admin-made promos for the hero (picture, title, button, dates): in 003 or in 004? | **004**, with the live screen they share. 003 shows the automatic hero, the most recently updated ongoing series | FR-013 |
 | Q4 | «علّم كمسموع», «سمعت 2 من 42» and «أكمل من الدرس 3»: the PRD gives them to students. Give them to everyone now, on the device? | **Yes**, on the device without an account. 007 syncs them for students | FR-021, FR-022 |
-| Q5 | The اسأل الشيخ card on the home page leads to a "coming soon" page until 006 | **Keep the card** without sample questions. The site is not online before 009 | FR-012 |
-| Q6 | Mosque name, address, map link and the line «مدرّس بمسجد الدفراوي» are not in settings. Add them? Please also send the address and the map link | **Yes**, four fields in the عام tab. The placeholder `[عنوان المسجد]` shows until filled | FR-031 |
+| Q5 | The اسأل الشيخ card on the home page leads to a "coming soon" page until 006 | **Hidden** on the home page until 006 builds the form. The other ways to `/ask` (menu, bottom bar, desktop header, the note on `/about`) stay as they were accepted or drawn | FR-012 |
+| Q6 | Mosque name, address, map link and the line «مدرّس بمسجد الدفراوي» are not in settings. Add them? | **Yes**, as fields in the عام tab. The admin fills them. They start empty, no value is invented, and an empty one is not shown | FR-029, FR-031 |
 | Q7 | The sheikh's photo and logo: 002 left the upload for 003, and OQ-12 says no photo until he decides | **No photo**; the letter «ش» as drawn. Build the upload when he decides | A24 |
 | Q8 | An admin can upload a series cover, but the prototype draws every card with the pattern and the title | **Pattern everywhere on the site**; the uploaded cover is the picture shown when the link is shared | FR-007, FR-033 |
 | Q9 | `/lectures/{id}-{slug}` would carry a long technical id | **`/lectures/{slug}`**, already unique in 002 | FR-010, `PRD.md` §3 |
@@ -503,7 +523,7 @@ before starting (task T002).
 | Q11 | The MP3 of a hidden or deleted lesson still opens for someone who saved the direct file link (the address cannot be guessed, and the media is public by `BR-C6`). 002 asks the same question about the one-year stored copies. Clearing those copies does not close the link of a hidden lesson, because the file itself is still there | **Accept** for hidden lessons: the lesson disappears from the site, the saved link still opens. For deleted lessons, the file goes after 30 days and 009 clears its stored copies at that moment | A8, A9 |
 | Q12 | Show «عليها إجازة» and «عليها شهادة» before exams exist? | **Yes**, the label only, as drawn. The exam card waits for 007 | FR-007, FR-008 |
 | Q13 | Lessons that are only on YouTube have no duration until 004. What about the series' total hours? | **Hide the hours** until every public lesson has a duration, so the number is never wrong | FR-007, FR-008 |
-| Q14 | The biography is empty until the sheikh writes it | **Show the prototype's placeholder** now, and make the real text a condition for going online (010) | FR-032 |
+| Q14 | The biography is empty until the sheikh writes it | **Hide the section** while it is empty. No placeholder in square brackets on the published site | FR-032, FR-040 |
 | Q15 | The small player on another lesson's page: the design system hides it on the lesson page, but then the playing lesson could not be paused there | **Hide it only on the page of the lesson it holds** | FR-019, `DESIGN_SYSTEM.md` |
 | Q16 | When a lesson ends, start the next one by itself? | **No**, offer it with one tap, to save the visitor's data. A "keep playing" choice can come later | FR-024 |
 | Q17 | `/category/{slug}` is in the site map of the PRD but not drawn | **A simple page**: the علم's series, then its standalone items | FR-011, D2 |
@@ -511,10 +531,11 @@ before starting (task T002).
 
 ## Out of scope
 
-Live hero, promos admin, YouTube data (004); R2 video (005); Ask form, Q&A pages and their search group
-(006); accounts, synced progress, exam card and exam pages (007); awards and the verify page (008); domain,
-CDN rules and file clearing (009). Also: redirects for changed addresses, play and view counters (`BR-D3`
-allows them, and no feature owns them yet), podcast feeds, favourites, transcripts, Hijri dates.
+Live hero, promos admin, YouTube data (004); R2 video (005); Ask form, the ask card on the home page, Q&A
+pages and their search group (006); accounts, synced progress, exam card and exam pages (007); awards and
+the verify page (008); domain, CDN rules and file clearing (009). Also: redirects for changed addresses,
+play and view counters (`BR-D3` allows them, and no feature owns them yet), podcast feeds, favourites,
+transcripts, Hijri dates.
 
 ## Success Criteria *(mandatory)*
 
@@ -545,11 +566,11 @@ How each acceptance criterion is checked (constitution VII). "Sweep" is the visi
 | US1 1–5, FR-001–FR-006, SC-002, SC-003 | integration (sweep) and end-to-end |
 | US2 1–8, FR-007–FR-009, FR-014–FR-018, FR-023, SC-001 | integration for the data, end-to-end for the journey, visual for the screens |
 | US3 1–6, FR-019–FR-022, FR-024, SC-004 | unit for the stored record, end-to-end for sound and resume, by hand on one iPhone and one Android phone for the lock screen |
-| US4 1–4, FR-012, FR-013 | integration, visual |
+| US4 1–5, FR-012, FR-013 | integration, visual |
 | US5 1–3, FR-010, FR-011 | integration, end-to-end, visual |
 | US6 1–4, FR-025–FR-027, SC-005 | integration with the spelling list, end-to-end |
 | US7 1–5, FR-028–FR-030, SC-009 | integration with a fixed clock, the permission sweep, end-to-end |
-| US8 1–4, FR-031, FR-032 | integration, end-to-end, visual |
+| US8 1–5, FR-031, FR-032, FR-040 | integration, end-to-end with empty and with filled settings, visual |
 | FR-033–FR-035 | end-to-end on the page source; by hand for the WhatsApp preview once a public address exists (009) |
 | FR-036, FR-037, SC-008 | visual, axe, by hand with the keyboard |
 | FR-038, SC-006, SC-007 | Lighthouse in CI, integration with 800 records |
@@ -563,4 +584,5 @@ How each acceptance criterion is checked (constitution VII). "Sweep" is the visi
 - A visitor's device is personal enough for a listening history to be kept on it; clearing the browser's data
   clears it.
 - The channel links and the names come from settings, as built in 002.
-- Test pictures use the prototype's sample titles, in test data only (constitution VI).
+- Test pictures use the prototype's sample titles, and its bracketed texts as the biography and the address, in test data
+  only (constitution VI).

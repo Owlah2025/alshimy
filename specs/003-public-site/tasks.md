@@ -11,7 +11,7 @@ description: "Task list for 003 Public Site"
 
 **Tests**: requested (FR-006, SC-002–SC-007). Tests come before the code they cover.
 
-**Do not start** before 002 is merged into `main` and Ahmed has answered Q1–Q18.
+**Do not start** before 002 is merged into `main`. Ahmed answered Q1–Q18 on 2026-12-22; the answers are in spec.md.
 
 **Rules for the builder**
 
@@ -19,7 +19,9 @@ description: "Task list for 003 Public Site"
 - UI tasks name their artboard: open its `.dc.html` for exact values. Tokens only, logical CSS only.
 - Public code reads content **only** through `public_series` and `public_items`. Every new public route gets its case
   in the visibility sweep in the same commit. Never relax the sweep, the permission sweep or their fixtures.
-- No text written for the sheikh, anywhere. Placeholders come from the prototype. Sample titles in test data only.
+- No text written for the sheikh, and no invented mosque name, address or link, anywhere. Missing content is
+  left out; no text in square brackets on a public page (FR-040). Sample titles and the prototype's bracketed
+  texts in test data only.
 - Interface words that the prototype does not have go in `lib/strings.ts` and in a list in `review-notes.md`.
 - No new dependency. Commit small, Conventional Commits. Do not merge.
 
@@ -31,15 +33,15 @@ description: "Task list for 003 Public Site"
 
 - [ ] T001 Rebase `003-public-site` on `main` after 002 is merged; point `.specify/feature.json` to `specs/003-public-site`; record baseline build and test results in `specs/003-public-site/review-notes.md`
 - [ ] T002 Check assumptions A1–A24 of spec.md against the merged code and write one line for each in `specs/003-public-site/review-notes.md`. If A3, A4 or A5 no longer holds, update `data-model.md` and the visibility table before any code
-- [ ] T003 Put Ahmed's answers into `specs/003-public-site/spec.md`, then update `docs/product/PRD.md` §3, §4.1 and §5.7, `docs/product/ARCHITECTURE.md` §4 (`schedule_entries`, `site_settings`) and §8 (search), and the MiniPlayer row of `docs/product/DESIGN_SYSTEM.md`, only for answers that were accepted (constitution I)
+- [ ] T003 Write Ahmed's answers of 2026-12-22 into the product documents, before any code (constitution I): `docs/product/PRD.md` §3 (`/lectures/{slug}`), §4.1 (5 latest lessons; ask card with 006), §4.4 and §4.11 (listening marks for everyone on the device, schedule fields), §4.12 (an empty part is hidden) and §5.7 (four settings); `docs/product/ARCHITECTURE.md` §4 (`schedule_entries`, `site_settings`) and §8 (search); the MiniPlayer row and §9 rule 5 (no `[…]` on the published site) of `docs/product/DESIGN_SYSTEM.md`. Propose the wording for "left out instead of a placeholder on the published site" in `.specify/memory/constitution.md` VI and `CLAUDE.md`, for Ahmed's approval
 
 ---
 
 ## Phase 2: Foundational (blocking)
 
-- [ ] T004 Write `backend/internal/db/migrations/0003_public_site.up.sql` and `.down.sql` per data-model.md: `pg_trgm`, `arabic_normalize` with explicit character ranges, search columns and indexes, `public_series`, `public_items`, `schedule_entries` with its checks, four `site_settings` columns
-- [ ] T005 [P] Add `TestPublicSchema` in `backend/internal/db/`: exact column lists of the two views (no state, reason, version, deletion or admin columns), `arabic_normalize` cases including one run under `COLLATE "C"`, the `schedule_entries` checks (FR-003, FR-025)
-- [ ] T006 [P] Extend the e2e seed in `backend/cmd/e2e-seed/` with the prototype's five series, five standalone items, علوم and five schedule entries, plus one draft, hidden and deleted record of each kind with `SECRET-` in every text field, upload name and YouTube id, and fixed ids for the records and files; dates per research R15
+- [ ] T004 Write `backend/internal/db/migrations/0003_public_site.up.sql` and `.down.sql` per data-model.md: `pg_trgm`, `arabic_normalize` with explicit character ranges, search columns and indexes, `public_series`, `public_items`, `schedule_entries` with its checks, four `site_settings` columns that are empty by default (FR-031)
+- [ ] T005 [P] Add `TestPublicSchema` in `backend/internal/db/`: exact column lists of the two views (no state, reason, version, deletion or admin columns), `arabic_normalize` cases including one run under `COLLATE "C"`, the `schedule_entries` checks, and that the four new settings and `about_text` are empty after migrating (FR-003, FR-025, FR-031)
+- [ ] T006 [P] Extend the e2e seed in `backend/cmd/e2e-seed/` with the prototype's five series, five standalone items, علوم and five schedule entries, plus one draft, hidden and deleted record of each kind with `SECRET-` in every text field, upload name and YouTube id, and fixed ids for the records and files; the four settings and the biography filled with the prototype's own texts, brackets included, in the test seed only; dates per research R15 and R16
 - [ ] T007 Create `backend/internal/publicsite/` (`store.go`, `types.go`): read-only store, the shapes of contracts/http-api.md, `ErrNotFound`; `source_guard_test.go` fails when the package's SQL names `items`, `series` or `item_attachments` without the views (research R1)
 - [ ] T008 Create `backend/internal/httpapi/public_handlers.go`: a mount helper for anonymous `GET` routes that sets `Cache-Control: no-store`, reads no cookie and turns `ErrNotFound` into one 404 body; register in `router.go`; add its routes to the authorization matrix as anonymous and to the frozen list in `specs/001-foundation-shell/contracts/http-api.md`
 - [ ] T009 [P] Add `frontend/src/lib/formatters/{count,lesson-date,relative-day}.ts` with tests per research R14: every Arabic number group for درس، سلسلة، ساعة، موعظة، نتيجة; dates without a time never shift; Cairo midnight
@@ -57,7 +59,7 @@ description: "Task list for 003 Public Site"
 ### Tests
 
 - [ ] T012 [US1] Write `backend/internal/publicsite/visibility_integration_test.go`: the 4 × 4 matrix and the standalone items, called through the real router; fails on `SECRET-` or a secret record's id or file address in any body, on a 404 that differs from the unknown-record 404, and on an anonymous `GET` route without a case, except a fixed list of health and session routes (FR-001, FR-002, FR-003, FR-006, SC-002)
-- [ ] T013 [P] [US1] Write `frontend/e2e/public-visibility.spec.ts`: page source, status code, metadata, JSON-LD and `/sitemap.xml` for the seeded secret records, then hide, draft, delete and restore a lesson and its series as the admin and reload after each (FR-002, FR-004, SC-003)
+- [ ] T013 [P] [US1] Write `frontend/e2e/public-pages.ts` (the one list of public pages, with a test that compares it with the `page.tsx` files under `app/(public)`) and `frontend/e2e/public-visibility.spec.ts`: page source, status code, metadata, JSON-LD and `/sitemap.xml` for the seeded secret records, then hide, draft, delete and restore a lesson and its series as the admin and reload after each (FR-002, FR-004, SC-003)
 
 ### Implementation
 
@@ -90,7 +92,7 @@ description: "Task list for 003 Public Site"
 - [ ] T026 [US2] Lesson page, mobile: `series/[slug]/[number]/page.tsx` with `components/public/{attachment-row,prev-next}.tsx` and `components/player/download-link.tsx` (FR-009) — artboard Lesson
 - [ ] T027 [US2] Lesson page, desktop: breadcrumb and `components/public/lesson-list.tsx` beside the player: the 50 lessons around the current one, scrolled to it, with a link to the whole series — artboard LessonDesktop without the exam card
 - [ ] T028 [P] [US2] `frontend/src/components/public/share-menu.tsx`: share sheet, else copy, WhatsApp, Telegram (FR-035) — D7
-- [ ] T029 [US2] `frontend/src/lib/seo/{metadata,json-ld}.ts` with tests (escaped `<`, no placeholder text, cover over 600 KB falls back) and `frontend/public/og-default.png` without a name; use them on series and lesson pages (FR-033, research R13)
+- [ ] T029 [US2] `frontend/src/lib/seo/{metadata,json-ld}.ts` with tests (escaped `<`, an empty field adds nothing, cover over 600 KB falls back) and `frontend/public/og-default.png` without a name; use them on series and lesson pages (FR-033, research R13)
 
 **Checkpoint**: the public can browse and listen on mobile (the milestone's "done when").
 
@@ -128,8 +130,8 @@ description: "Task list for 003 Public Site"
 - [ ] T041 [P] [US4] Integration tests in `backend/internal/publicsite/home_integration_test.go`: hero order (ongoing by newest lesson, then completed, then none), latest mixes lessons and items by lesson date, counts per علم, empty database (FR-012, FR-013, `BR-L1`)
 - [ ] T042 [US4] `backend/internal/publicsite/home.go` and `GET /home`, `GET /categories` with their sweep cases (`week` stays empty until T058)
 - [ ] T043 [P] [US4] `frontend/src/components/public/hero.tsx`: series hero with stats on desktop, hero without a series — artboards Main and HomeDesktop, promo state; D8
-- [ ] T044 [P] [US4] `frontend/src/components/public/{latest-list,category-tiles,ask-card,week-list}.tsx` — artboards Main, HomeDesktop
-- [ ] T045 [US4] `frontend/src/app/(public)/page.tsx`: sections in the artboards' order, a section without content left out, one gold button in the view (FR-012); add home → latest lesson → sound in three taps to `frontend/e2e/public-listen.spec.ts` (SC-001)
+- [ ] T044 [P] [US4] `frontend/src/components/public/{latest-list,category-tiles,week-list}.tsx` — artboards Main, HomeDesktop
+- [ ] T045 [US4] `frontend/src/app/(public)/page.tsx`: sections in the artboards' order, a section without content left out, no اسأل الشيخ card before 006 (Q5), one gold button in the view (FR-012); add home → latest lesson → sound in three taps to `frontend/e2e/public-listen.spec.ts` (SC-001)
 
 ---
 
@@ -164,7 +166,7 @@ description: "Task list for 003 Public Site"
 - [ ] T056 [P] [US7] Integration tests in `backend/internal/schedule/`: order Saturday to Friday, checks, `NoticeEnds` with a fixed clock on both sides of Cairo midnight, entry of a hidden series has no link and no علم, inactive entry not public, conflict, audit event per write, series purge leaves the entry (FR-028–FR-030)
 - [ ] T057 [US7] `backend/internal/schedule/` service and `backend/internal/httpapi/schedule_handlers.go`: the five admin routes with `ADMIN_OPERATIONS`; add them to the frozen route list; the permission sweep covers them (FR-030)
 - [ ] T058 [US7] `GET /schedule` with its sweep case, and `week` in `GET /home`
-- [ ] T059 [US7] `frontend/src/app/(public)/schedule/page.tsx` and `components/public/notice-box.tsx`; `week-list.tsx` on the home page (FR-029) — artboards Schedule, Main, HomeDesktop; D12
+- [ ] T059 [US7] `frontend/src/app/(public)/schedule/page.tsx` and `components/public/{notice-box,mosque-card}.tsx`; `week-list.tsx` on the home page; the mosque card and line show only what is filled (FR-029, FR-040) — artboards Schedule, Main, HomeDesktop; D12, D13
 - [ ] T060 [US7] `frontend/src/components/admin/{schedule-list,schedule-form}.tsx` and the tab «الجدول» in `app/admin/settings/` with the kept conflict message and unsaved-changes guard (FR-028) — artboard AdminSettings pattern; D9
 - [ ] T061 [P] [US7] `frontend/e2e/public-schedule.spec.ts`: admin adds, orders, cancels with an end date, visitor sees it on both pages; a student is refused (SC-009)
 
@@ -174,10 +176,10 @@ description: "Task list for 003 Public Site"
 
 **Independent Test**: quickstart.md §8.
 
-- [ ] T062 [P] [US8] Integration tests in `backend/internal/settings/`: the four fields, https map link only, empty address allowed, `GET /site-settings` has `mosque_name` and no biography
-- [ ] T063 [US8] Four fields in `backend/internal/settings/`, `GET /about` with its sweep case, and the fields in the عام tab `frontend/src/components/admin/settings-form.tsx`, with the new hints for the biography and the photo (FR-031, Q7) — D10
-- [ ] T064 [US8] `frontend/src/app/(public)/about/page.tsx`: band with the letter mark, biography as plain paragraphs or the placeholder, channels with a link, ask note (FR-032) — artboard About
-- [ ] T065 [P] [US8] `frontend/e2e/public-about.spec.ts`: placeholder, saved text with markup shown as text, channel without a link hidden, no WhatsApp number in any public page
+- [ ] T062 [P] [US8] Integration tests in `backend/internal/settings/`: the four fields, each may be empty and is then `null` in public data, `mosque` is `null` when all three are empty, https map link only, `GET /site-settings` has `mosque_name` and no biography (FR-031, FR-040)
+- [ ] T063 [US8] Four fields in `backend/internal/settings/`, `GET /about` with its sweep case, and the fields in the عام tab `frontend/src/components/admin/settings-form.tsx`, with a hint under each empty field and an empty biography that its part of the site is hidden until it is filled, and the new photo hint (FR-031, Q7) — D10
+- [ ] T064 [US8] `frontend/src/app/(public)/about/page.tsx`: band with the letter mark, the line under the name when it is set, biography as plain paragraphs or no section at all, `mosque-card.tsx` of T059, channels with a link, ask note (FR-032, FR-040) — artboard About; D13
+- [ ] T065 [P] [US8] `frontend/e2e/public-about.spec.ts`: with cleared settings (put back at the end), no biography section, no mosque card, and no square brackets around Arabic text in the page or metadata of any page in `public-pages.ts`, except 002's seeded title `[عنوان الخطبة]` (research R16); with a saved text, markup shown as text; only the mosque's name filled; channel without a link hidden; no WhatsApp number in any public page (FR-032, FR-040)
 
 ---
 
@@ -189,8 +191,8 @@ description: "Task list for 003 Public Site"
 - [ ] T069 [P] Add the seeded series and lesson to `frontend/e2e/lighthouse/lighthouse.spec.ts` with the 001 thresholds (FR-038, SC-006)
 - [ ] T070 [P] Test that no public page calls `/session` and that signed-in and signed-out visitors get the same page source, in `frontend/e2e/public-visibility.spec.ts` (FR-039)
 - [ ] T071 [P] Delete what the real pages replaced: "coming soon" copy and unused strings of the built routes (constitution III)
-- [ ] T072 Pictures per contracts/ui-routes.md, next to the matching `design/screens/*.png` in `review-notes.md`; list every difference, D1–D12 and every new interface word (constitution II, FR-036, SC-008)
-- [ ] T073 [P] Final pass over `docs/product/`: what 003 built (tables, search, player, schedule), that Q&A in search and on the home page is left to 006, and that the real biography and the mosque's address are conditions of 010 (constitution I, Q14)
+- [ ] T072 Pictures per contracts/ui-routes.md, next to the matching `design/screens/*.png` in `review-notes.md`; list every difference, D1–D13 and every new interface word (constitution II, FR-036, SC-008)
+- [ ] T073 [P] Final pass over `docs/product/`: what 003 built (tables, search, player, schedule), and that the ask card with its Q&A on the home page, and Q&A in search, are left to 006 (constitution I, Q5)
 - [ ] T074 List in `review-notes.md` every test that was changed or deleted, with its reason; the reviewer checks that no security test was weakened
 - [ ] T075 Run quickstart.md and record the results in `review-notes.md`
 - [ ] T076 After Ahmed accepts the screens, replace the accepted pictures of `/`, `/#menu` and `/series` and add the new ones in `frontend/e2e/visual/baselines.spec.ts`, in a commit of their own
@@ -202,7 +204,7 @@ description: "Task list for 003 Public Site"
 
 - Setup → Foundational → US1 → US2 → US3. US1 comes first because every later page reads through it.
 - US4, US5, US6, US7 and US8 need US1 and the parts of US2 they reuse (cards, rows, lesson page). They do not need each
-  other, except that the home page's week arrives with US7 (T058, T059).
+  other, except that the home page's week and the mosque card arrive with US7 (T058, T059).
 - T025 changes 002's code and touches nothing else, so it can go early.
 - Polish last. T076 waits for Ahmed.
 - Parallel: T005, T006, T009, T010 after T004; T017 with T018; T019, T022, T024, T025, T028 together; T030, T031 and

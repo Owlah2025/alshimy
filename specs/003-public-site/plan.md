@@ -4,7 +4,8 @@
 
 **Input**: Feature specification from `/specs/003-public-site/spec.md`
 
-**Gates before the build**: 002 is merged and this branch is rebased on `main` (A1); Ahmed has answered Q1–Q18.
+**Gate before the build**: 002 is merged and this branch is rebased on `main` (A1). Ahmed answered Q1–Q18 on
+2026-12-22.
 
 ## Summary
 
@@ -45,10 +46,11 @@ public pages; tokens only; Arabic RTL; no religious text; nothing from YouTube b
 
 - **I. Product docs**: ✅ with updates. No `[DECIDED]` rule changes. Five places in the documents differ from the
   recommendations: PRD §3 (`/lectures/{slug}`), PRD §4.1 (number of latest lessons), `ARCHITECTURE.md` §4
-  (`schedule_entries`) and §8 (search without full-text search), and one line of `DESIGN_SYSTEM.md` (where the small
-  player hides). They are raised as Q2, Q9, Q10, Q15 and research R6, and T003 updates the documents **after** Ahmed
-  accepts and **before** the code.
-- **II. Prototype**: ✅ artboards named per route; undrawn screens are D1–D12; pictures listed in contracts/ui-routes.md.
+  (`schedule_entries`) and §8 (search without full-text search), and one line of `DESIGN_SYSTEM.md` (where the
+  small player hides). They were raised as Q2, Q9, Q10, Q15 and research R6. Ahmed's answers to Q5 and Q14 add
+  two: the ask card in PRD §4.1 waits for 006, and `DESIGN_SYSTEM.md` §9 rule 5 (placeholder copy stays as
+  `[…]`) no longer applies to the published site. T003 updates the documents **before** the code.
+- **II. Prototype**: ✅ artboards named per route; undrawn screens are D1–D13; pictures listed in contracts/ui-routes.md.
   003 replaces the accepted pictures of `/`, `/#menu` and `/series`, and says so.
 - **III. Reuse, no invention**: ✅ reuses the rate limiter, admin boundary, audit, settings screen, taxonomy, public
   bucket, picture harness, `EmptyState`/`ErrorState`. No new dependency or service.
@@ -57,8 +59,9 @@ public pages; tokens only; Arabic RTL; no religious text; nothing from YouTube b
 - **V. Security**: ✅ visibility enforced in the database, not in pages; same 404 for every reason; search limited;
   schedule writes checked, audited and in the permission sweep; text from admins is always shown as plain text; JSON-LD
   escaped.
-- **VI. Religious content**: ✅ no text written for the sheikh; placeholders from the prototype; sample titles only in
-  test data. The schedule's default values are none.
+- **VI. Religious content**: ✅ with one exception, approved by Ahmed (see Complexity Tracking). No text is written for
+  the sheikh and no mosque detail is invented; the new settings start empty; sample titles and the prototype's bracketed
+  texts appear only in test data.
 - **VII. Traceability and tests**: ✅ verification table in the spec; every task names its FR.
 - **VIII. Simple, reusable**: ✅ names, mosque and links from settings; the share picture has no name in it; no tenancy.
 
@@ -97,7 +100,8 @@ frontend/src/
 ├── app/admin/settings/        (tab schedule)
 ├── components/public/         (page-header, back-header, pattern-band, series-card, lesson-row, lecture-row,
 │                               filter-chips, sort-button, pager, hero, latest-list, week-list, category-tiles,
-│                               ask-card, share-menu, attachment-row, prev-next, lesson-list, notice-box)
+│                               share-menu, attachment-row, prev-next, lesson-list, notice-box,
+│                               mosque-card)
 ├── components/player/         (player-provider, audio-panel, mini-player, seek-bar, speed-button,
 │                               media-switch, youtube-frame, download-link)
 ├── components/admin/          (schedule-list, schedule-form)
@@ -113,7 +117,7 @@ query. Public components in their own folder; the player apart from the pages, b
 
 ## Implementation phases
 
-1. **Setup**: check the 002 assumptions, Ahmed's answers, update the documents.
+1. **Setup**: check the 002 assumptions, write Ahmed's answers into the product documents.
 2. **Foundation**: migration, views, `publicsite` skeleton, the sweep, fixtures, formatters, page headers.
 3. **US1** visibility: every rule of the table proven on the first routes and on the pages' 404.
 4. **US2** series and lesson pages with players → the milestone's "done when".
@@ -133,4 +137,6 @@ query. Public components in their own folder; the player apart from the pages, b
 
 ## Complexity Tracking
 
-No constitution violations.
+| Exception | Why | Approved |
+|---|---|---|
+| Constitution VI and `DESIGN_SYSTEM.md` §9 rule 5 ask for clearly marked placeholders where the sheikh's content is missing. 003 leaves the part out instead (FR-040) | A bracketed text on the published site looks broken. The purpose of the principle, that nobody writes in the sheikh's name, is kept | Ahmed, 2026-12-22. T003 proposes the matching wording for principle VI, rule 5 and `CLAUDE.md`, which he approves before it is merged |

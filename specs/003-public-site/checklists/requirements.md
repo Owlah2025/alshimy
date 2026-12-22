@@ -33,9 +33,10 @@
 
 - [x] Artboards named; undrawn screens listed as design decisions (constitution II)
 - [x] `[DECIDED]` rules unchanged; every `[PROPOSAL]` built or changed is named (constitution I)
-- [x] No religious text; prototype placeholders used for the biography and the address (constitution VI)
+- [x] No religious text and no invented value; an empty biography or mosque field is left out (constitution VI)
 - [x] Each acceptance criterion names how it is verified (constitution VII)
-- [ ] Ahmed has answered Q1–Q18 in the spec. **Open**: the build must not start before this
+- [x] Ahmed has answered Q1–Q18 (2026-12-22)
+- [ ] 002 is merged into `main`. **Open**: the build must not start before this
 
 ## Notes
 
