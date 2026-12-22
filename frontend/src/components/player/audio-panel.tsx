@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { RotateCcw, RotateCw } from "lucide-react";
-import { isRunning } from "@/lib/player/machine";
+import { isRunning, nextSpeed } from "@/lib/player/machine";
 import { formatDuration } from "@/lib/formatters/size";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
@@ -27,7 +27,7 @@ function useHydrated(): boolean {
  * The large audio player of a lesson (Lesson and LessonDesktop artboards). Until the page is alive, and
  * without JavaScript, the browser's own control is in its place, in a box of the same height (FR-033).
  */
-export function AudioPanel({ audio, url, className }: { audio: AudioPlayer; url: string; className?: string }) {
+export function AudioPanel({ audio, url, className }: { audio: Omit<AudioPlayer, "load">; url: string; className?: string }) {
   const { state } = audio;
   const running = isRunning(state);
   const hydrated = useHydrated();
@@ -65,7 +65,7 @@ export function AudioPanel({ audio, url, className }: { audio: AudioPlayer; url:
                 <RotateCw strokeWidth={1.75} aria-hidden />
               </button>
               <span className="flex basis-full justify-center lg:basis-auto">
-                <SpeedButton speed={state.speed} onPress={audio.changeSpeed} />
+                <SpeedButton speed={state.speed} onPress={() => audio.setSpeed(nextSpeed(state.speed))} />
               </span>
             </div>
           </>

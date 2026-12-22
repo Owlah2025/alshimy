@@ -5,11 +5,11 @@ import {
   clampPosition,
   initialPlayer,
   isRunning,
-  nextSpeed,
   reducePlayer,
   SKIP_SECONDS,
   type PlayerEvent,
   type PlayerState,
+  type Speed,
   type Track,
 } from "@/lib/player/machine";
 
@@ -21,7 +21,7 @@ export type AudioPlayer<T extends Track = Track> = {
   pause: () => void;
   seek: (position: number) => void;
   skip: (direction: 1 | -1) => void;
-  changeSpeed: () => void;
+  setSpeed: (speed: Speed) => void;
   /** After an error: the source is asked for again, and the sound goes on from the same place. */
   retry: () => void;
   /** Spread over the one `<audio>` element. */
@@ -81,8 +81,7 @@ export function useAudio<T extends Track>(): AudioPlayer<T> {
       },
       seek,
       skip: (direction) => seek(current.current.position + direction * SKIP_SECONDS),
-      changeSpeed() {
-        const speed = nextSpeed(current.current.speed);
+      setSpeed(speed) {
         if (ref.current) {
           ref.current.defaultPlaybackRate = speed;
           ref.current.playbackRate = speed;

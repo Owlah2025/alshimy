@@ -136,13 +136,13 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 
 ### Tests
 
-- [ ] T030 [P] [US3] `frontend/src/lib/player/listening-store.test.ts`: write, read, limit of 500, broken record, storage that throws, heard at 95%, mark and unmark, offer only between 10 s and the last 30 s (FR-021, FR-022)
+- [x] T030 [P] [US3] `frontend/src/lib/player/listening-store.test.ts`: write, read, limit of 500, broken record, storage that throws, heard at 95%, mark and unmark, offer only between 10 s and the last 30 s (FR-021, FR-022)
 - [ ] T031 [P] [US3] `frontend/e2e/public/player.spec.ts`: five page changes without a gap (the element's time keeps growing), resume after a reload within 5 s of the place, a lesson hidden meanwhile is forgotten and its title never appears, two tabs, dropped connection and retry; at the end of a lesson the sound stops, the next lesson is offered and does not start by itself, the lesson is marked as heard, and the last lesson offers nothing (SC-004, FR-005, FR-018, FR-019, FR-022, FR-024)
 
 ### Implementation
 
-- [ ] T032 [US3] `frontend/src/lib/player/listening-store.ts` per data-model.md
-- [ ] T033 [US3] `frontend/src/components/player/player-provider.tsx` in the public layout: owns the one `<audio>`, saves every 5 s, on pause and on `pagehide`; the lesson page's panel becomes a view of it (FR-019)
+- [x] T032 [US3] `frontend/src/lib/player/listening-store.ts` per data-model.md
+- [x] T033 [US3] `frontend/src/components/player/player-provider.tsx` in the public layout: owns the one `<audio>`, saves every 5 s, on pause and on `pagehide`; the lesson page's panel becomes a view of it (FR-019)
 - [ ] T084 [US3] **Quick trial on real phones**, before anything else is built on the player: on one iPhone and one Android phone, over the local network (the media address must be one that the phone can reach), start a lesson, open two other pages, lock the screen for two minutes, unlock. Write models, versions and result in `review-notes.md`. If the sound stops, change the design of research R8 now (FR-019, FR-020)
 - [ ] T034 [US3] `GET /items/:id/playback` in `backend/internal/publicsite/playback.go` and `public_handlers.go` with its sweep case; the provider asks it before offering a remembered lesson (FR-005)
 - [ ] T035 [US3] `frontend/src/components/player/mini-player.tsx` in 001's `PlayerSlot`: mobile bar and desktop bar with seek and speed, hidden on its own lesson's page, page padding while visible (FR-019) — artboards MiniPlayer, HomeDesktop (bottom bar); D11

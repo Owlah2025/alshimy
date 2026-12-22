@@ -73,6 +73,11 @@ test("15 seconds back and forward, and the keyboard for the place and the speed"
   await openAudio(page);
   const forward = page.getByRole("button", { name: "تقديم 15 ثانية" });
   const back = page.getByRole("button", { name: "رجوع 15 ثانية" });
+  const bar = page.getByRole("slider", { name: "مكان التشغيل" });
+  // The player holds the lesson from the first press on.
+  await page.getByRole("button", { name: "تشغيل", exact: true }).click();
+  await page.getByRole("button", { name: "إيقاف مؤقت" }).click();
+  await bar.fill("0");
   await forward.click();
   await forward.click();
   expect(await position(page)).toBeCloseTo(30, 0);
@@ -82,7 +87,6 @@ test("15 seconds back and forward, and the keyboard for the place and the speed"
   await back.click();
   expect(await position(page), "never before the start").toBe(0);
 
-  const bar = page.getByRole("slider", { name: "مكان التشغيل" });
   await expect(bar).toHaveAttribute("aria-valuetext", "0:00 من 42:15");
   await bar.focus();
   // The bar runs from right to left, so left goes on.

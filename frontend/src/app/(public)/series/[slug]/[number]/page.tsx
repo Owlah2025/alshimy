@@ -56,7 +56,7 @@ export default async function LessonPage(props: Props) {
         <Breadcrumb steps={steps} current={words.number(number)} />
         <div className="lg:flex lg:items-start lg:gap-7">
           <div className="min-w-0 lg:flex-[999_1_640px]">
-            <LessonView item={lesson} path={path} context={series.title} mosqueName={site.mosqueName}>
+            <LessonView item={lesson} path={path} context={series.title} seriesID={series.id} mosqueName={site.mosqueName}>
               {lesson.previous || lesson.next ? (
                 <PrevNext seriesSlug={series.slug} previous={lesson.previous} next={lesson.next} />
               ) : null}
