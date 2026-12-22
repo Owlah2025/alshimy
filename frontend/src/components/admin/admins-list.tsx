@@ -7,7 +7,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { adminMessage, fieldCode } from "@/lib/admin/messages";
 import { settingsApi, type AdminEntry } from "@/lib/api/settings";
-import { asciiEmail } from "@/lib/identity/validation";
+import { asciiEmail, validEmail } from "@/lib/identity/validation";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 import { Notice } from "./notice";
@@ -22,21 +22,21 @@ export function AdminsList({ initial, limit }: { initial: AdminEntry[]; limit: n
   const id = React.useId();
   const [admins, setAdmins] = React.useState(initial);
   const [email, setEmail] = React.useState("");
-  const [notAscii, setNotAscii] = React.useState(false);
+  const [typedError, setTypedError] = React.useState<string>();
   const [removing, setRemoving] = React.useState<AdminEntry | null>(null);
   const [done, setDone] = React.useState<string | null>(null);
   const adding = useAction();
   const removal = useAction();
 
   const refused = fieldCode(adding.error, "email");
-  const refusal = refused ? (refused === "ALREADY_LISTED" ? copy.alreadyListed : copy.invalidEmail) : undefined;
-  const emailError = notAscii ? copy.asciiEmail : refusal;
+  const refusal = refused ? (refused === "ALREADY_LISTED" ? copy.alreadyListed : copy.malformedEmail) : undefined;
+  const emailError = typedError ?? refusal;
   const notice = done ? { ok: done } : adding.error && !emailError ? { error: adding.error } : null;
 
   const add = () => {
-    const refusedHere = !asciiEmail(email);
-    setNotAscii(refusedHere);
-    if (refusedHere) {
+    const problem = !asciiEmail(email) ? copy.asciiEmail : !validEmail(email) ? copy.invalidEmail : undefined;
+    setTypedError(problem);
+    if (problem) {
       setDone(null);
       return;
     }
@@ -115,7 +115,7 @@ export function AdminsList({ initial, limit }: { initial: AdminEntry[]; limit: n
               add();
             }}
           >
-            <Field compact label={copy.add} htmlFor={`${id}-email`} error={emailError}>
+            <Field compact announceError label={copy.add} htmlFor={`${id}-email`} error={emailError}>
               <div className="flex gap-2">
                 <Input
                   {...describe(`${id}-email`, emailError)}

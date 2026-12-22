@@ -223,7 +223,8 @@ func TestAdminsList(t *testing.T) {
 	if added := f.add("unverified@example.test"); added.Status != "pending" || added.NeedsNewPassword || f.role(unverified) != "STUDENT" {
 		t.Fatalf("an unverified account: %+v", added)
 	}
-	if added := f.add("nobody@example.test"); added.Status != "pending" || added.NeedsNewPassword || added.Name != nil {
+	// The direction marks came along with the paste.
+	if added := f.add("\u200Fnobody@example.test\u200F"); added.Email != "nobody@example.test" || added.Status != "pending" || added.NeedsNewPassword || added.Name != nil {
 		t.Fatalf("an unknown email: %+v", added)
 	}
 	f.audited("ADMIN_ADDED", 3)
@@ -232,8 +233,12 @@ func TestAdminsList(t *testing.T) {
 	if _, err := f.service.AddAdmin(f.ctx, f.actor, "nobody@example.test"); !errors.As(err, &field) || field.Code != CodeAlreadyListed {
 		t.Fatalf("a listed email was answered %v", err)
 	}
-	// The last two lowercase to an ASCII address, and one of them to a listed one (BR-A7).
-	for _, malformed := range []string{"not-an-email", "f\u0130fth@example.test", "un\u212Anown@example.test", "ver\u0130fied@example.test"} {
+	// Three of these lowercase to an ASCII address, and one of them to a listed one (BR-A7).
+	// The rest are addresses the email sender refuses.
+	for _, malformed := range []string{
+		"not-an-email", "f\u0130fth@example.test", "un\u212Anown@example.test", "ver\u0130fied@example.test",
+		"<fifth@example.test>", "Fifth<fifth@example.test>", "fifth@example.test.", "fifth@@example.test", "a,fifth@example.test", "fifth\x00@example.test",
+	} {
 		if _, err := f.service.AddAdmin(f.ctx, f.actor, malformed); !errors.As(err, &field) || field.Field != "email" || field.Code != content.CodeInvalid {
 			t.Fatalf("the malformed email %q was answered %v", malformed, err)
 		}

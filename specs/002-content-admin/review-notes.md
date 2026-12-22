@@ -330,6 +330,29 @@ admin and the rate limits all go through it.
 **Left for 007, as Ahmed decided:** «نسيت كلمة المرور» sends nothing to an account that was never
 verified, and no screen says that a verification code must be asked for first (`BR-A4`).
 
+## After the merge: the third review's four notes
+
+The third review approved `3adb1c2`, and Ahmed merged it on 2026-12-22 (`ad64471`). Its four
+non-blocking notes are fixed in a separate pull request from `main`, as Ahmed decided (T065).
+
+| Note | Change | Tests (the backend ones fail on `ad64471`) |
+|---|---|---|
+| 1. Addresses that can never receive mail were accepted: `<a@b.com>` took one of the four admin places, `name@@b.com` and a NUL byte answered 500 or 503 | `NormalizeEmail` asks the email sender's own check, `email.ValidBareMailbox`, so the two cannot drift apart (`BR-A7`). Sign-up and المديرين show a message for it | `TestNormalizeEmailRefusesWhatTheSenderWould`, `TestBootstrapRejectsMalformedInput`, `settings` `TestAdminsList`, `TestARefusedAddressIsAnsweredTheSameWhetherOrNotAnAccountExists` |
+| 2. `/auth/verify-email/request` did not say why an address was refused | The two messages of the sign-up form, in the place where this page shows its errors. Its field is `type="text"` too, for the same reason | `e2e/auth-password-and-recovery.spec.ts` |
+| 3. An address pasted with an invisible direction mark was refused | The marks (Unicode `Bidi_Control`) are dropped at both ends, on the server and in the forms' own checks, before the address is stored or compared. Inside the address they are still refused | `TestNormalizeEmailTrimsDirectionMarksAtTheEnds`, `TestSignUpDropsDirectionMarksAroundTheEmail`, `TestBootstrapDropsDirectionMarksAroundTheEmail`, `TestSignInIgnoresDirectionMarksAroundTheEmail`, `lib/identity/validation.test.ts` |
+| 4. A refused email on المديرين was not read out by a screen reader | The error there is a `role="alert"`, as in the other admin lists. It is a choice of `Field` (`announceError`); no other form changes | `e2e/admin-settings.spec.ts` |
+
+- **Note 3 was tried first.** An address copied from Arabic text with a mark at either end, and pasted in
+  Chromium, keeps the mark in both `type="email"` and `type="text"`; `ad64471` refused it, and the person sees
+  nothing wrong with it. Because sign-in and the reset would refuse it as well, the marks are dropped on
+  the server and not only in the forms.
+- **Sign-in and «نسيت كلمة المرور»** still tell nothing: the refused addresses are new rows in
+  `TestSessionHiddenLoginStatesHaveEquivalentHTTPContract` and
+  `TestPasswordResetRequestIsHTTPEquivalentAcrossAccountStates`. A NUL byte used to answer 503 and 500 there.
+- **Tests changed:** `TestALookAlikeAddressIsRefusedWhetherOrNotAnAccountExists` is now
+  `TestARefusedAddressIsAnsweredTheSameWhetherOrNotAnAccountExists`: the same checks on more addresses.
+- No screen reader was run. The browser test checks that the error has the alert role.
+
 ## Decided by Ahmed during the build
 
 - 2026-12-21: uploaded MP3s are published exactly as uploaded; re-encoding files above 128 kbps is
@@ -345,6 +368,8 @@ verified, and no screen says that a verification code must be asked for first (`
   admin sets a new password from the emailed link before the rights start (`BR-A6`).
 - 2026-12-22: the new pictures of المديرين and the lessons table are accepted (T063).
 - 2026-12-22: an email with any character outside ASCII is refused everywhere (`BR-A7`).
+- 2026-12-22, after the merge: an address the email sender would refuse is refused as well, and direction
+  marks around an address are dropped (`BR-A7`).
 
 ## Waiting for Ahmed
 

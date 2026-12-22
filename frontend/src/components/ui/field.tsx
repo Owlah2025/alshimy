@@ -18,6 +18,7 @@ export function Field({
   required = false,
   optional = false,
   compact = false,
+  announceError = false,
   children,
   className,
 }: {
@@ -31,6 +32,8 @@ export function Field({
   optional?: boolean;
   /** The admin panels' smaller label: 13px, ink-600 (AdminContent artboard). */
   compact?: boolean;
+  /** Has a screen reader read the error out as it appears, for a form that leaves the focus on its button. */
+  announceError?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
@@ -55,7 +58,7 @@ export function Field({
       </label>
       {children}
       {error ? (
-        <p id={errorID} className="text-sm font-medium text-destructive">
+        <p id={errorID} role={announceError ? "alert" : undefined} className="text-sm font-medium text-destructive">
           {error}
         </p>
       ) : hint ? (

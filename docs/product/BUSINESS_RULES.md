@@ -102,7 +102,9 @@
 - **BR-A7** [DECIDED 2026-12-22] **An email address with any character outside ASCII is refused**, before it is lowercased.
   - It holds for sign-up, sign-in, the verification code, «نسيت كلمة المرور», adding an admin, and the first admin.
   - Why: some letters, such as `İ` (U+0130) and the Kelvin sign (U+212A), lowercase to an ordinary `i` or `k`. A look-alike address would then share another person's account while its mail went elsewhere, which could lock out an admin or hand over the account.
-  - Sign-up and adding an admin say so in Arabic on the email field. Sign-in and «نسيت كلمة المرور» answer as they do for an address nobody has.
+  - **An address the email sender would refuse is refused too** (added 2026-12-22), and so is one with a NUL byte. Examples: `<name@example.com>`, `name@example.com.`, two `@` signs, a comma. No mail could ever reach it, so its account could never become active.
+  - **Invisible direction marks at the start and end of the address are dropped** (added 2026-12-22), like spaces. They come along when an address is copied from Arabic text. Inside the address they are refused like any other character outside ASCII.
+  - Sign-up, asking for a verification code, and adding an admin say in Arabic why the address is refused. Sign-in and «نسيت كلمة المرور» answer as they do for an address nobody has.
 
 ## Q — Questions (اسأل الشيخ)
 

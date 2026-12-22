@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
 	"sync"
 	"time"
 
@@ -141,7 +140,7 @@ func (s *AdmissionService) prepareRegistration(
 	if err != nil {
 		return preparedRegistration{}, err
 	}
-	correspondenceEmail := strings.TrimSpace(request.Email)
+	correspondenceEmail := trimEmail(request.Email)
 	normalizedEmail, err := NormalizeEmail(correspondenceEmail)
 	if err != nil {
 		return preparedRegistration{}, err

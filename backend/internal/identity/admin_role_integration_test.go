@@ -273,6 +273,28 @@ func TestALookAlikeMailboxNeverBecomesAdmin(t *testing.T) {
 	}
 }
 
+// Direction marks around a pasted address are dropped before it is stored, so
+// the mail goes to the address itself and it has one account (BR-A7).
+func TestSignUpDropsDirectionMarksAroundTheEmail(t *testing.T) {
+	ctx := context.Background()
+	pool := admissionPool(t)
+	start := time.Now().UTC().Add(-10 * time.Minute)
+	registration := studentRegistration()
+	registration.Email = "\u200FStudent.Name@Example.com\u200E"
+	mustRegister(t, admissionService(t, pool, start, 0x44), registration)
+	registration.Email = "student.name@example.com"
+	registration.RequestID = "request-again"
+	mustRegister(t, admissionService(t, pool, start.Add(5*time.Minute), 0x52), registration)
+
+	var email, normalized string
+	if err := pool.QueryRow(ctx, `SELECT email, normalized_email FROM accounts WHERE id = $1`, onlyAccountID(t, pool)).Scan(&email, &normalized); err != nil {
+		t.Fatal(err)
+	}
+	if email != "Student.Name@Example.com" || normalized != "student.name@example.com" {
+		t.Fatalf("stored %+q and %+q", email, normalized)
+	}
+}
+
 // Asking with a look-alike of a real account reaches that account nowhere, and
 // the answers are those of an address nobody has.
 func TestALookAlikeReachesNoAccount(t *testing.T) {

@@ -43,8 +43,16 @@ export function validPassword(value: string) {
   return length >= passwordMinimum && length <= passwordMaximum;
 }
 
+/**
+ * Drops what surrounds a pasted address, as the server does: whitespace, and the invisible direction
+ * marks that come along when it is copied from Arabic text. Nothing inside the address is touched.
+ */
+function trimEmail(value: string) {
+  return value.replace(/^[\s\p{Bidi_Control}]+|[\s\p{Bidi_Control}]+$/gu, "");
+}
+
 export function validEmail(value: string) {
-  const email = value.trim();
+  const email = trimEmail(value);
   return (
     email.length <= 320 &&
     !/\s/.test(email) &&
@@ -54,7 +62,7 @@ export function validEmail(value: string) {
 
 /** The server refuses an address with any character outside ASCII (BR-A7); the forms say why. */
 export function asciiEmail(value: string) {
-  return /^\p{ASCII}*$/u.test(value.trim());
+  return /^\p{ASCII}*$/u.test(trimEmail(value));
 }
 
 /**
