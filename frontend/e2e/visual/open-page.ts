@@ -1,4 +1,5 @@
 import { expect, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
+import { LISTENED } from "../public/pages";
 import { ADMIN } from "../session/principals";
 import { ADMIN_PAGE_PACE_MS, signInWithSeededSession } from "../session/sign-in";
 import { opensMenu, type Picture } from "./pages";
@@ -39,6 +40,10 @@ export async function openForPicture(context: BrowserContext, { route, status = 
   // scheme decides the theme.
   await page.addInitScript(() => window.localStorage.removeItem("alshimy-theme"));
 
+  if (route.endsWith("#listened")) {
+    await page.addInitScript((entries) => entries.forEach(([key, value]) => window.localStorage.setItem(key, value)), LISTENED);
+  }
+
   const response = await page.goto(path, { waitUntil: "networkidle" });
   expect(response?.status(), route).toBe(status);
   if (opensMenu(route)) {
@@ -61,6 +66,15 @@ export async function openForPicture(context: BrowserContext, { route, status = 
   if (route.endsWith("#audio")) {
     await page.getByRole("tab", { name: "صوت فقط" }).click();
     await expect(page.getByRole("button", { name: "تشغيل", exact: true })).toBeVisible();
+  }
+  if (route.endsWith("#ended")) {
+    await page.getByRole("tab", { name: "صوت فقط" }).click();
+    await page.getByRole("button", { name: "تشغيل", exact: true }).click();
+    await expect(page.getByRole("button", { name: "إيقاف مؤقت" })).toBeVisible();
+    await page.getByRole("slider", { name: "مكان التشغيل" }).fill("2534");
+    await expect(page.getByTestId("next-lesson")).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.mouse.move(0, 0);
   }
   if (route.endsWith("#share")) {
     await page.getByRole("button", { name: "مشاركة", exact: true }).click();

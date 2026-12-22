@@ -5,7 +5,7 @@
  */
 
 /** Records the seeder stores with fixed names (`backend/cmd/e2e-seed/public_content_test.go`). */
-export const NAWAWI = { slug: "شرح-الأربعين-النووية", title: "شرح الأربعين النووية", lessons: 42 };
+export const NAWAWI = { id: "5e000000-0000-0000-0000-000000000002", slug: "شرح-الأربعين-النووية", title: "شرح الأربعين النووية", lessons: 42 };
 export const TAWHID = { slug: "شرح-كتاب-التوحيد", title: "شرح كتاب التوحيد", lessons: 24 };
 /** Changed and put back by visibility.spec.ts; no other spec counts its lessons. */
 export const SHUJA = { id: "5e000000-0000-0000-0000-000000000004", slug: "شرح-متن-أبي-شجاع", title: "شرح متن أبي شجاع", lessons: 36 };
@@ -18,6 +18,26 @@ export const JAR = { id: "17e00000-0000-0000-0000-000000000005", slug: "خطبة
 export function lessonID(series: number, lesson: number): string {
   return `1e550000-0000-0000-${String(series).padStart(4, "0")}-${String(lesson).padStart(12, "0")}`;
 }
+
+/**
+ * What a device keeps in its storage that heard two lessons of الأربعين النووية, and the third until 12:40, which its
+ * player still holds.
+ */
+export const LISTENED: [key: string, value: string][] = [
+  [
+    "alshimy.listening.v1",
+    JSON.stringify(
+      Object.fromEntries(
+        [
+          { p: 2280, d: 2280, done: true },
+          { p: 2700, d: 2700, done: true },
+          { p: 760, d: 2535, done: false },
+        ].map((listened, i) => [lessonID(2, i + 1), { ...listened, s: NAWAWI.id, at: i }]),
+      ),
+    ),
+  ],
+  ["alshimy.player.v1", JSON.stringify({ id: lessonID(2, 3) })],
+];
 
 /** What marks a record that no visitor may see: the start of its texts and address, and of its ids. */
 export const SECRET_TEXT = "SECRET-";

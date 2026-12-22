@@ -12,8 +12,9 @@ import type { SeedSet } from "../seed-set";
  * set it to true, in a commit of its own, once Ahmed has accepted them (constitution II).
  *
  * A route ending in `#menu` is that page with the menu open, which exists below 1024 px only; `#audio` and
- * `#share` are a lesson with «صوت فقط» chosen and with the share menu open, and `#cancelled` is the schedule's form of the
- * cancelled lesson.
+ * `#share` are a lesson with «صوت فقط» chosen and with the share menu open, `#listened` is a page on a device that heard two
+ * lessons and stopped in the third, `#ended` is a lesson that was played to its end, and `#cancelled` is the schedule's form
+ * of the cancelled lesson.
  */
 export type Picture = {
   route: string;
@@ -65,6 +66,10 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     review("lesson-video", `${nawawi}/3`),
     review("lesson-audio", `${nawawi}/3#audio`),
     review("lesson-share", `${nawawi}/3#share`),
+    review("lesson-resume", `${nawawi}/3#listened`),
+    review("lesson-ended", `${nawawi}/3#ended`),
+    review("series-detail-marks", `${nawawi}#listened`),
+    review("mini-player", `/series#listened`),
     review("lectures", "/lectures"),
     review("lecture", `/lectures/${QASWA.slug}`),
     accepted("category", "/category/رقائق"),

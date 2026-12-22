@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { NAWAWI, PUBLIC_PAGES } from "./pages";
+import { LISTENED, NAWAWI, PUBLIC_PAGES } from "./pages";
 import { expect, test } from "./test";
 
 /** Accessibility of every public page: axe at WCAG 2.2 AA in both themes on a phone and a desktop (FR-037). */
@@ -48,5 +48,21 @@ for (const colorScheme of ["light", "dark"] as const) {
         }
       });
     }
+
+    test("a device that listened: the small player, the marks and the resume line have no violation", async ({ page }) => {
+      test.slow();
+      await page.addInitScript((entries) => entries.forEach(([key, value]) => localStorage.setItem(key, value)), LISTENED);
+      const series = `/series/${NAWAWI.slug}`;
+      for (const viewport of VIEWPORTS) {
+        await page.setViewportSize(viewport);
+        await page.goto(series);
+        await expect(page.getByTestId("heard-bar")).toBeVisible();
+        await expect(page.getByTestId("player-slot")).toBeVisible();
+        await expectAccessible(page, `the marks and the small player at ${viewport.width}px`);
+        await page.goto(`${series}/3`);
+        await expect(page.getByTestId("resume")).toBeVisible();
+        await expectAccessible(page, `the resume line at ${viewport.width}px`);
+      }
+    });
   });
 }
