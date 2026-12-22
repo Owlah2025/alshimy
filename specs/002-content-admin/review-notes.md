@@ -222,6 +222,7 @@ bulk audio. In them:
 | `db/schema_test.go`, `db/migrate_integration_test.go`, `cmd/migrate/main_test.go`, `cmd/api/main_test.go` | Schema version 2 and its tables | T004 |
 | `identity/admin_role_integration_test.go`, `settings/settings_integration_test.go`, `httpapi/settings_integration_test.go`, `e2e/admin-settings.spec.ts` | They expected the promotion at the code, at sign-in and at once for an existing student. They now expect a student in all three, and an admin only after the new password | Ahmed's rule of 2026-12-22 |
 | `e2e/admin-lesson-details.spec.ts` | A lesson without video and audio is expected to say «مفيش لسه», in its own cell, where the row said «صوت فقط» | Review finding 6 |
+| `identity/admin_role_integration_test.go` | `setPasswordFromTheLink` takes the address, so that it also serves the look-alike cases. What it checks is unchanged | T064 |
 | `identity/bootstrap_integration_test.go`, `httpapi/session_routes_integration_test.go` | Added: the first admin is on the admins list. The router helper also returns its session foundation | T048 |
 
 Reviewer: apart from the lesson total above, no authorization, session, rate-limit or upload check lost
@@ -292,6 +293,43 @@ the next run (`b3584ad`), and both were made to fail here on purpose before they
 - `admin-lesson-details.spec.ts` pressed «إضافة درس» while the series was still being saved, and the
   screen rightly asked about unsaved changes. The test now waits for «اتحفظت السلسلة.» first.
 
+## The second review of 2026-12-22
+
+The same reviewer looked at `f8c73d5..48d8b91` and at the whole range. The fixes above hold for
+ordinary addresses, and one more way into the same place was found.
+
+**Blocking: a look-alike spelling took a listed admin's account.** `İ` (U+0130) and the Kelvin sign
+(U+212A) lowercase to `i` and `k`, so `admin@masjİd.example` had the key of `admin@masjid.example` while
+its mail went to the address as typed. One sign-up with it locked the listed person out; the owner of
+such a mailbox could become the admin. Both were reproduced on `48d8b91`.
+
+Fixed as Ahmed decided (`BR-A7`): `NormalizeEmail` refuses any character outside ASCII before it
+lowercases. Sign-up, sign-in, the verification code, the reset, adding and removing an admin, the first
+admin and the rate limits all go through it.
+
+| Case | Test (each fails on `48d8b91`) |
+|---|---|
+| The reviewer's lockout and takeover, with `İ` and the Kelvin sign, before and after the @ | `TestALookAlikeSignUpCannotLockOutAListedAdmin`, `TestALookAlikeMailboxNeverBecomesAdmin` |
+| Sign-in, reset and verification code for a look-alike of a real account | `TestALookAlikeReachesNoAccount` |
+| Sign-in and reset answer as for an unknown address | `TestSessionHiddenLoginStatesHaveEquivalentHTTPContract`, `TestPasswordResetRequestIsHTTPEquivalentAcrossAccountStates`, one more row each |
+| Sign-up and the code: 422 on the email field, the same whether or not the account exists | `TestALookAlikeAddressIsRefusedWhetherOrNotAnAccountExists` |
+| Adding an admin; the first admin | `settings` `TestAdminsList`; `TestBootstrapRejectsMalformedInput` |
+| The two messages on the screens | `e2e/auth-password-and-recovery.spec.ts`, `e2e/admin-settings.spec.ts` |
+
+- **The two email fields are no longer `type="email"`.** Chromium rewrites a typed domain such as
+  `masjİd.example` to `xn--masjid-tyd.example` before the page sees it, so the person would never be
+  told. They are text fields with the email keyboard. The other forms keep `type="email"`: there the
+  server gets the rewritten ASCII address and answers it like any other.
+- **Other places that lowercase or compare an address** were searched for. None decides who an account
+  belongs to: `MaskEmail` only prints, after `NormalizeEmail` accepted the address; the rate limiter lowercases what
+  `NormalizeEmail` returned; the sender's domain comes from the server's configuration; the database
+  compares stored keys, and its `lower()` checks only guard them; `cmd/e2e-seed` is the browser tests'
+  own tool. The frontend lowercases no address.
+- Nothing is deployed, so no stored account has such an address.
+
+**Left for 007, as Ahmed decided:** «نسيت كلمة المرور» sends nothing to an account that was never
+verified, and no screen says that a verification code must be asked for first (`BR-A4`).
+
 ## Decided by Ahmed during the build
 
 - 2026-12-21: uploaded MP3s are published exactly as uploaded; re-encoding files above 128 kbps is
@@ -306,6 +344,7 @@ the next run (`b3584ad`), and both were made to fail here on purpose before they
 - 2026-12-22: a password chosen before the mailbox was proved never becomes an admin's password. A new
   admin sets a new password from the emailed link before the rights start (`BR-A6`).
 - 2026-12-22: the new pictures of المديرين and the lessons table are accepted (T063).
+- 2026-12-22: an email with any character outside ASCII is refused everywhere (`BR-A7`).
 
 ## Waiting for Ahmed
 

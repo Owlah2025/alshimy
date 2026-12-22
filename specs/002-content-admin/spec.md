@@ -190,6 +190,8 @@ try to add a fifth admin and to remove the last admin.
 - An admin whose role was removed keeps an open admin page: every save is refused by the server.
 - A pending admin email is removed before that person signs up: their later sign-up creates a
   student.
+- An email with a character outside ASCII, such as `İ` for `i`, is typed when adding an admin: refused
+  on the field, because it would share another address's account (`BR-A7`).
 - Settings values with Arabic and Latin mixed (a YouTube handle): shown in the right direction.
 
 ## Requirements *(mandatory)*
