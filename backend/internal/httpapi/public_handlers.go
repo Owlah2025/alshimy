@@ -136,6 +136,19 @@ func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 		categories, err := store.Categories(ctx)
 		return gin.H{"data": categories}, err
 	})
+	publicRead(v1, "/categories/:slug", func(ctx context.Context, r publicRequest) (publicsite.Category, error) {
+		return store.Category(ctx, r.Param("slug"))
+	})
+	publicRead(v1, "/lectures", func(ctx context.Context, r publicRequest) (publicsite.Lectures, error) {
+		page, err := r.page()
+		if err != nil {
+			return publicsite.Lectures{}, err
+		}
+		return store.ListLectures(ctx, publicsite.LecturesQuery{Type: r.Query("type"), Category: r.Query("category"), Page: page})
+	})
+	publicRead(v1, "/lectures/:slug", func(ctx context.Context, r publicRequest) (publicsite.Lecture, error) {
+		return store.Lecture(ctx, r.Param("slug"))
+	})
 	publicRead(v1, "/series", func(ctx context.Context, r publicRequest) (publicsite.List[publicsite.SeriesCard], error) {
 		page, err := r.page()
 		if err != nil {

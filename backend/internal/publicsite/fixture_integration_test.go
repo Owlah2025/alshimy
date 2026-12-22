@@ -126,6 +126,15 @@ func (s *site) lessons(seriesID string, from, to int, firstDay string) {
 		  FROM generate_series($2::int, $3::int) n`, seriesID, from, to, firstDay)
 }
 
+// lecture stores a published YouTube item that stands alone; its address name is
+// its title with hyphens.
+func (s *site) lecture(title, typeSlug, category, day string) {
+	s.Helper()
+	s.exec(`INSERT INTO items (item_type_id, category_id, title, slug, recorded_at, duration_sec, video_source, youtube_video_id, state, published_at)
+		SELECT t.id, c.id, $1, replace($1, ' ', '-'), $4::date, 60, 'youtube', 'abcdefghijk', 'published', now()
+		  FROM item_types t, categories c WHERE t.slug = $2 AND c.slug = $3`, title, typeSlug, category, day)
+}
+
 func titles(cards []SeriesCard) []string {
 	names := []string{}
 	for _, card := range cards {

@@ -60,9 +60,12 @@ func scanCard(row pgx.CollectableRow) (SeriesCard, error) {
 	return card, err
 }
 
-// rowColumns is a lesson in a list. A file counts once it is published, and a
-// video only from a source this version can play.
-const rowColumns = `i.id::text, i.number, i.title, to_char(i.recorded_at, ` + dateAsText + `), i.duration_sec,
+// rowColumns is a lesson in a list.
+const rowColumns = `i.id::text, i.number, ` + mediaColumns
+
+// mediaColumns is what every recording says in a list. A file counts once it is
+// published, and a video only from a source this version can play.
+const mediaColumns = `i.title, to_char(i.recorded_at, ` + dateAsText + `), i.duration_sec,
 	       i.video_source = '` + youtubeVideo + `',
 	       EXISTS (SELECT 1 FROM media_asset_versions v WHERE v.id = i.audio_asset_id AND v.public_key IS NOT NULL)`
 

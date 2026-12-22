@@ -29,7 +29,7 @@ For anyone, `GET` only, no cookies read, no session looked up. Rules for all of 
 | `GET /lectures?type=&category=&page=` | public standalone items, 50 a page | list of *lecture row*, plus `types` and `categories` that have public items |
 | `GET /lectures/:slug` | one standalone item | *item* plus `type`, `category` |
 | `GET /categories` | علوم with public content, in the admins' order | `data: [{name, slug, series_count, item_count}]` |
-| `GET /categories/:slug` | one علم | name, counts, its listed series and the first 50 standalone items; 404 when it has no public content |
+| `GET /categories/:slug` | one علم | `name`, `slug`, `series_count`, `item_count`, `series` (*series card*) and `lectures` (*lecture row*), the first 50 of each; 404 when it has no public content |
 | `GET /schedule` | mosque and week | `mosque`, `notices: [text]`, `entries` |
 | `GET /about` | about page | `about_text`, `sheikh_role_line`, `mosque`; each null when empty |
 | `GET /search?q=` | grouped results | `query`, `series: {total, data}` (10), `lessons: {total, data}` (30) |

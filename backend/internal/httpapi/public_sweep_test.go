@@ -101,6 +101,32 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 	"/api/v1/categories": func(sweepRecords) []sweepRequest {
 		return []sweepRequest{{path: "/api/v1/categories", says: "PUBLIC-"}}
 	},
+	"/api/v1/categories/:slug": func(sweepRecords) []sweepRequest {
+		path := func(name string) string { return "/api/v1/categories/" + url.PathEscape(name) }
+		return []sweepRequest{
+			{path: path("PUBLIC-علم"), says: "PUBLIC-سلسلة"},
+			{path: path("PUBLIC-علم"), says: "PUBLIC-مفردة"},
+			{path: path("SECRET-علم"), secret: true},
+		}
+	},
+	"/api/v1/lectures": func(sweepRecords) []sweepRequest {
+		var requests []sweepRequest
+		for _, query := range []string{"", "?type=" + url.QueryEscape("PUBLIC-نوع"), "?category=" + url.QueryEscape("PUBLIC-علم"), "?page=1"} {
+			requests = append(requests, sweepRequest{path: "/api/v1/lectures" + query, says: "PUBLIC-مفردة"})
+		}
+		// A filter that names what is secret finds nothing, and does not repeat its name.
+		for _, query := range []string{"?type=" + url.QueryEscape("SECRET-نوع"), "?category=" + url.QueryEscape("SECRET-علم")} {
+			requests = append(requests, sweepRequest{path: "/api/v1/lectures" + query, says: `"data":[]`})
+		}
+		return requests
+	},
+	"/api/v1/lectures/:slug": func(records sweepRecords) []sweepRequest {
+		var requests []sweepRequest
+		for _, single := range records.singles {
+			requests = append(requests, sweepRequest{path: "/api/v1/lectures/" + url.PathEscape(single.slug), secret: !single.public, says: single.marker})
+		}
+		return requests
+	},
 	"/api/v1/series": func(sweepRecords) []sweepRequest {
 		var requests []sweepRequest
 		for _, query := range []string{"", "?sort=title", "?sort=latest", "?status=ongoing", "?category=" + url.QueryEscape("PUBLIC-علم"), "?page=1"} {

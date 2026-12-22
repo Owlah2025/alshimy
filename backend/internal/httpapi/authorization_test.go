@@ -297,6 +297,9 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 	// public_sweep_test.go.
 	"GET /api/v1/home":                         {Method: http.MethodGet, Path: "/api/v1/home", Class: ClassAnonymous},
 	"GET /api/v1/categories":                   {Method: http.MethodGet, Path: "/api/v1/categories", Class: ClassAnonymous},
+	"GET /api/v1/categories/:slug":             {Method: http.MethodGet, Path: "/api/v1/categories/:slug", Class: ClassAnonymous},
+	"GET /api/v1/lectures":                     {Method: http.MethodGet, Path: "/api/v1/lectures", Class: ClassAnonymous},
+	"GET /api/v1/lectures/:slug":               {Method: http.MethodGet, Path: "/api/v1/lectures/:slug", Class: ClassAnonymous},
 	"GET /api/v1/series":                       {Method: http.MethodGet, Path: "/api/v1/series", Class: ClassAnonymous},
 	"GET /api/v1/series/:slug":                 {Method: http.MethodGet, Path: "/api/v1/series/:slug", Class: ClassAnonymous},
 	"GET /api/v1/series/:slug/lessons":         {Method: http.MethodGet, Path: "/api/v1/series/:slug/lessons", Class: ClassAnonymous},

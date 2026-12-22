@@ -112,6 +112,9 @@ GET /api/v1/admin/trash
 GET /api/v1/site-settings
 GET /api/v1/home
 GET /api/v1/categories
+GET /api/v1/categories/:slug
+GET /api/v1/lectures
+GET /api/v1/lectures/:slug
 GET /api/v1/series
 GET /api/v1/series/:slug
 GET /api/v1/series/:slug/lessons
