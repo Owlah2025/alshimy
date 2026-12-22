@@ -102,7 +102,7 @@ func TestLecture(t *testing.T) {
 	s := lectureSite(t)
 	got, err := s.store.Lecture(s.ctx, "قسوة-القلب")
 	s.must(err)
-	if got.Title != "قسوة القلب" || got.Type != (Term{"موعظة", "admonition"}) || got.Category != (Term{"رقائق", "رقائق"}) ||
+	if got.Title != "قسوة القلب" || got.Slug != "قسوة-القلب" || got.Type != (Term{"موعظة", "admonition"}) || got.Category != (Term{"رقائق", "رقائق"}) ||
 		got.Video == nil || got.Audio != nil || got.RecordedAt != "2025-12-12" || len(got.Attachments) != 0 {
 		t.Errorf("a lecture is %+v", got)
 	}

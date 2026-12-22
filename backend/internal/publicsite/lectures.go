@@ -36,8 +36,9 @@ type Lectures struct {
 // Lecture is one standalone item.
 type Lecture struct {
 	Item
-	Type     Term `json:"type"`
-	Category Term `json:"category"`
+	Slug     string `json:"slug"`
+	Type     Term   `json:"type"`
+	Category Term   `json:"category"`
 }
 
 // lectureTables is every public standalone item.
@@ -85,8 +86,8 @@ func (s *Store) ListLectures(ctx context.Context, query LecturesQuery) (Lectures
 // Lecture is one public standalone item with its files.
 func (s *Store) Lecture(ctx context.Context, slug string) (Lecture, error) {
 	var lecture Lecture
-	err := s.db.QueryRow(ctx, `SELECT t.name, t.slug, c.name, c.slug`+lectureTables+` AND i.slug = $1`, address(slug)).
-		Scan(&lecture.Type.Name, &lecture.Type.Slug, &lecture.Category.Name, &lecture.Category.Slug)
+	err := s.db.QueryRow(ctx, `SELECT i.slug, t.name, t.slug, c.name, c.slug`+lectureTables+` AND i.slug = $1`, address(slug)).
+		Scan(&lecture.Slug, &lecture.Type.Name, &lecture.Type.Slug, &lecture.Category.Name, &lecture.Category.Slug)
 	if err := one(err, "a lecture"); err != nil {
 		return lecture, err
 	}
