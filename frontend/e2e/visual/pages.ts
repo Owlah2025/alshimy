@@ -31,7 +31,8 @@ const series = `/admin/series/${SEEDED_SERIES_ID}`;
 const nawawi = `/series/${NAWAWI.slug}`;
 
 export const PICTURES: Record<SeedSet, Picture[]> = {
-  // Ahmed accepted the layouts of 001 on 2026-12-19 and the content admin of 002 on 2026-12-21.
+  // Ahmed accepted the layouts of 001 on 2026-12-19, the content admin of 002 on 2026-12-21, and the public site and the tabs
+  // of the settings on 2026-12-22.
   base: [
     accepted("auth-login", "/auth/login"),
     accepted("admin", "/admin"),
@@ -49,9 +50,9 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("admin-settings-tab-channels", "/admin/settings?tab=channels"),
     accepted("admin-settings-tab-questions", "/admin/settings?tab=questions"),
     // The base data has no schedule and no mosque details.
-    review("schedule-empty", "/schedule"),
-    review("about-empty", "/about"),
-    review("admin-settings-tab-schedule-empty", "/admin/settings?tab=schedule"),
+    accepted("schedule-empty", "/schedule"),
+    accepted("about-empty", "/about"),
+    accepted("admin-settings-tab-schedule-empty", "/admin/settings?tab=schedule"),
     // A development page, never a baseline.
     review("styleguide", "/styleguide"),
   ],
@@ -59,21 +60,21 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("home", "/"),
     accepted("home-menu", "/#menu"),
     accepted("series", "/series"),
-    review("series-category", "/series?category=فقه"),
-    review("series-detail", nawawi),
+    accepted("series-category", "/series?category=فقه"),
+    accepted("series-detail", nawawi),
     review("lesson-video", `${nawawi}/3`),
     review("lesson-audio", `${nawawi}/3#audio`),
     review("lesson-share", `${nawawi}/3#share`),
     review("lectures", "/lectures"),
     review("lecture", `/lectures/${QASWA.slug}`),
-    review("category", "/category/رقائق"),
-    review("schedule", "/schedule"),
-    review("about", "/about"),
-    review("admin-settings-tab-schedule", "/admin/settings?tab=schedule"),
-    review("admin-settings-tab-schedule-form", "/admin/settings?tab=schedule#cancelled"),
-    review("search", "/search?q=الصلاة"),
-    review("search-none", "/search?q=زلزال"),
-    { ...review("not-found", "/not-a-page"), status: 404 },
+    accepted("category", "/category/رقائق"),
+    accepted("schedule", "/schedule"),
+    accepted("about", "/about"),
+    accepted("admin-settings-tab-schedule", "/admin/settings?tab=schedule"),
+    accepted("admin-settings-tab-schedule-form", "/admin/settings?tab=schedule#cancelled"),
+    accepted("search", "/search?q=الصلاة"),
+    accepted("search-none", "/search?q=زلزال"),
+    { ...accepted("not-found", "/not-a-page"), status: 404 },
   ],
 };
 
