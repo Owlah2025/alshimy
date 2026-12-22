@@ -4,8 +4,9 @@
 
 **Created**: 2026-12-22
 
-**Status**: Accepted by Ahmed on 2026-12-22 (see [Questions and answers](#questions-and-answers)). The build
-starts after 002 is merged.
+**Status**: Questions answered by Ahmed on 2026-12-22 (see [Questions and answers](#questions-and-answers)). 002 is merged,
+and this branch stands on `main` at `0a8f944`. The plan was changed after an independent review of `2970954` and waits for
+a second look.
 
 **Input**: User description: "Feature 003, the public site (PRD milestone M3): home (promo hero),
 series, lesson, lectures, about, schedule, search, audio player with resume. Done when the public can
@@ -45,6 +46,17 @@ Later the same day he answered what those three left open:
 - Q: May the published site depart from principle VI of the constitution? → A: Yes. An empty section is hidden on the
   published site; placeholders stay for design and testing. He approved the final wording the same day, unchanged; it is in
   [plan.md](plan.md#approved-wording-for-principle-vi).
+
+After the independent review of the plan he decided four more things:
+
+- Q: May screens of the admin panel change? → A: The four settings screens only, and he accepts their pictures when he sees
+  them. Nothing else in the admin panel changes (FR-041).
+- Q: Are the pictures accepted once at the end? → A: No, phase by phase. A phase with screens ends with his acceptance, and
+  the accepted pictures are updated after it, in a commit of their own (SC-008).
+- Q: Does the public schedule keep the prototype's sentence «الأدمن بيعدّل الجدول من لوحة التحكم»? → A: No, it is removed
+  from the public site (D14).
+- Q: The search field says «ابحث في الدروس والسلاسل والأسئلة», and there are no questions yet. → A: «ابحث في الدروس
+  والسلاسل» until 006 (D15).
 
 This specification follows those answers. None of them changes a [DECIDED] rule.
 
@@ -288,8 +300,11 @@ an admin saves a text, that text is shown exactly as written.
 - **Very long titles, a very long description, 600 lessons in one series**: nothing overflows at 390 px.
 - **The API does not answer**: the page shows the site's error state with a retry, and the header and
   footer still work.
-- **JavaScript is off**: everything can be read and browsed, the audio plays with the browser's own
-  control, and links work. The small player, resume and search need JavaScript.
+- **A wrong address** (`/x/y`): the same "not found" page, with the site's header and footer.
+- **JavaScript is off**: every page that has something to show can be read and browsed, the audio plays with the
+  browser's own control, and links work. The small player, resume, sharing and search need JavaScript. A wrong address
+  can be read too. The address of a missing record, and a page whose data does not arrive, answer the right status
+  (404, 500), but their text needs JavaScript: without it the page is empty (research R4).
 
 ## Requirements *(mandatory)*
 
@@ -306,12 +321,14 @@ an admin saves a text, that text is shown exactly as written.
 - **FR-003**: Public data MUST NOT contain a record's publish state, hidden reason, version, deletion
   date, or which admin changed it.
 - **FR-004**: A change of visibility MUST take effect on the next page load. No public page, public data
-  or site map may be served from a stored copy made before the change.
+  or site map may be served from a stored copy made before the change. This is proven on the production build, because
+  the development server renders every page again on each load and would hide a mistake.
 - **FR-005**: Before the site offers to continue a remembered lesson, it MUST check that the lesson is
   still public, and forget it if it is not.
 - **FR-006**: An automatic check MUST ask every public address and data source for every combination of
   series state and lesson state (draft, published, hidden, deleted), and MUST fail when a new public
-  address is added without being covered.
+  address is added without being covered. Every address that can be read and is not under the admin area counts as
+  public, unless it is on a short list of exceptions kept by hand.
 
 **Browsing**
 
@@ -379,7 +396,7 @@ an admin saves a text, that text is shown exactly as written.
   mark the entry as cancelled (`PRD.md` §4.11, §5.7).
 - **FR-029**: `/schedule` MUST show what is filled of the mosque's name, address and map link, the notices in
   force, and the active entries from Saturday to Friday; the home page shows the same entries in short. A notice
-  stops showing after its end date in Cairo (`BR-G4`).
+  stops showing after its end date in Cairo (`BR-G4`). Nothing on it speaks about the admin panel (D14).
 - **FR-030**: Every schedule change MUST be admin-only, recorded in the audit log, and protected against
   overwriting another admin's change (`BR-G6`).
 
@@ -395,10 +412,12 @@ an admin saves a text, that text is shown exactly as written.
 - **FR-040**: No public page may show a placeholder in square brackets, in the page, its metadata or its structured
   data. A part whose content is missing is left out. An automatic check MUST prove it on every public page with
   empty settings (Q14, constitution VI).
+- **FR-041**: In the admin panel only the four settings screens change: all four show the new tab «الجدول», and عام gains
+  the four fields of FR-031. Every other admin screen MUST stay exactly as accepted in 002.
 
 **Finding and sharing**
 
-- **FR-033**: Every public page MUST be readable without JavaScript, have its own title, description and
+- **FR-033**: Every public page that has content MUST be readable without JavaScript, have its own title, description and
   canonical address, and a share picture; lessons and items also carry structured data for video or audio
   (`PRD.md` §4.4, §7).
 - **FR-034**: The site map MUST list every public page and nothing else. `/search`, admin, account and
@@ -456,6 +475,9 @@ Undrawn, therefore design decisions for the review. Each follows the pattern nam
 | D11 The small player on the page of another lesson | MiniPlayer (Q15) |
 | D12 Day names at weight 600 where the prototype has 700 | `DESIGN_SYSTEM.md` type rules |
 | D13 `/about` and `/schedule` with some or all settings empty; the biography as plain paragraphs, without the dashed frame that the prototype draws around its placeholder; the mosque card on `/about`, which the PRD asks for and the artboard does not draw | the same screens with the part left out; the mosque card of Schedule |
+| D14 The line under the schedule keeps «مواعيد الدروس مرتبطة بأوقات الصلاة في القاهرة.» and drops «الأدمن بيعدّل الجدول من لوحة التحكم.» | Ahmed's decision, 2026-12-22 |
+| D15 The search field says «ابحث في الدروس والسلاسل» until 006 adds the questions | Ahmed's decision, 2026-12-22 |
+| D16 The "not found" page gets the site's header, footer and navigation bar. It is one page for the whole site, so a wrong address under `/admin` shows it too, as it shows today's page | the public layout |
 
 ## Business Rules
 
@@ -479,39 +501,40 @@ Words in the interface that the prototype does not have are written in its tone 
 notes. No religious text is written: titles, descriptions, notices, the biography and the mosque's details come from
 the admins.
 
-## Assumptions that depend on 002
+## What 003 takes from 002, checked on `main`
 
-002 is on branch `002-content-admin`, read at commit `b3584ad`. Its first review asked for changes; the
-fixes are pushed (`f8c73d5..8d528a9`) and wait for a second review, so any of these can still move. Those
-fixes changed no table and nothing that 003 reads. The builder checks each line against the merged code
-before starting (task T002).
+002 is merged. The planner read each line below in the code of `main` at `0a8f944` on 2026-12-22, after moving this branch
+onto it. Between `b3584ad`, where this plan was first written, and `0a8f944`, 002 changed only the rules for email
+addresses and their messages, and how long its tests wait: nothing in the tables, content, media, storage or settings that
+003 reads. Two lines were wrong or incomplete, **A21** and **A22**, and the plan now says otherwise. If `main` moves before
+the build, T002 checks what moved.
 
-| # | 003 assumes | If 002 changes it |
+| # | 003 relies on | On `main` |
 |---|---|---|
-| A1 | 002 is merged into `main` before 003 is built, and 003 is then rebased on it | the build does not start |
-| A2 | 002 ends with migration `0002`; 003 adds `0003` | take the next free number |
-| A3 | Tables `categories`, `item_types`, `series`, `items`, `item_attachments`, `site_settings` and their columns as in `0002_content` | adjust the public views, which are the only place that reads them |
-| A4 | States are `draft`, `published`, `hidden`; deletion is `deleted_at`; publishing needs a playable medium | adjust the one visibility rule and its test table |
-| A5 | Hiding, drafting or deleting a series does **not** change the state of its lessons (a delete does set their `deleted_at`). This is why FR-001 checks both | the rule stays correct if 002 starts to cascade |
-| A6 | Restoring brings a record back in its earlier state, so a restored published lesson is public again at once | tell the admin in the trash screen |
-| A7 | Lessons have no address name; they are found by series and number. Standalone items have a unique address name. Changing an address name or number breaks old links | redirects would become a new requirement |
-| A8 | A file is on the public bucket under a random address as soon as it is checked, **before** its lesson is published, and stays there while the lesson is hidden (Q11) | FR-001 is about pages and data; the files follow 002 |
-| A9 | Public files are cached for one year. 002 now records "clear the address on delete and hide, or a shorter time" as a decision before the first deployment | no change in 003; 009 builds what Ahmed decides (Q11) |
-| A10 | A replaced or removed file is kept for 30 days, so a page that is already open keeps playing | shorten the claim about open pages |
-| A11 | Deleting for good after 30 days works, also after a storage error (fixed in `b511aeb`, waiting for the second review) | fixed in 002, not here |
-| A12 | The copy to the public bucket can also set a download file name (FR-023). 003 adds this to 002's code | the download needs another way |
-| A13 | Audio has a measured duration; a YouTube-only lesson has none until 004 | totals become available earlier |
-| A14 | R2 video cannot be chosen until 005, and whether a YouTube video can be embedded is not checked until 004 | the lesson page gains the R2 player in 005 |
-| A15 | MP3 files are published exactly as uploaded, at any bitrate up to 500 MB | a re-encoding step would help phones |
-| A16 | `GET /site-settings` is public, is kept for up to 60 s, and leaves out the biography "until 003". Settings changes refresh the pages at once; content changes refresh nothing | FR-004 does not rely on it |
-| A17 | The settings screen, its tabs, tables, forms, conflict message and unsaved-changes guard can be reused for the schedule | the schedule screen takes longer |
-| A18 | Schedule changes can be written to the audit log under the existing `SETTINGS` module, and guarded by the existing admin check | add a module value |
-| A19 | The frozen list of API routes and the permission sweep exist; every new route must be added to them | none |
-| A20 | The session check has a small shared budget, and all page rendering counts as one client. Public pages therefore never ask for the session (FR-039) | none |
-| A21 | The test stack (MinIO, seeded admin, silent MP3 fixtures, picture harness) works as in 002. The pictures of 002's admin screens are accepted (T063 of 002) | rebuild what is missing |
-| A22 | 002's accepted pictures include `/`, `/#menu` and `/series`. 003 replaces them on purpose, after Ahmed accepts the new screens | none |
-| A23 | An email on the admins list becomes an admin only after its owner sets a new password from the emailed link (`1246fa7`, `BR-A6`). Tests of 003 that need an admin use the seeded one, not a new sign-up | re-check A18 and the seed |
-| A24 | 002 left the sheikh's photo and the logo "for 003" and shows the photo disabled in settings | see Q7 |
+| A1 | 002 is merged, and 003 stands on it | ✅ Merged as `ad64471`, its last four notes as `0a8f944`; CI on `main` is green; this branch is rebased on it |
+| A2 | 002 ends with migration `0002`; 003 adds `0003` | ✅ `0002_content` is the last. Also: `internal/db/schema.go` and two tests hold the newest version number and the table list, so they change with it (T004, T005) |
+| A3 | Tables `categories`, `item_types`, `series`, `items`, `item_attachments`, `site_settings` and their columns | ✅ `0002_content.up.sql`, unchanged |
+| A4 | States are `draft`, `published`, `hidden`; deletion is `deleted_at`; publishing needs a playable medium | ✅ `series_state_known`, `items_state_known`, `items_publish_needs_media` |
+| A5 | Hiding or drafting a series does **not** change the state of its lessons; deleting it sets their `deleted_at` only. This is why FR-001 checks both | ✅ `SetSeriesState` writes the series row alone; `DeleteSeries` marks the lessons deleted and leaves their state |
+| A6 | Restoring brings a record back in its earlier state, so a restored published lesson is public again at once | ✅ `RestoreSeries`, `RestoreItem` |
+| A7 | Lessons are found by series and number; standalone items have a unique address name. Changing an address name or number breaks old links | ✅ `items_lesson_or_standalone`, `items_lesson_number_unique`, `items_standalone_slug_live`. A restored series also gets a new address name if another took its old one |
+| A8 | A file is on the public bucket under a random address as soon as it is checked, **before** its lesson is published, and stays there while the lesson is hidden (Q11) | ✅ `media/publish.go`. FR-001 is about pages and data; the files follow 002 |
+| A9 | Public files are cached for one year | ✅ `storage/public.go`. How long to keep them is still open in 002's review notes, "before the first deployment"; 009 builds the answer (Q11) |
+| A10 | A replaced or removed file is kept for 30 days, so a page that is already open keeps playing | ✅ `RetiredFileRetention` |
+| A11 | Deleting for good after 30 days works, also after a storage error | ✅ The fixes are merged (`b511aeb`), with tests. Nothing for 003 to do |
+| A12 | The copy to the public bucket can also set a download file name (FR-023) | ✅ Possible, and not there yet: `CopyToPublic` sets the type and the cache time. T025 adds the name |
+| A13 | Audio has a measured duration; a YouTube-only lesson has none until 004 | ✅ `media/publish.go` measures it, and the database refuses a finished MP3 without it |
+| A14 | R2 video cannot be chosen until 005, and whether a YouTube video can be embedded is not checked until 004 | ✅ The service refuses `r2`; the table already allows it, so public data must not call it playable |
+| A15 | MP3 files are published exactly as uploaded, up to 500 MB | ✅ `media/limits.go`; the copy is made inside the storage, without re-encoding |
+| A16 | `GET /site-settings` is public, kept for up to 60 s, without the biography. Settings changes refresh the pages at once; content changes refresh nothing | ✅ And one thing more: the root layout has `revalidate = 60`, so today every public page is built ahead and served from a copy. 003 has to turn that off (FR-004, research R3) |
+| A17 | The settings screen, its tabs, tables, forms, conflict message and unsaved-changes guard can be reused | ✅ `components/admin/` |
+| A18 | Schedule changes can be audited under the `SETTINGS` module and guarded by the existing admin check | ✅ `AuditModuleSettings`, `ADMIN_OPERATIONS` |
+| A19 | The frozen list of API routes and the permission sweep exist; every new route must be added to them | ✅ `httpapi/router_routes_test.go`, `httpapi/authorization_test.go`. The visibility sweep goes beside them (research R2) |
+| A20 | The session check has a small shared budget, and all page rendering counts as one client. Public pages therefore never ask for the session (FR-039) | ✅ `ratelimit/policy.go` |
+| A21 | The test stack works as in 002, with a seeded admin and silent MP3 files | ⚠️ In part. The seeded MP3 rows have **no file behind them**, so nothing seeded can be played, and one seed serves every test and picture. 003 brings its own data set with real files (T006, research R15) |
+| A22 | 002's accepted pictures | ❌ The plan counted three screens. There are **18**: `/`, `/#menu`, `/series`, `/auth/login` and 14 of the admin panel. Adding 003's test data to the shared seed would have changed the admin ones. Now it does not touch them; the four settings screens change on purpose (FR-041) |
+| A23 | An email on the admins list becomes an admin only after its owner sets a new password from the emailed link (`BR-A6`) | ✅ Merged (`1246fa7`). Since then an address must also be plain ASCII (`BR-A7`). Tests of 003 use the seeded admin |
+| A24 | 002 left the sheikh's photo and the logo "for 003" and shows the photo disabled in settings | ✅ The hint still says «هيتفعّلوا مع صفحة «عن الشيخ»»; T089 changes it (Q7) |
 
 ## Questions and answers
 
@@ -576,7 +599,7 @@ transcripts, Hijri dates.
 - **SC-007**: With 600 lessons and 200 standalone items, every public page is ready on the server within
   300 ms, and search answers within 300 ms.
 - **SC-008**: Every built screen is approved by Ahmed next to its artboard at 390 px and 1440 px, light and
-  dark, and the automatic accessibility check finds no violation.
+  dark, at the end of the phase that builds it, and the automatic accessibility check finds no violation.
 - **SC-009**: An admin publishes a cancellation notice in under one minute from a phone.
 
 ### Verification
@@ -585,7 +608,7 @@ How each acceptance criterion is checked (constitution VII). "Sweep" is the visi
 
 | Criteria | Kind |
 |---|---|
-| US1 1–5, FR-001–FR-006, SC-002, SC-003 | integration (sweep) and end-to-end |
+| US1 1–5, FR-001–FR-006, SC-002, SC-003 | integration (sweep) and end-to-end on the production build |
 | US2 1–8, FR-007–FR-009, FR-014–FR-018, FR-023, SC-001 | integration for the data, end-to-end for the journey, visual for the screens |
 | US3 1–6, FR-019–FR-022, FR-024, SC-004 | unit for the stored record, end-to-end for sound and resume, by hand on one iPhone and one Android phone for the lock screen |
 | US4 1–5, FR-012, FR-013 | integration, visual |
@@ -593,8 +616,9 @@ How each acceptance criterion is checked (constitution VII). "Sweep" is the visi
 | US6 1–4, FR-025–FR-027, SC-005 | integration with the spelling list, end-to-end |
 | US7 1–5, FR-028–FR-030, SC-009 | integration with a fixed clock, the permission sweep, end-to-end |
 | US8 1–5, FR-031, FR-032, FR-040 | integration, end-to-end with empty and with filled settings, visual |
-| FR-033–FR-035 | end-to-end on the page source; by hand for the WhatsApp preview once a public address exists (009) |
-| FR-036, FR-037, SC-008 | visual, axe, by hand with the keyboard |
+| FR-033–FR-035 | end-to-end on the page source, with JavaScript off, and for the share menu; by hand for the WhatsApp preview once a public address exists (009) |
+| FR-036, FR-037, SC-008 | visual, phase by phase; axe; by hand with the keyboard |
+| FR-041 | visual: the accepted pictures of the other admin screens do not change |
 | FR-038, SC-006, SC-007 | Lighthouse in CI, integration with 800 records |
 | FR-039 | end-to-end |
 

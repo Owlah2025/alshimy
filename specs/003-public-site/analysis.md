@@ -1,8 +1,8 @@
 # Analysis: 003 Public Site
 
 Run on 2026-12-22 following `/speckit-analyze` over spec.md, plan.md and tasks.md (and the design documents beside
-them) against constitution v1.0.0. The planner wrote and analysed these documents in one session, so this is not a
-review; the reviewer checks them again.
+them) against constitution v1.0.0, three times; the task numbers of a run are the ones of that day. The planner wrote and
+analysed these documents in one session, so this is not a review; the reviewer checks them again.
 
 ## Findings
 
@@ -41,14 +41,48 @@ All were fixed in the documents, except O2 and O3, which wait for the build. O1 
 | O4 | Open | MEDIUM | Q5, `PRD.md` §8 | 009 can move before 006, and the site would then go online with links to a "coming soon" اسأل الشيخ page | Ahmed decides before such a publication; recorded in the spec, "Before going online", and carried to the PRD by T073 |
 | L1 | Wording | LOW | research R13 | The escape for `<` was lost in the text | Written as `\u003c` |
 
+## Third run, after the independent review of `2970954` (2026-12-22)
+
+The review answered `REQUEST_CHANGES`: 3 blocking findings and 9 notes. All twelve were checked against the code of `main`,
+or tried, before anything was changed. All twelve hold; none was turned down.
+
+| ID | Severity | Finding of the review | Checked how | Where it is fixed |
+|----|----------|-----------------------|-------------|-------------------|
+| B1 | Blocking | The new test data goes into 002's shared seed and changes accepted admin pictures. A22 named three screens; there are 18, 14 of them admin | Read `seedContent`, `baselines.spec.ts`, `admin-items.spec.ts` | A data set and a test run of their own: research R15, T006, T078; A22; FR-041, T076, T090 |
+| B2 | Blocking | The sweep in `internal/publicsite` cannot see a public route of another package | Read `httpapi/authorization_test.go`: the full route list is there | The sweep moves beside it and starts from every `GET` outside the admin area, with four written exceptions and a forgotten route as proof: research R2, FR-006, T012, contracts/http-api.md |
+| B3 | Blocking | FR-004 was tested on the development server, where a page served from a copy cannot be seen; the root layout has `revalidate = 60` | Tried on a production build: a hidden lesson stayed on its page and in the site map; one line in the public layout and one in `sitemap.ts` stop it | Research R3, T011, T066; tests on the production build only: FR-004, T013, T078, quickstart.md |
+| N1 | Note | Seeded MP3 rows have no file, so the player tests cannot play | Read `seedAudio` | A21, research R15, T006 |
+| N2 | Note | The server part of the settings fields came in US8, but US2 and US7 need it | Read the task order | T062 and T063 move to Phase 2; the form goes to US7 (T089), `GET /about` stays in US8 (T091) |
+| N3 | Note | Without JavaScript the "not found" and error pages are empty, and wrong addresses have no site header | Tried in Chromium with JavaScript on and off | Wrong addresses: fixed (D16, T079). The two empty pages: a limit of Next.js, now written down in FR-033's edge cases, research R4 and contracts/ui-routes.md, and tested (T081) |
+| N4 | Note | No test for the end of a lesson, sharing, reading without JavaScript; brackets not looked for in JSON-LD | Read the test tasks | T031, T082, T081, T065; research R16 |
+| N5 | Note | The character class of research R6 is refused by PostgreSQL | Tried on PostgreSQL 16: "invalid character range"; the `\u` spelling works, also under `COLLATE "C"` | Research R6 |
+| N6 | Note | T004 and T005 do not name `schema.go` and `main_test.go`; the number 72 in `ci.yml` | Read the three files, and found a third test, `TestSchemaVersionRange` | T004, T005, data-model.md; T078 takes the paths and the number from one list |
+| N7 | Note | T003 leaves stale lines in the PRD and `ARCHITECTURE.md` | Read them | T003: PRD §5.7 and §7, `ARCHITECTURE.md` §1 and §3; plan.md, principle I |
+| N8 | Note | The phone risk is met only at the end of US3 | Agreed | T084, right after T033; T040 stays the full test |
+| N9 | Note | A11 speaks of fixes that wait for a review | They are in `main` | A11, and the whole A1–A24 table, read again on `main` |
+
+Ahmed's four decisions of the same day: the four settings screens (FR-041, T089, T090), acceptance phase by phase (SC-008,
+research R18, eight acceptance tasks), the sentence about the admin (D14, FR-029, T059, T061), the search field (D15, T054).
+
+Found while analysing the changed documents:
+
+| ID | Category | Severity | Location | Finding | Resolution |
+|----|----------|----------|----------|---------|------------|
+| I7 | Inconsistent | MEDIUM | T072, T076 | Both still took and accepted pictures at the end, against the new decision | T072 collects the answers, T076 checks that nothing else changed |
+| I8 | Inconsistent | MEDIUM | US4, US7 | The home page is accepted in US4 and changes again in US7 | Written down: it is accepted twice (research R18, T086, T090) |
+| E5 | Coverage | MEDIUM | T013, T066 | The site map is built last, so the first visibility test cannot see a lesson leave it | T066 adds that case |
+| U4 | Underspecified | LOW | contracts/http-api.md | 002's settings form saves without the new fields until T089 | A missing field keeps its value; T062 tests it |
+| O5 | Open | LOW | T078 | How long the Screenshots job takes with two sets is an estimate | T078 measures it |
+| O6 | Open | MEDIUM | T084, R10 | Real phones, and R2's handling of the download name, cannot be tried by a planner | T084, T040; R10, "to confirm in the build" |
+
 ## Coverage summary
 
 | Requirement | Tasks |
 |---|---|
-| FR-001–FR-003 only public content, same 404, no private fields | T004, T005, T007, T008, T012, T013 |
-| FR-004 at once | T008, T010, T013 |
+| FR-001–FR-003 only public content, same 404, no private fields | T004, T005, T007, T008, T012, T013, T079 |
+| FR-004 at once, no stored copies | T008, T010, T011, T013, T066 |
 | FR-005 remembered lesson checked | T031, T034 |
-| FR-006 sweep | T012, and the sweep case in T015, T034, T042, T047, T053, T058, T063, T066 |
+| FR-006 sweep | T012, and the sweep case in T015, T034, T042, T047, T053, T058, T066, T091 |
 | FR-007 series list | T014, T017, T019, T020 |
 | FR-008 series page | T014, T017, T021 |
 | FR-009 lesson page | T014, T017, T026, T027 |
@@ -58,29 +92,31 @@ All were fixed in the documents, except O2 and O3, which wait for the build. O1 
 | FR-014 address holds the view | T020, T048, T051 |
 | FR-015, FR-016 video and audio, YouTube | T018, T024 |
 | FR-017, FR-018 player, one sound | T018, T022, T023, T031, T036 |
-| FR-019 continuous audio, small player | T031, T033, T035 |
-| FR-020 lock screen | T036, T040 |
-| FR-021, FR-022 resume and marks | T030, T032, T037, T038 |
+| FR-019 continuous audio, small player | T031, T033, T035, T084 |
+| FR-020 lock screen | T036, T040, T084 |
+| FR-021, FR-022 resume and marks | T030, T031, T032, T037, T038 |
 | FR-023 MP3 download | T018, T025, T026 |
-| FR-024 end of a lesson | T039 |
+| FR-024 end of a lesson | T031, T039 |
 | FR-025–FR-027 search | T005, T052–T055 |
 | FR-028–FR-030 schedule | T056–T061 |
-| FR-031 settings fields | T004, T005, T062, T063 |
-| FR-032 about | T064, T065 |
-| FR-033, FR-034 search engines, site map | T013, T029, T066 |
-| FR-035 sharing | T028 |
-| FR-036 pictures | T072, T076 |
+| FR-031 settings fields | T004, T005, T062, T063, T089 |
+| FR-032 about | T064, T065, T091 |
+| FR-033, FR-034 without JavaScript, search engines, site map | T013, T029, T066, T081 |
+| FR-035 sharing | T028, T082 |
+| FR-036 pictures | T072, T076, and the acceptance tasks |
 | FR-037 access | T068 |
 | FR-038 speed | T069 |
 | FR-039 no session | T008, T070 |
-| FR-040 no placeholder on a public page | T013, T059, T062, T064, T065 |
+| FR-040 no placeholder on a public page | T013, T059, T062, T064, T065, T091 |
+| FR-041 the rest of the admin panel does not change | T006, T078, T076, T090 |
+| SC-008 acceptance phase by phase | T080, T083, T085, T086, T087, T088, T090, T092 |
 
-Tasks without a requirement: T001–T003, T071, T073–T077 (process and constitution).
+Tasks without a requirement: T001–T003, T071, T073–T075, T077 (process and constitution).
 
 ## Metrics
 
-40 functional requirements, 9 success criteria, 77 tasks, 100% coverage, 0 critical findings, 0 unresolved placeholders,
-0 questions that hold up the build. Waiting for Ahmed later: O4 (before a publication that comes
-before 006).
+41 functional requirements, 9 success criteria, 92 tasks, 100% coverage, 0 critical findings, 0 unresolved placeholders,
+0 questions that hold up the build. Waiting for Ahmed: the second look at this plan, then his word to start; later O4
+(before a publication that comes before 006).
 
-Tasks per story: setup 3, foundation 8, US1 5, US2 13, US3 11, US4 5, US5 6, US6 4, US7 6, US8 4, polish 12.
+Tasks per phase: setup 3, foundation 11, US1 7, US2 16, US3 13, US4 6, US5 7, US6 5, US7 8, US8 4, polish 12.

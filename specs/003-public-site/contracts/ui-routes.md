@@ -1,7 +1,7 @@
 # Web routes in 003
 
-All public routes are in the `(public)` group, rendered on each request, without a session (FR-039). D-numbers are
-the design decisions of the spec.
+All public routes are in the `(public)` group, rendered on each request (one `dynamic` line in the group's layout, research
+R3), without a session (FR-039). D-numbers are the design decisions of the spec.
 
 | Route | Screen | Artboard | Navigation item |
 |---|---|---|---|
@@ -12,9 +12,10 @@ the design decisions of the spec.
 | `/lectures?type=&category=&page=` | المكتبة, tab محاضرات متفرقة | **Series** (second tab); D1 | السلاسل |
 | `/lectures/[slug]` | the lesson page without series parts | **Lesson** | السلاسل |
 | `/category/[slug]` | علم page | D2 | السلاسل |
-| `/schedule` | mosque card (only its filled parts), notices, week | **Schedule**; D13 | none |
+| `/schedule` | mosque card (only its filled parts), notices, week, and the line «مواعيد الدروس مرتبطة بأوقات الصلاة في القاهرة.» without the prototype's second sentence about the admin | **Schedule**; D13, D14 | none |
 | `/about` | about, with the mosque card of the schedule (only its filled parts); no biography section while it is empty | **About**; D13 | none |
-| `/search?q=` | search | **Search** without سؤال وجواب | بحث |
+| `/search?q=` | search; the field says «ابحث في الدروس والسلاسل» until 006 | **Search** without سؤال وجواب; D15 | بحث |
+| any other address | "not found", from `app/not-found.tsx` | D16 | none |
 | `/sitemap.xml`, `/robots.txt` | | | |
 
 On the home page the ongoing series are 2 below 1024 px and 4 from 1024 px, as drawn; the latest lessons are 5 on both
@@ -49,14 +50,17 @@ who arrived from WhatsApp.
 
 ## States of every page (D4)
 
-| State | What shows |
-|---|---|
-| content | the artboard |
-| a settings field is empty | its part is left out, never a text in square brackets (FR-040) |
-| empty | `EmptyState` with one sentence and one link (no results, no lessons yet, no lectures of this type) |
-| not found | the site's 404 page inside the public layout, status 404 |
-| API does not answer | `ErrorState` with a retry, status 500, header and footer intact |
-| no JavaScript | everything except the small player, resume, marks and search; audio with the browser's own control |
+| State | Status | What shows | Without JavaScript |
+|---|---|---|---|
+| content | 200 | the artboard | everything except the small player, resume, marks, the share button and search; audio with the browser's own control; filters, order and pages are links |
+| a settings field is empty | 200 | its part is left out, never a text in square brackets (FR-040) | the same |
+| empty | 200 | `EmptyState` with one sentence and one link (no results, no lessons yet, no lectures of this type) | the same |
+| a record that is missing or not public | 404 | the "not found" page inside the public layout | **an empty page**, with the right status |
+| an address that no page has | 404 | the same page, header and footer included (D16) | the same |
+| the API does not answer | 500 | `ErrorState` with a retry, header and footer intact | **an empty page**, with the right status |
+
+The two empty pages are a limit of Next.js 15 that 003 accepts and does not hide (research R4). They are the only
+exceptions to FR-033, and `no-js.spec.ts` checks their status.
 
 ## Admin
 
@@ -64,13 +68,29 @@ who arrived from WhatsApp.
 |---|---|---|
 | `/admin/settings?tab=schedule` | tab «الجدول»: entries by day, add, edit, order, notice, delete | D9, AdminSettings pattern |
 | `/admin/settings` | عام gains mosque name, address, map link, the line under the sheikh's name; each empty field, and an empty biography, says that its part of the site is hidden until it is filled | D10, AdminSettings pattern |
+| `/admin/settings?tab=admins`, `?tab=channels`, `?tab=questions` | nothing but the new tab in the row of tabs | D9 |
 
-The disabled photo field stays disabled, with the hint changed from "with 003" to "when the sheikh decides" (Q7).
+These four accepted screens change, all in US7, and Ahmed accepts them once (FR-041). The other ten accepted admin screens do
+not change.
+
+The disabled photo field stays disabled, with the hint changed from "with the about page" to "when the sheikh decides" (Q7).
 
 ## Pictures
 
-The harness adds, at 390 and 1440 px, light and dark: `/`, `/series`, `/series?category=<fixture>`,
-`/lectures`, `/series/<fixture>`, `/series/<fixture>/3` (video view and `#audio`), `/lectures/<fixture>`,
-`/category/<fixture>`, `/schedule`, `/about`, `/search?q=الصلاة`, `/#player` (small player visible),
-`/not-a-page`, `/admin/settings?tab=schedule`, an empty state of `/search`, and `/about` and `/schedule` with empty
-settings.
+At 390 and 1440 px, light and dark, on the data set named (research R15). Each row is accepted by Ahmed at the end of its
+phase (research R18). «menu» and «player» are states of a page, as `/#menu` is today, and exist below 1024 px or on both
+widths as drawn.
+
+| Phase | Public set | Base set |
+|---|---|---|
+| US1 | `/not-a-page` | |
+| US2 | `/series` (replaces the accepted one), `/series?category=<fixture>`, `/series/<fixture>`, `/series/<fixture>/3` as video and as audio, the share menu | |
+| US3 | the small player on `/series`, the lesson with the resume line, the series with listening marks | |
+| US4 | `/` and `/#menu` (replace the accepted ones) | |
+| US5 | `/lectures`, `/lectures/<fixture>`, `/category/<fixture>` | |
+| US6 | `/search?q=الصلاة`, `/search?q=<no result>` | |
+| US7 | `/schedule`, `/` and `/#menu` again with this week's lessons, `/admin/settings?tab=schedule` | `/admin/settings` and its tabs admins, channels, questions (replace the accepted ones); `/schedule` with empty settings and no entries, under a name of its own |
+| US8 | `/about` | `/about` with empty settings, under a name of its own |
+
+Until US2 and US4 build them, `/series`, `/` and `/#menu` look as they do now in both sets, so moving them to the public
+set in the foundation phase changes no accepted picture.

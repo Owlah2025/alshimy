@@ -9,6 +9,8 @@ authorization matrix.
 For anyone, `GET` only, no cookies read, no session looked up. Rules for all of them:
 
 - They read content only through `public_series` and `public_items` (FR-001).
+- Each has a case in the visibility sweep. The sweep takes every `GET` route outside `/api/v1/admin/`, not only the ones
+  listed here; its exceptions are `/healthz`, `/readyz`, `/session` and `/session/bootstrap` (FR-006, research R2).
 - `Cache-Control: no-store` (FR-004), except `/site-settings`, unchanged from 002.
 - A record that is draft, hidden, deleted or unknown answers the same 404 `NOT_FOUND` body, whatever the reason.
 - No response has a field named `state`, `hidden_reason`, `version`, `deleted_at`, `created_by` or `updated_by`.
@@ -82,7 +84,8 @@ gets 403 `ROLE_LACKS_CAPABILITY`, a signed-out caller 401.
 A refused field is a 422 with `#/<field>` and `REQUIRED`, `INVALID_VALUE`, `TOO_LONG` or `UNKNOWN_REFERENCE`.
 
 `GET` and `PUT /admin/site-settings` (002) gain `mosque_name`, `mosque_address`, `mosque_map_url`,
-`sheikh_role_line`. All four may be empty.
+`sheikh_role_line`. All four may be empty. A `PUT` without one of them keeps its stored value, so that 002's form goes on
+working until it sends them (T089).
 
 ## Changed behaviour in 002's code
 

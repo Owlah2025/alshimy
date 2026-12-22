@@ -1,7 +1,12 @@
 # Data Model: Public Site
 
-Migration `0003_public_site` (or the next free number, assumption A2). It adds one table, four columns to
+Migration `0003_public_site` (0003 is free on `main`, A2). It adds one table, four columns to
 `site_settings`, search columns, one function, one extension and two views. It changes no existing value.
+
+With it, `internal/db/schema.go` gains `PublicSiteSchemaVersion = 3` and a table list with `schedule_entries`, and the version
+that the API and the worker ask for, and the newest one they serve, both become 3. Two tests hold the old numbers and change
+with it: `TestSchemaVersionRange` (`internal/db/schema_test.go`) and `TestRequiredSchemaVersionIsTheContentSchema`
+(`cmd/api/main_test.go`).
 
 ## Views: what is public
 

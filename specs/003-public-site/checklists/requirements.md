@@ -36,7 +36,9 @@
 - [x] No religious text and no invented value; an empty biography or mosque field is left out (constitution VI)
 - [x] Each acceptance criterion names how it is verified (constitution VII)
 - [x] Ahmed has answered Q1–Q18 (2026-12-22)
-- [ ] 002 is merged into `main`. **Open**: the build must not start before this
+- [x] 002 is merged into `main`, and A1–A24 were checked on it (`0a8f944`)
+- [x] The four decisions of the review (admin screens, acceptance by phase, two sentences) are in the spec
+- [ ] A second independent look at the plan. **Open**: the build waits for it and for Ahmed's word
 
 ## Notes
 
@@ -44,4 +46,6 @@
   FR-023 needs a readable download name; and the acceptance criteria did not name their kind of check.
 - The 002 table in the spec names tables, routes and a migration number. They describe what 003 depends on,
   not how 003 is built, and Ahmed asked for that list.
+- The review found that FR-033 promised more than Next.js gives (two pages are empty without JavaScript). The spec now
+  says so.
 - "Lighthouse", "YouTube" and "WhatsApp" are product facts from the PRD.
