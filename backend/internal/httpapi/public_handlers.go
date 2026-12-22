@@ -120,6 +120,18 @@ func pagePath(page publicsite.Page) string {
 func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 	store := foundation.store
 
+	publicRead(v1, "/home", func(ctx context.Context, _ publicRequest) (gin.H, error) {
+		home, err := store.Home(ctx)
+		hero := gin.H{"kind": "none"}
+		if home.Hero != nil {
+			hero = gin.H{"kind": "series", "series": home.Hero}
+		}
+		return gin.H{
+			"hero": hero, "ongoing_series": home.Ongoing, "latest": home.Latest, "categories": home.Categories,
+			// The schedule fills it (T058).
+			"week": []struct{}{},
+		}, err
+	})
 	publicRead(v1, "/categories", func(ctx context.Context, _ publicRequest) (gin.H, error) {
 		categories, err := store.Categories(ctx)
 		return gin.H{"data": categories}, err

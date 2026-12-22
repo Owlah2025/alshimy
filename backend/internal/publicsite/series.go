@@ -44,6 +44,9 @@ const cardTables = `
 const cardColumns = `s.id::text, s.title, s.slug, c.name, c.slug, s.status, s.award_type,
 	       l.lesson_count, l.total_duration_sec, to_char(l.last_lesson_on, ` + dateAsText + `)`
 
+// latestUpdate is the default order of series: the newest lesson first.
+const latestUpdate = `l.last_lesson_on DESC, s.published_at DESC, s.id`
+
 func (c *SeriesCard) fields() []any {
 	return []any{
 		&c.ID, &c.Title, &c.Slug, &c.Category.Name, &c.Category.Slug, &c.Status, &c.AwardType,
@@ -86,7 +89,7 @@ func (s *Store) ListSeries(ctx context.Context, query SeriesQuery) (List[SeriesC
 	if err != nil {
 		return list, err
 	}
-	order := `l.last_lesson_on DESC, s.published_at DESC, s.id`
+	order := latestUpdate
 	if query.Sort == sortByTitle {
 		// The normalized title under "C" is in alphabetical order, whatever the
 		// locale of the database.

@@ -295,6 +295,7 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 
 	// The public pages (spec 003). What they may answer is swept separately, in
 	// public_sweep_test.go.
+	"GET /api/v1/home":                         {Method: http.MethodGet, Path: "/api/v1/home", Class: ClassAnonymous},
 	"GET /api/v1/categories":                   {Method: http.MethodGet, Path: "/api/v1/categories", Class: ClassAnonymous},
 	"GET /api/v1/series":                       {Method: http.MethodGet, Path: "/api/v1/series", Class: ClassAnonymous},
 	"GET /api/v1/series/:slug":                 {Method: http.MethodGet, Path: "/api/v1/series/:slug", Class: ClassAnonymous},
