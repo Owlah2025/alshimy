@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { AdminsList } from "@/components/admin/admins-list";
+import { ScheduleList } from "@/components/admin/schedule-list";
 import { SettingsForm } from "@/components/admin/settings-form";
 import { SettingsHeader, settingsTabs, type SettingsTab } from "@/components/admin/settings-tabs";
 import { ComingSoon } from "@/components/layout/coming-soon";
 import { adminGet } from "@/lib/api/admin-server";
+import type { Series } from "@/lib/api/content";
+import type { ScheduleEntry } from "@/lib/api/schedule";
 import type { AdminEntry, SiteSettings } from "@/lib/api/settings";
 import { strings } from "@/lib/strings";
 
@@ -11,7 +14,7 @@ export const metadata: Metadata = { title: strings.settings.title };
 
 type Query = Record<string, string | string[] | undefined>;
 
-/** `/admin/settings`: الإعدادات, four tabs (AdminSettings artboard; `contracts/ui-routes.md`). */
+/** `/admin/settings`: الإعدادات, five tabs (AdminSettings artboard; `contracts/ui-routes.md` of 002 and 003). */
 export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
   const tab: SettingsTab = settingsTabs.find((name) => name === query.tab) ?? "general";
@@ -19,6 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
     // Keyed, so each tab starts from what is stored now.
     return <SettingsForm key={tab} tab={tab} initial={await adminGet<SiteSettings>("/site-settings")} />;
   }
+  if (tab === "schedule") return <ScheduleTab />;
   return (
     <>
       <SettingsHeader active={tab} />
@@ -27,6 +31,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
       </div>
     </>
   );
+}
+
+async function ScheduleTab() {
+  const [entries, series] = await Promise.all([
+    adminGet<{ data: ScheduleEntry[] }>("/schedule"),
+    adminGet<{ data: Series[] }>("/series", { state: "published" }),
+  ]);
+  return <ScheduleList initial={entries.data} series={series.data.map(({ id, title }) => ({ id, title }))} />;
 }
 
 async function AdminsTab() {

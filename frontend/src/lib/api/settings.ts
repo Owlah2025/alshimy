@@ -3,10 +3,17 @@ import { adminRequest } from "./admin";
 
 /** The settings and the admins list (`specs/002-content-admin/contracts/http-api.md`). */
 
-export type SiteSettings = PublicSettings & { about_text: string; version: number; updated_at: string };
+export type SiteSettings = PublicSettings & {
+  about_text: string;
+  mosque_address: string | null;
+  mosque_map_url: string | null;
+  sheikh_role_line: string | null;
+  version: number;
+  updated_at: string;
+};
 
-/** What the form sends: the record without what the server keeps, and without the field the form does not have yet. */
-export type SiteSettingsInput = Omit<SiteSettings, "version" | "updated_at" | "mosque_name">;
+/** What the form sends: the record without what the server keeps. */
+export type SiteSettingsInput = Omit<SiteSettings, "version" | "updated_at">;
 
 export type AdminEntry = {
   email: string;

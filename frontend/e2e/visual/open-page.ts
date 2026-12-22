@@ -66,6 +66,10 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await page.getByRole("button", { name: "مشاركة", exact: true }).click();
     await expect(page.getByTestId("share-menu")).toBeVisible();
   }
+  if (route.endsWith("#cancelled")) {
+    await page.getByRole("button", { name: "تعديل شرح متن أبي شجاع (الخميس)" }).click();
+    await expect(page.getByTestId("schedule-form")).toBeVisible();
+  }
   if (route.endsWith(FILES_SUFFIX)) {
     const files = FILES.map((name) => ({ name, mimeType: "audio/mpeg", buffer: Buffer.alloc(1_500_000) }));
     await page.getByTestId("drop-zone").locator('input[type="file"]').setInputFiles(files);
