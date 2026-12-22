@@ -33,29 +33,54 @@ func NewService(db *pgxpool.Pool) (*Service, error) {
 }
 
 // Public is what any visitor may read: what the header, menu and footer show.
-// A channel with no link is null and is hidden.
+// A channel with no link is null and is hidden, and so is a mosque without a
+// name.
 type Public struct {
 	SiteName        string  `json:"site_name"`
 	SheikhName      string  `json:"sheikh_name"`
 	SheikhShortName string  `json:"sheikh_short_name"`
 	MosqueLine      string  `json:"mosque_line"`
+	MosqueName      *string `json:"mosque_name"`
 	YouTubeURL      *string `json:"youtube_url"`
 	FacebookURL     *string `json:"facebook_url"`
 	TelegramURL     *string `json:"telegram_url"`
 	TelegramBotURL  *string `json:"telegram_bot_url"`
 }
 
-// Settings adds what only the admin area shows. The about text is the sheikh's
-// own and stays out of the public answer until spec 003 shows it.
+// Settings adds what only the admin area, the schedule and the about page show.
+// The about text is the sheikh's own and stays out of the public answer, so that
+// no other page downloads it.
 type Settings struct {
 	Public
-	AboutText string    `json:"about_text"`
-	Version   int       `json:"version"`
-	UpdatedAt time.Time `json:"updated_at"`
+	MosqueAddress  *string   `json:"mosque_address"`
+	MosqueMapURL   *string   `json:"mosque_map_url"`
+	SheikhRoleLine *string   `json:"sheikh_role_line"`
+	AboutText      string    `json:"about_text"`
+	Version        int       `json:"version"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
+// Mosque is the public mosque card. A part that no admin has filled is null, and
+// its label or button does not show.
+type Mosque struct {
+	Name    *string `json:"name"`
+	Address *string `json:"address"`
+	MapURL  *string `json:"map_url"`
+}
+
+// Mosque gives the schedule and the about page the same card, or null when there
+// is nothing to show (FR-040).
+func (v Settings) Mosque() *Mosque {
+	if v.MosqueName == nil && v.MosqueAddress == nil && v.MosqueMapURL == nil {
+		return nil
+	}
+	return &Mosque{Name: v.MosqueName, Address: v.MosqueAddress, MapURL: v.MosqueMapURL}
 }
 
 // Input is a whole new set of settings. A text left out is refused rather than
-// read as empty; a link that is null, left out or blank is removed.
+// read as empty; a link that is null, left out or blank is removed. The mosque's
+// details and the role line may be empty, so a blank one is emptied and one that
+// is null or left out keeps what is stored.
 type Input struct {
 	SiteName        *string `json:"site_name"`
 	SheikhName      *string `json:"sheikh_name"`
@@ -66,6 +91,10 @@ type Input struct {
 	FacebookURL     *string `json:"facebook_url"`
 	TelegramURL     *string `json:"telegram_url"`
 	TelegramBotURL  *string `json:"telegram_bot_url"`
+	MosqueName      *string `json:"mosque_name"`
+	MosqueAddress   *string `json:"mosque_address"`
+	MosqueMapURL    *string `json:"mosque_map_url"`
+	SheikhRoleLine  *string `json:"sheikh_role_line"`
 }
 
 const (
@@ -85,10 +114,14 @@ func read(ctx context.Context, db queryer, lock string) (Settings, error) {
 	var v Settings
 	err := db.QueryRow(ctx, `
 		SELECT site_name, sheikh_name, sheikh_short_name, mosque_line, about_text,
-		       youtube_url, facebook_url, telegram_url, telegram_bot_url, version, updated_at
+		       youtube_url, facebook_url, telegram_url, telegram_bot_url,
+		       NULLIF(mosque_name, ''), NULLIF(mosque_address, ''), mosque_map_url, NULLIF(sheikh_role_line, ''),
+		       version, updated_at
 		  FROM site_settings WHERE id = 1 `+lock).Scan(
 		&v.SiteName, &v.SheikhName, &v.SheikhShortName, &v.MosqueLine, &v.AboutText,
-		&v.YouTubeURL, &v.FacebookURL, &v.TelegramURL, &v.TelegramBotURL, &v.Version, &v.UpdatedAt)
+		&v.YouTubeURL, &v.FacebookURL, &v.TelegramURL, &v.TelegramBotURL,
+		&v.MosqueName, &v.MosqueAddress, &v.MosqueMapURL, &v.SheikhRoleLine,
+		&v.Version, &v.UpdatedAt)
 	if err != nil {
 		return Settings{}, fmt.Errorf("reading site settings: %w", err)
 	}
@@ -110,6 +143,7 @@ func (s *Service) Update(ctx context.Context, actor content.Actor, version int, 
 		if before.Version != version {
 			return content.ErrEditConflict
 		}
+		input.keepUnsent(before, &next)
 		diff := changesBetween(before, next)
 		if len(diff) == 0 {
 			saved = before
@@ -118,10 +152,13 @@ func (s *Service) Update(ctx context.Context, actor content.Actor, version int, 
 		if _, err := tx.Exec(ctx, `
 			UPDATE site_settings SET site_name = $1, sheikh_name = $2, sheikh_short_name = $3, mosque_line = $4,
 			       about_text = $5, youtube_url = $6, facebook_url = $7, telegram_url = $8, telegram_bot_url = $9,
-			       version = version + 1, updated_by = $10::uuid, updated_at = $11
+			       mosque_name = $10, mosque_address = $11, mosque_map_url = $12, sheikh_role_line = $13,
+			       version = version + 1, updated_by = $14::uuid, updated_at = $15
 			 WHERE id = 1`,
 			next.SiteName, next.SheikhName, next.SheikhShortName, next.MosqueLine, next.AboutText,
-			next.YouTubeURL, next.FacebookURL, next.TelegramURL, next.TelegramBotURL, actor.AccountID, s.now().UTC(),
+			next.YouTubeURL, next.FacebookURL, next.TelegramURL, next.TelegramBotURL,
+			deref(next.MosqueName), deref(next.MosqueAddress), next.MosqueMapURL, deref(next.SheikhRoleLine),
+			actor.AccountID, s.now().UTC(),
 		); err != nil {
 			return fmt.Errorf("saving site settings: %w", err)
 		}
@@ -159,6 +196,25 @@ func (in Input) validate() (Settings, error) {
 		}
 		*text.into = value
 	}
+	for _, text := range []struct {
+		field string
+		value *string
+		limit int
+		into  **string
+	}{
+		{"mosque_name", in.MosqueName, 200, &v.MosqueName},
+		{"mosque_address", in.MosqueAddress, 300, &v.MosqueAddress},
+		{"sheikh_role_line", in.SheikhRoleLine, 200, &v.SheikhRoleLine},
+	} {
+		if text.value == nil || strings.TrimSpace(*text.value) == "" {
+			continue
+		}
+		value := strings.TrimSpace(*text.value)
+		if len([]rune(value)) > text.limit {
+			return Settings{}, &content.FieldError{Field: text.field, Code: content.CodeTooLong}
+		}
+		*text.into = &value
+	}
 	for _, link := range []struct {
 		field string
 		value *string
@@ -168,6 +224,7 @@ func (in Input) validate() (Settings, error) {
 		{"facebook_url", in.FacebookURL, &v.FacebookURL},
 		{"telegram_url", in.TelegramURL, &v.TelegramURL},
 		{"telegram_bot_url", in.TelegramBotURL, &v.TelegramBotURL},
+		{"mosque_map_url", in.MosqueMapURL, &v.MosqueMapURL},
 	} {
 		if link.value == nil || strings.TrimSpace(*link.value) == "" {
 			continue
@@ -179,6 +236,23 @@ func (in Input) validate() (Settings, error) {
 		*link.into = &value
 	}
 	return v, nil
+}
+
+// keepUnsent gives the fields of 003 that the form did not send their stored
+// value, so an older form cannot empty what it does not know.
+func (in Input) keepUnsent(stored Settings, next *Settings) {
+	if in.MosqueName == nil {
+		next.MosqueName = stored.MosqueName
+	}
+	if in.MosqueAddress == nil {
+		next.MosqueAddress = stored.MosqueAddress
+	}
+	if in.MosqueMapURL == nil {
+		next.MosqueMapURL = stored.MosqueMapURL
+	}
+	if in.SheikhRoleLine == nil {
+		next.SheikhRoleLine = stored.SheikhRoleLine
+	}
 }
 
 // isHTTPSLink accepts an absolute https address of a named host. These links
@@ -203,6 +277,10 @@ func changesBetween(before, after Settings) map[string]any {
 		{"facebook_url", deref(before.FacebookURL), deref(after.FacebookURL)},
 		{"telegram_url", deref(before.TelegramURL), deref(after.TelegramURL)},
 		{"telegram_bot_url", deref(before.TelegramBotURL), deref(after.TelegramBotURL)},
+		{"mosque_name", deref(before.MosqueName), deref(after.MosqueName)},
+		{"mosque_address", deref(before.MosqueAddress), deref(after.MosqueAddress)},
+		{"mosque_map_url", deref(before.MosqueMapURL), deref(after.MosqueMapURL)},
+		{"sheikh_role_line", deref(before.SheikhRoleLine), deref(after.SheikhRoleLine)},
 	} {
 		if text.before != text.after {
 			diff[text.field] = []any{text.before, text.after}
