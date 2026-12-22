@@ -145,6 +145,7 @@ weaken a security or authorization check or its test. Commit small, Conventional
 - [x] T062 Fix the review of 2026-12-22 (review-notes.md, "The review of 2026-12-22"): a listed email becomes an admin only with a new password from the emailed link (`identity/recovery.go`, `identity/admin_role.go`, `settings/admins.go`), with the reviewer's regression test; the local S3 login is refused in production; failed uploads are purged; one storage error no longer stops the purge; a lesson without video and audio says «مفيش لسه»
 - [x] T063 After Ahmed accepts the two screens that T062 changed (المديرين, and the lessons table), replace their 8 baselines
 - [x] T064 Fix the second review of 2026-12-22 (review-notes.md, "The second review"): `NormalizeEmail` refuses any character outside ASCII before lowercasing (`BR-A7`), with the reviewer's two cases as regression tests; the sign-up form and المديرين say why on the email field
+- [x] T065 After the merge, in a pull request of its own: the four non-blocking notes of the third review (review-notes.md, "After the merge")
 
 ---
 

@@ -191,7 +191,8 @@ try to add a fifth admin and to remove the last admin.
 - A pending admin email is removed before that person signs up: their later sign-up creates a
   student.
 - An email with a character outside ASCII, such as `İ` for `i`, is typed when adding an admin: refused
-  on the field, because it would share another address's account (`BR-A7`).
+  on the field, because it would share another address's account (`BR-A7`). So is an address no mail
+  can reach, such as `<name@example.com>`. Invisible direction marks around a pasted address are dropped.
 - Settings values with Arabic and Latin mixed (a YouTube handle): shown in the right direction.
 
 ## Requirements *(mandatory)*

@@ -78,4 +78,4 @@ token (`X-CSRF-Token`): 403 `ORIGIN_NOT_ALLOWED` or `CSRF_FAILED`.
 |---|---|---|
 | `GET /site-settings` | anyone | public fields: names, mosque line, channel links (no `about_text` until 003 shows it) |
 | `GET /admin/site-settings` · `PUT /admin/site-settings` | admin | all fields |
-| `GET /admin/admins` · `POST /admin/admins` · `DELETE /admin/admins/:email` | admin | list (`status` `active` or `pending`; `needs_new_password`: pending with a verified account) · add, always as `pending` (409 `ADMIN_LIMIT`; 422 on `email` for a malformed address or any character outside ASCII, `BR-A7`) · remove (409 `CANNOT_REMOVE_SELF`, `LAST_ADMIN`) |
+| `GET /admin/admins` · `POST /admin/admins` · `DELETE /admin/admins/:email` | admin | list (`status` `active` or `pending`; `needs_new_password`: pending with a verified account) · add, always as `pending` (409 `ADMIN_LIMIT`; 422 on `email` for any character outside ASCII or an address the email sender would refuse, `BR-A7`) · remove (409 `CANNOT_REMOVE_SELF`, `LAST_ADMIN`) |
