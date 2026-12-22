@@ -64,6 +64,8 @@ test("a lesson's PDFs are added, renamed, ordered and removed; a series gets a c
     await expect(form.getByTestId("series-matn")).toContainText("one-page.pdf");
     await form.getByTestId("series-cover").getByRole("button", { name: "شيل" }).click();
     await form.getByRole("button", { name: "حفظ السلسلة" }).click();
+    // The field empties at once. Until the save ends the form is unsaved, and leaving it asks first.
+    await expect(form.getByTestId("notice")).toHaveText("اتحفظت السلسلة.");
     await expect(form.getByTestId("series-cover")).toContainText("اختار ملف");
   });
 

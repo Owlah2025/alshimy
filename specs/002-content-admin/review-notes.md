@@ -281,6 +281,17 @@ Two accepted screens changed: the explanation on المديرين, and lessons 4
 Ahmed accepted the new pictures on 2026-12-22, and the CI pictures of `8d528a9` replaced their 8
 baselines (T063). The other 60 did not change.
 
+**The browser tests on `8d528a9`** failed in CI, twice on the first sign-in of the bootstrap admin and
+once on the lesson files. Both were the timing of the tests; the same commit's product code passed in
+the next run (`b3584ad`), and both were made to fail here on purpose before they were fixed:
+
+- The development server compiles a page when it is first opened, and slower late in a full run. On a
+  slowed machine `/auth/password-change` took longer than Playwright's 5 seconds. Against the development
+  server an expectation now waits up to 15 seconds (`playwright.config.ts`); against a production build
+  it stays at 5. No expectation changed.
+- `admin-lesson-details.spec.ts` pressed «إضافة درس» while the series was still being saved, and the
+  screen rightly asked about unsaved changes. The test now waits for «اتحفظت السلسلة.» first.
+
 ## Decided by Ahmed during the build
 
 - 2026-12-21: uploaded MP3s are published exactly as uploaded; re-encoding files above 128 kbps is

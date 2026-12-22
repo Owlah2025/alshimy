@@ -44,6 +44,13 @@ export default defineConfig({
    * make the failing set depend on execution order under concurrency.
    */
   workers: 1,
+  /**
+   * The development server compiles a page when it is first opened, and slower the longer it has
+   * run: late in the whole suite that took 2 to 4 seconds here, and more than Playwright's own 5
+   * seconds on a slow CI machine. What a test expects is unchanged; it only waits longer for it. A
+   * production build has nothing to compile and keeps 5 seconds.
+   */
+  expect: { timeout: productionFrontend ? 5_000 : 15_000 },
   // Traces, screenshots and error contexts. Overridable so a CI job can keep each run's artifacts.
   outputDir: process.env.ALSHIMY_PLAYWRIGHT_OUTPUT_DIR || "test-results",
   globalSetup: externalDeployment ? undefined : "./e2e/global-setup.ts",
