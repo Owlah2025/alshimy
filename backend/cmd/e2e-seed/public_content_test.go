@@ -118,7 +118,7 @@ func (s *publicSeeder) file(prefix, kind, name string, body []byte, seconds *int
 	if err != nil {
 		return "", err
 	}
-	if err := s.store.CopyToPublic(s.ctx, sourceKey, identity, publicKey, contentType, int64(len(body))); err != nil {
+	if err := s.store.CopyToPublic(s.ctx, sourceKey, identity, publicKey, contentType, int64(len(body)), name); err != nil {
 		return "", err
 	}
 	if err := s.exec(`INSERT INTO media_assets (id, kind, owner_account_id, visibility) VALUES ($1::uuid, $2::media_asset_kind, $3::uuid, 'PUBLIC')`,

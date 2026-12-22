@@ -19,11 +19,12 @@ import (
 type fakePublicBucket struct {
 	mu     sync.Mutex
 	copies map[string]string // public key -> source key
+	names  []string          // the file names given with the copies
 	fail   error
 	store  *integrationObjectStore
 }
 
-func (b *fakePublicBucket) CopyToPublic(_ context.Context, sourceKey, sourceVersion, publicKey, _ string, sizeBytes int64) error {
+func (b *fakePublicBucket) CopyToPublic(_ context.Context, sourceKey, sourceVersion, publicKey, _ string, sizeBytes int64, filename string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.fail != nil {
@@ -37,6 +38,7 @@ func (b *fakePublicBucket) CopyToPublic(_ context.Context, sourceKey, sourceVers
 		b.copies = map[string]string{}
 	}
 	b.copies[publicKey] = sourceKey
+	b.names = append(b.names, filename)
 	return nil
 }
 
@@ -140,6 +142,10 @@ func TestPublishCopiesValidatedFilesToThePublicBucket(t *testing.T) {
 			worker := publishWorker(t, f.mediaFixture, bucket, prober)
 
 			request := f.mustStage(t, tc.kind, tc.contentType, trustedFixtureFile(t, tc.fixture), "object-v1")
+			const filename = "الدرس الأول"
+			if _, err := f.pool.Exec(f.ctx, `UPDATE media_asset_versions SET original_filename = $2 WHERE id = $1::uuid`, request.AssetVersionID, filename); err != nil {
+				t.Fatal(err)
+			}
 
 			// Before completion (UPLOADED) the publish step does nothing.
 			if err := worker.Publish(f.ctx, request.AssetVersionID, true); err != nil {
@@ -167,6 +173,9 @@ func TestPublishCopiesValidatedFilesToThePublicBucket(t *testing.T) {
 			}
 			if bucket.copies[key] != request.StorageObjectKey {
 				t.Fatalf("the public copy came from %q, want %q", bucket.copies[key], request.StorageObjectKey)
+			}
+			if bucket.names[0] != filename {
+				t.Fatalf("the copy was given the name %q, want %q", bucket.names[0], filename)
 			}
 			if tc.kind == KindAudio {
 				if duration == nil || *duration != 3 || prober.calls != 1 {

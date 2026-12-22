@@ -39,7 +39,7 @@ func TestCopyToPublic_RealMinIO(t *testing.T) {
 	}
 
 	publicKey := "media/" + uuid.NewString() + "/" + uuid.NewString() + ".mp3"
-	if err := c.CopyToPublic(ctx, sourceKey, identity, publicKey, "audio/mpeg", int64(len(body))); err != nil {
+	if err := c.CopyToPublic(ctx, sourceKey, identity, publicKey, "audio/mpeg", int64(len(body)), "الدرس الأول.mp3"); err != nil {
 		t.Fatalf("CopyToPublic: %v", err)
 	}
 
@@ -55,6 +55,22 @@ func TestCopyToPublic_RealMinIO(t *testing.T) {
 	if resp.Header.Get("Content-Type") != "audio/mpeg" {
 		t.Errorf("Content-Type = %q", resp.Header.Get("Content-Type"))
 	}
+	// Spec 003, FR-023: a visitor saves the file under the name it came with.
+	if got := resp.Header.Get("Content-Disposition"); got != audioDisposition("الدرس الأول.mp3") {
+		t.Errorf("Content-Disposition = %q", got)
+	}
+	pdfKey := "media/" + uuid.NewString() + "/" + uuid.NewString() + ".pdf"
+	if err := c.CopyToPublic(ctx, sourceKey, identity, pdfKey, "application/pdf", int64(len(body)), "matn.pdf"); err != nil {
+		t.Fatalf("CopyToPublic of a PDF: %v", err)
+	}
+	pdf, err := httpClient.Get(c.PublicURL(pdfKey))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pdf.Body.Close()
+	if got := pdf.Header.Get("Content-Disposition"); pdf.StatusCode != http.StatusOK || got != "" {
+		t.Errorf("a PDF opens in the browser: status %d, Content-Disposition %q", pdf.StatusCode, got)
+	}
 
 	private, err := httpClient.Get("http://localhost:9000/alshimy-video/" + sourceKey)
 	if err != nil {
@@ -66,7 +82,7 @@ func TestCopyToPublic_RealMinIO(t *testing.T) {
 	}
 
 	// A wrong size is caught after the copy.
-	if err := c.CopyToPublic(ctx, sourceKey, identity, "media/"+uuid.NewString()+"/x.mp3", "audio/mpeg", int64(len(body))+1); err == nil {
+	if err := c.CopyToPublic(ctx, sourceKey, identity, "media/"+uuid.NewString()+"/x.mp3", "audio/mpeg", int64(len(body))+1, ""); err == nil {
 		t.Fatal("a size mismatch was accepted")
 	}
 	if err := c.DeletePublicObject(ctx, publicKey); err != nil {

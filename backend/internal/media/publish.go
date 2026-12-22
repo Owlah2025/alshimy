@@ -32,7 +32,7 @@ import (
 
 // PublicCopier copies one exact private object version to the public bucket.
 type PublicCopier interface {
-	CopyToPublic(ctx context.Context, sourceKey, sourceVersion, publicKey, contentType string, sizeBytes int64) error
+	CopyToPublic(ctx context.Context, sourceKey, sourceVersion, publicKey, contentType string, sizeBytes int64, filename string) error
 }
 
 // AudioDurationProber reads the duration, in seconds, of one exact stored
@@ -95,6 +95,7 @@ type publishTarget struct {
 	contentType   string
 	sizeBytes     int64
 	sha256Hex     string
+	filename      string
 }
 
 // errPublishTransient marks a failure worth retrying (storage, timeouts).
@@ -133,7 +134,7 @@ func (w *Worker) Publish(ctx context.Context, assetVersionID string, finalAttemp
 	if err != nil {
 		return w.recordPublishFailure(ctx, target, assetVersionID, failurePublishFailed, err)
 	}
-	if err := w.publisher.CopyToPublic(ctx, target.objectKey, target.objectVersion, publicKey, target.contentType, target.sizeBytes); err != nil {
+	if err := w.publisher.CopyToPublic(ctx, target.objectKey, target.objectVersion, publicKey, target.contentType, target.sizeBytes, target.filename); err != nil {
 		return w.publishFailure(ctx, target, assetVersionID, finalAttempt, fmt.Errorf("%w: %v", errPublishTransient, err))
 	}
 	return w.recordPublished(ctx, target, assetVersionID, publicKey, duration)
@@ -148,12 +149,12 @@ func (w *Worker) loadPublishTarget(ctx context.Context, assetVersionID string) (
 	err := w.db.QueryRow(ctx, `
 		SELECT mav.state, mav.kind, ma.owner_account_id::text, mav.storage_object_key,
 		       mav.storage_object_version, mav.content_type, mav.size_bytes,
-		       COALESCE(mav.sha256_hex, ''), ma.retired_at IS NOT NULL
+		       COALESCE(mav.sha256_hex, ''), COALESCE(mav.original_filename, ''), ma.retired_at IS NOT NULL
 		FROM media_asset_versions mav
 		JOIN media_assets ma ON ma.id = mav.logical_asset_id
 		WHERE mav.id = $1::uuid
 	`, assetVersionID).Scan(&target.state, &target.kind, &target.ownerID, &target.objectKey,
-		&target.objectVersion, &target.contentType, &target.sizeBytes, &target.sha256Hex, &retired)
+		&target.objectVersion, &target.contentType, &target.sizeBytes, &target.sha256Hex, &target.filename, &retired)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return publishTarget{}, false, nil
 	}
