@@ -12,6 +12,7 @@ export function PageHeader({ title, search = true, children }: { title: string; 
   return (
     <header
       className="sticky top-0 z-40 border-b border-border bg-background lg:static lg:z-auto lg:mx-auto lg:w-full lg:max-w-container lg:border-0 lg:px-6 lg:pt-12"
+      data-bar={children ? "tabs" : undefined}
       data-testid="page-header"
     >
       <div className="flex h-14 items-center justify-between px-2 lg:h-auto lg:px-0">
