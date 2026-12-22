@@ -163,9 +163,9 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 
 - [x] T041 [P] [US4] Integration tests in `backend/internal/publicsite/home_integration_test.go`: hero order (ongoing by newest lesson, then completed, then none), latest mixes lessons and items by lesson date, counts per علم, empty database (FR-012, FR-013, `BR-L1`)
 - [x] T042 [US4] `backend/internal/publicsite/home.go` and `GET /home`, `GET /categories` with their sweep cases (`week` stays empty until T058)
-- [ ] T043 [P] [US4] `frontend/src/components/public/hero.tsx`: series hero with stats on desktop, hero without a series — artboards Main and HomeDesktop, promo state; D8
-- [ ] T044 [P] [US4] `frontend/src/components/public/{latest-list,category-tiles,week-list}.tsx` — artboards Main, HomeDesktop
-- [ ] T045 [US4] `frontend/src/app/(public)/page.tsx`: sections in the artboards' order, a section without content left out, no اسأل الشيخ card before 006 (Q5), one gold button in the view (FR-012); add home → latest lesson → sound in three taps to `frontend/e2e/public/listen.spec.ts` (SC-001)
+- [x] T043 [P] [US4] `frontend/src/components/public/hero.tsx`: series hero with stats on desktop, hero without a series — artboards Main and HomeDesktop, promo state; D8
+- [x] T044 [P] [US4] `frontend/src/components/public/{latest-list,category-tiles,week-list}.tsx` — artboards Main, HomeDesktop
+- [x] T045 [US4] `frontend/src/app/(public)/page.tsx`: sections in the artboards' order, a section without content left out, no اسأل الشيخ card before 006 (Q5), one gold button in the view (FR-012); add home → latest lesson → sound in three taps to `frontend/e2e/public/listen.spec.ts` (SC-001)
 - [ ] T086 [US4] **Acceptance**: `/` and `/#menu`, which replace the accepted ones; this week's lessons join them in US7 (SC-008)
 
 ---

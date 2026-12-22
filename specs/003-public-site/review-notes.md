@@ -85,6 +85,13 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
 24. **T084, prepared.** A copy of the site at `96db6f9` (T033, without the small player) with an audible test tone runs on
     the build machine for the phones, for reading only: every request but GET and HEAD is refused. It has its own database
     and object store. Models, versions and result are still to be written here.
+25. **T043, D8.** The hero's text is the series' description, or its lessons and hours when it has none. Beside it at most four
+    facts are shown; the drawn «بعد الاختبار» promises an exam, so the award says «السلسلة عليها إجازة», and a series without an
+    award shows the day of its last lesson.
+26. **T044.** The small cover on a phone leaves out a first «شرح» or «تفسير», as the artboard shortens the titles. A علم without
+    a series counts its standalone items as «موعظة», the only word the artboard has for them, also for a خطبة or a lecture.
+27. **T045.** Playwright waits for `/auth/login` instead of `/` before it starts the API: `/` reads the API now, and answers
+    500 without it.
 
 ## New interface words
 
@@ -93,6 +100,7 @@ Words that the prototype does not have, in `frontend/src/lib/strings.ts`:
 | Where | Words |
 |---|---|
 | A page that could not be read (D4) | «مقدرناش نفتح الصفحة», «اتأكد من النت وحاول تاني.», «حاول تاني» |
+| `/` (D8) | «السلسلة جارية», «اكتملت السلسلة», «السلسلة عليها», «إجازة», «شهادة», «آخر درس» |
 | `/series` (D1, D4) | «رتّب بالاسم», «رتّب بالأحدث», «لسه مفيش سلاسل منشورة», «مفيش سلاسل بالاختيار ده», «كل السلاسل» |
 | A series (D4) | «ابدأ من الدرس 1», «لسه مفيش دروس منشورة في السلسلة دي» |
 | A lesson | «شغّل الفيديو», «افتح على يوتيوب», «كل دروس السلسلة», «الدرس ده لسه مالوش تسجيل على الموقع.», «الصوت مش راضي يشتغل. اتأكد من النت.» |
