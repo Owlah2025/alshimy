@@ -62,4 +62,33 @@ export type Lesson = PublicItem & {
   next: LessonRow | null;
 };
 
+/** The series that opens the front page. */
+export type HeroSeries = SeriesCard & { description: string; first_number: number | null };
+
+type LatestFacts = Omit<LessonRow, "number">;
+
+/** A lesson or a standalone item in "latest". */
+export type LatestRow =
+  | (LatestFacts & { kind: "lesson"; number: number; series: { title: string; slug: string } })
+  | (LatestFacts & { kind: "lecture"; slug: string; type: Term; category: Term; series: null });
+
+/** A lesson of the week; 1 is Saturday. */
+export type WeekEntry = {
+  weekday: number;
+  time_text: string;
+  title: string;
+  note: string;
+  series: { slug: string; category: Term } | null;
+  notice: string | null;
+  cancelled: boolean;
+};
+
+export type Home = {
+  hero: { kind: "series"; series: HeroSeries } | { kind: "none" };
+  ongoing_series: SeriesCard[];
+  latest: LatestRow[];
+  week: WeekEntry[];
+  categories: CategoryCount[];
+};
+
 export type PublicList<T> = { data: T[]; total: number; page: number; page_size: number };

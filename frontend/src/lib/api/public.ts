@@ -4,7 +4,7 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import { apiOrigin } from "@/lib/identity/require-admin";
 import { lessonNumberParam, publicPath, slugParam } from "./public-params";
-import type { CategoryCount, Lesson, LessonNumber, LessonRow, PublicList, SeriesCard, SeriesHeader } from "./public-types";
+import type { CategoryCount, Home, Lesson, LessonNumber, LessonRow, PublicList, SeriesCard, SeriesHeader } from "./public-types";
 
 /** How long a page waits for its content before it answers with the error state. */
 const LIMIT_MS = 3_000;
@@ -31,6 +31,11 @@ const publicRead = cache(async (path: string): Promise<unknown> => {
 /** The names of an address, as Next.js hands them to a page. A malformed one is an unknown one. */
 function orNotFound<T>(value: T | null): T {
   return value ?? notFound();
+}
+
+/** Everything on the front page. */
+export async function readHome(): Promise<Home> {
+  return (await publicRead("/home")) as Home;
 }
 
 /** The علوم that have public content. */

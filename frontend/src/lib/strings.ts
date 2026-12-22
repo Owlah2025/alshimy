@@ -615,6 +615,25 @@ export const strings = {
   public: {
     back: "رجوع",
     backToSeries: "رجوع للسلسلة",
+    /** The days of the schedule: 1 is Saturday. */
+    weekdays: ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"],
+    home: {
+      heroStatus: { ongoing: "السلسلة جارية", completed: "اكتملت السلسلة" },
+      openSeries: "ابدأ السلسلة",
+      lessons: "الدروس",
+      hours: "الساعات",
+      category: "العلم",
+      awardLabel: "السلسلة عليها",
+      award: { none: null, ijazah: "إجازة", certificate: "شهادة" },
+      lastLesson: "آخر درس",
+      ongoing: "متجدد",
+      ongoingSeries: "السلاسل الجارية",
+      allSeries: "عرض الكل",
+      latest: "آخر الدروس",
+      week: "دروس هذا الأسبوع",
+      wholeSchedule: "الجدول كامل",
+      categories: "تصفّح حسب العلم",
+    },
     library: {
       title: "المكتبة",
       kind: "نوع المحتوى",

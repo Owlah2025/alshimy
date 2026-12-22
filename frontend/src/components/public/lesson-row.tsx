@@ -3,15 +3,12 @@ import { LessonDot } from "@/components/public/lesson-dot";
 import type { LessonRow as Row } from "@/lib/api/public-types";
 import { shortLength } from "@/lib/formatters/count";
 import { formatLessonDate } from "@/lib/formatters/lesson-date";
+import { mediaKind } from "@/lib/formatters/media-kind";
 import { lessonHref } from "@/lib/public-links";
-import { strings } from "@/lib/strings";
-
-const words = strings.public.lesson;
 
 /** «3 مارس · 38 د · فيديو وصوت»; what is not known is left out. */
 function facts(lesson: Row, today: string): string {
-  const kind = lesson.has_video ? (lesson.has_audio ? words.both : words.video) : lesson.has_audio ? words.audio : null;
-  return [formatLessonDate(lesson.recorded_at, today), lesson.duration_sec === null ? null : shortLength(lesson.duration_sec), kind]
+  return [formatLessonDate(lesson.recorded_at, today), lesson.duration_sec === null ? null : shortLength(lesson.duration_sec), mediaKind(lesson)]
     .filter(Boolean)
     .join(" · ");
 }

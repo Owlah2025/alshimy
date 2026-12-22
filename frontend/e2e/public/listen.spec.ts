@@ -32,6 +32,14 @@ test("from the series to the sound in three taps", async ({ page }) => {
   await expect(page.getByRole("button", { name: "إيقاف مؤقت" })).toBeVisible();
 });
 
+test("from the front page to the sound in three taps", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: /باب فضل التوحيد/ }).click();
+  await page.getByRole("tab", { name: "صوت فقط" }).click();
+  await page.getByRole("button", { name: "تشغيل", exact: true }).click();
+  await expect.poll(() => position(page)).toBeGreaterThan(0.5);
+});
+
 test("a lesson with a video opens on it, and asks nothing of YouTube before the press", async ({ page }) => {
   const asked: string[] = [];
   // The test must not depend on YouTube, nor visit it.
