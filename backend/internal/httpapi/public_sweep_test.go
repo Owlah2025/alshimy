@@ -85,6 +85,9 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 	"/api/v1/site-settings": func(sweepRecords) []sweepRequest {
 		return []sweepRequest{{path: "/api/v1/site-settings", says: "site_name"}}
 	},
+	"/api/v1/categories": func(sweepRecords) []sweepRequest {
+		return []sweepRequest{{path: "/api/v1/categories", says: "PUBLIC-"}}
+	},
 	"/api/v1/series": func(sweepRecords) []sweepRequest {
 		var requests []sweepRequest
 		for _, query := range []string{"", "?sort=title", "?sort=latest", "?status=ongoing", "?category=" + url.QueryEscape("PUBLIC-علم"), "?page=1"} {

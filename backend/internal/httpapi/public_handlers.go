@@ -102,6 +102,10 @@ func wholeNumber(format *regexp.Regexp, value string) (int, error) {
 func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 	store := foundation.store
 
+	publicRead(v1, "/categories", func(ctx context.Context, _ publicRequest) (gin.H, error) {
+		categories, err := store.Categories(ctx)
+		return gin.H{"data": categories}, err
+	})
 	publicRead(v1, "/series", func(ctx context.Context, r publicRequest) (publicsite.List[publicsite.SeriesCard], error) {
 		page, err := r.page()
 		if err != nil {
