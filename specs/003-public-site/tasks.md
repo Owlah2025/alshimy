@@ -94,7 +94,7 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T015 [US1] Routes `GET /series`, `/series/:slug`, `/series/:slug/lessons`, `/series/:slug/index`, `/series/:slug/lessons/:number` in `public_handlers.go`, with their sweep cases
 - [x] T016 [US1] `frontend/src/app/(public)/series/[slug]/page.tsx` and `[number]/page.tsx` read their content before rendering and answer a real 404 status; the full screens follow in US2
 - [x] T079 [US1] The "not found" page and the error state inside the public layout: one `components/public/not-found-content.tsx`, shown by `app/(public)/not-found.tsx` for a missing record and by `app/not-found.tsx`, which wears the public layout, for a wrong address; `app/(public)/error.tsx` with `ErrorState` and a retry (FR-002, research R4) — D4, D16
-- [x] T080 [US1] **Acceptance**: `/not-a-page`, and the error state shown with the API stopped (SC-008)
+- [ ] T080 [US1] **Acceptance**: `/not-a-page`, and the error state shown with the API stopped (SC-008)
 
 **Checkpoint**: the sweep passes on real routes, and a hidden lesson's address answers 404 on the next load.
 

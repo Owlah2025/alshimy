@@ -147,5 +147,5 @@ test("no public page is made ahead of its visit", () => {
   const stored = [...Object.keys(routes), ...Object.keys(dynamicRoutes)];
   expect(stored, "the build stores no page at all: this test would prove nothing").toContain("/auth/login");
   const patterns = PUBLIC_PAGES.map((page) => `/${page.file.replace(/\/?page\.tsx$/, "")}`);
-  expect(stored.filter((route) => [...patterns, "/sitemap.xml"].includes(route))).toEqual([]);
+  expect(stored.filter((route) => [...patterns, "/sitemap.xml", "/_not-found"].includes(route))).toEqual([]);
 });

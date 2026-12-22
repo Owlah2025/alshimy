@@ -179,6 +179,12 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
     at twice its size and at 200% zoom: no page is wider than the screen and nothing is cut, except the two lines of the small
     player, which end in «…» as in the artboard. The link has the whole title, and the time stays in full. The keyboard reaches
     the small player after the page, before the bottom bar.
+59. **T078, D16, a mistake that the baselines found.** The page of an address that does not exist was made at build time, when
+    there is no API, so for its first minute it showed the default settings, without the channel links in the footer. Its accepted
+    pictures at 390 px were taken in that minute and those at 1440 px after it, so the check depended on the time. The page is
+    made on each request now, like the public pages, and `visibility.spec.ts` checks it. At 390 px the footer has the channel
+    links, as on every other page: `not-found` at 390 px waits for Ahmed's next look, keeps its old baseline, and is red until
+    then.
 
 ## New interface words
 
@@ -261,7 +267,7 @@ production build with the public data; a person did none of them, and the phone 
 | 7 Schedule | `NoticeEnds`; `schedule` | passes |
 | 8 About | `about` | passes |
 | 9 Speed and access | `a11y` on every page in both themes; Lighthouse in CI | passes, scores in choice 48 |
-| 10 The whole gate | CI on the pull request | see the pull request; Screenshots is red for `admin-settings` until Ahmed's next look |
+| 10 The whole gate | CI on the pull request | see the pull request; Screenshots is red for `admin-settings`, and for `not-found` at 390 px, until Ahmed's next look |
 
 The full suites ran on GitHub, not on this machine: Ahmed asked for `flock` around every full local suite, and `flock` is not
 allowed in the builder's shell here. The frontend's unit tests ran twice locally without it before this was noticed.
@@ -270,7 +276,7 @@ allowed in the builder's shell here. The frontend's unit tests ran twice locally
 
 | Phase | Shown on | Ahmed's answer | Baselines commit |
 |---|---|---|---|
-| US1 (T080) | 2026-12-22 | accepted 2026-12-22 | `a276268` |
+| US1 (T080) | 2026-12-22 | accepted 2026-12-22; at 390 px `not-found` changed after that (choice 59) and waits for his next look | `a276268` |
 | US2 (T083) | 2026-12-22 | the series list, one علم and a series accepted 2026-12-22; `lesson-video`, `lesson-audio` and `lesson-share` changed after that (his border and his 15, the listening mark) and wait for his next look | `a276268` |
 | US3 (T085) | | `mini-player`, `lesson-resume`, `lesson-ended`, `series-detail-marks` wait for his first look | |
 | US4 (T086) | 2026-12-22 | accepted 2026-12-22 | `a276268` |
