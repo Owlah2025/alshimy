@@ -353,6 +353,13 @@ non-blocking notes are fixed in a separate pull request from `main`, as Ahmed de
   `TestARefusedAddressIsAnsweredTheSameWhetherOrNotAnAccountExists`: the same checks on more addresses.
 - No screen reader was run. The browser test checks that the error has the alert role.
 
+**Left for 007:** the review of that pull request (#3, approved and merged on 2026-12-22) found that the
+code screen shows broken characters when the address given on `/auth/verify-email/request` starts with a
+direction mark (`BR-A7`). `MaskEmail` (`identity/email_otp.go`) still trims with `strings.TrimSpace` and
+cuts the mark in half; reproduced here. The fix is `trimEmail` in its place, and a browser test that reads
+the masked address: today's test for this page checks only the URL. Sign-up is not affected, since it masks
+the trimmed address.
+
 ## Decided by Ahmed during the build
 
 - 2026-12-21: uploaded MP3s are published exactly as uploaded; re-encoding files above 128 kbps is

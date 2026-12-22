@@ -105,6 +105,7 @@
   - **An address the email sender would refuse is refused too** (added 2026-12-22), and so is one with a NUL byte. Examples: `<name@example.com>`, `name@example.com.`, two `@` signs, a comma. No mail could ever reach it, so its account could never become active.
   - **Invisible direction marks at the start and end of the address are dropped** (added 2026-12-22), like spaces. They come along when an address is copied from Arabic text. Inside the address they are refused like any other character outside ASCII.
   - Sign-up, asking for a verification code, and adding an admin say in Arabic why the address is refused. Sign-in and «نسيت كلمة المرور» answer as they do for an address nobody has.
+  - **Open for `007`** (recorded 2026-12-22): when the address given to ask for a verification code starts with such a mark, the code screen shows it masked with broken characters, `��***@e***.test` instead of `re***@e***.test`. Only the display is wrong: the code reaches the right mailbox. `007` must fix it with the code screen.
 
 ## Q — Questions (اسأل الشيخ)
 
