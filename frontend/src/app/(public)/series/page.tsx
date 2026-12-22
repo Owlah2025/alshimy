@@ -7,7 +7,7 @@ import { LibraryTabs } from "@/components/public/library-tabs";
 import { PageHeader } from "@/components/public/page-header";
 import { PageMain } from "@/components/public/page-main";
 import { otherPages, Pager } from "@/components/public/pager";
-import { SeriesCard } from "@/components/public/series-card";
+import { SeriesCard, seriesGrid } from "@/components/public/series-card";
 import { SortButton } from "@/components/public/sort-button";
 import { Button } from "@/components/ui/button";
 import { readCategories, readSeriesList } from "@/lib/api/public";
@@ -66,7 +66,7 @@ export default async function SeriesListPage({ searchParams }: Props) {
         {list.total > 0 ? (
           <>
             <p className="mb-2.5 mt-1.5 text-caption text-muted-foreground">{countOf(list.total, "series")}</p>
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] lg:gap-5">
+            <div className={seriesGrid}>
               {list.data.map((series) => (
                 <SeriesCard key={series.id} series={series} />
               ))}

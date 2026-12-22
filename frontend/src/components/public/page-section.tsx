@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 /** One part of the front page, with its title and the way to all of it (Main and HomeDesktop artboards). */
-export function HomeSection({
+export function PageSection({
   title,
   more,
   large = false,

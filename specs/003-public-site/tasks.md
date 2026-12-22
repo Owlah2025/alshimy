@@ -174,12 +174,12 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 
 **Independent Test**: quickstart.md §5.
 
-- [ ] T046 [P] [US5] Integration tests in `backend/internal/publicsite/lectures_integration_test.go`: type and علم filters, order, types without public items not offered, a علم without public content is 404 (FR-010, FR-011)
-- [ ] T047 [US5] `backend/internal/publicsite/lectures.go`, `categories.go` and routes `GET /lectures`, `/lectures/:slug`, `/categories/:slug` with their sweep cases
-- [ ] T048 [US5] `frontend/src/app/(public)/lectures/page.tsx` and `components/public/lecture-row.tsx`: second tab, type chips, علم filter — artboard Series (second tab); D1
-- [ ] T049 [US5] `frontend/src/app/(public)/lectures/[slug]/page.tsx` from the lesson page's parts, without series parts — artboard Lesson
-- [ ] T050 [US5] `frontend/src/app/(public)/category/[slug]/page.tsx` — D2
-- [ ] T051 [P] [US5] `frontend/e2e/public/lectures.spec.ts`: filter by type, open, play, back keeps the filter; open a علم
+- [x] T046 [P] [US5] Integration tests in `backend/internal/publicsite/lectures_integration_test.go`: type and علم filters, order, types without public items not offered, a علم without public content is 404 (FR-010, FR-011)
+- [x] T047 [US5] `backend/internal/publicsite/lectures.go`, `categories.go` and routes `GET /lectures`, `/lectures/:slug`, `/categories/:slug` with their sweep cases
+- [x] T048 [US5] `frontend/src/app/(public)/lectures/page.tsx` and `components/public/lecture-row.tsx`: second tab, type chips, علم filter — artboard Series (second tab); D1
+- [x] T049 [US5] `frontend/src/app/(public)/lectures/[slug]/page.tsx` from the lesson page's parts, without series parts — artboard Lesson
+- [x] T050 [US5] `frontend/src/app/(public)/category/[slug]/page.tsx` — D2
+- [x] T051 [P] [US5] `frontend/e2e/public/lectures.spec.ts`: filter by type, open, play, back keeps the filter; open a علم
 - [ ] T087 [US5] **Acceptance**: the lectures list, a lecture, a علم (SC-008)
 
 ---

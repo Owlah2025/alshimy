@@ -80,7 +80,7 @@ function within(pathname: string, root: string): boolean {
 /** The bottom-navigation item a path lights, or null (`contracts/ui-routes.md`). */
 export function activeBottomItem(pathname: string): string | null {
   if (pathname === "/") return "home";
-  if (within(pathname, "/series") || within(pathname, "/lectures")) return "series";
+  if (["/series", "/lectures", "/category"].some((root) => within(pathname, root))) return "series";
   if (within(pathname, "/ask") || within(pathname, "/qa")) return "ask";
   if (within(pathname, "/search")) return "search";
   return null;

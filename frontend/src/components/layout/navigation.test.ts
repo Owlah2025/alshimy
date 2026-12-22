@@ -23,6 +23,8 @@ test("the bottom navigation lights the item of contracts/ui-routes.md", () => {
     ["/series", "series"],
     ["/series/x", "series"],
     ["/lectures", "series"],
+    ["/lectures/x", "series"],
+    ["/category/x", "series"],
     ["/ask", "ask"],
     ["/qa", "ask"],
     ["/search", "search"],

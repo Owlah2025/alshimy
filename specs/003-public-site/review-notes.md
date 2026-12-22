@@ -92,6 +92,12 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
     a series counts its standalone items as «موعظة», the only word the artboard has for them, also for a خطبة or a lecture.
 27. **T045.** Playwright waits for `/auth/login` instead of `/` before it starts the API: `/` reads the API now, and answers
     500 without it.
+28. **T047.** `GET /categories/:slug` gives the first 50 series and the first 50 standalone items; the contract said so for the
+    items only. When a group is longer, its title has «عرض الكل», which opens the full list with that علم chosen.
+29. **T048, D1.** The علم chips of `/lectures` are a second row under the types. Only a علم with a standalone item is offered,
+    and both rows start with «الكل».
+30. **T049.** Above a standalone item from 1024 px the path is «محاضرات متفرقة ‹ the علم ‹ the title», because no other place on
+    the page names its علم. The player is as wide as in a lesson, and the place of the lesson list stays empty.
 
 ## New interface words
 
@@ -101,6 +107,7 @@ Words that the prototype does not have, in `frontend/src/lib/strings.ts`:
 |---|---|
 | A page that could not be read (D4) | «مقدرناش نفتح الصفحة», «اتأكد من النت وحاول تاني.», «حاول تاني» |
 | `/` (D8) | «السلسلة جارية», «اكتملت السلسلة», «السلسلة عليها», «إجازة», «شهادة», «آخر درس» |
+| `/lectures`, `/lectures/{slug}` (D1) | «نوع المحاضرة», «رجوع للمحاضرات», «لسه مفيش محاضرات منشورة», «مفيش محاضرات بالاختيار ده», «كل المحاضرات», «باقي المحاضرات», «المحاضرات 1 – 50» |
 | `/series` (D1, D4) | «رتّب بالاسم», «رتّب بالأحدث», «لسه مفيش سلاسل منشورة», «مفيش سلاسل بالاختيار ده», «كل السلاسل» |
 | A series (D4) | «ابدأ من الدرس 1», «لسه مفيش دروس منشورة في السلسلة دي» |
 | A lesson | «شغّل الفيديو», «افتح على يوتيوب», «كل دروس السلسلة», «الدرس ده لسه مالوش تسجيل على الموقع.», «الصوت مش راضي يشتغل. اتأكد من النت.» |

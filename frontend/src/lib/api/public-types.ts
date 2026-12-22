@@ -38,6 +38,9 @@ export type LessonNumber = { id: string; number: number };
 
 export type Attachment = PublicFile & { title: string };
 
+/** A standalone item in a list. */
+export type LectureRow = Omit<LessonRow, "number"> & { slug: string; type: Term; category: Term };
+
 /** A علم with how much of it a visitor can open. */
 export type CategoryCount = Term & { series_count: number; item_count: number };
 
@@ -62,15 +65,16 @@ export type Lesson = PublicItem & {
   next: LessonRow | null;
 };
 
+/** One standalone item. */
+export type Lecture = PublicItem & { slug: string; type: Term; category: Term };
+
 /** The series that opens the front page. */
 export type HeroSeries = SeriesCard & { description: string; first_number: number | null };
 
-type LatestFacts = Omit<LessonRow, "number">;
-
 /** A lesson or a standalone item in "latest". */
 export type LatestRow =
-  | (LatestFacts & { kind: "lesson"; number: number; series: { title: string; slug: string } })
-  | (LatestFacts & { kind: "lecture"; slug: string; type: Term; category: Term; series: null });
+  | (LessonRow & { kind: "lesson"; series: { title: string; slug: string } })
+  | (LectureRow & { kind: "lecture"; series: null });
 
 /** A lesson of the week; 1 is Saturday. */
 export type WeekEntry = {
@@ -92,3 +96,9 @@ export type Home = {
 };
 
 export type PublicList<T> = { data: T[]; total: number; page: number; page_size: number };
+
+/** One page of standalone items, with the types and the علوم that have any. */
+export type LectureList = PublicList<LectureRow> & { types: Term[]; categories: Term[] };
+
+/** One علم, with the first page of its series and of its standalone items. */
+export type Category = CategoryCount & { series: SeriesCard[]; lectures: LectureRow[] };

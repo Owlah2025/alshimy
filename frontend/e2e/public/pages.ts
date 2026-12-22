@@ -10,6 +10,11 @@ export const TAWHID = { slug: "شرح-كتاب-التوحيد", title: "شرح �
 /** Changed and put back by visibility.spec.ts; no other spec counts its lessons. */
 export const SHUJA = { id: "5e000000-0000-0000-0000-000000000004", slug: "شرح-متن-أبي-شجاع", title: "شرح متن أبي شجاع", lessons: 36 };
 
+/** A standalone item: a موعظة of رقائق with a video and a sound. */
+export const QASWA = { slug: "قسوة-القلب-وعلاجها", title: "قسوة القلب وعلاجها" };
+/** Changed and put back by lectures.spec.ts; no other spec counts the lectures. */
+export const JAR = { id: "17e00000-0000-0000-0000-000000000005", slug: "خطبة-حقوق-الجار", title: "خطبة: حقوق الجار" };
+
 export function lessonID(series: number, lesson: number): string {
   return `1e550000-0000-0000-${String(series).padStart(4, "0")}-${String(lesson).padStart(12, "0")}`;
 }
@@ -31,7 +36,9 @@ export const PUBLIC_PAGES: PublicPage[] = [
   { file: "series/page.tsx", path: "/series", title: "المكتبة" },
   { file: "series/[slug]/page.tsx", path: `/series/${NAWAWI.slug}`, title: NAWAWI.title },
   { file: "series/[slug]/[number]/page.tsx", path: `/series/${NAWAWI.slug}/3`, title: "الحديث الثالث: بني الإسلام على خمس" },
-  { file: "lectures/page.tsx", path: "/lectures", title: "المحاضرات والمواعظ والخطب" },
+  { file: "lectures/page.tsx", path: "/lectures", title: "المكتبة" },
+  { file: "lectures/[slug]/page.tsx", path: `/lectures/${QASWA.slug}`, title: QASWA.title },
+  { file: "category/[slug]/page.tsx", path: "/category/رقائق", title: "رقائق" },
   { file: "schedule/page.tsx", path: "/schedule", title: "جدول الدروس" },
   { file: "about/page.tsx", path: "/about", title: "عن الشيخ" },
   { file: "search/page.tsx", path: "/search", title: "البحث" },

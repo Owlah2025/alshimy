@@ -1,4 +1,4 @@
-import { NAWAWI } from "../public/pages";
+import { NAWAWI, QASWA } from "../public/pages";
 import { SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "../session/principals";
 import type { SeedSet } from "../seed-set";
 
@@ -59,6 +59,9 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     review("lesson-video", `${nawawi}/3`),
     review("lesson-audio", `${nawawi}/3#audio`),
     review("lesson-share", `${nawawi}/3#share`),
+    review("lectures", "/lectures"),
+    review("lecture", `/lectures/${QASWA.slug}`),
+    review("category", "/category/رقائق"),
     { ...review("not-found", "/not-a-page"), status: 404 },
   ],
 };

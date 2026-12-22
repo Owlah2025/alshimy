@@ -19,6 +19,10 @@ const SECRET_ADDRESSES = [
   `/series/${TAWHID.slug}/25`,
   `/series/${TAWHID.slug}/26`,
   `/series/${TAWHID.slug}/27`,
+  "/lectures/SECRET-item-draft",
+  "/lectures/SECRET-item-hidden",
+  "/lectures/SECRET-item-deleted",
+  "/category/SECRET-علم",
 ];
 
 test("no public page says anything of a secret record", async ({ request }) => {
@@ -47,7 +51,7 @@ test("both kinds of unknown address show the same page inside the site", async (
 });
 
 test("a malformed address is an unknown address", async ({ request }) => {
-  for (const address of [`/series/${TAWHID.slug}/03`, `/series/${TAWHID.slug}/three`, `/series/${TAWHID.slug}/-1`, "/series/a%00b"]) {
+  for (const address of [`/series/${TAWHID.slug}/03`, `/series/${TAWHID.slug}/three`, `/series/${TAWHID.slug}/-1`, "/series/a%00b", "/lectures/a%00b", "/category/a%00b", "/lectures?page=0", "/lectures?page=2"]) {
     expect((await request.get(address)).status(), address).toBe(404);
   }
 });

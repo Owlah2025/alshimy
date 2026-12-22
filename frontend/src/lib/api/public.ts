@@ -4,7 +4,19 @@ import { cache } from "react";
 import { notFound } from "next/navigation";
 import { apiOrigin } from "@/lib/identity/require-admin";
 import { lessonNumberParam, publicPath, slugParam } from "./public-params";
-import type { CategoryCount, Home, Lesson, LessonNumber, LessonRow, PublicList, SeriesCard, SeriesHeader } from "./public-types";
+import type {
+  Category,
+  CategoryCount,
+  Home,
+  Lecture,
+  LectureList,
+  Lesson,
+  LessonNumber,
+  LessonRow,
+  PublicList,
+  SeriesCard,
+  SeriesHeader,
+} from "./public-types";
 
 /** How long a page waits for its content before it answers with the error state. */
 const LIMIT_MS = 3_000;
@@ -41,6 +53,19 @@ export async function readHome(): Promise<Home> {
 /** The علوم that have public content. */
 export async function readCategories(): Promise<CategoryCount[]> {
   return ((await publicRead("/categories")) as { data: CategoryCount[] }).data;
+}
+
+/** One علم; one without public content is not found. */
+export async function readCategory(slug: string): Promise<Category> {
+  return (await publicRead(publicPath(["categories", orNotFound(slugParam(slug))]))) as Category;
+}
+
+export async function readLectures(query: { type: string; category: string; page: number }): Promise<LectureList> {
+  return (await publicRead(publicPath(["lectures"], query))) as LectureList;
+}
+
+export async function readLecture(slug: string): Promise<Lecture> {
+  return (await publicRead(publicPath(["lectures", orNotFound(slugParam(slug))]))) as Lecture;
 }
 
 export async function readSeriesList(query: {

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { SiteHeader } from "@/components/layout/site-header";
 import { CategoryTiles } from "@/components/public/category-tiles";
 import { SeriesHero, SiteHero } from "@/components/public/hero";
-import { HomeSection } from "@/components/public/home-section";
+import { PageSection } from "@/components/public/page-section";
 import { LatestList } from "@/components/public/latest-list";
 import { OngoingList } from "@/components/public/ongoing-list";
 import { PageMain } from "@/components/public/page-main";
@@ -39,28 +39,28 @@ export default async function HomePage() {
         className="flex flex-col gap-7 pt-6 lg:gap-12 lg:pb-14 lg:pt-12"
       >
         {home.ongoing_series.length > 0 ? (
-          <HomeSection large title={words.ongoingSeries} more={{ href: "/series", label: words.allSeries }}>
+          <PageSection large title={words.ongoingSeries} more={{ href: "/series", label: words.showAll }}>
             <OngoingList series={home.ongoing_series} today={today} />
-          </HomeSection>
+          </PageSection>
         ) : null}
         {latest.length + week.length > 0 ? (
           <div className={cn("flex flex-col gap-7 lg:gap-6", latest.length > 0 && week.length > 0 && "lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]")}>
             {latest.length > 0 ? (
-              <HomeSection title={words.latest}>
+              <PageSection title={words.latest}>
                 <LatestList rows={latest} today={today} />
-              </HomeSection>
+              </PageSection>
             ) : null}
             {week.length > 0 ? (
-              <HomeSection title={words.week} more={{ href: "/schedule", label: words.wholeSchedule, className: "lg:hidden" }}>
+              <PageSection title={words.week} more={{ href: "/schedule", label: words.wholeSchedule, className: "lg:hidden" }}>
                 <WeekList entries={week} mosqueName={site.mosqueName} />
-              </HomeSection>
+              </PageSection>
             ) : null}
           </div>
         ) : null}
         {home.categories.length > 0 ? (
-          <HomeSection title={words.categories}>
+          <PageSection title={words.categories}>
             <CategoryTiles categories={home.categories} />
-          </HomeSection>
+          </PageSection>
         ) : null}
       </PageMain>
     </>

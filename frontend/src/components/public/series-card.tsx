@@ -13,18 +13,23 @@ export function seriesFacts(series: Series): string[] {
   return facts;
 }
 
+/** One card in a row on a phone, two on a tablet, and as many as fit from 1024px. */
+export const seriesGrid = "grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] lg:gap-5";
+
 /**
  * A series in a list: the Series artboard's card, and from 1024px the taller one of HomeDesktop, with
- * its badge above the title.
+ * its badge above the title. `heading` is one level under the title that the list stands under.
  */
-export function SeriesCard({ series }: { series: Series }) {
+export function SeriesCard({ series, heading: Heading = "h2" }: { series: Series; heading?: "h2" | "h3" }) {
   const award = strings.public.series.award[series.award_type];
   return (
     <Card asChild interactive>
       <Link href={seriesHref(series.slug)} prefetch={false} className="block">
         <span className="bg-pattern flex h-[116px] items-end justify-between gap-3 px-3.5 py-3 lg:h-[182px] lg:flex-col-reverse lg:items-start lg:p-4">
           {/* The clamp cuts at the box, so the box leaves room for what Amiri draws over and under its line. */}
-          <h2 className="-my-2 line-clamp-2 min-w-0 py-2 text-h2 text-white lg:text-[26px] lg:leading-[1.3]">{series.title}</h2>
+          <Heading className="-my-2 line-clamp-2 min-w-0 py-2 font-display text-h2 font-bold text-white lg:text-[26px] lg:leading-[1.3]">
+            {series.title}
+          </Heading>
           <StatusBadge status={series.status} />
         </span>
         <span className="flex items-center justify-between gap-3 px-3.5 py-2.5 lg:px-4 lg:py-3.5">
