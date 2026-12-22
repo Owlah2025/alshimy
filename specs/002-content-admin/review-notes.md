@@ -278,8 +278,8 @@ is involved. It belongs to the sign-up redesign in 007.
    lessons that have audio. The prototype has no lesson without both.
 
 Two accepted screens changed: the explanation on المديرين, and lessons 4 and 5 in the lessons table.
-Their 8 baselines stay as they are until Ahmed accepts the new pictures (T063), so those 8 comparisons
-fail until then.
+Ahmed accepted the new pictures on 2026-12-22, and the CI pictures of `8d528a9` replaced their 8
+baselines (T063). The other 60 did not change.
 
 ## Decided by Ahmed during the build
 
@@ -294,6 +294,7 @@ fail until then.
 
 - 2026-12-22: a password chosen before the mailbox was proved never becomes an admin's password. A new
   admin sets a new password from the emailed link before the rights start (`BR-A6`).
+- 2026-12-22: the new pictures of المديرين and the lessons table are accepted (T063).
 
 ## Waiting for Ahmed
 
@@ -304,6 +305,5 @@ fail until then.
    `max-age=31536000, immutable`, so the CDN and browsers may serve a hidden or deleted file for up to
    a year. The choices are purging its address on Cloudflare when it is hidden or deleted, or a shorter
    time (`ARCHITECTURE.md` §5.4).
-4. **The new pictures** of المديرين and the lessons table, then their baselines (T063).
 
 No other question is open: the simplest answers taken are the choices and design decisions above.

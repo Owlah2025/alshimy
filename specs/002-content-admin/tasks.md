@@ -143,7 +143,7 @@ weaken a security or authorization check or its test. Commit small, Conventional
 - [x] T060 After Ahmed accepts the screens, add their baselines to `frontend/e2e/visual/baselines.spec.ts`
 - [x] T061 Open the PR "002: content admin" with the commit range, review notes, design decisions and questions; do not merge
 - [x] T062 Fix the review of 2026-12-22 (review-notes.md, "The review of 2026-12-22"): a listed email becomes an admin only with a new password from the emailed link (`identity/recovery.go`, `identity/admin_role.go`, `settings/admins.go`), with the reviewer's regression test; the local S3 login is refused in production; failed uploads are purged; one storage error no longer stops the purge; a lesson without video and audio says «مفيش لسه»
-- [ ] T063 After Ahmed accepts the two screens that T062 changed (المديرين, and the lessons table), replace their 8 baselines
+- [x] T063 After Ahmed accepts the two screens that T062 changed (المديرين, and the lessons table), replace their 8 baselines
 
 ---
 
