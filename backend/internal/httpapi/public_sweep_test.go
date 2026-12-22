@@ -155,6 +155,9 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 			{path: "/api/v1/schedule", says: "PUBLIC-موعد draft"},
 		}
 	},
+	"/api/v1/about": func(sweepRecords) []sweepRequest {
+		return []sweepRequest{{path: "/api/v1/about", says: `{"about_text":null,"sheikh_role_line":null,"mosque":null}`}}
+	},
 	"/api/v1/search": func(sweepRecords) []sweepRequest {
 		path := func(query string) string { return "/api/v1/search?q=" + url.QueryEscape(query) }
 		return []sweepRequest{

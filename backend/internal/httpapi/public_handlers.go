@@ -137,6 +137,14 @@ type playbackAnswer struct {
 	URL string `json:"url"`
 }
 
+// aboutAnswer is what an admin has filled of the about page; the rest is null and
+// has no place on the page (FR-040).
+type aboutAnswer struct {
+	Text     *string          `json:"about_text"`
+	RoleLine *string          `json:"sheikh_role_line"`
+	Mosque   *settings.Mosque `json:"mosque"`
+}
+
 // pagePath is the address of a record's page on the site (contracts/ui-routes.md).
 // Its Arabic name is escaped, as the site's own links are.
 func pagePath(page publicsite.Page) string {
@@ -237,6 +245,14 @@ func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 		}
 		site, err := foundation.settings.Get(ctx)
 		return gin.H{"mosque": site.Mosque(), "notices": notices, "entries": week}, err
+	})
+	publicRead(v1, "/about", func(ctx context.Context, _ publicRequest) (aboutAnswer, error) {
+		site, err := foundation.settings.Get(ctx)
+		answer := aboutAnswer{RoleLine: site.SheikhRoleLine, Mosque: site.Mosque()}
+		if site.AboutText != "" {
+			answer.Text = &site.AboutText
+		}
+		return answer, err
 	})
 	publicRead(v1.Group("", foundation.limited(ratelimit.PublicSearchPolicy())), "/search",
 		func(ctx context.Context, r publicRequest) (publicsite.Search, error) {

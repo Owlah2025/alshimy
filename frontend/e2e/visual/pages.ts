@@ -50,6 +50,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("admin-settings-tab-questions", "/admin/settings?tab=questions"),
     // The base data has no schedule and no mosque details.
     review("schedule-empty", "/schedule"),
+    review("about-empty", "/about"),
     review("admin-settings-tab-schedule-empty", "/admin/settings?tab=schedule"),
     // A development page, never a baseline.
     review("styleguide", "/styleguide"),
@@ -67,6 +68,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     review("lecture", `/lectures/${QASWA.slug}`),
     review("category", "/category/رقائق"),
     review("schedule", "/schedule"),
+    review("about", "/about"),
     review("admin-settings-tab-schedule", "/admin/settings?tab=schedule"),
     review("admin-settings-tab-schedule-form", "/admin/settings?tab=schedule#cancelled"),
     review("search", "/search?q=الصلاة"),

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { apiOrigin } from "@/lib/identity/require-admin";
 import { lessonNumberParam, publicPath, slugParam } from "./public-params";
 import type {
+  About,
   Category,
   CategoryCount,
   Home,
@@ -49,6 +50,11 @@ function orNotFound<T>(value: T | null): T {
 /** Everything on the front page. */
 export async function readHome(): Promise<Home> {
   return (await publicRead("/home")) as Home;
+}
+
+/** The sheikh's biography, the line under his name and the mosque. */
+export async function readAbout(): Promise<About> {
+  return (await publicRead("/about")) as About;
 }
 
 /** The weekly lessons at the mosque. */

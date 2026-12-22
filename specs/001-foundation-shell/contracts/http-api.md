@@ -121,6 +121,7 @@ GET /api/v1/series/:slug/lessons
 GET /api/v1/series/:slug/index
 GET /api/v1/series/:slug/lessons/:number
 GET /api/v1/schedule
+GET /api/v1/about
 GET /api/v1/search
 GET /api/v1/items/:id/playback
 GET /api/v1/admin/site-settings

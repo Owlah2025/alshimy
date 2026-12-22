@@ -100,6 +100,9 @@ export type WeekEntry = {
 /** Where the lessons are given; a part that no admin has filled is null. */
 export type Mosque = { name: string | null; address: string | null; map_url: string | null };
 
+/** What an admin has filled of the about page; the rest is null. */
+export type About = { about_text: string | null; sheikh_role_line: string | null; mosque: Mosque | null };
+
 /** The week from Saturday to Friday, and the notices in force. Without any detail of the mosque, it is null. */
 export type Schedule = { mosque: Mosque | null; notices: string[]; entries: WeekEntry[] };
 

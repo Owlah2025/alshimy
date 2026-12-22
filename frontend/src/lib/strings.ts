@@ -677,6 +677,18 @@ export const strings = {
       wholeSchedule: "الجدول كامل",
       categories: "تصفّح حسب العلم",
     },
+    about: {
+      letter: "ش",
+      biography: "ترجمة الشيخ",
+      channels: {
+        youtube: "الدروس والبث المباشر",
+        facebook: "المنشورات والبث",
+        telegram: "تنبيهات الدروس الجديدة",
+        telegramBot: "استلام ردود الأسئلة",
+      },
+      bot: (sheikhShortName: string) => `بوت ${sheikhShortName}`,
+      ask: { before: "للأسئلة الشرعية استخدم ", after: "، والرد بيوصلك على الإيميل أو تليجرام." },
+    },
     schedule: {
       map: "الخريطة",
       cancelled: "ملغي هذا الأسبوع",
