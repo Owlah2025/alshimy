@@ -209,6 +209,10 @@ func TestSessionHiddenLoginStatesHaveEquivalentHTTPContract(t *testing.T) {
 		// The right password, with a letter that lowercases to the account's "i" (BR-A7).
 		postSessionLogin(t, router, "act\u0130ve@example.com", httpSessionPassword),
 	}
+	// Addresses no account can have, with the right password again.
+	for _, email := range undeliverableAround("active") {
+		responses = append(responses, postSessionLogin(t, router, email, httpSessionPassword))
+	}
 	wantProblem := normalizedAuthenticationProblem(t, responses[0])
 	for i, response := range responses {
 		if response.status != http.StatusUnauthorized ||
@@ -229,6 +233,19 @@ func TestSessionHiddenLoginStatesHaveEquivalentHTTPContract(t *testing.T) {
 	}
 	if families != 0 {
 		t.Fatalf("hidden login failures created %d session families", families)
+	}
+}
+
+// A pasted direction mark must not look like a wrong password (BR-A7).
+func TestSignInIgnoresDirectionMarksAroundTheEmail(t *testing.T) {
+	pool := freshHTTPAdmissionPool(t)
+	insertHTTPSessionAccount(t, pool, "active@example.com", identity.StatusActive, true)
+	router := realSessionRouter(t, pool)
+	if got := postSessionLogin(t, router, "\u200Factive@example.com\u200E", httpSessionPassword); got.status != http.StatusCreated {
+		t.Fatalf("signing in answered %d %s", got.status, got.body)
+	}
+	if got := postSessionLogin(t, router, "act\u200Five@example.com", httpSessionPassword); got.status != http.StatusUnauthorized {
+		t.Fatalf("a mark inside the address answered %d %s", got.status, got.body)
 	}
 }
 

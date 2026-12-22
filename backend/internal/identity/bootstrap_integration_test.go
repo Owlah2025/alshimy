@@ -466,6 +466,9 @@ func TestBootstrapRejectsMalformedInput(t *testing.T) {
 		"empty display name":       func(r *BootstrapRequest) { r.DisplayName = " " },
 		"missing principal":        func(r *BootstrapRequest) { r.DeploymentPrincipal = "" },
 	}
+	for name, email := range undeliverable {
+		tests["email with "+name] = func(r *BootstrapRequest) { r.Email = email }
+	}
 
 	for name, mutate := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -476,6 +479,23 @@ func TestBootstrapRejectsMalformedInput(t *testing.T) {
 			}
 			assertAdminCount(t, ctx, conn, 0)
 		})
+	}
+}
+
+func TestBootstrapDropsDirectionMarksAroundTheEmail(t *testing.T) {
+	freshSchema(t)
+	conn, ctx := connect(t)
+	req := request("op-marks")
+	req.Email = "\u200F" + req.Email + "\u200E"
+	if _, err := Bootstrap(ctx, conn, req); err != nil {
+		t.Fatal(err)
+	}
+	var email, normalized string
+	if err := conn.QueryRow(ctx, `SELECT email, normalized_email FROM accounts`).Scan(&email, &normalized); err != nil {
+		t.Fatal(err)
+	}
+	if email != "Admin@Alshimy.Example" || normalized != "admin@alshimy.example" {
+		t.Fatalf("stored %+q and %+q", email, normalized)
 	}
 }
 

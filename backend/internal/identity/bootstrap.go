@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/email"
 )
 
 // bootstrapLockKey serializes concurrent bootstrap attempts.
@@ -117,6 +118,15 @@ func hashNewPassword(
 	}, source)
 }
 
+// trimEmail drops what surrounds a typed or pasted address: whitespace, and the
+// invisible direction marks that come along when it is copied from Arabic text.
+// The stored address and its key are both made from the result.
+func trimEmail(address string) string {
+	return strings.TrimFunc(address, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.Is(unicode.Bidi_Control, r)
+	})
+}
+
 // NormalizeEmail produces the form uniqueness is enforced on.
 //
 // Case folding and trimming only. The local part is deliberately left otherwise
@@ -127,9 +137,10 @@ func hashNewPassword(
 // An address with any character outside ASCII is refused, before the folding
 // (BR-A7). Unicode folds letters such as İ (U+0130) and the Kelvin sign (U+212A)
 // to an ASCII "i" and "k", so a look-alike would take the key of another
-// person's account while its mail went to its own mailbox.
-func NormalizeEmail(email string) (string, error) {
-	trimmed := strings.TrimSpace(email)
+// person's account while its mail went to its own mailbox. An address the email
+// sender would refuse is refused here as well.
+func NormalizeEmail(address string) (string, error) {
+	trimmed := trimEmail(address)
 	if trimmed == "" {
 		return "", fmt.Errorf("%w: empty", ErrInvalidEmail)
 	}
@@ -149,6 +160,9 @@ func NormalizeEmail(email string) (string, error) {
 	}
 	if !strings.Contains(trimmed[at+1:], ".") {
 		return "", fmt.Errorf("%w: domain has no dot", ErrInvalidEmail)
+	}
+	if !email.ValidBareMailbox(trimmed) {
+		return "", fmt.Errorf("%w: no mail can be sent to it", ErrInvalidEmail)
 	}
 	return strings.ToLower(trimmed), nil
 }
@@ -179,7 +193,7 @@ func Bootstrap(ctx context.Context, conn *pgx.Conn, req BootstrapRequest) (Boots
 			ErrInvalidDisplayName, maxDisplayNameRunes)
 	}
 
-	correspondenceEmail := strings.TrimSpace(req.Email)
+	correspondenceEmail := trimEmail(req.Email)
 	normalizedEmail, err := NormalizeEmail(correspondenceEmail)
 	if err != nil {
 		return BootstrapResult{}, err

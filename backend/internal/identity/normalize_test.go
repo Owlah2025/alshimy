@@ -58,12 +58,64 @@ func TestNormalizeEmailRejects(t *testing.T) {
 		"Arabic":                         "\u0623\u062D\u0645\u062F@alshimy.example",
 		"zero-width space":               "admin\u200B@alshimy.example",
 		"a byte that is no UTF-8 letter": "admin\xff@alshimy.example",
+		// Direction marks are trimmed from the ends only, and nothing else invisible is.
+		"direction mark before the at": "ad\u200Fmin@alshimy.example",
+		"direction mark in the domain": "admin@alshimy\u200E.example",
+		"zero-width space at the end":  "admin@alshimy.example\u200B",
+		"only direction marks":         "\u200F\u200E",
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := NormalizeEmail(input); !errors.Is(err, ErrInvalidEmail) {
 				t.Fatalf("expected ErrInvalidEmail for %q, got %v", input, err)
 			}
 		})
+	}
+}
+
+// Text copied from an Arabic sentence can bring invisible direction marks along.
+// They are dropped from the ends, like whitespace (BR-A7).
+func TestNormalizeEmailTrimsDirectionMarksAtTheEnds(t *testing.T) {
+	const want = "admin@alshimy.example"
+	for _, input := range []string{
+		"\u200F" + want, want + "\u200F", "\u200E" + want + "\u200E", "\u061C" + want,
+		"\u202A" + want + "\u202C", "\u2067" + want + "\u2069", " \u200F " + want + "\u200F\n\u200E",
+	} {
+		if got, err := NormalizeEmail(input); err != nil || got != want {
+			t.Errorf("%+q normalized to %+q (%v), want %q", input, got, err, want)
+		}
+	}
+}
+
+// undeliverable are addresses the email sender refuses, so no mail would ever
+// reach them (BR-A7).
+var undeliverable = map[string]string{
+	"angle brackets":         "<admin@alshimy.example>",
+	"a name and brackets":    "Name<admin@alshimy.example>",
+	"a closing bracket":      "admin@alshimy.example>",
+	"a dot at the end":       "admin@alshimy.example.",
+	"two dots in a row":      "admin@alshimy..example",
+	"two at signs":           "admin@@alshimy.example",
+	"a comma":                "admin,b@alshimy.example",
+	"quotes":                 "\"admin\"@alshimy.example",
+	"a comment":              "admin@alshimy.example(site)",
+	"a control character":    "admin\x01@alshimy.example",
+	"a NUL before the at":    "admin\x00@alshimy.example",
+	"a NUL at the end":       "admin@alshimy.example\x00",
+	"a NUL and nothing else": "\x00",
+}
+
+func TestNormalizeEmailRefusesWhatTheSenderWould(t *testing.T) {
+	for name, input := range undeliverable {
+		t.Run(name, func(t *testing.T) {
+			if _, err := NormalizeEmail(input); !errors.Is(err, ErrInvalidEmail) {
+				t.Fatalf("expected ErrInvalidEmail for %q, got %v", input, err)
+			}
+		})
+	}
+	for _, input := range []string{"o'brien+launch@mail.alshimy.example", "a_b-c%d=e@alshimy.example", "1@2.example"} {
+		if got, err := NormalizeEmail(input); err != nil || got != input {
+			t.Errorf("%q normalized to %q (%v)", input, got, err)
+		}
 	}
 }
 

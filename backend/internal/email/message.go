@@ -105,10 +105,10 @@ func validateMessage(message Message) error {
 	if _, err := mail.ParseAddress(message.From); err != nil {
 		return errors.New("transactional message sender is invalid")
 	}
-	if !validBareMailbox(message.Recipient) {
+	if !ValidBareMailbox(message.Recipient) {
 		return errors.New("transactional message recipient is invalid")
 	}
-	if message.ReplyTo != "" && !validBareMailbox(message.ReplyTo) {
+	if message.ReplyTo != "" && !ValidBareMailbox(message.ReplyTo) {
 		return errors.New("transactional message reply-to is invalid")
 	}
 	if strings.TrimSpace(message.Text) == "" || strings.TrimSpace(message.HTML) == "" || strings.ContainsRune(message.Text+message.HTML, '\x00') {
@@ -127,7 +127,10 @@ func validateMessageHeader(name, value string) error {
 	return nil
 }
 
-func validBareMailbox(value string) bool {
+// ValidBareMailbox reports whether value is one address and nothing else, which is
+// all a message is ever sent to. identity.NormalizeEmail asks it too, so that no
+// account is made for an address that could never receive its mail (BR-A7).
+func ValidBareMailbox(value string) bool {
 	mailbox, err := mail.ParseAddress(value)
 	return err == nil && mailbox.Address == value && !strings.ContainsAny(value, "\r\n\x00")
 }

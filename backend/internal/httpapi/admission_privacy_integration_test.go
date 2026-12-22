@@ -644,13 +644,16 @@ func TestPasswordResetRequestIsHTTPEquivalentAcrossAccountStates(t *testing.T) {
 		// It lowercases to the active address, and must not reach it (BR-A7).
 		{"look-alike of the active one", "act\u0130ve@example.com"},
 	}
+	for _, email := range undeliverableAround("active") {
+		states = append(states, struct{ name, email string }{email, email})
+	}
 
 	responses := make(map[string]privacyResponse, len(states))
 	for _, state := range states {
 		responses[state.name] = postAdmission(
 			router,
 			"/api/v1/password-reset-requests",
-			`{"email":"`+state.email+`"}`,
+			`{"email":`+quotedJSON(state.email)+`}`,
 			cookie,
 			csrf,
 		)
@@ -691,26 +694,40 @@ func TestPasswordResetRequestIsHTTPEquivalentAcrossAccountStates(t *testing.T) {
 	}
 }
 
-// A letter outside ASCII is refused on the email field when signing up and when
-// asking for a code (BR-A7). The answer depends on what was typed, never on
-// whether the address it lowercases to has an account.
-func TestALookAlikeAddressIsRefusedWhetherOrNotAnAccountExists(t *testing.T) {
+// undeliverableAround are addresses the email sender refuses, built on
+// name@example.com (BR-A7).
+func undeliverableAround(name string) []string {
+	return []string{
+		"<" + name + "@example.com>", name + "@example.com.", name + "@@example.com", name + ",b@example.com",
+		name + "\x00@example.com", name + "@example.com\x00",
+	}
+}
+
+// A letter outside ASCII, or an address no mail can reach, is refused on the
+// email field when signing up and when asking for a code (BR-A7). The answer
+// depends on what was typed, never on whether the address it resembles has an
+// account.
+func TestARefusedAddressIsAnsweredTheSameWhetherOrNotAnAccountExists(t *testing.T) {
 	pool := freshHTTPAdmissionPool(t)
 	router := realAdmissionRouter(t, pool, admissionRateStore{allowed: true})
 	cookie, csrf := bootstrapAdmissionBrowser(t, router)
 	registerAccountInState(t, router, pool, cookie, csrf, "active@example.com", "ACTIVE", true)
 
 	for _, request := range []struct{ path, body string }{
-		{"/api/v1/student-registrations", `{"display_name":"Nora Ahmed","email":"%s","password":"correct horse battery staple","locale":"ar"}`},
-		{"/api/v1/email-verification-requests", `{"email":"%s"}`},
+		{"/api/v1/student-registrations", `{"display_name":"Nora Ahmed","email":%s,"password":"correct horse battery staple","locale":"ar"}`},
+		{"/api/v1/email-verification-requests", `{"email":%s}`},
 	} {
-		known := postAdmission(router, request.path, fmt.Sprintf(request.body, "act\u0130ve@example.com"), cookie, csrf)
-		unknown := postAdmission(router, request.path, fmt.Sprintf(request.body, "nat\u0130ve@example.com"), cookie, csrf)
-		if known.status != http.StatusUnprocessableEntity || !strings.Contains(known.body, `"pointer":"#/email"`) {
-			t.Errorf("%s answered %d %s, want 422 on the email field", request.path, known.status, known.body)
-		}
-		if unknown.status != known.status || !strings.Contains(unknown.body, `"pointer":"#/email"`) {
-			t.Errorf("%s answered an address nobody has with %d %s", request.path, unknown.status, unknown.body)
+		resembling := append([]string{"act\u0130ve@example.com"}, undeliverableAround("active")...)
+		nobodys := append([]string{"nat\u0130ve@example.com"}, undeliverableAround("native")...)
+		for i := range resembling {
+			known := postAdmission(router, request.path, fmt.Sprintf(request.body, quotedJSON(resembling[i])), cookie, csrf)
+			unknown := postAdmission(router, request.path, fmt.Sprintf(request.body, quotedJSON(nobodys[i])), cookie, csrf)
+			if known.status != http.StatusUnprocessableEntity || !strings.Contains(known.body, `"pointer":"#/email"`) {
+				t.Errorf("%s answered %q with %d %s, want 422 on the email field", request.path, resembling[i], known.status, known.body)
+			}
+			if unknown.status != known.status || !strings.Contains(unknown.body, `"pointer":"#/email"`) {
+				t.Errorf("%s answered %q, which nobody has, with %d %s", request.path, nobodys[i], unknown.status, unknown.body)
+			}
 		}
 	}
 	var accounts int
