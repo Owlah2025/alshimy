@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { signedInAdmin } from "./admin-api";
 import { lessonID, NAWAWI } from "./pages";
 import { expect, test } from "./test";
 
@@ -81,4 +82,40 @@ test("the place is written down while the sound plays, at a pause, and when the 
   await expect.poll(() => position(page)).toBeGreaterThan(place + 2);
   await page.goto("/auth/login");
   expect((await remembered(page, fifth.id)).p).toBeGreaterThanOrEqual(place + 2);
+});
+
+test("a reload goes on from the place, within five seconds of it", async ({ page }) => {
+  await page.goto(fifth.path);
+  await play(page).click();
+  await expect(pause(page)).toBeVisible();
+  await page.getByRole("slider", { name: "مكان التشغيل" }).fill("1200");
+  await expect.poll(() => position(page)).toBeGreaterThan(1200.5);
+  const before = await position(page);
+  await page.reload();
+  await expect.poll(() => position(page)).toBeGreaterThan(before - 5);
+  expect(await position(page)).toBeLessThan(before + 5);
+  await expect(play(page), "nothing starts by itself").toBeVisible();
+});
+
+test("a lesson that was hidden meanwhile is forgotten", async ({ page }) => {
+  const title = "الحديث الخامس: من أحدث في أمرنا هذا";
+  await page.goto(fifth.path);
+  await play(page).click();
+  await page.getByRole("slider", { name: "مكان التشغيل" }).fill("900");
+  await expect.poll(async () => (await remembered(page, fifth.id))?.p).toBeGreaterThanOrEqual(900);
+
+  const admin = await signedInAdmin();
+  try {
+    await admin.change("POST", `/items/${fifth.id}`, "/state", { state: "hidden" });
+    const answer = page.waitForResponse((response) => response.url().endsWith(`/items/${fifth.id}/playback`));
+    await page.goto("/auth/login");
+    await page.goto("/series");
+    expect((await answer).status()).toBe(404);
+    await expect.poll(() => remembered(page, fifth.id)).toBeUndefined();
+    expect(await page.evaluate(() => localStorage.getItem("alshimy.player.v1"))).toBeNull();
+    await expect(page.getByText(title)).toHaveCount(0);
+  } finally {
+    await admin.change("POST", `/items/${fifth.id}`, "/state", { state: "published" });
+    await admin.close();
+  }
 });

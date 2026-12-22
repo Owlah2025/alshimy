@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { listening } from "@/lib/player/listening-store";
+import { readPlayback } from "@/lib/api/playback";
+import { listening, offeredPosition } from "@/lib/player/listening-store";
 import { clampPosition, SKIP_SECONDS, type PlayerState, type Speed, type Track } from "@/lib/player/machine";
 import { useAudio, type AudioPlayer } from "./use-audio";
 
@@ -29,13 +30,27 @@ function keep({ track, position, duration }: PlayerState<LessonTrack>): void {
  */
 export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const audio = useAudio<LessonTrack>();
-  const { state, setSpeed } = audio;
+  const { state, load, setSpeed } = audio;
   const latest = React.useRef(state);
   React.useEffect(() => {
     latest.current = state;
   });
 
   React.useEffect(() => setSpeed(listening.speed()), [setSpeed]);
+  // What the last visit left in the player, paused at its place, if it is still public (FR-005).
+  React.useEffect(() => {
+    const id = listening.held();
+    if (id === null) return;
+    let left = false;
+    void readPlayback(id).then((answer) => {
+      if (left || answer === null) return;
+      if (answer === "gone") listening.forget(id);
+      else if (latest.current.track === null) load(answer, offeredPosition(listening.all()[id]) ?? 0);
+    });
+    return () => {
+      left = true;
+    };
+  }, [load]);
 
   const step = Math.floor(state.position / KEEP_EVERY_SECONDS);
   React.useEffect(() => keep(latest.current), [step, state.status, state.track]);
