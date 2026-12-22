@@ -54,6 +54,7 @@ One row for each video of an imported series. It answers "have we seen this one?
 | `position` | integer | place in the playlist at the last complete reading |
 | `missing_since` | timestamptz, null | first complete reading without it |
 | `gone` | boolean, default false | missing in a second one |
+| `chosen_by_admin` | boolean, default false | an admin gave a lesson this video after it had left the playlist, so its absence means nothing. False again when the playlist has it (research R7) |
 | `created_at`, `read_at` | timestamptz | `read_at`: last complete reading that had it |
 
 Exactly one of `handled` and `left_out` is set. A video that is twice in a playlist has one row, for its first place; "repeated"

@@ -3,7 +3,8 @@
 Run on 2026-12-22 following `/speckit-analyze` over spec.md, plan.md and tasks.md (and the design documents beside them)
 against constitution v1.1.0, and against the code of `003-public-site` at `d7dc083`. The planner wrote and analysed these
 documents in one session, so this is not a review; the reviewer checks them again. The findings V1–V7 come from the
-reviewer's first round on `100feda`, V3 from solving V2.
+reviewer's first round on `100feda`, V3 from solving V2; V8 and V9
+from the second round on `40ee87c`, which approved the plan.
 
 The SpecKit shell scripts could not run in this environment (its command list does not allow them), so the folder, the
 templates and the prerequisites were handled by hand, in the same order: specify, clarify, plan, tasks, analyze.
@@ -43,6 +44,8 @@ All were fixed in the documents, except O1–O6, which are open.
 | V5 | Inconsistent | MEDIUM | owner-checklist | The key was limited to the server before the tries on a laptop | After T063 |
 | V6 | Underspecified | MEDIUM | FR-036 | Titles of left-out videos stayed after the sync was turned off; lessons' texts after 30 days without a key were not named | Deleted; Q1 names the second |
 | V7 | Coverage | LOW | `PRD.md` §4.1 | It still says 60 seconds | T004 |
+| V8 | Conflict | HIGH | T021 | `UpdateItem` locks the lesson first and the sync the series: they could wait for each other for ever | Series first, then lessons by id; T021 tests it |
+| V9 | Underspecified | MEDIUM | research R7 | A lesson that an admin makes with a video that had left the playlist would have been hidden at the next reading, although the video plays | `chosen_by_admin`; FR-016, T039 |
 | O1 | Open | HIGH | Q1–Q14 | All answers are assumed. Q10 stops going online; the pictures of D1–D12 wait for his eyes | Ahmed; T054, T062 |
 | O2 | Open | HIGH | research R8 | No official page says how soon a stream is in the uploads list | T064 with a real stream before going online; three ways out |
 | O3 | Open | MEDIUM | research R11 | Facebook's page does not describe the address of its `iframe` | T003 before anything is built on it; the card is the other way |

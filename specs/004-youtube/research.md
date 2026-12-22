@@ -107,6 +107,9 @@ code from the API.
   it looks for such a lesson. If there is one, added by link (`BR-Y6`) or by a changed video, the row becomes `handled` and no
   lesson is made. A draft stays a draft. The sync's transaction locks the series' row; adding a lesson takes the same lock today
   (`createItem`), and changing a lesson's video will.
+- **Order of the locks**: first the series, then its lessons in the order of their ids. `UpdateItem` locks the lesson first
+  today, so with a new video it takes the series' lock before that; otherwise it and the sync could wait for each other.
+  `SwapLessons` already locks by id.
 - **Complete readings only**: all pages, until there is no `nextPageToken`. Any error stops before writing. An empty answer
   for a playlist that had lessons is an error too.
 - **Gone** (FR-016): not in the list, or in it without a publication time. The first reading writes `missing_since` and moves
@@ -175,6 +178,12 @@ this lesson has been dealt with already, because one video can be a lesson in tw
 Both columns also turn `video_gone` round. An admin's decision clears the mark and leaves `video_gone`, so nothing happens
 again until the video changes (FR-017). Another video in the lesson, or none, sets it to false. "Gone" means gone in
 `series_videos` or in `youtube_videos`; "found again" means in neither.
+
+**A video that an admin picks after it left the playlist.** They chose it although the playlist no longer has it, so the
+playlist has no say about it any more. When an admin gives a lesson a video, a new lesson or a changed one, and the series'
+row for it says missing or gone, that is cleared and `chosen_by_admin` is set. Such a row is not counted as missing until
+the playlist has the video again. The lesson stays published while the video plays; if the video is really gone, the daily
+check says so.
 
 **The brake**: one rule for both, counted for one series and never for one run. Before lessons are hidden, the transaction locks
 the series' row and counts:

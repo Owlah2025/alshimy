@@ -277,9 +277,10 @@ away, and the import and the live detection with it.
 - **FR-015**: An admin MUST be able to turn the sync of a series off and on. Turning it off keeps every lesson.
 - **FR-016**: A lesson whose video left the playlist, or became private or deleted, MUST be hidden with the reason
   `removed_from_youtube` after it was missing in two complete readings. An error, an incomplete or an empty reading hides
-  nothing. Only a lesson that uses the video now is touched. When the videos of more than half of the published lessons of a
-  series are missing, and it has four or more, nothing is hidden and an admin is asked. This is counted over the series, never
-  over the videos of one run.
+  nothing. Only a lesson that uses the video now is touched, and one whose video an admin picked after it had left the
+  playlist only when the video itself is gone. When the videos of more than half of the published lessons of a series are
+  missing, and it has four or more, nothing is hidden and an admin is asked. This is counted over the series, never over the
+  videos of one run.
 - **FR-017**: Admins MUST see which lessons need them and why, in the series list, in the series' editor and on the lesson:
   the video is gone, it is back, or it may no longer be embedded. What an admin then decides is not touched by the sync until
   the video changes again.
