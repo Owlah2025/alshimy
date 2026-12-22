@@ -1,7 +1,7 @@
 # Configuration in production
 
 Four files in `/srv/alshimy/env/`, `0600`, owned by root. The repository has `deploy/env/*.example` with the same names and
-no values. A test starts the configuration with the examples filled in by the rehearsal and fails on an unknown or missing
+no secret values. A test starts the configuration with the examples filled in by the rehearsal and fails on an unknown or missing
 name, so this list and the code cannot drift apart.
 
 ## `app.env`: not secret
@@ -20,7 +20,7 @@ name, so this list and the code cannot drift apart.
 | `S3_BUCKET`, `S3_PUBLIC_BUCKET` | `alshimy-private`, `alshimy-media` | names from `OPERATIONS_COSTS.md` §5 |
 | `PUBLIC_MEDIA_BASE_URL` | `https://media.alshimy.com` | |
 | `MEDIA_OPERATING_MODE`, `MEDIA_SCANNER_MODE` | `TRUSTED_UPLOAD`, `UNAVAILABLE` | only admins upload (002) |
-| `EMAIL_ENABLED`, `EMAIL_PROVIDER` | `true`, `resend` | |
+| `EMAIL_PROVIDER` | `resend` | `EMAIL_ENABLED` is not here: see "Different for each service" |
 | `EMAIL_FROM_ADDRESS`, `EMAIL_REPLY_TO` | `no-reply@alshimy.com`, `info@alshimy.com` | |
 | `STUDENT_REGISTRATION_ENABLED` | `true` | Q5 |
 | `PASSWORD_SCREEN_MODE` | `adapter` | |
@@ -34,6 +34,32 @@ name, so this list and the code cannot drift apart.
 | `HSTS_MAX_AGE` | `86400`, after a week `31536000` | new, read by Caddy |
 
 The times and sizes of `backend/.env.example` (sessions, codes, uploads) are the same in production.
+
+## Different for each service
+
+Written in `deploy/compose.yaml` under `environment`, which wins over the env files.
+
+| Service | `SERVICE_ROLE` | `EMAIL_ENABLED` | Reads of `providers.env` |
+|---|---|---|---|
+| `api`, and `alshimy-migrate` and `alshimy-bootstrap-admin`, which run in it | `api` | `false` | the R2 keys, `HUMAN_CHECK_SECRET_KEY` |
+| `worker`, and `alshimy-email-preflight` | `worker` | `true` | the R2 keys, `EMAIL_API_KEY`, `CLOUDFLARE_PURGE_TOKEN` |
+
+The API never sends an email: it puts it in the outbox, and the worker sends it. The configuration refuses enabled email
+without the key, in every role, and allows disabled email for the production API (`emailSettings` in
+`internal/config/config.go`). So the API is told that it does not send, and does not get the key. The check stays as it is.
+
+**Each service gets only its own names.** `providers.env` holds all of them, so Compose does not hand the file over; it passes
+each service the names of the last column, written as `NAME: ${NAME:?}` and filled from the file by `--env-file`; a missing one
+stops Compose with its name. Values are typed in single quotes, or Compose reads a `$` in them as the start of a name.
+
+**The test** (T031): for each of the five programs, `docker compose config` says which variables it would get; the program is
+started with exactly these and with `APP_ENV=production`, made-up values in the right form, and `-check-config`. The two
+programs without that flag get their own dry way: `alshimy-email-preflight -offline`, and for `alshimy-bootstrap-admin` the
+configuration loader in a Go test. The rehearsal cannot show this, because it runs as staging and sends no real email.
+
+Tried on 2026-12-22 with the code of `003-public-site`, the values of this page and made-up secrets: the API with
+`EMAIL_ENABLED=true` and no key is refused ("EMAIL_API_KEY is required for Resend delivery"); with `false` it loads and still
+knows the reply address; the worker with the key loads. The new settings of T007 were not part of the try.
 
 ## `generated.env`: made on the server by `make-secrets.sh`
 
@@ -64,7 +90,10 @@ The times and sizes of `backend/.env.example` (sessions, codes, uploads) are the
 |---|---|
 | Secret | `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` |
 | Variable | `DEPLOY_HOST`, `DEPLOY_USER` |
-| Protection | required reviewer: Ahmed; branches: `main` only |
+| Protection | required reviewer: Ahmed; branches: `main` only; set before the first secret |
+
+Of the repository itself: the variable `DEPLOY_READY`, `yes` once all of the above is in place. Until then the workflow stops
+before the server (contracts/operations.md).
 
 Nothing else about production is at GitHub. Pushing images uses the workflow's own short-lived token.
 

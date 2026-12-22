@@ -2,7 +2,8 @@
 
 Run on 2026-12-22 following `/speckit-analyze` over spec.md, plan.md and tasks.md (and the design documents beside them)
 against constitution v1.1.0, and against the code of `003-public-site` at `d7dc083`. The planner wrote and analysed these
-documents in one session, so this is not a review; the reviewer checks them again.
+documents in one session, so this is not a review; the reviewer checks them again. The findings V1–V14 come from the
+reviewer's first round on `da758a0`.
 
 The SpecKit shell scripts could not run in this environment (its command list does not allow them), so the folder, the
 templates and the prerequisites were handled by hand, in the same order: specify, clarify, plan, tasks, analyze.
@@ -34,8 +35,22 @@ All were fixed in the documents, except O1–O5, which are open.
 | I2 | Inconsistent | MEDIUM | research R17 | "A reload" is not enough for a setting that Caddy reads when it starts | `release.sh restart` |
 | I3 | Inconsistent | LOW | research R15 | A new reason for ending sessions was planned; `LOGOUT_ALL` exists in the database and the code | Used; no migration |
 | I4 | Inconsistent | LOW | `OPERATIONS_COSTS.md` §2, §5 | Contabo's plan names and the ports 80/443 are out of date | T005 |
+| V1 | Conflict | CRITICAL | contracts/operations.md | A release with a database change could not run: its checks met its own maintenance page, the backup waited for the lock of the release that had started it, and the return asked an absent person for a date | A client certificate only the server has; the lock is inherited; `restore.sh --for-release`. FR-026, T031–T033, T037–T039, T045, and the rehearsal parts `migrate` and `migrate-broken` |
+| V2 | Conflict | CRITICAL | contracts/configuration.md | The API would not start in production: `EMAIL_ENABLED=true` for both programs, the key for one | "Different for each service", tried with the real loader; T031 tests each program with exactly what Compose gives it |
+| V3 | Conflict | HIGH | contracts/operations.md | `restart` only reloaded Caddy, so `SITE_LISTED=yes` would have been undone by its own check (I2 above was only half solved) | Compose makes changed containers new; `state/env-good/`; rehearsal part `settings` |
+| V4 | Conflict | HIGH | T041 | GitHub starts `workflow_run` and `workflow_dispatch` only from the default branch, so the workflow could not be tried on its own branch | A temporary `push` trigger before the merge, T058 after it |
+| V5 | Coverage | HIGH | T069 | No task made `app.env` on the server | T069, owner-checklist |
+| V6 | Inconsistent | MEDIUM | T002 | The guard refused every value in an example file, although one is needed | Secret names only |
+| V7 | Underspecified | HIGH | FR-021 | No written command for the first admin and for the email check, which take a secret from a person | `first-admin.sh`, `email-check.sh`; T056 |
+| V8 | Coverage | MEDIUM | FR-036 | Only one of six certificates was watched | FR-036, T031, T047, T048, T057 |
+| V9 | Underspecified | HIGH | contracts/operations.md | Who runs the gate, how it becomes root, and what the deploy user can write; images built by hand were not checked for green CI | "Who runs it", the `images` job; T035, T040, T041 |
+| V10 | Conflict | HIGH | T070 | The workflow would run from the merge on, and GitHub makes a missing environment without protection | `DEPLOY_READY`; the order in T070; T058 looks |
+| V11 | Underspecified | MEDIUM | contracts/operations.md | A new image of `postgres`, `redis` or `caddy` was never applied | Steps 4 to 6; rehearsal part `data-image` |
+| V12 | Conflict | MEDIUM | contracts/operations.md | The checks after a return came from the newer version, so "`/ask` is 404" would fail once 006 is out | `deploy/checks.tsv` of the version being checked |
+| V13 | Inconsistent | MEDIUM | contracts/edge.md | The header of `media.alshimy.com` had no task; "004 adds nothing" to the content policy was wrong | T066; 004's T050 adds Facebook's frame |
+| V14 | Underspecified | MEDIUM | research R6 | Fixture mode did not say which site key it returns, and two suites that open the forms were not named | Cloudflare's published test key; T017 |
 | O1 | Open | HIGH | Q1–Q16 | All answers are assumed. Q1, Q2 and Q11 stop part B; the pictures of D1–D9 wait for his eyes | Ahmed; T026, T060 |
-| O2 | Open | HIGH | research R2 | How Caddy treats forged headers was not read, because its pages could not be opened | T003, before anything is built on it |
+| O2 | Open | HIGH | research R2 | Caddy's pages were read after the first round and say what the plan needs, but not for this combination of Cloudflare's header, fixed ranges and two client certificates | T003, before anything is built on it |
 | O3 | Open | MEDIUM | 003 | 003 is not merged; T040 and T084 (real phones) are open there | T001, T077 |
 | O4 | Open | MEDIUM | owner-checklist | Contabo's page does not show a set-up fee, tax or the price after 24 months | T053, T063 |
 | O5 | Open | MEDIUM | contracts/configuration.md | Whether the app's R2 key could remove a bucket lock was not stated on the page. The backup key is limited to objects and never in a container, but the locks are only as strong as this | T073 tries it with both keys and writes down the answer |
@@ -47,10 +62,10 @@ All were fixed in the documents, except O1–O5, which are open.
 | Functional requirements | 41 | 41 |
 | Success criteria | 10 | 10 |
 | User stories | 8 | 8 |
-| Tasks | 79 (55 local, 24 with Ahmed) | none without a requirement except T001, T023, T050–T055, which prepare or finish |
+| Tasks | 82 (57 local, 25 with Ahmed) | none without a requirement except T001, T023, T050–T055, which prepare or finish |
 
 Checked by a script: every FR and SC of the spec is named in tasks.md and in the spec's table of checks; no task number is
-used twice; every task number that a document mentions exists (T056–T059 are kept free on purpose; T040 and T084 with "of
+used twice; every task number that a document mentions exists (T059 is kept free; T040 and T084 with "of
 003" are tasks of 003).
 
 ## Constitution

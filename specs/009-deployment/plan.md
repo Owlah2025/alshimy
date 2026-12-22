@@ -99,10 +99,12 @@ deploy/                              # new
 ├── compose.yaml                     # the production project
 ├── compose.rehearsal.yaml           # override for one machine
 ├── caddy/{Caddyfile,maintenance.html}
+├── checks.tsv                       # what this version promises after a release
 ├── env/{app,providers,backup}.env.example
 ├── r2/{cors-private,lifecycle-backups,locks-backups}.json
 ├── scripts/                         # gate, release.sh, backup.sh, restore.sh, restore-test.sh,
-│                                    #   host-check.sh, make-secrets.sh, server-setup.sh, lib.sh
+│                                    #   host-check.sh, make-secrets.sh, server-setup.sh, first-admin.sh,
+│                                    #   email-check.sh, lib.sh
 ├── systemd/                         # backup, restore-test, host-check: a service and a timer each
 ├── test/{rehearsal.sh,gate_test.sh,faults.sh}
 └── RUNBOOK.md
@@ -139,7 +141,7 @@ it is run from the same commit (research R7). The application code changes only 
 1. Documents, the two tries (T001–T005).
 2. Settings, then the application: human check, sections, sessions, cleared copies. Each is useful without a server.
 3. The stack, the rehearsal, releases, backups, watching. All on one machine.
-4. Part B with Ahmed: accounts, server, first release, the checks by hand, opening.
+4. Part B, mostly with Ahmed: the workflow's first run after the merge (T058), accounts, server, first release, the checks by hand, opening.
 
 Parts 1 to 3 need nothing from Ahmed except the acceptance of the pictures (T026). Buying can start at any time; the only
 order that matters in Part B is domain → Cloudflare → everything else.

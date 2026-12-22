@@ -332,14 +332,16 @@ built, a password reset is the only way to close other sessions.
 
 **Releases**
 
-- **FR-023**: A release MUST be one commit of `main` whose CI is green. It runs the images built from that commit, already
+- **FR-023**: A release MUST be one commit of `main` whose CI is green, also when a person starts it by hand. It runs the images built from that commit, already
   tested together, and needs Ahmed's approval.
 - **FR-024**: The server MUST check by itself that the commit belongs to `main` of this repository. The key that GitHub
   holds can ask for a release or a rollback of such a commit and nothing else.
 - **FR-025**: After the switch the release MUST check the home page, a lesson page, the API and the worker. If one of them
   fails, the previous version MUST come back by itself.
-- **FR-026**: A release that changes the database MUST back it up first, show the maintenance page while it runs, and be
-  undone, if needed, by restoring that backup after an explicit confirmation.
+- **FR-026**: A release that changes the database MUST back it up first and show the maintenance page until its checks have
+  passed. When they fail, that backup MUST come back by itself, because no visitor could write in between. Once the site is
+  open again, undoing such a release needs an explicit confirmation. The checks MUST be able to pass the maintenance page in a
+  way that no visitor can use.
 - **FR-027**: Migrations are never run backwards in production. The existing refusal stays.
 
 **Backups**
@@ -367,8 +369,8 @@ built, a password reset is the only way to close other sessions.
   the other expects a sign of life from the nightly backup, the weekly restore test and a check on the server every 15
   minutes.
 - **FR-036**: The check on the server MUST cover: disk space, every part running, emails that failed for good, background
-  work that waits too long, deleted files that are not finished, the clock, the end date of the server's certificate, and a
-  release that stopped half-way.
+  work that waits too long, deleted files that are not finished, the clock, the end date of every certificate the site
+  depends on, and a release that stopped half-way.
 - **FR-037**: The health address MUST be `/api/health`, as `ARCHITECTURE.md` §10 says, and MUST show only "ok" or "failed"
   for each part.
 - **FR-038**: Logs MUST be limited in size and MUST NOT contain passwords, codes, keys, or the check's token.
@@ -441,9 +443,9 @@ No new database table and no migration.
 | FR-008–FR-011, D1–D5 | unit test of the navigation list, end-to-end, the crawl, pictures |
 | FR-012–FR-017, US2 | unit and integration tests in Go, end-to-end with the test keys, the rehearsal against Cloudflare's real test service |
 | FR-018–FR-019, US3 | the rehearsal with MinIO behind HTTPS; by hand on R2 |
-| FR-020 | the existing `email-preflight` command, and five real emails by hand |
+| FR-020 | the existing `email-preflight` command, a test that starts each service with its production settings, and five real emails by hand |
 | FR-021–FR-022 | the rehearsal; a guard in CI for files that must not be committed |
-| FR-023–FR-027, US4 | the rehearsal: A, B, broken C, back to B, back to A, and once with a database change |
+| FR-023–FR-027, US4 | the rehearsal: A, B, broken C, back to B, back to A; with a database change, once good and once broken; a changed setting; and two trials of the workflow (T041, T058) |
 | FR-028–FR-031, US5 | the rehearsal; once for real on the server before opening |
 | FR-032–FR-034, US6 | unit and integration tests with a fake Cloudflare and a fixed clock; by hand once on one real file |
 | FR-035–FR-038, US7 | the rehearsal stops each part in turn; by hand, one real alert of each kind |

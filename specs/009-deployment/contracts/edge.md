@@ -23,6 +23,8 @@ Before 006, 007 and the features of the admin panel: `/ask`, `/qa`, `/exams`, `/
 - Cloudflare → Caddy: TLS 1.2 or newer; the server shows the Origin CA certificate for `alshimy.com` and `*.alshimy.com`;
   Cloudflare shows the client certificate of this zone (Authenticated Origin Pulls, zone level, our own certificate).
   Without it, or with Cloudflare's shared one, the handshake fails.
+- One more client certificate of the same authority, named `alshimy-release-check`, is used by the scripts on the server and by
+  nobody else. It is the only thing that passes the maintenance page (contracts/operations.md).
 - Port 443 and 22 only. Port 80 stays closed: Cloudflare redirects before it reaches the server.
 - SSH: keys only, no root, no passwords.
 
@@ -49,10 +51,10 @@ app, which repeats the value it received from Caddy when it asks the API for an 
 | `X-Robots-Tag` | `noindex, nofollow` while `SITE_LISTED` is not `yes` |
 | `Server`, `X-Powered-By` | removed |
 
-006 needs the microphone for voice answers and changes `Permissions-Policy` for `/admin`. 004 adds nothing: its player is the
-same frame.
+006 needs the microphone for voice answers and changes `Permissions-Policy` for `/admin`. 004 adds `https://www.facebook.com`
+to `frame-src`: the live hero in `PRD.md` §4.1 and `BR-L4` plays Facebook's videos too. YouTube's player is the same frame.
 
-`media.alshimy.com` gets `X-Content-Type-Options: nosniff` through a Cloudflare response header rule.
+`media.alshimy.com` gets `X-Content-Type-Options: nosniff` through a Cloudflare response header rule, made in T066.
 
 ## Copies at Cloudflare and in browsers
 

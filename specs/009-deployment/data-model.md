@@ -26,14 +26,18 @@ For the 15-minute check (`host-check.sh`), read only:
 ```text
 /srv/alshimy/
 ├── env/                     0700 root; files 0600 (contracts/configuration.md)
-├── tls/                     Origin certificate and key; authority and client certificate for Cloudflare; the same for Redis
+├── tls/                     Origin certificate and key; our authority with two client certificates (Cloudflare, release checks);
+│                            the authority and certificate of Redis
+├── caddy/                   Caddyfile and maintenance.html of the running version; caddy reads them here
 ├── repo/                    a clone of the public repository, read by the gate
 ├── releases/
 │   ├── <commit>/            the deploy/ folder of that commit
 │   ├── current              → <commit>
 │   └── history.jsonl        one line for each release, newest last
 ├── state/
-│   ├── release.lock         taken by release, rollback, backup and restore
+│   ├── release.lock         locked by release, rollback, backup and restore; free when the process ends
+│   ├── release.json         what a running release is doing; gone after a clean end
+│   ├── env-good/            the env files of the last release or restart that passed its checks
 │   ├── maintenance          exists while the maintenance page is on
 │   └── last-backup.json     the numbers of the newest finished backup
 ├── data/{postgres,redis}/   the only data on the disk
@@ -83,5 +87,7 @@ switched ◄── started ◄── migrated ◄── backed up ◄── main
                                         └─ this fails too ─► failed, maintenance page stays on, alert
 ```
 
-A release that stops half-way (power, network) leaves the lock file with its process number; the 15-minute check reports a
-lock older than 30 minutes, and the next `status` says where it stopped.
+A release that stops half-way (power, network) leaves `release.json` with its step and process number, while the lock is free
+again. The 15-minute check reports it, `status` says where it stopped, and the next `release` starts from the beginning: every
+step can be repeated. When it had stopped with the maintenance page on, that next release takes over the backup that the file
+names, so its own return still works; by hand the same backup is reached with `release.sh --rollback --restore-backup`.

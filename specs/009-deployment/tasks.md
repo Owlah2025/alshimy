@@ -18,8 +18,8 @@ decisions. Part A may be built on them, because each is one setting or one list.
 
 | Part | Tasks | Needs |
 |---|---|---|
-| **A. Can be built and tested locally** | T001–T059 | a laptop with Docker, and CI. No account, no server, no secret. One exception: T026 waits for Ahmed's eyes |
-| **B. Needs Ahmed** | T060–T083 | his accounts, his money, his phone. The builder prepares and stands beside him; the builder never types a password, a key or a card number, and never sees one |
+| **A. Can be built and tested locally** | T001–T057 | a laptop with Docker, and CI. No account, no server, no secret. One exception: T026 waits for Ahmed's eyes |
+| **B. Needs Ahmed** | T058, T060–T083 | his accounts, his money, his phone. The builder prepares and stands beside him; the builder never types a password, a key or a card number, and never sees one |
 
 **Rules for the builder**
 
@@ -40,8 +40,8 @@ decisions. Part A may be built on them, because each is one setting or one list.
 ## Phase 1: Setup
 
 - [ ] T001 Compare `main` with `d7dc083`: the assumptions A1–A16 of [spec.md](spec.md), the list of "coming soon" pages and of accepted pictures. Correct the documents of this feature before any code when something moved
-- [ ] T002 [P] Create `deploy/` with the folders of plan.md and `scripts/deploy-guard.sh`, called by the Guards job in `.github/workflows/ci.yml`: fails on a committed `*.env`, on a private key, on a value in a `*.env.example`, on an image in `deploy/compose.yaml` without a digest (the two own images excepted), and on a script that `shellcheck` refuses. With a test folder that has one of each (FR-022)
-- [ ] T003 **Spike**, one day at most, results in research R2: Caddy in a container with a made-up "Cloudflare" in front of it. Prove that (a) a forged `CF-Connecting-IP`, `X-Forwarded-For`, `X-Real-IP` and `Forwarded` never reach the program behind it, from inside and outside the trusted range; (b) a connection without the client certificate, or with one of another authority, fails; (c) a request sent while the program restarts is answered within 20 seconds. If (a) or (b) fails, stop: the plan has to change (FR-003, FR-004)
+- [ ] T002 [P] Create `deploy/` with the folders of plan.md and `scripts/deploy-guard.sh`, called by the Guards job in `.github/workflows/ci.yml`: fails on a committed `*.env`, on a private key, on a value beside a secret name in a `*.env.example` (the names of `generated.env`, `providers.env` and `backup.env`; `app.env.example` may have values such as `COMPROMISED_PASSWORD_ADAPTER_APPROVED=false`), on a `push` trigger in `.github/workflows/deploy.yml`, on an image in `deploy/compose.yaml` without a digest (the two own images excepted), and on a script that `shellcheck` refuses. With a test folder that has one of each (FR-022)
+- [ ] T003 **Spike**, one day at most, results in research R2: Caddy in a container with a made-up "Cloudflare" in front of it. Prove that (a) a forged `CF-Connecting-IP`, `X-Forwarded-For`, `X-Real-IP` and `Forwarded` never reach the program behind it, from inside and outside the trusted range; (b) a connection without the client certificate, or with one of another authority, fails; (c) a request sent while the program restarts is answered within 20 seconds; (d) while the maintenance file exists, a connection with the certificate `alshimy-release-check` gets the site, and one with Cloudflare's certificate gets the page whatever its headers say. If (a), (b) or (d) fails, stop: the plan has to change (FR-003, FR-004, FR-026)
 - [ ] T004 [P] **Ahmed's decision of 2026-12-22**: in `docs/product/PRD.md` §8 write the order 003 → 009 → 004, move "Turnstile on sign-in, sign-up and password reset" from row `007` to row `009`, and replace the sentence about the links to اسأل الشيخ by the answer to Q2; in §9 let OQ-16 name 009. As a `[PROPOSAL]`: 006 builds the dashboard (Q15). Update row `007` of the notes about Turnstile in `specs/001-foundation-shell/spec.md` only where it names the owner (FR-040)
 - [ ] T005 [P] Update `docs/product/ARCHITECTURE.md` §5.4 (Turnstile's four forms, cache times and clearing, buckets), §9 (what is built), §10 (backups bucket, weekly test, `/api/health`), §11 (Redis; gotenberg with 008; GitHub's registry; `age`, `rclone`; the release), and `docs/product/OPERATIONS_COSTS.md` §1, §2, §4, §5, §7 with the prices of research R18 and their date (FR-040)
 
@@ -69,7 +69,7 @@ decisions. Part A may be built on them, because each is one setting or one list.
 - [ ] T014 [US2] `frontend/src/lib/identity/human-check.ts` and `frontend/src/components/auth/human-check.tsx`: loads Cloudflare's script on these pages only, `appearance: "interaction-only"`, Arabic, theme of the page, the action of the form, room for the box only while it shows, the three messages of D7 in the form's own error box (`aria-live`); `postJSON` in `lib/api/http.ts` takes the token as a header and keeps it for its own one repeat (FR-017, D6)
 - [ ] T015 [US2] Use it in `login-form.tsx`, `registration-form.tsx`, `verification-request-form.tsx` and `recovery-request-form.tsx`, whose «ابعت تاني» asks for a new check each time
 - [ ] T016 [US2] `frontend/src/lib/identity/require-admin.ts` passes on the one `X-Forwarded-For` value that Caddy set, and nothing when there is none or more than one; test. Each admin then has their own budget for reading sessions (research R6)
-- [ ] T017 [US2] `frontend/e2e/human-check.spec.ts` with the script answered by the test: passes unseen; refused; used; expired; blocked script; wrong password then right one without reload; the visible box at 390 px; axe. The other suites that sign in through the form get the same stand-in from one shared file (US2 scenarios 1–6)
+- [ ] T017 [US2] `frontend/e2e/human-check.spec.ts` with the script answered by the test: passes unseen; refused; used; expired; blocked script; wrong password then right one without reload; the visible box at 390 px; axe. Every other suite that opens one of the four forms gets the same stand-in from one shared file: end-to-end, Screenshots (`e2e/visual/`) and Lighthouse (US2 scenarios 1–6)
 
 **Checkpoint**: sign-in works in development and CI with the check on. This part can be merged by itself.
 
@@ -107,12 +107,12 @@ decisions. Part A may be built on them, because each is one setting or one list.
 ## Phase 7: User Stories 1 and 3 - the stack on one machine (P1)
 
 - [ ] T030 [US3] `backend/Dockerfile`: `alshimy-bootstrap-admin` and `alshimy-email-preflight` move into the image `runtime`; correct the comment that said otherwise, with the reason (A4, FR-021). The Images job checks that the test data seeder and the storage fixture are not in it
-- [ ] T031 [P] [US1] `deploy/scripts/make-secrets.sh` (keys, the two small authorities with their certificates, the request for the Origin certificate), `lib.sh` and `deploy/env/*.example` per contracts/configuration.md, with a test: a second run changes nothing, output has names only, files are `0600`, every name of the examples is known to the configuration and the other way round
-- [ ] T032 [US1] `deploy/compose.yaml` per research R3: six services, two networks, fixed addresses, limits, health checks, logs, digests; read-only file systems and no extra rights where the image allows it (FR-001, FR-003, FR-038)
-- [ ] T033 [US1] `deploy/caddy/Caddyfile` and `maintenance.html` per contracts/edge.md, using what T003 proved. The page needs no other file and has the site's colours as plain values, the one place where that is allowed, because no stylesheet is reachable then (D8, FR-002–FR-007)
+- [ ] T031 [P] [US1] `deploy/scripts/make-secrets.sh` (keys; the two small authorities with their certificates for Cloudflare, the release checks and Redis, each for ten years; the request for the Origin certificate), `lib.sh` and `deploy/env/*.example` per contracts/configuration.md, with a test: a second run changes nothing, output has names only, files are `0600`, every name of the examples is known to the configuration and the other way round. **And** the test "Different for each service" of that contract: each of the five programs starts with exactly the variables that Compose gives it and `APP_ENV=production`, the API without the email key (FR-016, FR-020, FR-022)
+- [ ] T032 [US1] `deploy/compose.yaml` per research R3: six services, two networks, fixed addresses, limits, health checks, logs, digests; for each service only its own secrets, `EMAIL_ENABLED` and `SERVICE_ROLE`; Caddy's files from a fixed folder; read-only file systems and no extra rights where the image allows it (FR-001, FR-003, FR-038)
+- [ ] T033 [US1] `deploy/caddy/Caddyfile` and `maintenance.html` per contracts/edge.md, using what T003 proved, with the one exception to the maintenance page for the release checks. The page needs no other file and has the site's colours as plain values, the one place where that is allowed, because no stylesheet is reachable then (D8, FR-002–FR-007)
 - [ ] T034 [P] [US3] `deploy/r2/cors-private.json`, `lifecycle-backups.json`, `locks-backups.json` and the text that says where each is pasted (FR-019, FR-029)
-- [ ] T035 [US1] `deploy/scripts/server-setup.sh` for an empty Ubuntu 24.04: users, SSH with keys only, Docker, firewall for 22 and 443, automatic security updates, clock, 2 GB swap, folders, timers. Tried in a virtual machine or a system container; running it twice changes nothing
-- [ ] T036 [US1] [US3] `deploy/test/rehearsal.sh` with `deploy/compose.rehearsal.yaml`, parts `install`, `admin`, `upload`, `crawl`, `edge`, `logs` (quickstart A5). The browser uses Cloudflare's published test keys against the real service
+- [ ] T035 [US1] `deploy/scripts/server-setup.sh` for an empty Ubuntu 24.04: users, SSH with keys only, Docker, firewall for 22 and 443, automatic security updates, clock, 2 GB swap, folders, timers, the user `deploy` with its one `sudo` rule and no other group. Tried in a virtual machine or a system container; running it twice changes nothing
+- [ ] T036 [US1] [US3] `deploy/test/rehearsal.sh` with `deploy/compose.rehearsal.yaml`, parts `install`, `admin`, `upload`, `crawl`, `edge`, `logs` (quickstart A5); `admin` runs `first-admin.sh` (T056). The browser uses Cloudflare's published test keys against the real service
 
 **Checkpoint**: the whole site runs on one machine as it will on the server.
 
@@ -120,11 +120,11 @@ decisions. Part A may be built on them, because each is one setting or one list.
 
 ## Phase 8: User Story 4 - Releases (P1)
 
-- [ ] T037 [US4] The rehearsal's parts `release`, `broken`, `rollback`, `migrate`, `gate`, written before the scripts. For `migrate` a third image from a temporary copy of the code with a patch that adds one migration and raises the newest version; the patch lives in `deploy/test/`, never in the product code
-- [ ] T038 [US4] `deploy/scripts/release.sh` per contracts/operations.md: same schema, checks, automatic return, history, cleaning (FR-023, FR-025)
-- [ ] T039 [US4] The way with a database change and its undo (FR-026, FR-027)
-- [ ] T040 [US4] `deploy/scripts/gate` with `deploy/test/gate_test.sh`: a list of 20 bad inputs, all exit 2 (FR-024)
-- [ ] T041 [US4] `.github/workflows/deploy.yml` per contracts/operations.md. Its conditions are tried with `workflow_dispatch` on this branch in a mode that stops before the server; a pull request from a fork must start nothing
+- [ ] T037 [US4] The rehearsal's parts `release`, `broken`, `rollback`, `migrate`, `migrate-broken`, `settings`, `data-image`, `gate`, written before the scripts. For `migrate` a third image from a temporary copy of the code with a patch that adds one migration and raises the newest version; the patch lives in `deploy/test/`, never in the product code
+- [ ] T038 [US4] `deploy/scripts/release.sh` per contracts/operations.md: the lock and its inheritance, same schema, checks from the commit's own `deploy/checks.tsv` through the release certificate, automatic return, `restart` with `env-good`, history, cleaning (FR-023, FR-025)
+- [ ] T039 [US4] The way with a database change or another image of `postgres` or `redis`: maintenance page, `backup.sh --for-release`, the return with `restore.sh --for-release`, the undo by hand (FR-026, FR-027)
+- [ ] T040 [US4] `deploy/scripts/gate` with `deploy/test/gate_test.sh`: a list of 20 bad inputs, all exit 2; as the user `deploy`: no write in `/srv/alshimy`, no read of `env/`, no Docker, no other `sudo` (FR-024)
+- [ ] T041 [US4] `.github/workflows/deploy.yml` per contracts/operations.md. GitHub starts its real triggers only from the default branch, so here it is tried with a temporary `push` trigger for the build branch in a mode that ends before `production`: images as `trial-<commit>`, the rehearsal with them. The trigger goes in the last commit of the pull request; until then the guard of T002 is red on purpose, and the `[BUILDER]` comment says so. The real triggers are T058
 - [ ] T042 [US4] The job Rehearsal in `ci.yml`: on changes of `deploy/`, a Dockerfile, `internal/config`, `deploy.yml`, and on `main`; its time in `review-notes.md`
 
 ---
@@ -133,14 +133,14 @@ decisions. Part A may be built on them, because each is one setting or one list.
 
 - [ ] T043 [US5] The rehearsal's parts `backup` and `restore-test`, before the scripts
 - [ ] T044 [US5] `deploy/scripts/backup.sh` (FR-028)
-- [ ] T045 [US5] `deploy/scripts/restore.sh`, also for an empty server (FR-031)
+- [ ] T045 [US5] `deploy/scripts/restore.sh`, also for an empty server, and `--for-release`, which refuses in each of these cases: no release is running, the page is off, the API runs, another backup than the one of this release (FR-031)
 - [ ] T046 [US5] `deploy/scripts/restore-test.sh`; the timers of backup and test (FR-030)
 
 ---
 
 ## Phase 10: User Story 7 - Watching (P2)
 
-- [ ] T047 [US7] `deploy/test/faults.sh`: each line of "host-check.sh" caused once, and only that name reported
+- [ ] T047 [US7] `deploy/test/faults.sh`: each line of "host-check.sh" caused once, and only that name reported; for `certificate` each of the six, made with 30 days left
 - [ ] T048 [US7] `deploy/scripts/host-check.sh` and its timer (FR-035, FR-036)
 - [ ] T049 [P] [US7] `/api/health` in the rehearsal: with PostgreSQL stopped 503 and "failed" for that part, and no text of an error (FR-037)
 
@@ -155,7 +155,12 @@ decisions. Part A may be built on them, because each is one setting or one list.
 - [ ] T054 quickstart A1–A5 from the start on a clean machine; results and times in `review-notes.md`
 - [ ] T055 All guards, all suites, CI green; `[BUILDER]` comment with what part B needs
 
-T056–T059 are free, for what the review adds.
+## Added by the first review
+
+- [ ] T056 [US3] `deploy/scripts/first-admin.sh` and `email-check.sh` per contracts/operations.md, before T036. A test looks for the typed value in the process list, the shell's history, `docker logs` and the container list, and finds it nowhere (FR-020, FR-021)
+- [ ] T057 [US4] In `deploy/RUNBOOK.md`: "change a setting" with the lines for `SITE_LISTED` and `HSTS_MAX_AGE`, "a release stopped half-way", "a certificate ends", with a new certificate for each of the six (FR-036, FR-041)
+
+T059 is free.
 
 ---
 
@@ -173,18 +178,19 @@ without any address, key or personal email. [owner-checklist.md](owner-checklist
 
 ## Phase 13: The server and the services
 
+- [ ] T058 **B**, after the merge into `main` and before T070, while no deploy secret exists and `DEPLOY_READY` is not set: the CI run of the merge starts `deploy.yml`; images and rehearsal run, `production` is skipped. Look whether GitHub made an environment `production` for the skipped job, and write it down; it would have no protection and no secret, and T070 sets both in that order. By hand: a commit of `main` goes the same way, a commit of another branch and one with a red CI are refused. A pull request starts nothing after its CI is done; that is the case of a fork too, whose runs here always come from `pull_request`. Not before this is green: T070 (FR-023, FR-024)
 - [ ] T064 **A** makes an SSH key and starts `server-setup.sh`; **B** beside him. Root and password sign-in are off afterwards
-- [ ] T065 **A** at Cloudflare: DNS (server address with the proxy on, `www`), "Full (strict)", "Always Use HTTPS", TLS 1.2 or newer, the Origin certificate from the server's own request, Authenticated Origin Pulls at zone level with the certificate from `make-secrets.sh`, the page-changing features off, Email Routing for `info@`. Its end date into the runbook (FR-002, FR-003)
-- [ ] T066 **A** at R2: three buckets; `media.alshimy.com` on `alshimy-media`, development address off; the CORS of T034 on `alshimy-private`; lifecycle and locks on `alshimy-backups`; two tokens as in contracts/configuration.md. The locks come after T073's first try (FR-018, FR-019, FR-029)
+- [ ] T065 **A** at Cloudflare: DNS (server address with the proxy on, `www`), "Full (strict)", "Always Use HTTPS", TLS 1.2 or newer, the Origin certificate from the server's own request, Authenticated Origin Pulls at zone level with the certificate from `make-secrets.sh`, the page-changing features off, Email Routing for `info@`. The end dates of both into the runbook (FR-002, FR-003)
+- [ ] T066 **A** at R2: three buckets; `media.alshimy.com` on `alshimy-media`, development address off, and the response header rule `X-Content-Type-Options: nosniff` for it (contracts/edge.md); the CORS of T034 on `alshimy-private`; lifecycle and locks on `alshimy-backups`; two tokens as in contracts/configuration.md. The locks come after T073's first try (FR-018, FR-019, FR-029)
 - [ ] T067 **A** makes the Turnstile widget for `alshimy.com`, "Managed"
-- [ ] T068 **A** at Resend: domain, DNS records (one SPF record for one name, beside the one of Email Routing), sending key; DMARC `p=none`, and `p=quarantine` after a week. The full-access key for `email-preflight` lives for five minutes (FR-020)
-- [ ] T069 **A** types `providers.env` and `backup.env` on the server; **B** runs `make-secrets.sh`, puts the private half of the backup key where **A** copies it into his password manager, and starts both programs with `-check-config` (FR-022)
-- [ ] T070 **A** at GitHub: environment `production` with himself as reviewer (he may approve his own merges) and `main` only, its secrets; branch protection for `main` with the CI jobs. **B** names the values
+- [ ] T068 **A** at Resend: domain, DNS records (one SPF record for one name, beside the one of Email Routing), sending key; DMARC `p=none`, and `p=quarantine` after a week. The full-access key is typed into `email-check.sh` and deleted at Resend right after (FR-020)
+- [ ] T069 **B** makes `app.env` on the server from the example; **A** reads out the zone, the storage address and Turnstile's site key, which are not secret, and after his yes to Q11 it says `COMPROMISED_PASSWORD_ADAPTER_APPROVED=true`; `SITE_LISTED=no`. **A** types `providers.env` and `backup.env`; **B** runs `make-secrets.sh`, puts the private half of the backup key where **A** copies it into his password manager, and starts both programs with `-check-config` (FR-022)
+- [ ] T070 **A** at GitHub, in this order: environment `production` with himself as reviewer (he may approve his own merges) and `main` only; then its secrets; last the repository variable `DEPLOY_READY=yes`. Branch protection for `main` with the CI jobs. **B** names the values
 - [ ] T071 **A** opens UptimeRobot and Healthchecks.io with alerts to his phone; three signs of life and two addresses. When the free plan has no search for a word on the page, the plain check is enough (FR-035)
 
 ## Phase 14: First release and proof
 
-- [ ] T072 The first release, `SITE_LISTED=no`. The two image packages must be readable without an account; if not, **A** makes them public. **A** makes the first admin, types the password himself, and changes it (FR-021); then he adds the sheikh's email (US3)
+- [ ] T072 The first release, `SITE_LISTED=no`. The two image packages must be readable without an account; if not, **A** makes them public. **A** makes the first admin with `first-admin.sh`, types the password himself, and changes it (FR-021); then he adds the sheikh's email (US3)
 - [ ] T073 First backup; **A** does the full restore with the runbook alone, on a second machine, with a clock (SC-006). Then the locks, and a refused delete
 - [ ] T074 The cleared copy, quickstart B4, with a test file and before the opening (US6)
 - [ ] T075 Real uploads, quickstart B2. Also closes O3 of 003's analysis: R2 keeps the download name on a copy
@@ -197,14 +203,14 @@ without any address, key or personal email. [owner-checklist.md](owner-checklist
 ## Phase 15: Opening
 
 - [ ] T081 The content that has to be there is there; test lessons are gone; the settings have no bracket and no invented value. **A** and the sheikh look at the site
-- [ ] T082 **A** decides to open: `SITE_LISTED=yes`, `HSTS_MAX_AGE` after a week, Google Search Console with the site map (Q8)
+- [ ] T082 **A** decides to open: `SITE_LISTED=yes` and `release.sh restart`, then a look at the header from outside; `HSTS_MAX_AGE` the same way after a week; Google Search Console with the site map (Q8)
 - [ ] T083 One week later: alerts, backups, costs (SC-010) and speed in `launch-record.md`; what 010 still has to do
 
 ---
 
 ## Dependencies
 
-- T001 first. T003 before T033. T006 before T007, and T007 before phases 3 and 6.
+- T001 first. T003 before T033. T056 before T036. T058 after the merge and before T070. T006 before T007, and T007 before phases 3 and 6.
 - Phases 3, 4, 5 and 6 do not depend on each other. T026 comes after 3, 4, 5 and T033.
 - Phase 7 needs phases 3 to 6; phases 8, 9 and 10 need phase 7. T039 needs T044: build `backup.sh` before the way with a
   database change, or do phase 9 before T039.

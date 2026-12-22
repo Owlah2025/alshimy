@@ -46,9 +46,15 @@ Docker Engine and the Compose plugin.
 - **Nothing stored at Cloudflare**: it does not store HTML or JSON by default. The rehearsal checks that both carry
   `no-store` or `private`, so a later rule cannot start it by mistake.
 
-**To verify first (T003)**: Caddy's pages on `reverse_proxy` and `trusted_proxies` could not be opened while
-planning. The spike proves in a container, before anything is built on it, that a forged `CF-Connecting-IP`,
-`X-Forwarded-For` or `X-Real-IP` never reaches the API.
+- **The checks of a release** pass the maintenance page with a second client certificate of our own authority, named
+  `alshimy-release-check`. Caddy knows the name of the certificate (`{tls_client_subject}`), so the rule is one line, there is
+  no second port, and a visitor cannot meet it: his connection ends at Cloudflare. Not chosen: a secret header (a visitor can
+  send headers) and a second port on the server's own address (a second way in, with rules that can drift from the first).
+
+**To verify first (T003)**. Caddy's pages, read on 2026-12-22 after the first review: by default it ignores the
+`X-Forwarded-*` values of a request "to prevent spoofing"; `client_ip_headers` is read only from the ranges in
+`trusted_proxies`; everyone else gets the address of the connection. That is what this plan needs, but the pages do not
+describe our combination. The spike proves it in a container before anything is built on it.
 
 ## R3. One Compose project
 
@@ -73,7 +79,7 @@ real settings.
 
 | File | Holds | Who writes it |
 |---|---|---|
-| `app.env` | settings that are not secret (origin, bucket names, sender) | copied from `deploy/env/app.env.example` and edited |
+| `app.env` | settings that are not secret (origin, bucket names, sender) | the builder, on the server, from `deploy/env/app.env.example`; Ahmed reads out the three values that belong to his accounts (T069) |
 | `generated.env` | database and Redis passwords and the six signing keys | `deploy/scripts/make-secrets.sh`; it never overwrites a value and never prints one |
 | `providers.env` | keys of R2, Resend, Cloudflare and Turnstile | Ahmed, in an editor on the server |
 | `backup.env` | the backup bucket's key and the monitoring addresses | Ahmed |
@@ -92,7 +98,8 @@ the whole history).
 ## R5. Redis with TLS inside the server
 
 **Decision**: `make-secrets.sh` also makes a small private certificate authority and a certificate for the name `redis`, for
-ten years. Redis listens with TLS only; the API and the worker get the authority's certificate
+ten years, like the authority and the two client certificates of R2. An expired one would stop the site as surely as an
+expired Origin certificate, so the 15-minute check watches all six dates. Redis listens with TLS only; the API and the worker get the authority's certificate
 (`REDIS_TLS_CA_CERT_FILE`).
 
 **Why**: `config.go` demands TLS outside development and the constitution forbids weakening a check to make something run.
@@ -128,8 +135,11 @@ already asks first. The web image then holds only the site's public names and ad
 production values, and the image that was tested is the image that runs.
 
 **Development and tests**: `HUMAN_CHECK_MODE=fixture`, refused outside development like the deterministic password screen. It
-accepts Cloudflare's published dummy token and nothing else, so the forms are tested with the check on. The browser tests
-answer the script's address with a small stand-in, so CI needs no network for them. The rehearsal (R8) uses Cloudflare's
+accepts Cloudflare's published dummy token (`XXXX.DUMMY.TOKEN.XXXX`) and nothing else, so the forms are tested with the check
+on. In this mode `bootstrap` returns Cloudflare's published test key `1x00000000000000000000AA` ("always passes") as the site
+key: with it the real script produces the dummy token, so a developer's browser works too. The browser tests answer the
+script's address with a small stand-in, so CI needs no network for them. That holds for every suite that opens one of the four
+forms: end-to-end, Screenshots and Lighthouse. The rehearsal (R8) uses Cloudflare's
 published test keys against the real service. Those keys are refused in production; their answers have the hostname
 `example.com` and no action, so both comparisons are skipped for them and only for them.
 
@@ -155,7 +165,7 @@ stop search engines and WhatsApp previews), verifying in the web app (rules live
 
 1. It starts when the CI workflow has finished on `main`, and goes on only if CI succeeded and the run came from a push to
    this repository. A pull request from a fork with a branch called `main` therefore starts nothing. It can also be started
-   by hand with a commit, or with "rollback".
+   by hand with a commit, or with "rollback"; for a commit it first asks GitHub whether CI was green for its push to `main`.
 2. It builds the two images from that commit and pushes them to GitHub's container registry, named by the commit. For public
    packages this is free.
 3. It runs the rehearsal's short part on those pushed images: what is tested is what runs.
@@ -167,11 +177,13 @@ be cancelled half-way; `deploy.yml` lets one finish and queues the next.
 
 **On the server** the key can run one program only (`command="…/gate",restrict` in `authorized_keys`), with three words:
 `release <commit>`, `rollback`, `status`. The gate fetches `main` of the public repository, refuses a commit that is not part
-of it, takes the `deploy/` folder of that commit, and starts its `release.sh`. A stolen key can therefore only move the site
-between versions that were merged. The gate itself is installed by hand and is not updated by releases.
+of it, takes the `deploy/` folder of that commit, and starts its `release.sh`. It runs as root through one `sudo` rule that
+allows this program only; the user behind the key can write nothing it reads (contracts/operations.md). A stolen key can
+therefore only move the site between versions that were merged. The gate itself is installed by hand and is not updated by
+releases.
 
-**`release.sh`**: take the lock → free disk space above 10 GB? → pull images → database change needed? (R9) → switch `api`,
-`worker`, `web`, reload `caddy` → check → write the release down → remove images older than the last five. If a check fails:
+**`release.sh`**: take the lock → free disk space above 10 GB? → pull images → database change needed? (R9) → let Compose make
+new what changed → check → write the release down → remove images older than the last five. If a check fails:
 put the previous images back, check again, end with an error so that GitHub's email tells Ahmed.
 
 **Not chosen**: building on the server (slow, needs the source there), a program that watches the registry and updates by
@@ -207,8 +219,9 @@ knows (`alshimy-migrate version` and `max-version`).
 
 - **Same version**: switch the images; the way back is to switch them again. Seconds.
 - **New version**: maintenance page on → stop API and worker → backup → migrate → start → check → maintenance page off. If
-  the check fails before the page goes off, the backup is restored and the old images start: nothing is lost, because nobody
-  could write in between.
+  the check fails before the page goes off, the backup is restored without a question and the old images start: nothing is
+  lost, because nobody could write in between. This way exists only inside a running release (`restore.sh --for-release`); by
+  hand a restore over accounts always asks for the date.
 - **Undo later** (`rollback` when versions differ): it prints when the backup was made and how many audit events, accounts and
   lessons are newer, and stops. It runs only from the server's own console with `--restore-backup` and the date typed again.
   From GitHub the answer is always "needs the console".
@@ -335,7 +348,8 @@ their sessions apart by time.
 ## R17. The first days
 
 **Decision**: the site is online but unlisted. Caddy adds `X-Robots-Tag: noindex, nofollow` while `SITE_LISTED=no` in
-`app.env`. Changing it needs `release.sh restart`, not a new version. `robots.txt` stays as it is: a search engine
+`app.env`. Changing it needs `release.sh restart`, not a new version; Caddy reads the value when it starts, so its container is
+made new. `robots.txt` stays as it is: a search engine
 that may not read a page never sees the order not to list it.
 
 **Not chosen**: a password in front of the site (WhatsApp previews and the monitors would fail, and those are part of what

@@ -50,14 +50,17 @@ at `https://alshimy.localhost:8443`; `--part <name>` runs one part.
 | Part | What must be seen |
 |---|---|
 | `install` | an empty machine folder to a running site; a second `make-secrets.sh` changes nothing |
-| `admin` | one admin; the second run of the command refuses; the forced new password; no password in `docker logs` or the shell's history file |
+| `admin` | through `first-admin.sh`: one admin; a second run changes nothing; the forced new password; no password in `docker logs` or the shell's history file |
 | `upload` | an MP3, a PDF and a cover through a browser; another origin is refused |
 | `crawl` | 0 dead links, 0 placeholders |
 | `edge` | without the client certificate no connection; three forged headers do not change the address in the API's log; `www` redirects; the headers of `contracts/edge.md` |
 | `release` | A, then B; no request fails for more than 5 seconds |
 | `broken` | C, which never gets healthy: B answers again within 3 minutes, exit 1 |
 | `rollback` | from B to A |
-| `migrate` | a release with a test migration: backup, maintenance page, live; then its undo asks for the date and restores |
+| `migrate` | a release with a test migration: backup, maintenance page for a visitor while the checks get 200, live; then its undo asks for the date and restores |
+| `migrate-broken` | the same with a version that never gets healthy after its migration: the backup is restored without a question, the old version answers, exit 1, the page is off |
+| `settings` | `SITE_LISTED` and `HSTS_MAX_AGE` changed, `release.sh restart`: both headers are new. A value the configuration refuses: exit 2, nothing changed. A wrong password in `DATABASE_URL`, which only the health check notices: the old file is back, the edited one beside it, exit 1 |
+| `data-image` | another image of Redis in a release: its container is new, the queue is still there |
 | `gate` | a commit outside `main`, extra words, a semicolon: exit 2, nothing changed |
 | `backup` | backup, database deleted, restore, the site shows the same series; a stranger's copy of the file cannot be opened |
 | `restore-test` | passes; with one table emptied in the copy it fails |

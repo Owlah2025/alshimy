@@ -52,7 +52,8 @@ logged as an error and answered with 503.
 { "csrf_token": "…", "human_check": { "site_key": "0x4AAA…" } }
 ```
 
-`human_check` is always there. The site key is public.
+`human_check` is always there. The site key is public. In fixture mode (development, CI) it is Cloudflare's published test
+key `1x00000000000000000000AA`.
 
 ## Own sessions
 
