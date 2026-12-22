@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
+	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
@@ -25,9 +27,16 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	checkOnly := flag.Bool("check-config", false, "check the settings, name what is wrong, and stop")
+	flag.Parse()
 
 	cfg, err := config.Load()
 	if err != nil {
+		if *checkOnly {
+			// The error names settings and never their values.
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		bootstrapLogger := logging.New(os.Stderr, "alshimy-worker", "unknown", logging.LevelFromString("info"))
 		exitWorker(bootstrapLogger, "config_load", logging.ErrorClassOf(err))
 		return
@@ -35,6 +44,10 @@ func main() {
 	logger := logging.New(os.Stdout, "alshimy-worker", string(cfg.Environment()), logging.LevelFromString(cfg.LogLevel()))
 	if cfg.ServiceRole() != config.RoleWorker {
 		exitWorker(logger, "service_role_validation", "invalid_service_role")
+		return
+	}
+	if *checkOnly {
+		fmt.Println("configuration ok")
 		return
 	}
 	logger.WorkerLifecycle(logging.WorkerStarting)

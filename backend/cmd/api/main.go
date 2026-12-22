@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"flag"
 	"fmt"
 	"log"
 	"net/http"
@@ -35,6 +36,8 @@ import (
 
 func main() {
 	ctx := context.Background()
+	checkOnly := flag.Bool("check-config", false, "check the settings, name what is wrong, and stop")
+	flag.Parse()
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -42,6 +45,10 @@ func main() {
 	}
 	if cfg.ServiceRole() != config.RoleAPI {
 		log.Fatalf("SERVICE_ROLE=%s cannot run the API process; expected %s", cfg.ServiceRole(), config.RoleAPI)
+	}
+	if *checkOnly {
+		fmt.Println("configuration ok")
+		return
 	}
 	if cfg.Environment() != config.EnvDevelopment {
 		gin.SetMode(gin.ReleaseMode)

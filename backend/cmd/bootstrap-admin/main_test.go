@@ -105,6 +105,8 @@ func TestProductionBootstrapCompositionSelectsHIBP(t *testing.T) {
 		"AUTH_FAKE_MODE":                        "false",
 		"PASSWORD_SCREEN_MODE":                  "adapter",
 		"COMPROMISED_PASSWORD_ADAPTER_APPROVED": "true",
+		"HUMAN_CHECK_MODE":                      "turnstile",
+		"HUMAN_CHECK_SITE_KEY":                  "0x4AAAAAAAsitekey",
 	}
 	secrets := config.MapSecretResolver{
 		"DATABASE_URL":   "postgres://alshimy:pw@db:5432/alshimy",
@@ -112,6 +114,7 @@ func TestProductionBootstrapCompositionSelectsHIBP(t *testing.T) {
 		"S3_ACCESS_KEY":  "access",
 		"S3_SECRET_KEY":  "secret",
 
+		"HUMAN_CHECK_SECRET_KEY":       "0x4AAAAAAAsecretkey",
 		"SESSION_CSRF_KEY":             strings.Repeat("s", 32),
 		"ANONYMOUS_COOKIE_SIGNING_KEY": strings.Repeat("a", 32),
 		"ANONYMOUS_CSRF_KEY":           strings.Repeat("b", 32),

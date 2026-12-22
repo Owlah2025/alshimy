@@ -36,6 +36,8 @@ x-backend-environment: &backend-environment
   MEDIA_TRANSCODE_CONCURRENCY: "1"
   STUDENT_REGISTRATION_ENABLED: "true"
   PASSWORD_SCREEN_MODE: deterministic
+  HUMAN_CHECK_MODE: fixture
+  EDGE_PURGE_MODE: none
   AUTH_FAKE_MODE: "false"
   # Mailpit accepts only a loopback address. The worker shares Mailpit's network
   # namespace (below), so 127.0.0.1:1025 is Mailpit for it; the API only writes
