@@ -158,6 +158,15 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 	"/api/v1/about": func(sweepRecords) []sweepRequest {
 		return []sweepRequest{{path: "/api/v1/about", says: `{"about_text":null,"sheikh_role_line":null,"mosque":null}`}}
 	},
+	"/api/v1/sitemap": func(sweepRecords) []sweepRequest {
+		escaped := func(path string) string { return `"path":"` + path + `"` }
+		return []sweepRequest{
+			{path: "/api/v1/sitemap", says: escaped("/category/" + url.PathEscape("PUBLIC-علم"))},
+			{path: "/api/v1/sitemap", says: escaped("/series/" + url.PathEscape("PUBLIC-سلسلة-published"))},
+			{path: "/api/v1/sitemap", says: escaped("/series/" + url.PathEscape("PUBLIC-سلسلة-published") + "/2")},
+			{path: "/api/v1/sitemap", says: escaped("/lectures/" + url.PathEscape("PUBLIC-مفردة-published"))},
+		}
+	},
 	"/api/v1/search": func(sweepRecords) []sweepRequest {
 		path := func(query string) string { return "/api/v1/search?q=" + url.QueryEscape(query) }
 		return []sweepRequest{

@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { readCategories, readSeriesList } from "@/lib/api/public";
 import { pageParam, publicPath, textParam, type QueryValue } from "@/lib/api/public-params";
 import { countOf } from "@/lib/formatters/count";
+import { listPath, pageMetadata } from "@/lib/seo/metadata";
+import { getSite } from "@/lib/site-settings";
 import { strings } from "@/lib/strings";
 
 type Props = { searchParams: Promise<Record<string, QueryValue>> };
@@ -20,7 +22,10 @@ type Props = { searchParams: Promise<Record<string, QueryValue>> };
 const words = strings.public.library;
 const statuses = ["ongoing", "completed"] as const;
 
-export const metadata: Metadata = { title: strings.layout.items.series };
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const { category, status, sort, page } = await searchParams;
+  return pageMetadata(await getSite(), { title: strings.layout.items.series, path: listPath("/series", page, category || status || sort) });
+}
 
 /** `/series` (Series artboard, first tab). The address holds the whole view (FR-014). */
 export default async function SeriesListPage({ searchParams }: Props) {

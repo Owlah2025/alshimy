@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -137,6 +138,11 @@ type playbackAnswer struct {
 	URL string `json:"url"`
 }
 
+type sitemapAddress struct {
+	Path      string    `json:"path"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
 // aboutAnswer is what an admin has filled of the about page; the rest is null and
 // has no place on the page (FR-040).
 type aboutAnswer struct {
@@ -151,6 +157,8 @@ func pagePath(page publicsite.Page) string {
 	switch {
 	case page.SeriesSlug != nil && page.Number != nil:
 		return "/series/" + url.PathEscape(*page.SeriesSlug) + "/" + strconv.Itoa(*page.Number)
+	case page.SeriesSlug != nil:
+		return "/series/" + url.PathEscape(*page.SeriesSlug)
 	case page.Slug != nil:
 		return "/lectures/" + url.PathEscape(*page.Slug)
 	default:
@@ -258,6 +266,18 @@ func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 		func(ctx context.Context, r publicRequest) (publicsite.Search, error) {
 			return store.Search(ctx, r.Query("q"))
 		})
+	publicRead(v1, "/sitemap", func(ctx context.Context, _ publicRequest) (gin.H, error) {
+		pages, err := store.Sitemap(ctx)
+		addresses := []sitemapAddress{}
+		for _, page := range pages {
+			path := pagePath(page.Page)
+			if page.Category != nil {
+				path = "/category/" + url.PathEscape(*page.Category)
+			}
+			addresses = append(addresses, sitemapAddress{Path: path, UpdatedAt: page.UpdatedAt.UTC()})
+		}
+		return gin.H{"data": addresses}, err
+	})
 	publicRead(v1, "/items/:id/playback", func(ctx context.Context, r publicRequest) (playbackAnswer, error) {
 		playback, err := store.Playback(ctx, r.Param("id"))
 		return playbackAnswer{Playback: playback, URL: pagePath(playback.Page)}, err

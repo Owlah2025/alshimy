@@ -14,6 +14,8 @@ import { readLectures } from "@/lib/api/public";
 import { pageParam, publicPath, textParam, type QueryValue } from "@/lib/api/public-params";
 import type { Term } from "@/lib/api/public-types";
 import { todayInCairo } from "@/lib/formatters/relative-day";
+import { listPath, pageMetadata } from "@/lib/seo/metadata";
+import { getSite } from "@/lib/site-settings";
 import { strings } from "@/lib/strings";
 
 type Props = { searchParams: Promise<Record<string, QueryValue>> };
@@ -21,7 +23,10 @@ type Props = { searchParams: Promise<Record<string, QueryValue>> };
 const words = strings.public.lectures;
 const { title, all, categories } = strings.public.library;
 
-export const metadata: Metadata = { title: strings.layout.items.lecturesLong };
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  const { type, category, page } = await searchParams;
+  return pageMetadata(await getSite(), { title: strings.layout.items.lecturesLong, path: listPath("/lectures", page, type || category) });
+}
 
 /** `/lectures` (Series artboard, second tab; the علم filter is D1). The address holds the whole view (FR-014). */
 export default async function LecturesPage({ searchParams }: Props) {

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { siteConfig } from "../../config/site";
 import type { PublicItem, SeriesHeader } from "@/lib/api/public-types";
 import { breadcrumbData, jsonLd, recordingData, seriesData } from "./json-ld";
-import { DEFAULT_IMAGE, excerpt, pageMetadata } from "./metadata";
+import { DEFAULT_IMAGE, excerpt, listPath, pageMetadata } from "./metadata";
 
 const lesson: PublicItem = {
   id: "1",
@@ -32,6 +32,13 @@ test("a page says its title, its one address and a picture", () => {
   assert.equal(meta.description, "شرح");
   assert.deepEqual(meta.openGraph?.images, [{ url: "https://media.test/c.jpg" }]);
   assert.deepEqual(meta.twitter?.images, meta.openGraph?.images);
+});
+
+test("another page of a list has its own address, and a filtered view has the list's", () => {
+  assert.equal(listPath("/series", "2", undefined), "/series?page=2");
+  assert.equal(listPath("/series", undefined, undefined), "/series");
+  assert.equal(listPath("/series", "2", "فقه"), "/series");
+  assert.equal(listPath("/series", "two", undefined), "/series");
 });
 
 // The API gives no picture when the cover is over 600 KB, which WhatsApp would drop.

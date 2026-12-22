@@ -100,6 +100,9 @@ export type WeekEntry = {
 /** Where the lessons are given; a part that no admin has filled is null. */
 export type Mosque = { name: string | null; address: string | null; map_url: string | null };
 
+/** A page of the site map: its path, escaped, and the last change of what it shows. */
+export type SitemapPage = { path: string; updated_at: string };
+
 /** What an admin has filled of the about page; the rest is null. */
 export type About = { about_text: string | null; sheikh_role_line: string | null; mosque: Mosque | null };
 

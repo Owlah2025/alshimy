@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { signedInAdmin } from "./admin-api";
 import { lessonID, PUBLIC_PAGES, SECRET_ID, SECRET_TEXT, SHUJA, TAWHID } from "./pages";
+import { STUDENT } from "../session/principals";
+import { signInWithSeededSession } from "../session/sign-in";
 import { expect, test } from "./test";
 
 /**
@@ -26,7 +28,7 @@ const SECRET_ADDRESSES = [
 ];
 
 test("no public page says anything of a secret record", async ({ request }) => {
-  const pages = [...PUBLIC_PAGES.map((page) => page.path), `/series/${TAWHID.slug}`, `/series/${TAWHID.slug}/24`];
+  const pages = [...PUBLIC_PAGES.map((page) => page.path), `/series/${TAWHID.slug}`, `/series/${TAWHID.slug}/24`, "/sitemap.xml"];
   for (const address of pages) {
     const source = await (await request.get(address)).text();
     expect(source.includes(SECRET_TEXT), `${address} shows a secret text`).toBe(false);
@@ -101,11 +103,49 @@ test("a change of the admin shows on the next load", async ({ page }) => {
   }
 });
 
+test("a hidden lesson leaves the site map on the next load", async ({ request }) => {
+  const listed = async () => {
+    const response = await request.get("/sitemap.xml");
+    expect(response.status()).toBe(200);
+    return (await response.text()).includes(`/series/${encodeURIComponent(SHUJA.slug)}/2</loc>`);
+  };
+  expect(await listed()).toBe(true);
+  const admin = await signedInAdmin();
+  try {
+    const record = `/items/${lessonID(4, 2)}`;
+    for (const [state, status] of STATES) {
+      await admin.change("POST", record, "/state", { state });
+      expect(await listed(), `the lesson is ${state}`).toBe(status === 200);
+    }
+  } finally {
+    await admin.close();
+  }
+});
+
+test("a public page asks for no session, and is the same for everyone", async ({ browser, page }) => {
+  test.setTimeout(90_000);
+  const student = await browser.newContext();
+  await signInWithSeededSession(student, STUDENT);
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    // `/me` is the student's account, still to come: it alone acts on who is signed in (`usesSession`).
+    const from = new URL(page.url()).pathname;
+    if (from !== "/me" && new URL(request.url()).pathname.startsWith("/api/v1/session")) asked.push(from);
+  });
+  for (const { path: address } of PUBLIC_PAGES) {
+    await page.goto(address, { waitUntil: "networkidle" });
+    const [signedOut, signedIn] = await Promise.all([page.request.get(address), student.request.get(address)]);
+    expect(await signedIn.text(), address).toBe(await signedOut.text());
+  }
+  expect(asked).toEqual([]);
+  await student.close();
+});
+
 test("no public page is made ahead of its visit", () => {
   const manifest = path.join(__dirname, "..", "..", ".next", "prerender-manifest.json");
   const { routes, dynamicRoutes } = JSON.parse(fs.readFileSync(manifest, "utf-8")) as Record<string, Record<string, unknown>>;
   const stored = [...Object.keys(routes), ...Object.keys(dynamicRoutes)];
   expect(stored, "the build stores no page at all: this test would prove nothing").toContain("/auth/login");
   const patterns = PUBLIC_PAGES.map((page) => `/${page.file.replace(/\/?page\.tsx$/, "")}`);
-  expect(stored.filter((route) => patterns.includes(route))).toEqual([]);
+  expect(stored.filter((route) => [...patterns, "/sitemap.xml"].includes(route))).toEqual([]);
 });

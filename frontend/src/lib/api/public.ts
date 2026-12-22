@@ -18,6 +18,7 @@ import type {
   Schedule,
   SeriesCard,
   SeriesHeader,
+  SitemapPage,
 } from "./public-types";
 
 /** How long a page waits for its content before it answers with the error state. */
@@ -55,6 +56,11 @@ export async function readHome(): Promise<Home> {
 /** The sheikh's biography, the line under his name and the mosque. */
 export async function readAbout(): Promise<About> {
   return (await publicRead("/about")) as About;
+}
+
+/** Every page of public content, for search engines. */
+export async function readSitemap(): Promise<SitemapPage[]> {
+  return ((await publicRead("/sitemap")) as { data: SitemapPage[] }).data;
 }
 
 /** The weekly lessons at the mosque. */

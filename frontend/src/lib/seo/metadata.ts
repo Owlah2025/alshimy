@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { SiteConfig } from "@/config/site";
+import { pageParam, type QueryValue } from "../api/public-params";
 import { absoluteUrl } from "../public-links";
 
 /** How much of a description a search result shows. */
@@ -15,6 +16,15 @@ export function excerpt(text: string): string {
   const cut = line.slice(0, DESCRIPTION_LENGTH + 1);
   const space = cut.lastIndexOf(" ");
   return `${space > 0 ? cut.slice(0, space) : line.slice(0, DESCRIPTION_LENGTH)}…`;
+}
+
+/**
+ * The one address of a list. Its second page is another page to a search engine; a filter or an order only
+ * shows the same records again, and a page of such a view is no page of the whole list.
+ */
+export function listPath(path: string, page: QueryValue, filtered: unknown): string {
+  const number = pageParam(page) ?? 1;
+  return number > 1 && !filtered ? `${path}?page=${number}` : path;
 }
 
 /**
