@@ -180,8 +180,14 @@ came, and the second one cancelled the first, one second after it was made. Had 
 have been told that it was gone.
 Now only runs that can release something are in the group; the others get a group of their own and end at once.
 
-This change can only be tried on `main`: GitHub reads `workflow_run` from there. After the merge, look once whether a pull request's
-CI that ends during a run of `main` starts a run that does not wait.
+**The change on `main`** (2026-12-23, after pull request 8, `0823e9c`):
+
+- GitHub reads the new file: the green CI of the merge started its run by itself, images and rehearsal passed, `production` was
+  skipped. Again no environment was made.
+- While a run of `main` was busy, the CI of pull request 6 and the one of its branch ended. Each started a run that skipped every
+  job and was over in two seconds. Neither waited, and `main`'s run and its place were not touched. That run of `main` was started
+  by hand; it is in the same group as one after a CI. The two CI runs had ended as cancelled, by a newer push; the group does not
+  look at how the CI of a pull request ended.
 
 ## The reviewer's small notes on pull requests 7 and 8
 
