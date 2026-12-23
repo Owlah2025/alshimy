@@ -71,7 +71,7 @@ Each took the simplest way that fits the documents. None changes a `[DECIDED]` r
     for the other changes of an admin.
 27. **Stopping answers with the whole screen**, so the page shows at once what the site shows now.
 28. **`fb.watch` has no player.** The server opens no link that a person pasted, so it cannot learn the real address. With
-    «مشغّل» the form says so; with «كارت» it is taken. T003 compares the frame's width with Facebook's own code.
+    «مشغّل» the form says so; with «كارت» it is taken. T003 compared the frame with Facebook's own code (research R11).
 29. **A detected stream leaves the site at once when the link of the settings changes**: it belongs to another channel.
 30. **An open front page asks `/live` without a cookie**, and `/live` answers everyone the same.
 31. **«رجوع» to the front page asks at once when its answer is older than 30 seconds.** Next.js shows such a page as it was.

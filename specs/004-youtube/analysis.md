@@ -48,7 +48,7 @@ All were fixed in the documents, except O1–O6, which are open.
 | V9 | Underspecified | MEDIUM | research R7 | A lesson that an admin makes with a video that had left the playlist would have been hidden at the next reading, although the video plays | `chosen_by_admin`; FR-016, T039 |
 | O1 | Open | HIGH | Q1–Q14 | All answers are assumed. Q10 stops going online; the pictures of D1–D12 wait for his eyes | Ahmed; T054, T062 |
 | O2 | Open | HIGH | research R8 | No official page says how soon a stream is in the uploads list | T064 with a real stream before going online; three ways out |
-| O3 | Open | MEDIUM | research R11 | Facebook's page does not describe the address of its `iframe` | T003 before anything is built on it; the card is the other way |
+| O3 | Closed | MEDIUM | research R11 | Facebook's page does not describe the address of its `iframe` | Closed by T003 on 2026-12-23: the same address as in Facebook's own code, and it plays |
 | O4 | Open | MEDIUM | research R8 | That a premiere is told from a stream by its length is our conclusion, not YouTube's text | T064. If wrong, a premiere shows the badge while it runs |
 | O5 | Open | MEDIUM | contracts/youtube.md | What YouTube answers for a private and an unknown playlist was not found in the documentation | T061 compares; both get the same sentence in any case |
 | O6 | Open | MEDIUM | 003, 009 | Neither is merged; 004 changes files that 009 creates | T001; only T050 and T051 need 009 |

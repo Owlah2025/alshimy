@@ -274,8 +274,22 @@ at least 220 px wide, and it is described with Facebook's own script. It also sa
 post itself; that code is an `iframe` of `https://www.facebook.com/plugins/video.php?href=…`.
 
 **Decision** (Q8): the `iframe`, built by our server from the pasted link, loaded after a press, no Facebook script in our
-pages. The `iframe`'s address is not described on that page, so T003 compares it with the code that Facebook gives for a real
-public video before anything is built on it.
+pages. The `iframe`'s address is not described on that page, so T003 compared it with the code that Facebook gives for a real
+public video.
+
+**Tried by hand (T003, 2026-12-23)**, with the example video of Facebook's own documentation, on a local page with 009's security
+headers and the frame of `facebook-frame.tsx`, in a desktop Chromium without a Facebook account:
+
+| Question | Answer |
+|---|---|
+| The address against Facebook's own code | Facebook's pasted code makes a frame of the same `plugins/video.php` with the same `href` and `show_text=false`. It adds a version in front, its script's own fields and a width; the player works without them |
+| Does it play? | Yes, with a `…/videos/…` and with a `/watch?v=` link, at 720 and at 343 px wide, and it fills our 16:9 box |
+| Before the press | no request to Facebook |
+| Security headers | nothing was blocked |
+| Presses | two: ours puts the player on the page, Facebook's own starts it. Its `autoplay` is without sound and, as its page says, not on phones, so it is not used |
+| A video that nobody may see | Facebook's box "Video unavailable", in the browser's language. The frame does not tell our page, so the admin's look before the start stays the only check. Tried with a number that no video has; Facebook's sentence names both cases, gone and not permitted |
+
+Not tried: a video that is live at that moment, and a real phone (T065).
 
 - We cannot know whether a post is public. The admin sees the same player before pressing «ابدأ البث على الموقع» and can
   choose the card instead.
