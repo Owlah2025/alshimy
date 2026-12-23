@@ -93,7 +93,7 @@ decisions. Part A may be built on them, because each is one setting or one list.
 
 - [x] T024 [P] [US8] Integration tests: only own sessions; ended, expired and old-epoch ones are not listed; ending closes all, clears the cookie, writes one audit event; both routes in the permission sweep and refused to a student (FR-039)
 - [x] T025 [US8] `GET` and `DELETE /sessions` in `backend/internal/identity/session_repository.go` and `backend/internal/httpapi/session_handlers.go` per contracts/http-api.md, with `LOGOUT_ALL`; `frontend/src/components/admin/own-sessions.tsx` in المديرين with the confirmation window (D9, artboard AdminSettings); `frontend/e2e/sessions.spec.ts` with two browsers
-- [ ] T026 **Acceptance, waits for Ahmed**: pictures of D1–D6, D8 and D9 at 390 and 1440 px, light and dark, beside the artboards. After his yes, the baselines change in a commit of their own; those of `admin` and `admin-settings-tab-questions` are deleted. `frontend/e2e/visual/pages.ts` gets `human-check-box`, `maintenance` and `own-sessions`
+- [x] T026 **Acceptance, waits for Ahmed**: pictures of D1–D6, D8 and D9 at 390 and 1440 px, light and dark, beside the artboards. After his yes, the baselines change in a commit of their own; those of `admin` and `admin-settings-tab-questions` are deleted. `frontend/e2e/visual/pages.ts` gets `human-check-box`, `maintenance` and `own-sessions`
 
 ---
 
@@ -153,7 +153,7 @@ decisions. Part A may be built on them, because each is one setting or one list.
 - [x] T051 [P] axe and keyboard on the four forms, the card and the maintenance page; Lighthouse through Caddy is not lower than CI's numbers
 - [x] T052 [P] Security pass over the difference to `main`: the skill's list, and by hand: who can start a release, what a stolen deploy key, app key or backup key can do. Results in `review-notes.md`
 - [x] T053 Read `owner-checklist.md` against today's official pages; new prices with the new date
-- [ ] T054 quickstart A1–A5 from the start on a clean machine; results and times in `review-notes.md`
+- [x] T054 quickstart A1–A5 from the start on a clean machine; results and times in `review-notes.md`
 - [ ] T055 All guards, all suites, CI green; `[BUILDER]` comment with what part B needs
 
 ## Added by the first review
