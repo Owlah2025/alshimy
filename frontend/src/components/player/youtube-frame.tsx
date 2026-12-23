@@ -15,8 +15,26 @@ const takeFocus = (frame: HTMLIFrameElement | null) => frame?.focus();
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
 /**
+ * YouTube's own player, in its privacy-enhanced form (`BR-C5`). It is put on the page after a press and never
+ * before; nothing may cover it (YouTube's rules).
+ */
+export function YouTubePlayer({ id, title }: { id: string; title: string }) {
+  if (!VIDEO_ID.test(id)) return null;
+  return (
+    <iframe
+      ref={takeFocus}
+      src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0&hl=ar`}
+      title={title}
+      allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+      referrerPolicy="strict-origin-when-cross-origin"
+      className="size-full border-0"
+    />
+  );
+}
+
+/**
  * A YouTube lesson (Lesson and LessonDesktop artboards; research R9): the drawn panel, and only after the
- * press YouTube's own player, in its privacy-enhanced form (`BR-C5`). Nothing is asked of YouTube before.
+ * press the player. Nothing is asked of YouTube before.
  * The link under it is always there, for the day the player does not work.
  */
 export function YouTubeFrame({
@@ -42,14 +60,7 @@ export function YouTubeFrame({
         )}
       >
         {started ? (
-          <iframe
-            ref={takeFocus}
-            src={`https://www.youtube-nocookie.com/embed/${id}?autoplay=1&playsinline=1&rel=0&hl=ar`}
-            title={title}
-            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-            referrerPolicy="strict-origin-when-cross-origin"
-            className="size-full border-0"
-          />
+          <YouTubePlayer id={id} title={title} />
         ) : (
           <>
             <button

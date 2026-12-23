@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"net/http"
+	"slices"
 
 	"github.com/gin-gonic/gin"
 
@@ -67,12 +68,13 @@ func (a *SessionAuthenticator) resolve(
 	})
 }
 
-// AskedByItself is the route a page asks every second while a file is prepared.
-// It must not keep the session of an abandoned page alive.
-const AskedByItself = "/api/v1/admin/uploads/:id"
+// AskedByItself are the routes that a page asks again and again without its
+// reader: a file that is prepared, and the live screen. They must not keep the
+// session of an abandoned page alive.
+var AskedByItself = []string{"/api/v1/admin/uploads/:id", "/api/v1/admin/live"}
 
 func (a *SessionAuthenticator) UserFromRequest(c *gin.Context) (string, error) {
-	activity := c.Request.Method != http.MethodGet || c.FullPath() != AskedByItself
+	activity := c.Request.Method != http.MethodGet || !slices.Contains(AskedByItself, c.FullPath())
 	view, err := a.resolve(c.Request, identity.UseReadOnly, activity)
 	if err != nil {
 		return "", err

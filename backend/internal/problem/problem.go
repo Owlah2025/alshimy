@@ -54,6 +54,13 @@ type Problem struct {
 	Violations []Violation `json:"errors,omitempty"`
 	// UsageCount says how many records still use what IN_USE refused to delete.
 	UsageCount int `json:"usage_count,omitempty"`
+	// SeriesID names the series that PLAYLIST_ALREADY_IMPORTED found.
+	SeriesID string `json:"series_id,omitempty"`
+	// Count is how many videos PLAYLIST_TOO_LONG counted.
+	Count int `json:"count,omitempty"`
+	// Current is the manual stream that LIVE_ALREADY_ON found on, as the live
+	// screen shows it to every admin.
+	Current any `json:"current,omitempty"`
 }
 
 // New builds a problem whose `type` URI and uppercase `code` are generated
@@ -341,6 +348,88 @@ func SeriesDeleted() Problem {
 	return New(http.StatusConflict, "series-deleted",
 		"Series is deleted",
 		"Restore the series before restoring this lesson.")
+}
+
+// PlaylistNotAvailable answers for a playlist that YouTube does not show. It
+// does not say whether the playlist is private or not there (spec 004).
+func PlaylistNotAvailable() Problem {
+	return New(http.StatusUnprocessableEntity, "playlist-not-available",
+		"The playlist is not available",
+		"The playlist is private or does not exist.")
+}
+
+// PlaylistEmpty refuses importing a playlist without one usable video.
+func PlaylistEmpty() Problem {
+	return New(http.StatusUnprocessableEntity, "playlist-empty",
+		"Nothing to import",
+		"The playlist has no video that can become a lesson.")
+}
+
+// PlaylistTooLong refuses a playlist of more videos than the site takes.
+func PlaylistTooLong(count int) Problem {
+	p := New(http.StatusUnprocessableEntity, "playlist-too-long",
+		"The playlist is too long",
+		"The playlist has more videos than one series takes.")
+	p.Count = count
+	return p
+}
+
+// PlaylistAlreadyImported refuses a second series for one playlist (BR-Y1).
+func PlaylistAlreadyImported(seriesID string) Problem {
+	p := New(http.StatusConflict, "playlist-already-imported",
+		"The playlist is already a series",
+		"Another series was imported from this playlist.")
+	p.SeriesID = seriesID
+	return p
+}
+
+// SyncRunning refuses a second sync of a series at the same time.
+func SyncRunning() Problem {
+	return New(http.StatusConflict, "sync-running",
+		"The series is being synced",
+		"This series is being compared with its playlist right now. Try again shortly.")
+}
+
+// MissingChanged refuses to hide more lessons than the admin confirmed.
+func MissingChanged(count int) Problem {
+	p := New(http.StatusConflict, "missing-changed",
+		"More videos are missing now",
+		"More lessons would be hidden than were confirmed.")
+	p.Count = count
+	return p
+}
+
+// LiveAlreadyOn refuses a second manual stream (BR-L3).
+func LiveAlreadyOn(current any) Problem {
+	p := New(http.StatusConflict, "live-already-on",
+		"A stream is on already",
+		"Stop the stream that is on before starting another one.")
+	p.Current = current
+	return p
+}
+
+// YouTubeNotConnected reports that the site has no key for YouTube, or one
+// that YouTube refuses.
+func YouTubeNotConnected() Problem {
+	return New(http.StatusServiceUnavailable, "youtube-not-connected",
+		"YouTube is not connected",
+		"The site has no working connection to YouTube.")
+}
+
+// YouTubeLimitReached reports that the day's units are used up. The handler
+// says in Retry-After when the next day begins.
+func YouTubeLimitReached() Problem {
+	return New(http.StatusServiceUnavailable, "youtube-limit-reached",
+		"The daily limit is reached",
+		"The daily limit of questions to YouTube is reached. Try again tomorrow.")
+}
+
+// YouTubeUnavailable reports that YouTube gave no usable answer. Nothing was
+// changed.
+func YouTubeUnavailable() Problem {
+	return New(http.StatusServiceUnavailable, "youtube-unavailable",
+		"YouTube did not answer",
+		"YouTube gave no answer. Nothing was changed. Try again shortly.")
 }
 
 // DependencyUnavailable reports a temporary failure of storage, the queue, or

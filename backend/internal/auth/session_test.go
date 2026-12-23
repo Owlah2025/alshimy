@@ -68,8 +68,11 @@ func TestOnlyWorkIsActivity(t *testing.T) {
 	}
 	router := gin.New()
 	handler := func(c *gin.Context) { _, _ = authenticator.UserFromRequest(c) }
-	router.GET(AskedByItself, handler)
-	router.POST(AskedByItself+"/retry", handler)
+	for _, route := range AskedByItself {
+		router.GET(route, handler)
+	}
+	router.POST("/api/v1/admin/uploads/:id/retry", handler)
+	router.POST("/api/v1/admin/live/manual", handler)
 	router.GET("/api/v1/admin/series", handler)
 	router.GET("/api/v1/session", func(c *gin.Context) {
 		_, _ = authenticator.Authenticate(c.Request, identity.UseReadOnly)
@@ -80,7 +83,9 @@ func TestOnlyWorkIsActivity(t *testing.T) {
 	}{
 		{http.MethodGet, "/api/v1/admin/series", true},
 		{http.MethodPost, "/api/v1/admin/uploads/1/retry", true},
+		{http.MethodPost, "/api/v1/admin/live/manual", true},
 		{http.MethodGet, "/api/v1/admin/uploads/1", false},
+		{http.MethodGet, "/api/v1/admin/live", false},
 		{http.MethodGet, "/api/v1/session", false},
 	} {
 		request := httptest.NewRequest(test.method, test.path, nil)

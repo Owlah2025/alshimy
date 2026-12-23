@@ -108,6 +108,9 @@ func NewRouter(
 		if routerConfig.schedule != nil {
 			mountScheduleRoutes(admin, routerConfig.schedule, boundary)
 		}
+		if routerConfig.live != nil {
+			mountLiveRoutes(admin, routerConfig.live, boundary)
+		}
 	}
 	if routerConfig.settings != nil {
 		mountPublicSettingsRoute(v1, routerConfig.settings)
@@ -223,6 +226,7 @@ type routerOptions struct {
 	content              *ContentFoundation
 	settings             *SettingsFoundation
 	schedule             *ScheduleFoundation
+	live                 *LiveFoundation
 	public               *PublicFoundation
 }
 

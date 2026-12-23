@@ -395,6 +395,7 @@ type Config struct {
 	email          EmailSettings
 	admission      AdmissionSettings
 	loginAdmission LoginAdmissionSettings
+	youtube        YouTubeSettings
 }
 
 func (c *Config) Environment() Environment { return c.environment }
@@ -493,6 +494,7 @@ func (c *Config) HumanCheck() HumanCheckSettings { return c.humanCheck }
 func (c *Config) EdgePurge() EdgePurgeSettings   { return c.edgePurge }
 
 func (c *Config) Site() SiteSettings                     { return c.site }
+func (c *Config) YouTube() YouTubeSettings               { return c.youtube }
 func (c *Config) Email() EmailSettings                   { return c.email }
 func (c *Config) Admission() AdmissionSettings           { return c.admission }
 func (c *Config) LoginAdmission() LoginAdmissionSettings { return c.loginAdmission }
@@ -614,6 +616,12 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 			telegramURL:    p.str("SITE_TELEGRAM_URL", ""),
 			telegramBotURL: p.str("SITE_TELEGRAM_BOT_URL", ""),
 		},
+
+		youtube: YouTubeSettings{
+			apiBaseURL:        p.str("YOUTUBE_API_BASE_URL", GoogleYouTubeAPIBaseURL),
+			liveCheckInterval: p.duration("LIVE_CHECK_INTERVAL", defaultLiveCheckInterval),
+			syncInterval:      p.duration("SYNC_INTERVAL", defaultSyncInterval),
+		},
 	}
 
 	// Provider gates are read as settings here and turned into capabilities in
@@ -639,6 +647,7 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 		{Name: "IDENTITY_OTP_PEPPER"},
 		{Name: "HUMAN_CHECK_SECRET_KEY"},
 		{Name: "CLOUDFLARE_PURGE_TOKEN"},
+		{Name: "YOUTUBE_API_KEY"},
 	} {
 		s, err := resolver.Resolve(ref)
 		if err != nil {
@@ -657,6 +666,7 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 	cfg.s3AccessKey = secrets["S3_ACCESS_KEY"]
 	cfg.s3SecretKey = secrets["S3_SECRET_KEY"]
 	cfg.sessions.csrfKey = secrets["SESSION_CSRF_KEY"]
+	cfg.youtube.apiKey = secrets["YOUTUBE_API_KEY"]
 
 	cfg.email = emailSettings(emailSettingsInput{
 		environment: cfg.environment,
@@ -836,6 +846,10 @@ func emailSettings(in emailSettingsInput, p *parser) EmailSettings {
 		if in.environment.IsProduction() && in.serviceRole == RoleWorker {
 			p.errf("EMAIL_ENABLED must be true for the production worker")
 		}
+		// The API sends no mail, and names this address to visitors.
+		if err := validateReplyTo(settings.replyTo); err != nil {
+			p.errf("%s", err)
+		}
 		return settings
 	}
 	if err := validateEnabledEmail(in, settings); err != nil {
@@ -893,11 +907,15 @@ func validateEmailAddresses(settings EmailSettings) error {
 	if settings.fromName == "" || len(settings.fromName) > 100 || strings.ContainsAny(settings.fromName, "\r\n\x00") {
 		return errors.New("EMAIL_FROM_NAME must be present and safe")
 	}
-	if settings.replyTo != "" {
-		parsed, err := mail.ParseAddress(settings.replyTo)
-		if err != nil || parsed.Address != settings.replyTo {
-			return errors.New("EMAIL_REPLY_TO must be a valid bare address")
-		}
+	return validateReplyTo(settings.replyTo)
+}
+
+func validateReplyTo(address string) error {
+	if address == "" {
+		return nil
+	}
+	if parsed, err := mail.ParseAddress(address); err != nil || parsed.Address != address {
+		return errors.New("EMAIL_REPLY_TO must be a valid bare address")
 	}
 	return nil
 }
@@ -1001,6 +1019,7 @@ func (c *Config) validate(p *parser) {
 	if err := validatePublicMediaBaseURL(c.publicMediaBase, c.environment); err != nil {
 		p.errf("PUBLIC_MEDIA_BASE_URL %v", err)
 	}
+	c.youtube.validate(c.environment, p)
 
 	for _, d := range []struct {
 		name string

@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Owlah2025/alshimy/backend/internal/admin"
+	"github.com/Owlah2025/alshimy/backend/internal/youtube"
 )
 
 // RestoreWindow is how long deleted content can be restored before the purge
@@ -34,6 +35,12 @@ var (
 	ErrSeriesDeleted = errors.New("the lesson's series is deleted")
 )
 
+// PlaylistImportedError refuses a second live series for one playlist (BR-Y1).
+// SeriesID is the series that has it, when it is known.
+type PlaylistImportedError struct{ SeriesID string }
+
+func (*PlaylistImportedError) Error() string { return "the playlist is already a series" }
+
 // InUseError refuses deleting a علم or type something still uses (FR-001,
 // FR-002). Deleted content counts while it can still be restored.
 type InUseError struct{ Count int }
@@ -42,15 +49,18 @@ func (e *InUseError) Error() string { return fmt.Sprintf("in use by %d records",
 
 // Codes of a refused field. The browser owns the Arabic wording.
 const (
-	CodeRequired     = "REQUIRED"
-	CodeInvalid      = "INVALID_VALUE"
-	CodeTooLong      = "TOO_LONG"
-	CodeSlugTaken    = "SLUG_TAKEN"
-	CodeNumberTaken  = "NUMBER_TAKEN"
-	CodeUnknown      = "UNKNOWN_REFERENCE"
-	CodeNotYouTube   = "NOT_A_YOUTUBE_VIDEO"
-	CodeSourceLater  = "VIDEO_SOURCE_NOT_AVAILABLE"
-	CodeFileNotReady = "FILE_NOT_ATTACHABLE"
+	CodeRequired    = "REQUIRED"
+	CodeInvalid     = "INVALID_VALUE"
+	CodeTooLong     = "TOO_LONG"
+	CodeSlugTaken   = "SLUG_TAKEN"
+	CodeNumberTaken = "NUMBER_TAKEN"
+	CodeUnknown     = "UNKNOWN_REFERENCE"
+	CodeNotYouTube  = "NOT_A_YOUTUBE_VIDEO"
+	CodeNotPlaylist = "NOT_A_PLAYLIST"
+	// CodePersonalPlaylist is a mix or a list only its owner can open.
+	CodePersonalPlaylist = "PERSONAL_PLAYLIST"
+	CodeSourceLater      = "VIDEO_SOURCE_NOT_AVAILABLE"
+	CodeFileNotReady     = "FILE_NOT_ATTACHABLE"
 )
 
 // FieldError is one refused field, named as the client sent it.
@@ -80,9 +90,24 @@ func (o *Optional[T]) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, &o.Value)
 }
 
-// Actor is the admin a change is recorded under. The HTTP boundary has already
-// proved the role.
-type Actor struct{ AccountID, CorrelationID string }
+// Actor is who a change is recorded under. The HTTP boundary has already proved
+// the role of an admin. A change the site makes itself names its loop in System
+// and has no account.
+type Actor struct {
+	AccountID, CorrelationID string
+	System                   string
+}
+
+// youTubeSync is the site keeping lessons in step with YouTube (spec 004).
+var youTubeSync = Actor{System: "youtube-sync"}
+
+// account is NULL for the site itself.
+func (a Actor) account() *string {
+	if a.System != "" {
+		return nil
+	}
+	return &a.AccountID
+}
 
 // Service applies the content rules. Every write runs in one transaction with
 // its audit event (BR-G6).
@@ -90,13 +115,23 @@ type Service struct {
 	db        *pgxpool.Pool
 	publicURL func(key string) string
 	now       func() time.Time
+	cairo     *time.Location
+	// youtube is never nil. Without a key every question to it is refused.
+	youtube      *youtube.Client
+	syncInterval time.Duration
 }
 
 type Options struct {
 	DB *pgxpool.Pool
 	// PublicURL returns the address a public key is served from, or "".
 	PublicURL func(key string) string
+	// YouTube may be nil for a program that asks it nothing.
+	YouTube *youtube.Client
+	// SyncInterval is how often an ongoing series is compared with its playlist.
+	SyncInterval time.Duration
 }
+
+const defaultSyncInterval = 30 * time.Minute
 
 func NewService(options Options) (*Service, error) {
 	if options.DB == nil {
@@ -105,7 +140,20 @@ func NewService(options Options) (*Service, error) {
 	if options.PublicURL == nil {
 		options.PublicURL = func(string) string { return "" }
 	}
-	return &Service{db: options.DB, publicURL: options.PublicURL, now: time.Now}, nil
+	if options.YouTube == nil {
+		options.YouTube = youtube.Unconnected()
+	}
+	if options.SyncInterval <= 0 {
+		options.SyncInterval = defaultSyncInterval
+	}
+	cairo, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		return nil, fmt.Errorf("content service: loading Cairo's time: %w", err)
+	}
+	return &Service{
+		db: options.DB, publicURL: options.PublicURL, now: time.Now, cairo: cairo,
+		youtube: options.YouTube, syncInterval: options.SyncInterval,
+	}, nil
 }
 
 // write runs one change in a transaction and turns the database's own refusals
@@ -130,15 +178,20 @@ func refusal(err error) error {
 		return &FieldError{"item_type_id", CodeUnknown}
 	case "items_publish_needs_media":
 		return ErrNoPlayableMedia
+	case "series_playlist_live":
+		return &PlaylistImportedError{}
 	}
 	return err
 }
 
 func (s *Service) audit(ctx context.Context, tx pgx.Tx, actor Actor, action, targetType, targetID string, revision int, metadata map[string]any) error {
 	event := admin.AuditEvent{
-		ActorAccountID: &actor.AccountID, ActorRole: "ADMIN", ActorDescriptor: actor.AccountID,
+		ActorAccountID: actor.account(), ActorRole: "ADMIN", ActorDescriptor: actor.AccountID,
 		Action: action, Module: admin.AuditModuleContent, TargetType: targetType, TargetID: targetID,
 		Reason: "Changed in the admin area", Metadata: metadata,
+	}
+	if actor.System != "" {
+		event.ActorRole, event.ActorDescriptor, event.Reason = "SYSTEM", actor.System, "Follows YouTube"
 	}
 	if revision > 0 {
 		event.TargetRevision = &revision
@@ -258,7 +311,8 @@ const (
 	StateHidden    State = "hidden"
 )
 
-// HiddenManual is the reason an admin's own hide records (BR-C11).
+// HiddenManual is the reason an admin's own hide records (BR-C11). The other one
+// is HiddenRemoved.
 const HiddenManual = "manual"
 
 // checkTransition holds data-model.md: draft → published, published ↔ hidden,

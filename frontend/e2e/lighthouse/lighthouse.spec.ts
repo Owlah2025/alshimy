@@ -5,13 +5,16 @@ import { chromium } from "@playwright/test";
 import { expect, test } from "../test";
 import { frontendOrigin } from "../../src/lib/api/e2e-ports";
 import { lessonHref, seriesHref } from "../../src/lib/public-links";
+import { signedInAdmin } from "../public/admin-api";
 import { NAWAWI } from "../public/pages";
 import { ADMIN } from "../session/principals";
 import { issueSession } from "../session/sign-in";
+import { CHANNEL, youTube } from "../youtube";
 
 /**
- * Lighthouse mobile scores for `/`, a series, a lesson with a video and a sound, and the admin page that `/admin` leads to: below 85 for
- * performance or 95 for accessibility the check fails (spec 002, FR-024; spec 003, SC-006). Run against a
+ * Lighthouse mobile scores for `/`, without and with a live lesson, a series, a lesson with a video and a sound, and
+ * the admin page that `/admin` leads to: below 85 for performance or 95 for accessibility the check fails (spec 002, FR-024;
+ * spec 003, SC-006). Run against a
  * production build with the public data:
  *
  *   ALSHIMY_E2E_SEED=public ALSHIMY_E2E_FRONTEND_MODE=production npx playwright test --project lighthouse
@@ -60,6 +63,21 @@ function audit(name: string, route: string, headers: Record<string, string> | nu
   };
 }
 
+/** Puts a stream of the run's YouTube on the front page for as long as `measure` takes. */
+async function whileLive(measure: () => Scores): Promise<Scores> {
+  const admin = await signedInAdmin();
+  const link = await admin.setYouTube(CHANNEL);
+  try {
+    await youTube({ do: "start_live", video: "testlive001", title: "درس تجريبي مباشر", viewers: 312 });
+    await expect.poll(async () => (await (await fetch(`${frontendOrigin()}/api/v1/live`)).json()).live?.youtube_id, { timeout: 40_000 }).toBe("testlive001");
+    return { ...measure(), route: "/ (live)" };
+  } finally {
+    await youTube({ do: "reset" });
+    await admin.setYouTube(link);
+    await admin.close();
+  }
+}
+
 test("Lighthouse mobile scores for /, a series, a lesson and /admin/series", async () => {
   test.setTimeout(1_200_000);
   const session = issueSession(ADMIN);
@@ -69,6 +87,7 @@ test("Lighthouse mobile scores for /, a series, a lesson and /admin/series", asy
     audit("lesson", lessonHref(NAWAWI.slug, 3)),
     // `/admin` only leads here until 006, and Chrome does not send this header again after a redirect.
     audit("admin", "/admin/series", { Cookie: `${session.cookie_name}=${session.cookie_value}` }),
+    await whileLive(() => audit("home-live", "/")),
   ];
   fs.writeFileSync(path.join(outputDirectory, "scores.json"), JSON.stringify(scores, null, 2));
   for (const score of scores) {

@@ -17,13 +17,28 @@ const settingsRequestBodyLimit int64 = 128 * 1024
 
 // SettingsFoundation is the site settings and the admins list exposed to HTTP
 // (spec 002, US5).
-type SettingsFoundation struct{ service *settings.Service }
+type SettingsFoundation struct {
+	service      *settings.Service
+	contactEmail *string
+}
 
-func NewSettingsFoundation(service *settings.Service) (*SettingsFoundation, error) {
+// NewSettingsFoundation takes the address that answers to the site's mails also
+// go to (EMAIL_REPLY_TO). Without one the site names no address.
+func NewSettingsFoundation(service *settings.Service, contactEmail string) (*SettingsFoundation, error) {
 	if service == nil {
 		return nil, errors.New("settings service is required")
 	}
-	return &SettingsFoundation{service: service}, nil
+	foundation := &SettingsFoundation{service: service}
+	if contactEmail != "" {
+		foundation.contactEmail = &contactEmail
+	}
+	return foundation, nil
+}
+
+// publicSettings is what the admins wrote, and the address of the environment.
+type publicSettings struct {
+	settings.Public
+	ContactEmail *string `json:"contact_email"`
 }
 
 // WithSettingsFoundation mounts the public settings and their admin routes.
@@ -48,7 +63,7 @@ func mountPublicSettingsRoute(v1 *gin.RouterGroup, foundation *SettingsFoundatio
 		if err == nil {
 			c.Header("Cache-Control", "public, max-age=60")
 		}
-		answer(c, http.StatusOK, value.Public, err)
+		answer(c, http.StatusOK, publicSettings{value.Public, foundation.contactEmail}, err)
 	})
 }
 

@@ -22,6 +22,67 @@ export const FIXED_CLOCK = new Date("2026-12-18T09:00:00+02:00");
 const FILES_SUFFIX = "#files";
 const FILES = ["أبي شجاع 01.mp3", "أبي شجاع ٠٤.mp3", "abi-shuja-05.mp3", "abi-shuja-05-new.mp3", "تسجيل بدون رقم.mp3"];
 
+/**
+ * An open page asks at once when it is looked at again. The answer comes from here and not from the API, so a picture does
+ * not wait for the worker, and no stream of one picture shows in the next.
+ */
+async function answerAndAsk(page: Page, address: string, json: unknown): Promise<void> {
+  await page.route(address, (route) => route.fulfill({ json }));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+}
+
+/** As the artboard draws it: begun 14 minutes ago by the server's clock, which is not fixed. */
+const youTubeStream = () => ({
+  id: "youtube",
+  platform: "youtube",
+  show_as: "player",
+  youtube_id: "testlive001",
+  embed_url: null,
+  url: "https://www.youtube.com/watch?v=testlive001",
+  title: "درس تجريبي مباشر: باب المسح على الخفين",
+  started_at: new Date(Date.now() - 14.5 * 60_000).toISOString(),
+  viewers: 312,
+});
+
+const TELEGRAM_STREAM = {
+  id: "telegram",
+  platform: "telegram",
+  show_as: "card",
+  youtube_id: null,
+  embed_url: null,
+  url: "https://t.me/testchannel",
+  title: null,
+  started_at: new Date().toISOString(),
+  viewers: null,
+};
+
+const liveScreen = (on: boolean) => ({
+  detection: {
+    connected: true,
+    channel: { title: "قناة تجريبية" },
+    channel_problem: null,
+    state: "not_live",
+    title: null,
+    checked_at: new Date(FIXED_CLOCK.getTime() - 40_000).toISOString(),
+    problem: null,
+  },
+  manual: on
+    ? {
+        id: "manual",
+        platform: "facebook",
+        url: "https://www.facebook.com/testpage/videos/1",
+        embed_url: null,
+        show_as: "player",
+        title: "درس تجريبي مباشر",
+        started_by: "أدمن تجريبي",
+        started_at: new Date(FIXED_CLOCK.getTime() - 12 * 60_000).toISOString(),
+        ends_at: new Date(FIXED_CLOCK.getTime() + 348 * 60_000).toISOString(),
+      }
+    : null,
+  shown: null,
+  usage: { units: 1820, limit: 10_000, resets_at: FIXED_CLOCK.toISOString() },
+});
+
 function pathOf(route: string): string {
   return route.replace(/#.*$/, "") || "/";
 }
@@ -53,6 +114,33 @@ async function holdOwnSessionsStill(page: Page): Promise<void> {
     write(other, ["18\u200f/12\u200f/2026، 7:40 ص", "18\u200f/12\u200f/2026، 7:52 ص"]);
     list.replaceChildren(here, other);
   });
+}
+
+/** What the front page of the data set `youtube` said of these series on the day its pictures were accepted. */
+const LAST_LESSONS = [
+  ["شرح متن أبي شجاع", "منذ أسبوع"],
+  ["سلسلة تجريبية من يوتيوب", "7 يناير"],
+] as const;
+
+/**
+ * The lessons of that data set have fixed days, because the admin pictures show them. The front page counts from them to today by
+ * the server's clock, which is not fixed, so each day it would be another picture. It keeps the words it was accepted with.
+ */
+async function holdLastLessonsStill(page: Page): Promise<void> {
+  for (const [title, day] of LAST_LESSONS) {
+    const row = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+    const written = await row.evaluate((element, words) => {
+      // One line for a phone and one for a desktop; the page has both and shows one.
+      const lines = Array.from(element.querySelectorAll("span")).filter(
+        (line) => line.childElementCount === 0 && /آخر درس ./.test(line.textContent ?? ""),
+      );
+      lines.forEach((line) => {
+        line.textContent = (line.textContent ?? "").replace(/آخر درس .*$/, `آخر درس ${words}`);
+      });
+      return lines.length;
+    }, day);
+    expect(written, title).toBe(2);
+  }
 }
 
 export async function openForPicture(context: BrowserContext, { route, status = 200 }: Picture): Promise<Page> {
@@ -134,6 +222,55 @@ export async function openForPicture(context: BrowserContext, { route, status = 
   if (route.endsWith("#cancelled")) {
     await page.getByRole("button", { name: "تعديل شرح متن أبي شجاع (الخميس)" }).click();
     await expect(page.getByTestId("schedule-form")).toBeVisible();
+  }
+  if (route.endsWith("#preview") || route.endsWith("#done")) {
+    await page.getByLabel("رابط الـplaylist").fill("https://www.youtube.com/playlist?list=PLtestmain0001");
+    await page.getByRole("button", { name: "اعرض الفيديوهات" }).click();
+    await expect(page.getByTestId("playlist-table").getByRole("row")).toHaveCount(11);
+  }
+  if (route.endsWith("#done")) {
+    // Answered here and not by the API: a series that is really made would show in the pictures after this one.
+    await page.route("**/api/v1/admin/youtube/series-imports", (answer) =>
+      answer.fulfill({
+        status: 201,
+        json: { series: { id: "import", sync_enabled: true }, imported: 24, left_out: 2, without_description: [4, 9, 12] },
+      }),
+    );
+    await page.getByLabel("العلم").selectOption({ label: "فقه" });
+    await page.getByRole("button", { name: "استورد 24 درس" }).click();
+    await expect(page.getByTestId("playlist-done")).toBeFocused();
+  }
+  if (route.endsWith("#youtube")) {
+    await page.getByRole("button", { name: "بيانات السلسلة" }).click();
+    const block = page.getByTestId("series-youtube");
+    await block.getByText("فيديوهات من غير دروس (2)").click();
+    await block.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await page.mouse.move(0, 0);
+  }
+  if (route.endsWith("#link")) {
+    await page.getByLabel("رابط الفيديو").fill("https://youtu.be/testvid0019");
+    await expect(page.getByTestId("link-check")).toContainText("قفل تشغيله");
+    await page.getByLabel("رابط الفيديو").evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await page.mouse.move(0, 0);
+  }
+  if (route.endsWith("#missing")) {
+    await page.getByTestId("missing-videos").getByText("اعرض الدروس (3 دروس)").click();
+    await page.mouse.move(0, 0);
+  }
+  if (route.startsWith("/#live")) {
+    await answerAndAsk(page, "**/api/v1/live", { live: route.endsWith("-card") ? TELEGRAM_STREAM : youTubeStream() });
+    await expect(page.getByTestId("live-badge")).toBeVisible();
+  }
+  if (route === "/#promo") await holdLastLessonsStill(page);
+  if (path === "/admin/live") {
+    await answerAndAsk(page, "**/api/v1/admin/live", liveScreen(route.endsWith("#on")));
+    await expect(page.getByTestId("live-usage")).toContainText("1,820");
+    if (route.endsWith("#promo")) {
+      await page.getByRole("button", { name: "تعديل إعلان تجريبي عن درس جديد" }).click();
+      await expect(page.getByTestId("promo-form")).toBeVisible();
+      await page.getByTestId("promo-form").evaluate((element) => element.scrollIntoView({ block: "center" }));
+      await page.mouse.move(0, 0);
+    }
   }
   if (route.endsWith(FILES_SUFFIX)) {
     const files = FILES.map((name) => ({ name, mimeType: "audio/mpeg", buffer: Buffer.alloc(1_500_000) }));

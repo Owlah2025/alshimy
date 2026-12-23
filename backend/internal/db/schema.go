@@ -28,13 +28,16 @@ const (
 	// that define what is public, the search columns, the weekly schedule and
 	// four site settings.
 	PublicSiteSchemaVersion = 3
+	// YouTubeSchemaVersion is 0004_youtube (spec 004): the memory of imported
+	// playlists, the lengths of videos, the live stream and announcements.
+	YouTubeSchemaVersion = 4
 
 	MinSchemaVersion = BaselineSchemaVersion
 	// APIRequiredSchemaVersion is the readiness floor for the API and worker.
-	// Migration tooling and readiness share this authority. The public site
-	// reads the views and settings of 0003.
-	APIRequiredSchemaVersion = PublicSiteSchemaVersion
-	MaxSchemaVersion         = PublicSiteSchemaVersion
+	// Migration tooling and readiness share this authority. The API and the
+	// worker read and write the columns and tables of 0004.
+	APIRequiredSchemaVersion = YouTubeSchemaVersion
+	MaxSchemaVersion         = YouTubeSchemaVersion
 )
 
 // BaselineTables is the exact table list of 0001_baseline (data-model.md),
@@ -85,10 +88,21 @@ var PublicSiteTables = []string{
 	"schedule_entries",
 }
 
+// YouTubeTables are the tables 0004_youtube adds, sorted by name.
+var YouTubeTables = []string{
+	"live_overrides",
+	"promos",
+	"series_videos",
+	"youtube_live",
+	"youtube_usage",
+	"youtube_videos",
+}
+
 // AllTables is every table at MaxSchemaVersion, sorted by name.
 func AllTables() []string {
 	tables := append(append([]string(nil), BaselineTables...), ContentTables...)
 	tables = append(tables, PublicSiteTables...)
+	tables = append(tables, YouTubeTables...)
 	sort.Strings(tables)
 	return tables
 }

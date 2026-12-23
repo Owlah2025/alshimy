@@ -63,7 +63,7 @@ export const siteConfig: SiteConfig = {
   },
 };
 
-/** The public answer of `GET /api/v1/site-settings`. */
+/** What the admins write, of the public answer of `GET /api/v1/site-settings`. */
 export type PublicSettings = {
   site_name: string;
   sheikh_name: string;

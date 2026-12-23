@@ -37,8 +37,17 @@ type Item struct {
 	UpdatedAt      time.Time    `json:"updated_at"`
 	Version        int          `json:"version"`
 	Attachments    []Attachment `json:"attachments"`
+	// ReviewReason is what happened to the video that an admin has to look at.
+	ReviewReason *string `json:"review_reason"`
+	// VideoDurationSec is apart from DurationSec, the length of the sound:
+	// UpdateItem writes DurationSec back, and would store one as the other.
+	VideoDurationSec *int `json:"video_duration_sec"`
+	// FollowsYouTube is true until an admin edits what came from YouTube.
+	FollowsYouTube bool `json:"follows_youtube"`
 
 	audioID *string
+	// videoGone: the lesson was hidden or marked because its video is gone.
+	videoGone bool
 }
 
 func (i Item) target() string {
@@ -65,14 +74,17 @@ type ItemInput struct {
 
 const itemSQL = `SELECT i.id::text, i.series_id::text, i.number, i.item_type_id::text, t.name, i.category_id::text, c.name,
 	       i.title, i.slug, i.description, to_char(i.recorded_at, 'YYYY-MM-DD'), i.duration_sec, i.video_source,
-	       i.youtube_video_id, i.audio_asset_id::text, i.state, i.hidden_reason, i.published_at, i.updated_at, i.version
-	  FROM items i LEFT JOIN item_types t ON t.id = i.item_type_id LEFT JOIN categories c ON c.id = i.category_id `
+	       i.youtube_video_id, i.audio_asset_id::text, i.state, i.hidden_reason, i.published_at, i.updated_at, i.version,
+	       i.review_reason, v.duration_sec, NOT i.locally_edited, i.video_gone
+	  FROM items i LEFT JOIN item_types t ON t.id = i.item_type_id LEFT JOIN categories c ON c.id = i.category_id
+	  LEFT JOIN youtube_videos v ON v.youtube_video_id = i.youtube_video_id `
 
 func scanItem(row pgx.CollectableRow) (Item, error) {
 	var i Item
 	err := row.Scan(&i.ID, &i.SeriesID, &i.Number, &i.ItemTypeID, &i.ItemTypeName, &i.CategoryID, &i.CategoryName,
 		&i.Title, &i.Slug, &i.Description, &i.RecordedAt, &i.DurationSec, &i.VideoSource,
-		&i.YouTubeVideoID, &i.audioID, &i.State, &i.HiddenReason, &i.PublishedAt, &i.UpdatedAt, &i.Version)
+		&i.YouTubeVideoID, &i.audioID, &i.State, &i.HiddenReason, &i.PublishedAt, &i.UpdatedAt, &i.Version,
+		&i.ReviewReason, &i.VideoDurationSec, &i.FollowsYouTube, &i.videoGone)
 	if i.YouTubeVideoID != nil {
 		address := YouTubeURL(*i.YouTubeVideoID)
 		i.YouTubeURL = &address
@@ -289,8 +301,8 @@ func (s *Service) createItem(ctx context.Context, actor Actor, item Item, input 
 		}
 		if err := tx.QueryRow(ctx, `
 			INSERT INTO items (series_id, number, item_type_id, category_id, title, slug, description, recorded_at,
-			                   video_source, youtube_video_id, created_by, updated_by)
-			VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8::date, $9, $10, $11::uuid, $11::uuid)
+			                   video_source, youtube_video_id, locally_edited, created_by, updated_by)
+			VALUES ($1::uuid, $2, $3::uuid, $4::uuid, $5, $6, $7, $8::date, $9, $10, true, $11::uuid, $11::uuid)
 			RETURNING id::text
 		`, item.SeriesID, item.Number, item.ItemTypeID, item.CategoryID, item.Title, item.Slug, item.Description,
 			item.RecordedAt, item.VideoSource, item.YouTubeVideoID, actor.AccountID).Scan(&item.ID); err != nil {
@@ -304,6 +316,9 @@ func (s *Service) createItem(ctx context.Context, actor Actor, item Item, input 
 			if _, err := tx.Exec(ctx, `UPDATE items SET audio_asset_id = $2::uuid, duration_sec = $3 WHERE id = $1::uuid`, item.ID, audio.id, audio.duration); err != nil {
 				return fmt.Errorf("storing the audio: %w", err)
 			}
+		}
+		if err := choseVideo(ctx, tx, item); err != nil {
+			return err
 		}
 		metadata := map[string]any{"title": item.Title}
 		if item.SeriesID != nil {
@@ -332,8 +347,28 @@ func lockItem(ctx context.Context, tx pgx.Tx, id string, version int) (Item, err
 	return item, nil
 }
 
+// lockSeriesOfItem holds the series of a lesson as it is until the end of the
+// transaction. A lesson never changes its series, and a lecture has none.
+func lockSeriesOfItem(ctx context.Context, tx pgx.Tx, id string) error {
+	if err := knownID(id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM series WHERE id = (SELECT series_id FROM items WHERE id = $1::uuid) FOR SHARE`, id); err != nil {
+		return fmt.Errorf("locking the series of a lesson: %w", err)
+	}
+	return nil
+}
+
 func (s *Service) UpdateItem(ctx context.Context, actor Actor, id string, version int, input ItemInput) (Item, error) {
 	err := s.write(ctx, func(tx pgx.Tx) error {
+		if input.VideoSource.Set || input.YouTubeURL.Set {
+			// The sync looks which videos the lessons have before it adds one, so it
+			// and a change of video wait for each other: here at the series, before
+			// the lesson is locked, as the sync does.
+			if err := lockSeriesOfItem(ctx, tx, id); err != nil {
+				return err
+			}
+		}
 		before, err := lockItem(ctx, tx, id, version)
 		if err != nil {
 			return err
@@ -356,6 +391,7 @@ func (s *Service) UpdateItem(ctx context.Context, actor Actor, id string, versio
 		if audio.changed {
 			after.audioID, after.DurationSec = audio.id, audio.duration
 		}
+		after.followAdmin(before)
 		// Taking the last playable medium off a published lesson is refused, as
 		// publishing it without one is (BR-C3).
 		if after.State == StatePublished && after.VideoSource == "none" && after.audioID == nil {
@@ -364,11 +400,17 @@ func (s *Service) UpdateItem(ctx context.Context, actor Actor, id string, versio
 		if _, err := tx.Exec(ctx, `
 			UPDATE items SET number = $2, item_type_id = $3::uuid, category_id = $4::uuid, title = $5, slug = $6, description = $7,
 			       recorded_at = $8::date, video_source = $9, youtube_video_id = $10, audio_asset_id = $11::uuid, duration_sec = $12,
-			       updated_by = $13::uuid, updated_at = now(), version = version + 1
+			       locally_edited = $14, review_reason = $15, video_gone = $16, updated_by = $13::uuid, updated_at = now(), version = version + 1
 			 WHERE id = $1::uuid
 		`, id, after.Number, after.ItemTypeID, after.CategoryID, after.Title, after.Slug, after.Description, after.RecordedAt,
-			after.VideoSource, after.YouTubeVideoID, after.audioID, after.DurationSec, actor.AccountID); err != nil {
+			after.VideoSource, after.YouTubeVideoID, after.audioID, after.DurationSec, actor.AccountID,
+			!after.FollowsYouTube, after.ReviewReason, after.videoGone); err != nil {
 			return fmt.Errorf("updating item: %w", err)
+		}
+		if value(after.YouTubeVideoID) != value(before.YouTubeVideoID) {
+			if err := choseVideo(ctx, tx, after); err != nil {
+				return err
+			}
 		}
 		diff := changes{}
 		diff.add("title", before.Title, after.Title)
@@ -391,6 +433,19 @@ func (s *Service) UpdateItem(ctx context.Context, actor Actor, id string, versio
 	return s.GetItem(ctx, id)
 }
 
+// followAdmin records what an admin's edit means for the video (data-model.md):
+// a text, a date or a video of their own is never replaced by YouTube's, and
+// another video, or none, ends what was said about the one before.
+func (i *Item) followAdmin(before Item) {
+	otherVideo := value(i.YouTubeVideoID) != value(before.YouTubeVideoID)
+	if otherVideo || i.Title != before.Title || i.Description != before.Description || i.RecordedAt != before.RecordedAt {
+		i.FollowsYouTube = false
+	}
+	if otherVideo {
+		i.ReviewReason, i.videoGone = nil, false
+	}
+}
+
 func (s *Service) SetItemState(ctx context.Context, actor Actor, id string, version int, to State) (Item, error) {
 	err := s.write(ctx, func(tx pgx.Tx) error {
 		before, err := lockItem(ctx, tx, id, version)
@@ -405,6 +460,10 @@ func (s *Service) SetItemState(ctx context.Context, actor Actor, id string, vers
 		}
 		if err := setState(ctx, tx, "items", id, to, actor); err != nil {
 			return err
+		}
+		// The admin decided, so there is nothing left to look at (FR-017).
+		if _, err := tx.Exec(ctx, `UPDATE items SET review_reason = NULL WHERE id = $1::uuid`, id); err != nil {
+			return fmt.Errorf("clearing the review: %w", err)
 		}
 		return s.audit(ctx, tx, actor, before.target()+"_"+stateActions[to], before.target(), id, version+1,
 			map[string]any{"title": before.Title, "from": before.State, "to": to})
@@ -427,6 +486,10 @@ func (s *Service) SwapLessons(ctx context.Context, actor Actor, seriesID string,
 		return Series{}, &FieldError{"b", CodeInvalid}
 	}
 	err := s.write(ctx, func(tx pgx.Tx) error {
+		// Whoever locks several lessons of a series holds the series first.
+		if err := lockSeriesOfItem(ctx, tx, a.ID); err != nil {
+			return err
+		}
 		// Lock in id order, so two swaps of the same pair cannot deadlock.
 		first, second := a, b
 		if second.ID < first.ID {

@@ -41,6 +41,13 @@ export async function signedInAdmin() {
       if (!deleted) throw new Error(`${record} is not in the trash.`);
       await send("POST", `${record}/restore`, undefined, deleted.version);
     },
+    /** Puts a link into «قناة يوتيوب» of the settings, and returns the one that was there. */
+    async setYouTube(link: string | null): Promise<string | null> {
+      const { version, updated_at, youtube_channel, youtube_channel_problem, ...settings } = await send("GET", "/site-settings");
+      await send("PUT", "/site-settings", { ...settings, youtube_url: link }, version);
+      return settings.youtube_url;
+    },
+    send,
     close: () => api.dispose(),
   };
 }

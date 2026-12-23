@@ -46,7 +46,16 @@ const optionalFields = ["mosque_name", "mosque_address", "mosque_map_url", "shei
 const channelFields = ["youtube_url", "facebook_url", "telegram_url", "telegram_bot_url"] as const;
 
 /** عام and القنوات: two views of the one settings record, saved by the button in the page's head. */
-export function SettingsForm({ tab, initial }: { tab: "general" | "channels"; initial: SiteSettings }) {
+export function SettingsForm({
+  tab,
+  initial,
+  youTubeConnected = false,
+}: {
+  tab: "general" | "channels";
+  initial: SiteSettings;
+  /** Whether the site has a key for YouTube, for القنوات. */
+  youTubeConnected?: boolean;
+}) {
   const router = useRouter();
   const id = React.useId();
   const [stored, setStored] = React.useState(initial);
@@ -155,9 +164,22 @@ export function SettingsForm({ tab, initial }: { tab: "general" | "channels"; in
           ) : (
             <>
               {channelFields.map((name) => {
-                const hint = saved[name] ? copy.linkOnly : copy.linkHidden;
+                const found = name === "youtube_url" && youTubeConnected && stored.youtube_channel !== null;
+                const hint = !saved[name]
+                  ? copy.linkHidden
+                  : name === "youtube_url"
+                    ? copy.youTubeLine[!youTubeConnected ? "not_connected" : found ? "found" : (stored.youtube_channel_problem ?? "waiting")]
+                    : copy.linkOnly;
                 return (
-                  <Field key={name} compact label={copy.labels[name]} htmlFor={`${id}-${name}`} hint={hint} error={fields[name]}>
+                  <Field
+                    key={name}
+                    compact
+                    label={copy.labels[name]}
+                    htmlFor={`${id}-${name}`}
+                    hint={hint}
+                    goodNews={found}
+                    error={fields[name]}
+                  >
                     <Input type="url" inputMode="url" dir="ltr" controlSize="sm" placeholder="https://" className="text-end" {...bind(name, hint)} />
                   </Field>
                 );

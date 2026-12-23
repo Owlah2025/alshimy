@@ -20,6 +20,7 @@ test("leaves public and identity screens alone", () => {
     "/series",
     "/ask",
     "/about",
+    "/privacy",
   ]) {
     assert.equal(isPrivilegedSurface(path), false, `expected ${path} public`);
   }

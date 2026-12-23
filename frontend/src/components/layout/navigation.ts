@@ -78,6 +78,7 @@ export const footerItems: Omit<NavItem, "icon">[] = [
   { id: "series", label: items.series, href: "/series" },
   { id: "qa", label: items.qa, href: "/qa", opensIn: "006" },
   { id: "schedule", label: items.schedule, href: "/schedule" },
+  { id: "privacy", label: strings.layout.footer.privacy, href: "/privacy" },
 ];
 
 /** The two buttons of the menu and the desktop header; `/about` names the second one too. */
@@ -99,13 +100,13 @@ const adminLabels = strings.admin.items;
 export const adminItems: NavItem[] = [
   { id: "dashboard", label: adminLabels.dashboard, href: "/admin", icon: House, opensIn: "006" },
   { id: "series", label: adminLabels.series, href: "/admin/series", icon: BookOpen },
-  { id: "import", label: adminLabels.import, href: "/admin/import", icon: Download, opensIn: "004" },
+  { id: "import", label: adminLabels.import, href: "/admin/import", icon: Download },
   { id: "questions", label: adminLabels.questions, href: "/admin/questions", icon: MessageCircleQuestion, opensIn: "006" },
   { id: "ijazah", label: adminLabels.ijazah, href: "/admin/ijazah", icon: Award, opensIn: "008" },
   { id: "exams", label: adminLabels.exams, href: "/admin/exams", icon: ClipboardCheck, opensIn: "007" },
   { id: "grading", label: adminLabels.grading, href: "/admin/grading", icon: PenLine, opensIn: "007" },
   { id: "templates", label: adminLabels.templates, href: "/admin/templates", icon: FileText, opensIn: "008" },
-  { id: "live", label: adminLabels.live, href: "/admin/live", icon: Radio, opensIn: "004" },
+  { id: "live", label: adminLabels.live, href: "/admin/live", icon: Radio },
   { id: "settings", label: adminLabels.settings, href: "/admin/settings", icon: SlidersHorizontal },
 ];
 

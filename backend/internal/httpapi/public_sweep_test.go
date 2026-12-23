@@ -99,7 +99,10 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 	},
 	"/api/v1/home": func(sweepRecords) []sweepRequest {
 		return []sweepRequest{{path: "/api/v1/home", says: "PUBLIC-مفردة"}, {path: "/api/v1/home", says: "PUBLIC-درس"},
-			{path: "/api/v1/home", says: "PUBLIC-موعد"}}
+			{path: "/api/v1/home", says: "PUBLIC-موعد"}, {path: "/api/v1/home", says: "PUBLIC-بث"}}
+	},
+	"/api/v1/live": func(sweepRecords) []sweepRequest {
+		return []sweepRequest{{path: "/api/v1/live", says: "PUBLIC-بث"}}
 	},
 	"/api/v1/categories": func(sweepRecords) []sweepRequest {
 		return []sweepRequest{{path: "/api/v1/categories", says: "PUBLIC-"}}

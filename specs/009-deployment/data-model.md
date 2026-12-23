@@ -7,7 +7,7 @@ outside the database.
 
 | Table | 009 does | Rule |
 |---|---|---|
-| `sessions` | Writes `last_activity_at` when a session is used, at most once a minute. A request of somebody at work also moves `idle_expires_at` to one idle window from now, never past `absolute_expires_at`; `GET /session` and the polled `GET /admin/uploads/:id` do not. Reads `id, authenticated_at, last_activity_at` and the earlier of `idle_expires_at` and `absolute_expires_at` where `account_id` is the caller, `state = 'ACTIVE'`, `admitted_epoch` equals the account's `session_epoch`, and neither end time has passed. Ends all of them with `revocation_reason = 'LOGOUT_ALL'` | The same conditions the sign-in check uses, so the list never shows a session that no longer works |
+| `sessions` | Writes `last_activity_at` when a session is used, at most once a minute. A request of somebody at work also moves `idle_expires_at` to one idle window from now, never past `absolute_expires_at`; `GET /session` and the two that a page asks again by itself, `GET /admin/uploads/:id` and `GET /admin/live` (004), do not. Reads `id, authenticated_at, last_activity_at` and the earlier of `idle_expires_at` and `absolute_expires_at` where `account_id` is the caller, `state = 'ACTIVE'`, `admitted_epoch` equals the account's `session_epoch`, and neither end time has passed. Ends all of them with `revocation_reason = 'LOGOUT_ALL'` | The same conditions the sign-in check uses, so the list never shows a session that no longer works |
 | `accounts` | `session_epoch + 1` through `RevokeAllSessionsInTransaction` | Existing function |
 | `audit_events` | One row, action `SESSIONS_REVOKED_BY_OWNER`, target the account, `metadata` with the number of sessions ended | In the same transaction |
 | `media_assets` | `files_deleted_at` is set after the stored copies were cleared too | Existing column; its meaning grows (research R11) |
@@ -20,6 +20,8 @@ For the 15-minute check (`host-check.sh`), read only:
 | Emails that wait too long | `status = 'QUEUED'` and `next_attempt_at` more than 15 minutes ago |
 | Media work that waits too long | `outbox_events` of `MEDIA_AND_ASSETS` without a row in `media_outbox_dispatches`, `available_at` more than 15 minutes ago |
 | Deleted files that are not finished | `media_assets` with `retired_at` more than 30 days and 6 hours ago, `files_deleted_at IS NULL`, and a kind that `DeleteRetiredFiles` handles |
+| The channel cannot be looked at (004) | `youtube_live` with `checked_at` or `failed_at` more than 30 minutes ago |
+| A playlist is not followed (004) | `series` with `sync_enabled`, not deleted, `last_synced_at` (or `created_at`) more than 24 hours ago |
 
 ## On the server
 

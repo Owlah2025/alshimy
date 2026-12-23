@@ -16,7 +16,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 SERVER=alshimy-rehearsal
 PLAYWRIGHT="${REHEARSAL_PLAYWRIGHT:-mcr.microsoft.com/playwright:v1.62.0-noble}"
-ALL="install admin sign-in upload crawl edge release broken rollback gate settings data-image migrate migrate-broken migrate-fails stopped visitor backup restore-test faults logs"
+ALL="install admin sign-in upload youtube crawl edge release broken rollback gate settings data-image migrate migrate-broken migrate-fails stopped visitor backup restore-test faults logs"
 
 parts=() keep=no api="" web=""
 while [ $# -gt 0 ]; do
@@ -31,7 +31,8 @@ while [ $# -gt 0 ]; do
 done
 if [ "${#parts[@]}" -eq 0 ]; then read -ra parts <<<"$ALL"; fi
 
-# Pictures and traces of a browser part that failed. A CI job keeps them.
+# Pictures and traces of a browser part that failed. A CI job keeps them. Playwright
+# empties its folder when it starts, so each part has its own.
 RESULTS="${REHEARSAL_RESULTS:-}"
 say() { printf '\n== %s\n' "$1"; }
 WORK="$(mktemp -d "$REPO/.rehearsal.XXXXXX")"
@@ -61,6 +62,7 @@ if ! docker inspect "$SERVER" >/dev/null 2>&1; then
   fi
   docker build --quiet ${REHEARSAL_BUILD_NETWORK:+--network "$REHEARSAL_BUILD_NETWORK"} --tag alshimy-rehearsal-next --build-arg "API=$api" \
     --file "$HERE/next-schema.Dockerfile" "$REPO/backend"
+  docker build --quiet ${REHEARSAL_BUILD_NETWORK:+--network "$REHEARSAL_BUILD_NETWORK"} --target proof --tag alshimy-rehearsal-youtube "$REPO/backend"
   docker build --quiet ${REHEARSAL_BUILD_NETWORK:+--network "$REHEARSAL_BUILD_NETWORK"} --tag alshimy-rehearsal-server \
     --file "$HERE/server.Dockerfile" "$HERE"
 
@@ -75,7 +77,8 @@ if ! docker inspect "$SERVER" >/dev/null 2>&1; then
   docker tag "$api" rehearsal/api
   docker tag "$web" rehearsal/web
   docker tag alshimy-rehearsal-next rehearsal/next
-  docker save rehearsal/api rehearsal/web rehearsal/next | docker exec --interactive "$SERVER" docker load >/dev/null
+  docker tag alshimy-rehearsal-youtube rehearsal/youtube
+  docker save rehearsal/api rehearsal/web rehearsal/next rehearsal/youtube | docker exec --interactive "$SERVER" docker load >/dev/null
   docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh world
 fi
 
@@ -89,7 +92,7 @@ visitor() {
   docker run --rm --ipc host --env-file "$WORK/passwords" --add-host "alshimy.com:$address" --add-host "www.alshimy.com:$address" \
     --add-host "media.alshimy.com:$address" --add-host "made-up-account.r2.cloudflarestorage.com:$address" \
     --user "$(id -u):$(id -g)" --env HOME=/tmp --env NO_UPDATE_NOTIFIER=1 --env NODE_EXTRA_CA_CERTS=/trust/world-ca.crt --env ALSHIMY_E2E_EXTERNAL_ORIGIN=https://alshimy.com \
-    --env ALSHIMY_PLAYWRIGHT_OUTPUT_DIR=/results/run --env ALSHIMY_PLAYWRIGHT_HTML_DIR=/tmp/report \
+    --env ALSHIMY_PLAYWRIGHT_OUTPUT_DIR="/results/$part" --env ALSHIMY_PLAYWRIGHT_HTML_DIR=/tmp/report \
     --volume "$WORK:/trust:ro" --volume "$RESULTS:/results" --volume "$REPO/frontend:/work:ro" --workdir /work "$PLAYWRIGHT" npx playwright test "$@"
 }
 
@@ -102,6 +105,7 @@ for part in "${parts[@]}"; do
   case "$part" in
     sign-in) visitor --project=rehearsal --grep "sign-in:" || code=$? ;;
     upload) { visitor --project=rehearsal --grep "upload:" && docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh upload; } || code=$? ;;
+    youtube) { visitor --project=rehearsal --grep "youtube:" && docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh youtube; } || code=$? ;;
     crawl) visitor --project=site-check || code=$? ;;
     *) docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh "$part" || code=$? ;;
   esac

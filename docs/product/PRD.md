@@ -51,7 +51,7 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
 - **Hero** with states defined in `BR-L1`:
   - **Live:** the embedded player with the badge **"الشيخ الشيمي مباشر الآن"**. YouTube or Facebook is embedded; Telegram or another platform shows a card with a button.
   - **Otherwise:** the active promo (image, title, subtitle, CTA), e.g. a new series explaining a book.
-  - The hero re-checks live status every 60 s, so an open page switches to live without a reload.
+  - The hero re-checks live status every 30 s, so that `BR-L2` holds, so an open page switches to live without a reload.
 - **Ongoing series** (السلاسل الجارية): cards with the "متجدد" badge and last-updated date.
 - **Latest lessons** (آخر الدروس): the 5 most recent items across series and standalone, by lesson date [DECIDED 2026-12-22].
 - **This week's lessons** (دروس هذا الأسبوع), from the schedule.
@@ -157,6 +157,10 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
 - **Password reset** by email code [DECIDED 2026-12-18].
 - Optional: link Telegram from the profile.
 
+### 4.16 Privacy — `/privacy` [DECIDED 2026-12-23, 004 Q10]
+- What the site stores and what stays on the visitor's device, that it uses YouTube API Services, links to YouTube's terms and Google's privacy policy, and the address to write to (`EMAIL_REPLY_TO`). YouTube requires it. Linked from the footer of every public page.
+- Facts only, in the site's words and not the sheikh's. A feature that stores something new about people adds its line here.
+
 ## 5. Admin panel — لوحة التحكم (MVP)
 
 All screens RTL and mobile-friendly. The answering and approval screens (questions, ijazah queue) are **mobile-first**.
@@ -167,13 +171,18 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 - Last 7 days: lesson plays, new accounts, questions answered, exams submitted.
 - Recent activity feed.
 - **Service health:** YouTube sync and daily quota used, emails sent today vs. the plan cap, Telegram bot, R2 storage and estimated cost, media jobs, last backup.
+- **What 004 left ready for it** (`006` builds the dashboard and needs no new table for these):
+  - live status pill: `live` of `GET /live`; when it is null, the promo that `hero` of `GET /home` names;
+  - "محتاج منك": lessons with a `review_reason` (`needs_review` of each series in `GET /admin/series`) and series with `missing_held_at`. Both lead to السلاسل والدروس (`BR-Y3`);
+  - YouTube: `detection` and `usage` of `GET /admin/live`, and series with a `sync_problem`.
 
 ### 5.2 Content
 - **Categories (علوم):** CRUD and ordering.
 - **Series:** CRUD with two creation paths.
-  - **Import from YouTube:** paste the playlist URL → preview (thumbnail, title, date, duration, embeddable?) → set علم, numbering (playlist order, editable), award type → import.
+  - **Import from YouTube:** paste the playlist URL → preview (title, date, duration, embeddable?) → set علم, numbering (playlist order, or from its end), award type → import. Numbers of single lessons are edited after the import.
     - **Auto-sync on** by default (`BR-Y2`).
     - The import report lists skipped videos (private / not embeddable).
+    - Lessons whose video is gone are marked here until the dashboard of `006` shows them (`BR-Y3`).
   - **Build manually:** create the series, then add lessons one by one.
 - **Lesson editor:**
   - number, title, date, description
@@ -187,7 +196,7 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 ### 5.3 Live and hero
 - **Live panel:** shows the auto-detected YouTube live if any.
 - **Manual override:** platform (YouTube / Facebook / Telegram / other) + URL + optional title → **"ابدأ البث"** / **"أوقف البث"** (`BR-L3`).
-- **Promos:** CRUD (image, title, subtitle, CTA, active window).
+- **Promos:** CRUD (image, title, subtitle, CTA with its button text, active window).
 
 ### 5.4 Questions inbox (mobile-first)
 - **Tabs:** جديد / قيد الإجابة / تمت الإجابة / مغلق. Search; filter by علم.

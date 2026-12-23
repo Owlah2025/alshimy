@@ -123,11 +123,18 @@ func (s *Service) lockDeleted(ctx context.Context, tx pgx.Tx, columns, table, id
 // RestoreSeries brings a series back in its previous state with the lessons
 // deleted with it. If another series took its address meanwhile, it gets the
 // next free one.
+//
+// If its playlist was imported again meanwhile, it stays where it is (004,
+// FR-007).
 func (s *Service) RestoreSeries(ctx context.Context, actor Actor, id string, version int) (Series, error) {
+	playlistID := ""
 	err := s.write(ctx, func(tx pgx.Tx) error {
 		row, err := s.lockDeleted(ctx, tx, "NULL::text", "series", id, version)
 		if err != nil {
 			return err
+		}
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(youtube_playlist_id, '') FROM series WHERE id = $1::uuid`, id).Scan(&playlistID); err != nil {
+			return fmt.Errorf("reading the playlist: %w", err)
 		}
 		slug, err := chooseSlug(Optional[string]{}, row.slug, "سلسلة", seriesSlugTaken(ctx, tx, id))
 		if err != nil {
@@ -145,7 +152,7 @@ func (s *Service) RestoreSeries(ctx context.Context, actor Actor, id string, ver
 			map[string]any{"title": row.title, "lessons": tag.RowsAffected()})
 	})
 	if err != nil {
-		return Series{}, err
+		return Series{}, s.nameImported(ctx, err, playlistID)
 	}
 	return s.GetSeries(ctx, id)
 }

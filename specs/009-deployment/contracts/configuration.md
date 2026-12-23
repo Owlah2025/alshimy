@@ -41,8 +41,8 @@ Written in `deploy/compose.yaml` under `environment`, which wins over the env fi
 
 | Service | `SERVICE_ROLE` | `EMAIL_ENABLED` | Reads of `providers.env` |
 |---|---|---|---|
-| `api`, and `alshimy-migrate` and `alshimy-bootstrap-admin`, which run in it | `api` | `false` | the R2 keys, `HUMAN_CHECK_SECRET_KEY` |
-| `worker`, and `alshimy-email-preflight` | `worker` | `true` | the R2 keys, `EMAIL_API_KEY`, `CLOUDFLARE_PURGE_TOKEN` |
+| `api`, and `alshimy-migrate` and `alshimy-bootstrap-admin`, which run in it | `api` | `false` | the R2 keys, `YOUTUBE_API_KEY`, `HUMAN_CHECK_SECRET_KEY` |
+| `worker`, and `alshimy-email-preflight` | `worker` | `true` | the R2 keys, `YOUTUBE_API_KEY`, `EMAIL_API_KEY`, `CLOUDFLARE_PURGE_TOKEN` |
 
 The API never sends an email: it puts it in the outbox, and the worker sends it. The configuration refuses enabled email
 without the key, in every role, and allows disabled email for the production API (`emailSettings` in
@@ -77,6 +77,10 @@ knows the reply address; the worker with the key loads. The new settings of T007
 | `EMAIL_API_KEY` | Resend | send, for `alshimy.com` | worker |
 | `HUMAN_CHECK_SECRET_KEY` | Turnstile | check tokens of this widget | api |
 | `CLOUDFLARE_PURGE_TOKEN` | Cloudflare token | Cache Purge in the zone `alshimy.com` | worker |
+| `YOUTUBE_API_KEY` (004) | Google | read public data with YouTube Data API v3, from the server's address only | api, worker |
+
+`YOUTUBE_API_KEY` is the only one that may be empty or missing: the site runs without YouTube. `deploy/compose.yaml` says so
+with `${YOUTUBE_API_KEY:-}`, and `release.sh` asks for a value of every other name.
 
 ## `backup.env`: typed by Ahmed, given to no container
 

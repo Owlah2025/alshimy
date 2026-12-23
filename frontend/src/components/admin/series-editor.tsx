@@ -8,14 +8,17 @@ import { EmptyState } from "@/components/common/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Item, Series, Term } from "@/lib/api/content";
+import { videoLength } from "@/lib/formatters/count";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 import { FileName } from "./file-name";
 import { LessonPanel } from "./lesson-panel";
 import { useLeaveGuard } from "./leave-guard";
+import { MissingVideos } from "./missing-videos";
 import { PageHeader } from "./page-header";
 import { SeriesForm } from "./series-form";
-import { StateLabel } from "./state-label";
+import { SeriesYouTube } from "./series-youtube";
+import { StateLabel, WithReview } from "./state-label";
 import { AdminTable, Cell, RowHead, rowActionClass } from "./table";
 
 const copy = strings.content.series;
@@ -23,6 +26,17 @@ const copy = strings.content.series;
 const quietAction = "border-input bg-card px-4 text-small font-medium text-primary dark:text-foreground";
 
 type Selection = { kind: "series" } | { kind: "new" } | { kind: "lesson"; id: string };
+
+/** The badge of a video, with its length once YouTube has told it. */
+function WithLength({ seconds, children }: { seconds: number | null; children: React.ReactNode }) {
+  if (seconds === null) return children;
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {children}
+      <span>{videoLength(seconds)}</span>
+    </span>
+  );
+}
 
 /** A lesson the server returned after a change takes its place, and the counts follow. */
 function withLessons(series: Series, lessons: Item[]): Series {
@@ -76,6 +90,16 @@ export function SeriesEditor({
   };
   const select = (next: Selection) => guard.leave(() => open(next));
 
+  // A change to the series answers without its lessons, which it did not touch.
+  const keepLessons = (saved: Series) => setSeries((current) => withLessons(saved, current.lessons ?? []));
+
+  // What YouTube changed. The version stays the one this page has read, so another admin's edit in the
+  // meantime is still a conflict for the form of the series.
+  const takeFresh = (fresh: Series) =>
+    setSeries((current) =>
+      withLessons({ ...current, youtube: fresh.youtube, sync_problem: fresh.sync_problem, missing: fresh.missing }, fresh.lessons ?? []),
+    );
+
   const selected = selection.kind === "lesson" ? (lessons.find((lesson) => lesson.id === selection.id) ?? null) : null;
   const panelClass = "flex-[1_1_340px]";
 
@@ -121,7 +145,7 @@ export function SeriesEditor({
           </Badge>
         ) : null}
         <Badge size="sm" variant="category">
-          {series.sync_enabled ? copy.synced : copy.manual}
+          {series.sync_enabled ? copy.synced : series.youtube ? copy.syncOff : copy.manual}
         </Badge>
         {series.state !== "published" ? (
           <Badge size="sm" variant="quiet">
@@ -132,6 +156,20 @@ export function SeriesEditor({
 
       <div className="mt-[22px] flex flex-wrap items-start gap-5">
         <div className="min-w-0 flex-[999_1_520px]">
+          <MissingVideos
+            series={series}
+            // The answer changes the lesson in the panel too, so the panel starts again before and after.
+            beforeAsking={(ask) =>
+              guard.leave(() => {
+                setPanelKey((key) => key + 1);
+                ask();
+              })
+            }
+            onChanged={(fresh) => {
+              takeFresh(fresh);
+              setPanelKey((key) => key + 1);
+            }}
+          />
           {lessons.length === 0 ? (
             <EmptyState headingLevel={2} title={copy.noLessons} description={copy.noLessonsBody} />
           ) : (
@@ -152,17 +190,21 @@ export function SeriesEditor({
                   <tr key={lesson.id} className={on ? "bg-badge-ongoing" : undefined}>
                     <Cell className="text-small">{lesson.number}</Cell>
                     <RowHead className={on ? "font-semibold" : undefined}>
-                      <button type="button" aria-pressed={on} className={rowActionClass} onClick={() => (on ? undefined : select({ kind: "lesson", id: lesson.id }))}>
-                        {lesson.title}
-                      </button>
+                      <WithReview needed={lesson.review_reason !== null} onTint={on}>
+                        <button type="button" aria-pressed={on} className={rowActionClass} onClick={() => (on ? undefined : select({ kind: "lesson", id: lesson.id }))}>
+                          {lesson.title}
+                        </button>
+                      </WithReview>
                     </RowHead>
                     <Cell>
                       {lesson.video_source === "none" && !lesson.audio ? (
                         copy.noMedia
                       ) : (
-                        <Badge size="sm" className="px-2" variant={lesson.video_source === "youtube" ? "youtube" : "quiet"}>
-                          {copy.video[lesson.video_source]}
-                        </Badge>
+                        <WithLength seconds={lesson.video_duration_sec}>
+                          <Badge size="sm" className="px-2" variant={lesson.video_source === "youtube" ? "youtube" : "quiet"}>
+                            {copy.video[lesson.video_source]}
+                          </Badge>
+                        </WithLength>
                       )}
                     </Cell>
                     <Cell className="break-words">
@@ -185,17 +227,25 @@ export function SeriesEditor({
         </div>
 
         {selection.kind === "series" ? (
-          <SeriesForm
-            key={panelKey}
-            series={series}
-            categories={categories}
-            // A change to the series answers without its lessons, which it did not touch.
-            onSaved={(saved) => setSeries((current) => withLessons(saved, current.lessons ?? []))}
-            onDeleted={() => router.push("/admin/series")}
-            onDirty={guard.setDirty}
-            headingRef={heading}
-            className={panelClass}
-          />
+          <div className={cn("flex min-w-0 flex-col gap-5", panelClass)}>
+            {series.youtube ? (
+              <SeriesYouTube
+                series={series}
+                youTube={series.youtube}
+                onSaved={keepLessons}
+                onSynced={takeFresh}
+              />
+            ) : null}
+            <SeriesForm
+              key={panelKey}
+              series={series}
+              categories={categories}
+              onSaved={keepLessons}
+              onDeleted={() => router.push("/admin/series")}
+              onDirty={guard.setDirty}
+              headingRef={heading}
+            />
+          </div>
         ) : (
           <LessonPanel
             key={panelKey}

@@ -46,6 +46,9 @@ export const SEED_BINARY_PATH = `${E2E_TMP_DIR}/alshimy-e2e-seed`;
 // and the same ownership-verified termination the API already has.
 export const WORKER_BINARY_PATH = `${E2E_TMP_DIR}/alshimy-playwright-worker`;
 
+/** The YouTube that the run's API and worker talk to: no run ever calls the real one (spec 004). */
+export const YOUTUBE_BINARY_PATH = `${E2E_TMP_DIR}/alshimy-playwright-youtube`;
+
 // External staging runs keep using the same safety-gated seed/query binary,
 // but their PostgreSQL endpoint is supplied by the deployment harness rather
 // than assumed to be the local developer Compose port.
@@ -83,6 +86,8 @@ export type RunState = {
   /** PID of the run-owned worker process, when the run started one. */
   workerPid?: number | null;
   workerExecPath?: string;
+  /** PID of the run-owned YouTube fixture. */
+  youTubePid?: number | null;
   dbName: string;
   lockOwner: string;
   startedAt: string;
@@ -95,6 +100,7 @@ export type CleanupResources = {
   dbName?: string | null;
   apiPid?: number | null;
   workerPid?: number | null;
+  youTubePid?: number | null;
   seedBinaryPath?: string;
   adminDSN?: string;
 };
@@ -102,6 +108,7 @@ export type CleanupResources = {
 export type CleanupOutcome = {
   apiTerminated: boolean;
   workerTerminated: boolean;
+  youTubeTerminated: boolean;
   dbDropped: boolean;
   stateFileRemoved: boolean;
   lockReleased: boolean;
@@ -376,6 +383,7 @@ export async function cleanupRunResources(resources: CleanupResources): Promise<
   const outcome: CleanupOutcome = {
     apiTerminated: false,
     workerTerminated: false,
+    youTubeTerminated: false,
     dbDropped: false,
     stateFileRemoved: false,
     lockReleased: false,
@@ -402,6 +410,15 @@ export async function cleanupRunResources(resources: CleanupResources): Promise<
       outcome.workerTerminated = safeTerminateApiProcess(resources.workerPid, WORKER_BINARY_PATH);
     } catch (e: any) {
       outcome.errors.push(`Worker termination error: ${e.message}`);
+    }
+  }
+
+  // 1c. Terminate the run-owned YouTube fixture, which nothing calls any more.
+  if (resources.youTubePid) {
+    try {
+      outcome.youTubeTerminated = safeTerminateApiProcess(resources.youTubePid, YOUTUBE_BINARY_PATH);
+    } catch (e: any) {
+      outcome.errors.push(`YouTube fixture termination error: ${e.message}`);
     }
   }
 

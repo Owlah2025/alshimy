@@ -292,6 +292,24 @@ func seedFixtures(ctx context.Context, pool *pgxpool.Pool, set string) error {
 	if err := seed(ctx, tx); err != nil {
 		return fmt.Errorf("seeding content: %w", err)
 	}
+	// As migration 0004 says of every lesson that an admin made.
+	if _, err := tx.Exec(ctx, `UPDATE items SET locally_edited = true`); err != nil {
+		return fmt.Errorf("marking the lessons made by hand: %w", err)
+	}
+	if set == youTubeSeed {
+		if err := seedYouTube(ctx, tx); err != nil {
+			return fmt.Errorf("seeding content: %w", err)
+		}
+	}
+	// The run's YouTube does not have the videos of the seed. The worker would
+	// call them missing and hide their lessons in the middle of a run, so they
+	// are looked at already, and never due.
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO youtube_videos (youtube_video_id, checked_at, check_next_at)
+		SELECT DISTINCT youtube_video_id, timestamptz '2100-01-01', timestamptz '2100-01-01' FROM items WHERE youtube_video_id IS NOT NULL
+		ON CONFLICT DO NOTHING`); err != nil {
+		return fmt.Errorf("seeding what is known of the videos: %w", err)
+	}
 	return tx.Commit(ctx)
 }
 

@@ -7,6 +7,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/Owlah2025/alshimy/backend/internal/auth"
 )
 
 // frozenRoutes reads the route list frozen in
@@ -63,6 +65,12 @@ func TestRegisteredRoutesEqualTheFrozenContract(t *testing.T) {
 	for _, route := range want {
 		if !registered[route] {
 			t.Errorf("the frozen contract lists %q, which the router does not register", route)
+		}
+	}
+	// Under another name such a route would keep the session of an abandoned page alive.
+	for _, route := range auth.AskedByItself {
+		if !registered["GET "+route] {
+			t.Errorf("auth.AskedByItself has %q, which the router does not register", route)
 		}
 	}
 }

@@ -21,6 +21,9 @@ const nouns = {
   hour: { zero: "أقل من ساعة", one: "ساعة واحدة", two: "ساعتان", few: "ساعات", many: "ساعة", other: "ساعة" },
   minute: { zero: "أقل من دقيقة", one: "دقيقة واحدة", two: "دقيقتان", few: "دقائق", many: "دقيقة", other: "دقيقة" },
   sermon: { zero: "لا مواعظ", one: "موعظة واحدة", two: "موعظتان", few: "مواعظ", many: "موعظة", other: "موعظة" },
+  // The admin pages are written in the Egyptian dialect (AdminImport artboard: «استورد 24 درس», «2 فيديو»).
+  adminLesson: { zero: "0 درس", one: "درس واحد", two: "درسين", few: "دروس", many: "درس", other: "درس" },
+  video: { zero: "0 فيديو", one: "فيديو واحد", two: "2 فيديو", few: "فيديو", many: "فيديو", other: "فيديو" },
   result: { zero: "لا نتائج", one: "نتيجة واحدة", two: "نتيجتان", few: "نتائج", many: "نتيجة", other: "نتيجة" },
 } satisfies Record<string, Noun>;
 
@@ -43,6 +46,13 @@ export function lessonLength(seconds: number): string {
 /** The length of a lesson in a list: «38 د». */
 export function shortLength(seconds: number): string {
   return `${Math.max(1, Math.round(seconds / 60))} د`;
+}
+
+/** The length of a video in the import table: «47 د», and from one hour «1:12 س» (AdminImport artboard). */
+export function videoLength(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) return `${minutes} د`;
+  return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")} س`;
 }
 
 /** The length of a whole series: «31 ساعة», or its minutes while it is under one hour. */

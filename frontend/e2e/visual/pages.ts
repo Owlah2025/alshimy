@@ -1,5 +1,5 @@
 import { NAWAWI, QASWA } from "../public/pages";
-import { SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "../session/principals";
+import { HELD_SERIES_ID, IMPORTED_SERIES_ID, SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "../session/principals";
 import type { SeedSet } from "../seed-set";
 
 /**
@@ -16,6 +16,11 @@ import type { SeedSet } from "../seed-set";
  * lessons and stopped in the third, `#ended` is a lesson that was played to its end, and `#cancelled` is the schedule's form
  * of the cancelled lesson. `#own-sessions` is المديرين scrolled to the list of the admin's own sessions (009, D9),
  * and `#asked` is the sign-in form while the human check asks the visitor to press its box (009, D6).
+ * `/admin/import#preview` is the import with a playlist read, and `#done` after it. `#youtube` is
+ * a series with its block «يوتيوب» in view, `#missing` one with the list of its missing videos open, and `#link`
+ * a lesson with a link in it that the site cannot play. `/#live` is the front page with a stream from YouTube, `/#live-card` with one from
+ * Telegram and `/#promo` with an announcement. `/admin/live#idle` and `#on` are the live screen without and with a stream by hand, and
+ * `/admin/live#promo` with the form of an announcement.
  */
 export type Picture = {
   route: string;
@@ -58,6 +63,11 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("admin-settings-tab-admins", "/admin/settings?tab=admins"),
     accepted("own-sessions", "/admin/settings?tab=admins#own-sessions"),
     accepted("admin-settings-tab-channels", "/admin/settings?tab=channels"),
+    accepted("admin-import", "/admin/import"),
+    accepted("admin-import-preview", "/admin/import#preview"),
+    accepted("admin-import-done", "/admin/import#done"),
+    accepted("admin-live", "/admin/live#idle"),
+    accepted("admin-live-on", "/admin/live#on"),
     // The base data has no schedule and no mosque details.
     accepted("schedule-empty", "/schedule"),
     accepted("about-empty", "/about"),
@@ -68,6 +78,8 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
   public: [
     accepted("home", "/"),
     accepted("home-menu", "/#menu"),
+    accepted("home-live", "/#live"),
+    accepted("home-live-card", "/#live-card"),
     accepted("series", "/series"),
     accepted("series-category", "/series?category=فقه"),
     accepted("series-detail", nawawi),
@@ -83,11 +95,22 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("category", "/category/رقائق"),
     accepted("schedule", "/schedule"),
     accepted("about", "/about"),
+    accepted("privacy", "/privacy"),
     accepted("admin-settings-tab-schedule", "/admin/settings?tab=schedule"),
     accepted("admin-settings-tab-schedule-form", "/admin/settings?tab=schedule#cancelled"),
     accepted("search", "/search?q=الصلاة"),
     accepted("search-none", "/search?q=زلزال"),
     { ...accepted("not-found", "/not-a-page"), status: 404 },
+  ],
+  youtube: [
+    accepted("admin-series-youtube", `/admin/series/${IMPORTED_SERIES_ID}#youtube`),
+    accepted("admin-series-needs-review", "/admin/series"),
+    accepted("admin-series-video-gone", `/admin/series/${IMPORTED_SERIES_ID}?lesson=3`),
+    accepted("admin-series-link-check", `/admin/series/${IMPORTED_SERIES_ID}?lesson=1#link`),
+    accepted("admin-live-promos", "/admin/live#idle"),
+    accepted("admin-live-promo-form", "/admin/live#promo"),
+    accepted("home-promo", "/#promo"),
+    accepted("admin-series-missing", `/admin/series/${HELD_SERIES_ID}#missing`),
   ],
 };
 

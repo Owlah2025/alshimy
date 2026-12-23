@@ -25,7 +25,8 @@ const linkClass =
  * The footer on the pattern band. Below 1024px it is the Main artboard's: the sheikh's name and the
  * channel links. At 1024px and wider it is the HomeDesktop artboard's three columns: name and
  * mosque line, the open site links (سؤال وجواب comes with 006), and the official channels. A channel with no URL in the site
- * settings is hidden, and so is the channels column when none has one.
+ * settings is hidden, and so is the channels column when none has one. Both forms lead to «الخصوصية»
+ * (spec 004, FR-038).
  */
 export async function SiteFooter() {
   const site = await getSite();
@@ -35,15 +36,16 @@ export async function SiteFooter() {
     <footer className="bg-pattern text-on-navy-muted" data-testid="site-footer">
       <div className="px-4 py-5 text-caption lg:hidden">
         <div className="font-display text-xl font-bold text-white">{site.sheikhName}</div>
-        {channels.length > 0 ? (
-          <div className="mt-2.5 flex flex-wrap gap-4">
-            {channels.map((channel) => (
-              <a key={channel.label} href={channel.href} className={linkClass} rel="noopener noreferrer">
-                {channel.label}
-              </a>
-            ))}
-          </div>
-        ) : null}
+        <div className="mt-2.5 flex flex-wrap gap-4">
+          {channels.map((channel) => (
+            <a key={channel.label} href={channel.href} className={linkClass} rel="noopener noreferrer">
+              {channel.label}
+            </a>
+          ))}
+          <Link href="/privacy" className={linkClass}>
+            {labels.privacy}
+          </Link>
+        </div>
       </div>
 
       <Container className="hidden flex-wrap justify-between gap-10 py-10 sm:px-6 lg:flex">

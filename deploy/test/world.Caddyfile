@@ -72,3 +72,11 @@ https://api.pwnedpasswords.com {
 	header Content-Type text/plain
 	respond "00000000000000000000000000000000000:1" 200
 }
+
+# YouTube's API. The key that is sent to it is made up as well.
+https://www.googleapis.com {
+	import tls
+	handle_path /youtube/v3/* {
+		reverse_proxy 127.0.0.1:8090
+	}
+}

@@ -46,6 +46,9 @@ x-backend-environment: &backend-environment
   EMAIL_PROVIDER: mailpit
   EMAIL_SMTP_ADDR: 127.0.0.1:1025
   EMAIL_FROM_ADDRESS: no-reply@alshimy.test
+  # Empty: YouTube is not connected. A real key comes from the shell, never from
+  # this file: YOUTUBE_API_KEY=… docker compose up
+  YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
   OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION: dev-v1
   SESSION_CSRF_KEY: changeme-session-csrf-key-for-local-development-only
   ANONYMOUS_COOKIE_SIGNING_KEY: changeme-anonymous-cookie-key-for-local-development

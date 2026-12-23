@@ -456,3 +456,39 @@ func TestTheSiteNeverLosesItsLastAdmin(t *testing.T) {
 		t.Fatalf("%d active admins left, errors %v", active, errs)
 	}
 }
+
+// FR-021: the settings say whether the channel of the link was found.
+func TestSettingsSayWhichChannelWasFound(t *testing.T) {
+	f := newFixture(t)
+	want := func(when, title, problem string) {
+		t.Helper()
+		got, err := f.service.Get(f.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gotTitle := ""
+		if got.YouTubeChannel != nil {
+			gotTitle = got.YouTubeChannel.Title
+		}
+		if gotTitle != title || deref(got.YouTubeChannelProblem) != problem {
+			t.Errorf("%s: channel %q, problem %q; want %q, %q", when, gotTitle, deref(got.YouTubeChannelProblem), title, problem)
+		}
+	}
+	link := func(link string) {
+		t.Helper()
+		f.exec(`UPDATE site_settings SET youtube_url = NULLIF($1, '') WHERE id = 1`, link)
+	}
+	link("")
+	want("without a link", "", NoLink)
+	link("https://www.youtube.com/c/oldname")
+	want("with an old kind of link", "", LinkNotUnderstood)
+	link("https://www.youtube.com/@first")
+	want("before the worker looked", "", "")
+	f.exec(`UPDATE youtube_live SET channel_link = 'https://www.youtube.com/@first', channel_id = 'x', channel_title = 'قناة تجريبية', uploads_playlist_id = 'y'`)
+	want("after the worker looked", "قناة تجريبية", "")
+	link("https://www.youtube.com/@second")
+	want("with another link", "", "")
+	f.exec(`UPDATE youtube_live SET channel_link = 'https://www.youtube.com/@second', channel_id = NULL, channel_title = NULL, uploads_playlist_id = NULL,
+		channel_problem = 'channel_not_found'`)
+	want("with a name that nobody has", "", ChannelNotFound)
+}

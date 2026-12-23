@@ -83,8 +83,9 @@ out; **later** means the spec named in the notes does it.
 - **worker (Go)** — same binary, `--mode=worker` [PROPOSAL].
   - Queue: Gradex's asynq on Redis (`internal/queue`, `internal/outbox`, `cmd/worker`) [DECIDED 2026-12-18 by the reuse rule].
   - Scheduled jobs:
-    - `youtube_live_poll` every 90 s
-    - `youtube_playlist_sync` every 30 min
+    - `youtube_live` every 90 s
+    - `youtube_sync` every 30 min per series, every 6 hours for completed ones
+    - `youtube_videos`: the videos in use, each once a day
     - `nightly_backup` at 03:00 Cairo
     - `purge_asker_pii` daily (`BR-D1`)
   - On-demand jobs:
@@ -110,7 +111,8 @@ site_settings      site_name, sheikh_name, sheikh_short_name, mosque_line, about
                    mosque_name(=''), mosque_address(=''), mosque_map_url?, sheikh_role_line(=''),
                    -- added in 003; empty until an admin fills them, and hidden while empty
                    version, updated_by?
-                   -- later specs add: logo and photo, theme_tokens, youtube_channel_id,
+                   -- later specs add: logo and photo, theme_tokens,
+                   -- (the channel of 004 is found from youtube_url),
                    -- question_intake_open, question_closed_message, question_daily_limit(=2),
                    -- timezone(='Africa/Cairo')
 admin_entries      email UNIQUE, status[active|pending], account_id?, added_by?, added_at,
@@ -122,7 +124,9 @@ item_types         name, slug, sort_order, version                -- محاضر�
 
 series             title, slug, description, category_id, cover_asset_id?, matn_asset_id?,
                    status[ongoing|completed], award_type[none|certificate|ijazah],
-                   youtube_playlist_id?, sync_enabled, last_synced_at,   -- used from 004
+                   youtube_playlist_id? UNIQUE among series not deleted, sync_enabled,
+                   sync_from_end, sync_next_at?, sync_claim?, last_synced_at,
+                   sync_problem?, missing_held_at?,              -- 004
                    state[draft|published|hidden], hidden_reason?, version, deleted_at?
 
 items              series_id?  (null = standalone), item_type_id? (standalone only),
@@ -130,7 +134,8 @@ items              series_id?  (null = standalone), item_type_id? (standalone on
                    title, slug, description, recorded_at, duration_sec,
                    video_source[youtube|r2|none], youtube_video_id?, video_asset_id?,
                    audio_asset_id?, state[draft|published|hidden], hidden_reason?,
-                   locally_edited(bool), version, deleted_at?    -- locally_edited is used from 004
+                   locally_edited(bool), review_reason[video_gone|video_back|not_embeddable]?,
+                   video_gone(bool), version, deleted_at?        -- the last three before version: 004
                    UNIQUE(series_id, number) among items not deleted
 
 -- The Gradex media tables, kept (002): a file, and each upload of it.
@@ -177,10 +182,18 @@ awards             user_id, series_id, type, request_id?, serial UNIQUE,
                    verify_code UNIQUE, name_snapshot, template_id, issued_at,
                    revoked_at?, revoke_reason?, pdf_asset_id?
 
-live_overrides     platform[youtube|facebook|telegram|other], url, title?,
-                   started_by, started_at, expires_at, stopped_at?
-live_status        (single row) youtube_video_id?, title?, checked_at, is_live
-promos             image_asset_id, title, subtitle?, cta_url, active_from, active_to
+-- Built in 004:
+series_videos      series_id, youtube_video_id, handled, left_out?, position, missing_since?,
+                   gone, chosen_by_admin                  -- PK(series_id, youtube_video_id);
+                   -- outlives the lesson, so a deleted lesson does not come back
+youtube_videos     youtube_video_id PK, duration_sec?, embeddable?, gone, checked_at?
+live_overrides     platform[youtube|facebook|telegram|other], url, show_as[player|card], title?,
+                   started_by, started_at, ends_at, stopped_at?, stopped_by?
+youtube_live       (single row) the channel, the stream that runs (video_id?, title?, started_at?),
+                   checked_at, problem?
+promos             title, subtitle, image_asset_id?, link, button_label,
+                   starts_on(date, Cairo), ends_on, version
+youtube_usage      day(Pacific) PK, units
 -- Built in 003. The mosque is in site_settings; deleting a row is final and audited:
 schedule_entries   weekday(1=Saturday … 7=Friday), time_text, title, series_id?, note,
                    sort_order, active, notice?, notice_until?(date, Cairo), cancelled, version
@@ -194,14 +207,15 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 
 | Job | Calls | Cost per run | Frequency | Units/day |
 |---|---|---|---|---|
-| Live poll | `playlistItems.list` on the channel's **uploads playlist** (channel ID `UC…` → `UU…`, 10 items) + `videos.list` (`snippet`, `liveStreamingDetails`) on those IDs → pick `snippet.liveBroadcastContent == "live"` | 2 | every 90 s (960/day) | ≈ 1,920 |
-| Playlist sync | `playlistItems.list` (50/page) + `videos.list` for new IDs (duration, `status.embeddable`, privacy) | ≈ 1 per 50 videos + new IDs | every 30 min × synced series | e.g. 10 series × 4 pages × 48 ≈ 1,920 |
+| Live poll | `playlistItems.list` on the channel's **uploads playlist** (newest 40; `channels.list` finds it from the link in the settings) + `videos.list` (`snippet`, `liveStreamingDetails`, `status`) on those IDs and on up to 10 announced streams → a public stream that has started and not ended | 2 | every 90 s (960/day) | ≈ 1,920 |
+| Playlist sync | `playlistItems.list` (50/page) + `videos.list` for new IDs (duration, `status.embeddable`, privacy) | ≈ 1 per 50 videos + new IDs | every 30 min × synced series; every 6 hours for completed series | e.g. 10 ongoing series × 5 units × 48 = 2,400; 10 completed × 5 × 4 = 200 |
+| Daily check | `videos.list` for the videos in use (50 per call) | 1 per 50 videos | once a day | 4,000 videos ≈ 80 |
 | Import | Same as sync, once | small | on demand | small |
 
-- **Budget:** under ~5,000 of the 10,000 daily units (`BR-Y8`). If needed, slow the sync interval for completed series.
+- **Budget:** under ~5,000 of the 10,000 daily units (`BR-Y8`). Each unit is counted in `youtube_usage` before its call. Syncs stop at 5,000 and what an admin asks for at 8,000; the live check never stops by itself. The day begins at midnight in California.
 - **Never use `search.list`** for polling: it has its own tiny daily bucket.
-- **[SPIKE in M4]** Confirm that a live broadcast shows up in the uploads playlist as soon as it starts. Fallback/extra signal: the channel RSS feed (`/feeds/videos.xml?channel_id=…`), which is free.
-- The API exposes `GET /api/live` → `{state, platform, video_id|url, title, since}`, cached 30 s. The web hero renders it via SSR and re-polls every 60 s.
+- **[OPEN, 004 T064]** Confirm with a real stream that it shows up in the uploads playlist as soon as it starts. Streams that were announced are found by their ID in any case, and an admin can always start one by hand (`BR-L3`). A further signal would be the channel RSS feed (`/feeds/videos.xml?channel_id=…`), which is free.
+- The API exposes `GET /api/live` → `{live}`: what runs now, or null. It is not cached: the answer is one small read, and a cache would only add delay. The web hero renders it via SSR and an open page asks again every 30 s.
 - Embeds use the privacy-enhanced YouTube domain. The sheikh's lives must allow embedding.
 
 ### 5.2 Telegram Bot API

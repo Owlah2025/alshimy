@@ -1,15 +1,21 @@
 import { ProblemError } from "../api/problem";
+import { clockInCairo } from "../formatters/relative-day";
 import { strings } from "../strings";
 import { UploadError } from "../upload/upload";
 
 const copy = strings.content;
 
 /** What went wrong, in the admin's words, for any failed admin request or upload. */
-export function adminMessage(error: unknown): string {
+export function adminMessage(error: unknown, now: Date = new Date()): string {
   if (error instanceof UploadError) return copy.upload.errors[error.code];
   if (!(error instanceof ProblemError)) return copy.errors.connection;
-  const { code, status, usage_count: used } = error.problem;
+  const { code, status, usage_count: used, count } = error.problem;
   if (code === "IN_USE") return copy.errors.inUse(used ?? 1);
+  if (code === "PLAYLIST_TOO_LONG") return copy.errors.playlistTooLong(count ?? 1001);
+  if (code === "MISSING_CHANGED") return copy.errors.missingChanged(count ?? 0);
+  if (code === "YOUTUBE_LIMIT_REACHED") {
+    return copy.errors.youTubeLimit(clockInCairo(new Date(now.getTime() + (error.retryAfter ?? 0) * 1000)));
+  }
   if (Object.hasOwn(copy.errors, code)) return copy.errors[code as "EDIT_CONFLICT"];
   if (status === 401) return copy.errors.signedOut;
   if (status === 403) return copy.errors.forbidden;
@@ -20,6 +26,11 @@ export function adminMessage(error: unknown): string {
 /** Whether the record changed under the admin, so the page has to be loaded again. */
 export function isEditConflict(error: unknown): boolean {
   return error instanceof ProblemError && error.problem.code === "EDIT_CONFLICT";
+}
+
+/** The series that already has what was to be imported or restored, or undefined. */
+export function seriesInTheWay(error: unknown): string | undefined {
+  return error instanceof ProblemError ? error.problem.series_id : undefined;
 }
 
 /** The refused fields by name, each with its message. */

@@ -109,12 +109,42 @@ export type About = { about_text: string | null; sheikh_role_line: string | null
 /** The week from Saturday to Friday, and the notices in force. Without any detail of the mosque, it is null. */
 export type Schedule = { mosque: Mosque | null; notices: string[]; entries: WeekEntry[] };
 
+/** The live stream that the site shows now, from YouTube or put there by an admin; it does not say which. */
+export type LiveStream = {
+  /** Another one for another stream; it stays while only the numbers change. */
+  id: string;
+  platform: "youtube" | "facebook" | "telegram" | "other";
+  /** A card has a button to the platform instead of a player. */
+  show_as: "player" | "card";
+  youtube_id: string | null;
+  /** Facebook's player. */
+  embed_url: string | null;
+  /** The stream at its platform. */
+  url: string;
+  title: string | null;
+  started_at: string;
+  viewers: number | null;
+};
+
 export type Home = {
-  hero: { kind: "series"; series: HeroSeries } | { kind: "none" };
+  live: LiveStream | null;
+  /** What opens the page without a live stream. */
+  hero: ({ kind: "promo" } & PublicPromo) | { kind: "series"; series: HeroSeries } | { kind: "none" };
   ongoing_series: SeriesCard[];
   latest: LatestRow[];
   week: WeekEntry[];
   categories: CategoryCount[];
+};
+
+/** The announcement of today. */
+export type PublicPromo = {
+  title: string;
+  subtitle: string;
+  image_url: string | null;
+  /** A path of this site, or an https address. */
+  link: string;
+  /** Empty for «التفاصيل». */
+  button_label: string;
 };
 
 export type PublicList<T> = { data: T[]; total: number; page: number; page_size: number };

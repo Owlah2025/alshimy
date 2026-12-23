@@ -21,6 +21,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/httpapi"
 	"github.com/Owlah2025/alshimy/backend/internal/humancheck"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/live"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
@@ -30,6 +31,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/schedule"
 	"github.com/Owlah2025/alshimy/backend/internal/settings"
 	"github.com/Owlah2025/alshimy/backend/internal/storage"
+	"github.com/Owlah2025/alshimy/backend/internal/youtube"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
@@ -102,11 +104,33 @@ func main() {
 	if err != nil {
 		log.Fatalf("building media foundation: %v", err)
 	}
-	contentService, err := content.NewService(content.Options{DB: pool, PublicURL: storageClient.PublicURL})
+	youTubeBudget, err := youtube.NewBudget(pool)
+	if err != nil {
+		log.Fatalf("building the YouTube budget: %v", err)
+	}
+	youTubeClient, err := youtube.New(youtube.Options{
+		APIKey: cfg.YouTube().APIKey(), BaseURL: cfg.YouTube().APIBaseURL(), Meter: youTubeBudget,
+	})
+	if err != nil {
+		log.Fatalf("building the YouTube client: %v", err)
+	}
+	contentService, err := content.NewService(content.Options{
+		DB: pool, PublicURL: storageClient.PublicURL, YouTube: youTubeClient, SyncInterval: cfg.YouTube().SyncInterval(),
+	})
 	if err != nil {
 		log.Fatalf("building content service: %v", err)
 	}
-	contentFoundation, err := httpapi.NewContentFoundation(contentService)
+	limiterRedis := redisConnection.NewRedisClient()
+	defer limiterRedis.Close()
+	limiter, err := ratelimit.New(
+		ratelimit.NewRedisStore(limiterRedis),
+		[]byte(cfg.Admission().LimiterHMACKey().Expose()),
+		cfg.Admission().RateLimitTimeout(),
+	)
+	if err != nil {
+		log.Fatalf("building the limiter of search and YouTube: %v", err)
+	}
+	contentFoundation, err := httpapi.NewContentFoundation(contentService, limiter)
 	if err != nil {
 		log.Fatalf("building content foundation: %v", err)
 	}
@@ -114,7 +138,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("building settings service: %v", err)
 	}
-	settingsFoundation, err := httpapi.NewSettingsFoundation(settingsService)
+	settingsFoundation, err := httpapi.NewSettingsFoundation(settingsService, cfg.Email().ReplyTo())
 	if err != nil {
 		log.Fatalf("building settings foundation: %v", err)
 	}
@@ -130,17 +154,19 @@ func main() {
 	if err != nil {
 		log.Fatalf("building public store: %v", err)
 	}
-	searchRedis := redisConnection.NewRedisClient()
-	defer searchRedis.Close()
-	searchLimiter, err := ratelimit.New(
-		ratelimit.NewRedisStore(searchRedis),
-		[]byte(cfg.Admission().LimiterHMACKey().Expose()),
-		cfg.Admission().RateLimitTimeout(),
-	)
+	liveService, err := live.NewService(live.Options{DB: pool, YouTube: youTubeClient, CheckInterval: cfg.YouTube().LiveCheckInterval()})
 	if err != nil {
-		log.Fatalf("building search limiter: %v", err)
+		log.Fatalf("building live service: %v", err)
 	}
-	publicFoundation, err := httpapi.NewPublicFoundation(publicStore, scheduleService, settingsService, searchLimiter)
+	promos, err := live.NewPromos(pool, contentService)
+	if err != nil {
+		log.Fatalf("building the announcements: %v", err)
+	}
+	liveFoundation, err := httpapi.NewLiveFoundation(liveService, promos)
+	if err != nil {
+		log.Fatalf("building live foundation: %v", err)
+	}
+	publicFoundation, err := httpapi.NewPublicFoundation(publicStore, scheduleService, settingsService, liveService, promos, limiter)
 	if err != nil {
 		log.Fatalf("building public foundation: %v", err)
 	}
@@ -149,6 +175,7 @@ func main() {
 		httpapi.WithContentFoundation(contentFoundation),
 		httpapi.WithSettingsFoundation(settingsFoundation),
 		httpapi.WithScheduleFoundation(scheduleFoundation),
+		httpapi.WithLiveFoundation(liveFoundation),
 		httpapi.WithPublicFoundation(publicFoundation),
 	)
 

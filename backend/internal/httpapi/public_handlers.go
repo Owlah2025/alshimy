@@ -14,6 +14,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Owlah2025/alshimy/backend/internal/live"
 	"github.com/Owlah2025/alshimy/backend/internal/problem"
 	"github.com/Owlah2025/alshimy/backend/internal/publicsite"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
@@ -27,19 +28,21 @@ type PublicFoundation struct {
 	store    *publicsite.Store
 	schedule *schedule.Service
 	settings *settings.Service
+	live     *live.Service
+	promos   *live.Promos
 	limiter  *ratelimit.Limiter
 }
 
-func NewPublicFoundation(store *publicsite.Store, week *schedule.Service, site *settings.Service, limiter *ratelimit.Limiter) (*PublicFoundation, error) {
-	foundation := &PublicFoundation{store: store, schedule: week, settings: site, limiter: limiter}
+func NewPublicFoundation(store *publicsite.Store, week *schedule.Service, site *settings.Service, stream *live.Service, promos *live.Promos, limiter *ratelimit.Limiter) (*PublicFoundation, error) {
+	foundation := &PublicFoundation{store: store, schedule: week, settings: site, live: stream, promos: promos, limiter: limiter}
 	if !foundation.complete() {
-		return nil, errors.New("the public reads require a store, the schedule, the settings and a rate limiter")
+		return nil, errors.New("the public reads require a store, the schedule, the settings, the live stream, the announcements and a rate limiter")
 	}
 	return foundation, nil
 }
 
 func (f *PublicFoundation) complete() bool {
-	return f != nil && f.store != nil && f.schedule != nil && f.settings != nil && f.limiter != nil
+	return f != nil && f.store != nil && f.schedule != nil && f.settings != nil && f.live != nil && f.promos != nil && f.limiter != nil
 }
 
 // WithPublicFoundation mounts the public reads.
@@ -94,8 +97,14 @@ func publicRead[T any](v1 gin.IRoutes, path string, read func(ctx context.Contex
 // is the visitor's address, so a page must ask from the browser: the web server
 // has one address for everyone (research R7).
 func (f *PublicFoundation) limited(policy ratelimit.Policy) gin.HandlerFunc {
+	return limitedBy(f.limiter, policy, func(c *gin.Context) ratelimit.Input {
+		return ratelimit.Input{ClientIP: c.ClientIP()}
+	})
+}
+
+func limitedBy(limiter *ratelimit.Limiter, policy ratelimit.Policy, input func(c *gin.Context) ratelimit.Input) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		decision := f.limiter.Decide(c.Request.Context(), policy, ratelimit.Input{ClientIP: c.ClientIP()})
+		decision := limiter.Decide(c.Request.Context(), policy, input(c))
 		c.Set(limiterOutcomeContextKey, string(decision.Outcome))
 		switch decision.Outcome {
 		case ratelimit.OutcomeAllowed, ratelimit.OutcomeFallbackAllowed:
@@ -166,6 +175,24 @@ func pagePath(page publicsite.Page) string {
 	}
 }
 
+// hero is what opens the front page while nobody is live: the announcement of
+// today, then the series (BR-L1).
+func hero(promo *live.PublicPromo, series *publicsite.HeroSeries) any {
+	switch {
+	case promo != nil:
+		return promoHero{Kind: "promo", PublicPromo: *promo}
+	case series != nil:
+		return gin.H{"kind": "series", "series": series}
+	default:
+		return gin.H{"kind": "none"}
+	}
+}
+
+type promoHero struct {
+	Kind string `json:"kind"`
+	live.PublicPromo
+}
+
 // mountPublicRoutes mounts the public reads of contracts/http-api.md. A new one
 // needs a case in public_sweep_test.go, which fails without it.
 func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
@@ -176,15 +203,20 @@ func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 		if err != nil {
 			return nil, err
 		}
-		week, err := foundation.schedule.Week(ctx)
-		hero := gin.H{"kind": "none"}
-		if home.Hero != nil {
-			hero = gin.H{"kind": "series", "series": home.Hero}
+		stream, err := foundation.live.Current(ctx)
+		if err != nil {
+			return nil, err
 		}
+		promo, err := foundation.promos.Current(ctx)
+		if err != nil {
+			return nil, err
+		}
+		week, err := foundation.schedule.Week(ctx)
 		return gin.H{
-			"hero": hero, "ongoing_series": home.Ongoing, "latest": home.Latest, "week": week, "categories": home.Categories,
+			"live": stream, "hero": hero(promo, home.Hero), "ongoing_series": home.Ongoing, "latest": home.Latest, "week": week, "categories": home.Categories,
 		}, err
 	})
+	mountPublicLive(v1, foundation.live)
 	publicRead(v1, "/categories", func(ctx context.Context, _ publicRequest) (gin.H, error) {
 		categories, err := store.Categories(ctx)
 		return gin.H{"data": categories}, err

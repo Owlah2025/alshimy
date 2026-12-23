@@ -2,6 +2,7 @@ import { expect, test } from "./test";
 import { addLesson, createSeries, fixture, lessonPanel, lessonRow, saveLesson, uploadInto } from "./admin-content";
 import { ADMIN } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";
+import { youTube } from "./youtube";
 
 /** US2 — video links, documents, hide, delete and restore (T027). */
 
@@ -47,6 +48,48 @@ test("every common YouTube link form is stored as the same video, and anything e
   await saveLesson(page);
   await expect(panel).toContainText("ده مش رابط فيديو يوتيوب.");
   await expect(video).toHaveText("مفيش لسه");
+});
+
+test("an admin who pastes a link reads whether the site can play it, and can save either way", async ({ context }) => {
+  test.setTimeout(90_000);
+  await youTube({ do: "reset" });
+  const page = await signInWithSeededSession(context, ADMIN);
+  await createSeries(page, "سلسلة فحص الروابط");
+  await addLesson(page, "درس فحص الروابط");
+  const panel = lessonPanel(page);
+  const link = panel.getByLabel("رابط الفيديو");
+  const line = panel.getByTestId("link-check");
+  let asked = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/youtube/video-checks")) asked += 1;
+  });
+  await panel.getByRole("radio", { name: "يوتيوب" }).check();
+  await expect(line).toHaveText("بيشتغل بمشغّل يوتيوب");
+
+  // One question for a link that is typed letter by letter.
+  await link.pressSequentially("https://youtu.be/testvid0001", { delay: 20 });
+  await expect(line).toHaveText("التضمين متاح · بيشتغل بمشغّل يوتيوب");
+  expect(asked).toBe(1);
+  for (const [video, words] of [
+    ["testvid0019", "صاحب الفيديو قفل تشغيله برّه يوتيوب. الزائر هيلاقي رابط بس."],
+    ["testvid0007", "الفيديو ده خاص أو مش موجود على يوتيوب."],
+  ]) {
+    await link.fill(`https://youtu.be/${video}`);
+    await expect(line).toHaveText(words);
+  }
+  await saveLesson(page);
+  await expect(panel.getByTestId("notice")).toHaveText("اتحفظ الدرس.");
+
+  await test.step("without an answer the line stays as it was, and saving works", async () => {
+    await youTube({ do: "fail", as: "500" });
+    const answer = page.waitForResponse("**/youtube/video-checks");
+    await link.fill("https://youtu.be/testvid0002");
+    expect((await answer).status()).toBe(503);
+    await expect(line).toHaveText("بيشتغل بمشغّل يوتيوب");
+    await saveLesson(page);
+    await expect(panel.getByTestId("notice")).toHaveText("اتحفظ الدرس.");
+    await youTube({ do: "work" });
+  });
 });
 
 test("a lesson's PDFs are added, renamed, ordered and removed; a series gets a cover and a matn", async ({ context }) => {

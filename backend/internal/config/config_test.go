@@ -477,6 +477,16 @@ func TestTransactionalEmailConfiguration(t *testing.T) {
 		sec["OUTBOX_PROTECTED_PAYLOAD_KEY"] = strings.Repeat("m", 32)
 	}
 
+	t.Run("the reply address is known and checked without mail", func(t *testing.T) {
+		cfg := mustLoad(t, func(s map[string]string, _ MapSecretResolver) { s["EMAIL_REPLY_TO"] = "support@alshimy.kw" })
+		if cfg.Email().Enabled() || cfg.Email().ReplyTo() != "support@alshimy.kw" {
+			t.Errorf("enabled %t, reply-to %q", cfg.Email().Enabled(), cfg.Email().ReplyTo())
+		}
+		wantErrContaining(t, func(s map[string]string, _ MapSecretResolver) {
+			s["EMAIL_REPLY_TO"] = "Support <support@alshimy.kw>"
+		}, "EMAIL_REPLY_TO must be a valid bare address")
+	})
+
 	t.Run("production Resend loads typed settings", func(t *testing.T) {
 		cfg := mustLoad(t, configureResend)
 		if !cfg.Email().Enabled() || cfg.Email().Provider() != EmailProviderResend {

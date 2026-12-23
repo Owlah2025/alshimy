@@ -34,6 +34,7 @@ export default async function globalTeardown() {
     dbName: state.dbName,
     apiPid: state.pid,
     workerPid: state.workerPid ?? null,
+    youTubePid: state.youTubePid ?? null,
   });
 
   // Close the drain before archiving: the descriptor is released with the run that opened it,

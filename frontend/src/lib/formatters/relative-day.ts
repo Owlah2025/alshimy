@@ -12,6 +12,18 @@ export function todayInCairo(now: Date = new Date()): string {
   return cairoDate.format(now);
 }
 
+const cairoClock = new Intl.DateTimeFormat("ar-u-nu-latn", {
+  timeZone: "Africa/Cairo",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+/** An hour of the day where the admins are: «10:00 ص». */
+export function clockInCairo(time: Date): string {
+  return cairoClock.format(time);
+}
+
 /**
  * How long ago a lesson was given: «اليوم», «أمس», «منذ يومين», «منذ 5 أيام», «منذ أسبوع»; after ten
  * days, its date. Written on the server and sent as text: the browser would give another answer

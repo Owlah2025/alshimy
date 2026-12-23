@@ -20,6 +20,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/health"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/live"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
@@ -190,11 +191,12 @@ func productionRouter(
 		t.Fatalf("creating media foundation: %v", err)
 	}
 
-	contentService, err := content.NewService(content.Options{DB: pool})
+	publicURL := func(key string) string { return "https://media.example/" + key }
+	contentService, err := content.NewService(content.Options{DB: pool, PublicURL: publicURL})
 	if err != nil {
 		t.Fatalf("creating content service: %v", err)
 	}
-	contentFoundation, err := NewContentFoundation(contentService)
+	contentFoundation, err := NewContentFoundation(contentService, limiter)
 	if err != nil {
 		t.Fatalf("creating content foundation: %v", err)
 	}
@@ -203,7 +205,7 @@ func productionRouter(
 	if err != nil {
 		t.Fatalf("creating settings service: %v", err)
 	}
-	settingsFoundation, err := NewSettingsFoundation(settingsService)
+	settingsFoundation, err := NewSettingsFoundation(settingsService, "")
 	if err != nil {
 		t.Fatalf("creating settings foundation: %v", err)
 	}
@@ -217,11 +219,23 @@ func productionRouter(
 		t.Fatalf("creating schedule foundation: %v", err)
 	}
 
-	publicStore, err := publicsite.NewStore(pool, func(key string) string { return "https://media.example/" + key })
+	publicStore, err := publicsite.NewStore(pool, publicURL)
 	if err != nil {
 		t.Fatalf("creating public store: %v", err)
 	}
-	publicFoundation, err := NewPublicFoundation(publicStore, scheduleService, settingsService, limiter)
+	liveService, err := live.NewService(live.Options{DB: pool})
+	if err != nil {
+		t.Fatalf("creating live service: %v", err)
+	}
+	promos, err := live.NewPromos(pool, contentService)
+	if err != nil {
+		t.Fatalf("creating announcements: %v", err)
+	}
+	liveFoundation, err := NewLiveFoundation(liveService, promos)
+	if err != nil {
+		t.Fatalf("creating live foundation: %v", err)
+	}
+	publicFoundation, err := NewPublicFoundation(publicStore, scheduleService, settingsService, liveService, promos, limiter)
 	if err != nil {
 		t.Fatalf("creating public foundation: %v", err)
 	}
@@ -238,6 +252,7 @@ func productionRouter(
 		WithContentFoundation(contentFoundation),
 		WithSettingsFoundation(settingsFoundation),
 		WithScheduleFoundation(scheduleFoundation),
+		WithLiveFoundation(liveFoundation),
 		WithPublicFoundation(publicFoundation),
 	)
 	if err != nil {
@@ -309,6 +324,7 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 	// The public pages (spec 003). What they may answer is swept separately, in
 	// public_sweep_test.go.
 	"GET /api/v1/home":                         {Method: http.MethodGet, Path: "/api/v1/home", Class: ClassAnonymous},
+	"GET /api/v1/live":                         {Method: http.MethodGet, Path: "/api/v1/live", Class: ClassAnonymous},
 	"GET /api/v1/categories":                   {Method: http.MethodGet, Path: "/api/v1/categories", Class: ClassAnonymous},
 	"GET /api/v1/categories/:slug":             {Method: http.MethodGet, Path: "/api/v1/categories/:slug", Class: ClassAnonymous},
 	"GET /api/v1/lectures":                     {Method: http.MethodGet, Path: "/api/v1/lectures", Class: ClassAnonymous},

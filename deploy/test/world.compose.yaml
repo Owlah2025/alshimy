@@ -1,5 +1,5 @@
 # What is outside the server, made up for the rehearsal: Cloudflare in front of the
-# site, R2, GitHub's registry, the address that clears copies, and the monitor.
+# site, R2, GitHub's registry, the address that clears copies, YouTube, and the monitor.
 # One Caddy answers for all of them under their names (deploy/test/world.Caddyfile).
 
 name: world
@@ -21,6 +21,7 @@ services:
           - media.alshimy.com
           - purge.alshimy.test
           - api.pwnedpasswords.com
+          - www.googleapis.com
 
   storage:
     image: pgsty/minio@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
@@ -40,6 +41,19 @@ services:
   registry:
     image: registry:2.8.3@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
     networks: [world]
+
+  # A YouTube in memory with invented playlists (spec 004). It listens on
+  # 127.0.0.1 only, so it lives beside the gate.
+  youtube:
+    image: rehearsal/youtube
+    pull_policy: never
+    entrypoint: [alshimy-youtube-fixture, -listen, "127.0.0.1:8090"]
+    network_mode: service:gate
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8090"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
 
 networks:
   world:

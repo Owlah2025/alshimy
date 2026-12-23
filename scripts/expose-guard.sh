@@ -69,6 +69,10 @@ ALLOWLIST=(
   # Authorization header. It is read once, into that header. Every failure path
   # drops the underlying error and returns one fixed sentence.
   "internal/edgecache/edgecache.go"
+  # YouTube takes the API key in the header X-Goog-Api-Key. The client puts it
+  # there and nowhere else: not into the address, which Go repeats in its
+  # errors, and no error of the client holds a header or an answer.
+  "internal/youtube/client.go"
   # The encoded Argon2id hash goes to the database driver. No password plaintext
   # is read here — that happens only in credential.go, which check 4 enforces.
   "internal/identity/bootstrap.go"

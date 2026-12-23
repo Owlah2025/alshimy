@@ -32,17 +32,23 @@ type File struct {
 }
 
 type Series struct {
-	ID                   string     `json:"id"`
-	Title                string     `json:"title"`
-	Slug                 string     `json:"slug"`
-	Description          string     `json:"description"`
-	CategoryID           string     `json:"category_id"`
-	CategoryName         string     `json:"category_name"`
-	Status               string     `json:"status"`
-	AwardType            string     `json:"award_type"`
-	State                State      `json:"state"`
-	HiddenReason         *string    `json:"hidden_reason"`
-	SyncEnabled          bool       `json:"sync_enabled"`
+	ID           string  `json:"id"`
+	Title        string  `json:"title"`
+	Slug         string  `json:"slug"`
+	Description  string  `json:"description"`
+	CategoryID   string  `json:"category_id"`
+	CategoryName string  `json:"category_name"`
+	Status       string  `json:"status"`
+	AwardType    string  `json:"award_type"`
+	State        State   `json:"state"`
+	HiddenReason *string `json:"hidden_reason"`
+	SyncEnabled  bool    `json:"sync_enabled"`
+	// SyncProblem is why the last sync failed, or null.
+	SyncProblem *string `json:"sync_problem"`
+	// NeedsReview is how many of its lessons have a ReviewReason.
+	NeedsReview int `json:"needs_review"`
+	// MissingHeld: so many videos are missing that an admin is asked first.
+	MissingHeld          bool       `json:"missing_held"`
 	PublishedAt          *time.Time `json:"published_at"`
 	UpdatedAt            time.Time  `json:"updated_at"`
 	Version              int        `json:"version"`
@@ -50,11 +56,16 @@ type Series struct {
 	PublishedLessonCount int        `json:"published_lesson_count"`
 	LastLessonOn         *string    `json:"last_lesson_on"`
 	// Set only when one series is read.
-	Cover   *File  `json:"cover"`
-	Matn    *File  `json:"matn"`
-	Lessons []Item `json:"lessons,omitempty"`
+	Cover   *File          `json:"cover"`
+	Matn    *File          `json:"matn"`
+	Lessons []Item         `json:"lessons,omitempty"`
+	YouTube *SeriesYouTube `json:"youtube"`
+	Missing *MissingVideos `json:"missing"`
 
-	coverID, matnID *string
+	coverID, matnID, playlistID *string
+	syncFromEnd                 bool
+	lastSyncedAt, syncNextAt    *time.Time
+	missingHeldAt               *time.Time
 }
 
 type SeriesInput struct {
@@ -66,24 +77,30 @@ type SeriesInput struct {
 	AwardType    Optional[string] `json:"award_type"`
 	CoverAssetID Optional[string] `json:"cover_asset_id"`
 	MatnAssetID  Optional[string] `json:"matn_asset_id"`
+	// Only for a series that was imported (spec 004).
+	SyncEnabled Optional[bool] `json:"sync_enabled"`
+	SyncFromEnd Optional[bool] `json:"sync_from_end"`
 }
 
 type SeriesFilter struct{ State, CategoryID, Query string }
 
 const seriesSQL = `SELECT s.id::text, s.title, s.slug, s.description, s.category_id::text, c.name, s.status,
-	       s.award_type, s.state, s.hidden_reason, s.sync_enabled, s.published_at, s.updated_at, s.version,
-	       l.total, l.published, l.last_on, s.cover_asset_id::text, s.matn_asset_id::text
+	       s.award_type, s.state, s.hidden_reason, s.sync_enabled, s.sync_problem, s.published_at, s.updated_at, s.version,
+	       l.total, l.published, l.last_on, s.cover_asset_id::text, s.matn_asset_id::text,
+	       s.youtube_playlist_id, s.sync_from_end, s.last_synced_at, s.sync_next_at, l.review, s.missing_held_at
 	  FROM series s JOIN categories c ON c.id = s.category_id
 	 CROSS JOIN LATERAL (
 		SELECT count(*)::int AS total, count(*) FILTER (WHERE state = 'published')::int AS published,
-		       to_char(max(recorded_at), 'YYYY-MM-DD') AS last_on
+		       to_char(max(recorded_at), 'YYYY-MM-DD') AS last_on, count(review_reason)::int AS review
 		  FROM items WHERE series_id = s.id AND deleted_at IS NULL) l `
 
 func scanSeries(row pgx.CollectableRow) (Series, error) {
 	var s Series
 	err := row.Scan(&s.ID, &s.Title, &s.Slug, &s.Description, &s.CategoryID, &s.CategoryName, &s.Status,
-		&s.AwardType, &s.State, &s.HiddenReason, &s.SyncEnabled, &s.PublishedAt, &s.UpdatedAt, &s.Version,
-		&s.LessonCount, &s.PublishedLessonCount, &s.LastLessonOn, &s.coverID, &s.matnID)
+		&s.AwardType, &s.State, &s.HiddenReason, &s.SyncEnabled, &s.SyncProblem, &s.PublishedAt, &s.UpdatedAt, &s.Version,
+		&s.LessonCount, &s.PublishedLessonCount, &s.LastLessonOn, &s.coverID, &s.matnID,
+		&s.playlistID, &s.syncFromEnd, &s.lastSyncedAt, &s.syncNextAt, &s.NeedsReview, &s.missingHeldAt)
+	s.MissingHeld = s.missingHeldAt != nil
 	return s, err
 }
 
@@ -118,6 +135,12 @@ func (s *Service) GetSeries(ctx context.Context, id string) (Series, error) {
 		return Series{}, err
 	}
 	series.Cover, series.Matn = files.get(series.coverID), files.get(series.matnID)
+	if series.YouTube, err = s.seriesYouTube(ctx, series); err != nil {
+		return Series{}, err
+	}
+	if series.Missing, err = s.missingVideos(ctx, series); err != nil {
+		return Series{}, err
+	}
 	return series, nil
 }
 
@@ -159,6 +182,9 @@ func (input SeriesInput) apply(series *Series, creating bool) (err error) {
 		series.CategoryID = input.CategoryID.Value
 	}
 	if err := oneOf("status", input.Status, &series.Status, "ongoing", "completed"); err != nil {
+		return err
+	}
+	if err := input.applySync(series); err != nil {
 		return err
 	}
 	return oneOf("award_type", input.AwardType, &series.AwardType, "none", "certificate", "ijazah")
@@ -249,6 +275,17 @@ func (s *Service) UpdateSeries(ctx context.Context, actor Actor, id string, vers
 		`, id, after.Title, after.Slug, after.Description, after.CategoryID, after.Status, after.AwardType, cover.id, matn.id, actor.AccountID); err != nil {
 			return fmt.Errorf("updating series: %w", err)
 		}
+		if err := s.changeSync(ctx, tx, before, after); err != nil {
+			return err
+		}
+		sync := changes{}
+		sync.add("sync_enabled", before.SyncEnabled, after.SyncEnabled)
+		sync.add("sync_from_end", before.syncFromEnd, after.syncFromEnd)
+		if len(sync) > 0 {
+			if err := s.audit(ctx, tx, actor, "SERIES_SYNC_CHANGED", "SERIES", id, version+1, map[string]any{"changes": sync}); err != nil {
+				return err
+			}
+		}
 		diff := changes{}
 		diff.add("title", before.Title, after.Title)
 		diff.add("slug", before.Slug, after.Slug)
@@ -258,6 +295,9 @@ func (s *Service) UpdateSeries(ctx context.Context, actor Actor, id string, vers
 		diff.add("award_type", before.AwardType, after.AwardType)
 		diff.add("cover_asset_id", value(before.coverID), value(cover.id))
 		diff.add("matn_asset_id", value(before.matnID), value(matn.id))
+		if len(sync) > 0 && len(diff) == 0 {
+			return nil
+		}
 		return s.audit(ctx, tx, actor, "SERIES_UPDATED", "SERIES", id, version+1, map[string]any{"changes": diff})
 	})
 	if err != nil {
