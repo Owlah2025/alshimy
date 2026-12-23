@@ -94,8 +94,14 @@ func publicRead[T any](v1 gin.IRoutes, path string, read func(ctx context.Contex
 // is the visitor's address, so a page must ask from the browser: the web server
 // has one address for everyone (research R7).
 func (f *PublicFoundation) limited(policy ratelimit.Policy) gin.HandlerFunc {
+	return limitedBy(f.limiter, policy, func(c *gin.Context) ratelimit.Input {
+		return ratelimit.Input{ClientIP: c.ClientIP()}
+	})
+}
+
+func limitedBy(limiter *ratelimit.Limiter, policy ratelimit.Policy, input func(c *gin.Context) ratelimit.Input) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		decision := f.limiter.Decide(c.Request.Context(), policy, ratelimit.Input{ClientIP: c.ClientIP()})
+		decision := limiter.Decide(c.Request.Context(), policy, input(c))
 		c.Set(limiterOutcomeContextKey, string(decision.Outcome))
 		switch decision.Outcome {
 		case ratelimit.OutcomeAllowed, ratelimit.OutcomeFallbackAllowed:

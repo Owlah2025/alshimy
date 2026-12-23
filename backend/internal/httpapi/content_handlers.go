@@ -12,26 +12,30 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 	"github.com/Owlah2025/alshimy/backend/internal/requestid"
 	"github.com/Owlah2025/alshimy/backend/internal/settings"
 )
 
 const contentRequestBodyLimit int64 = 64 * 1024
 
-// ContentFoundation is the content admin exposed to HTTP (spec 002).
-type ContentFoundation struct{ service *content.Service }
+// ContentFoundation is the content admin exposed to HTTP (specs 002 and 004).
+type ContentFoundation struct {
+	service *content.Service
+	limiter *ratelimit.Limiter
+}
 
-func NewContentFoundation(service *content.Service) (*ContentFoundation, error) {
-	if service == nil {
-		return nil, errors.New("content service is required")
+func NewContentFoundation(service *content.Service, limiter *ratelimit.Limiter) (*ContentFoundation, error) {
+	if service == nil || limiter == nil {
+		return nil, errors.New("the content service and a rate limiter are required")
 	}
-	return &ContentFoundation{service: service}, nil
+	return &ContentFoundation{service: service, limiter: limiter}, nil
 }
 
 // WithContentFoundation mounts the content admin routes.
 func WithContentFoundation(foundation *ContentFoundation) RouterOption {
 	return func(options *routerOptions) error {
-		if foundation == nil || foundation.service == nil {
+		if foundation == nil || foundation.service == nil || foundation.limiter == nil {
 			return fmt.Errorf("complete content foundation is required")
 		}
 		if options.content != nil {
@@ -102,6 +106,8 @@ func mountContentRoutes(admin *gin.RouterGroup, foundation *ContentFoundation, b
 	attachments.DELETE("/:id", h.removeAttachment)
 
 	group("/trash").GET("", h.listTrash)
+
+	mountYouTubeRoutes(group("/youtube"), foundation)
 }
 
 func mountVocabulary(group *gin.RouterGroup, service *content.Service, vocabulary content.Vocabulary) {
@@ -330,6 +336,7 @@ func writeContentProblem(c *gin.Context, err error) {
 		writeProblem(c, problem.NotAuthorized())
 	case errors.Is(err, content.ErrStateTransition):
 		writeProblem(c, problem.UnsupportedStateTransition())
+	case writeYouTubeProblem(c, err):
 	default:
 		writeProblem(c, problem.Internal(requestid.FromContext(c.Request.Context())))
 	}

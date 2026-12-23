@@ -67,7 +67,7 @@ them into decisions. Part A may be built on them. Nothing goes online before his
 - [x] T014 [US1] `ParsePlaylistID` and `ParseChannel` in `backend/internal/content/youtube.go`; the choice and the text rules in `youtube_import.go`
 - [x] T015 [P] [US1] Integration tests with the fake in `backend/internal/content/youtube_import_integration_test.go`: 26 videos give 24 lessons, all public through `public_items`; a preview writes nothing; the second page fails and nothing exists; a video turns private between preview and import; titles sent by the browser are ignored; the same playlist twice, also by two admins at once; 1,000 videos under 15 s with 150 ms for each answer; 1,001 refused; audit events (FR-002, FR-004, FR-006, FR-007, FR-009, SC-001)
 - [x] T016 [US1] `backend/internal/content/youtube_import.go` per research R4
-- [ ] T017 [US1] `backend/internal/httpapi/youtube_handlers.go`: previews and imports per contracts/http-api.md, the problems, their limits, the sweep; `RestoreSeries` answers `PLAYLIST_ALREADY_IMPORTED` when its playlist is used again
+- [x] T017 [US1] `backend/internal/httpapi/youtube_handlers.go`: previews and imports per contracts/http-api.md, the problems, their limits, the sweep; `RestoreSeries` answers `PLAYLIST_ALREADY_IMPORTED` when its playlist is used again
 - [ ] T018 [US1] `frontend/src/app/admin/import/page.tsx`, `components/admin/playlist-import.tsx`, `lib/api/youtube.ts`, words per contracts/ui-routes.md; the result is announced and gets the focus. Artboard AdminImport, D1, D2
 - [ ] T019 [US1] `frontend/e2e/admin-import.spec.ts` with the fake as a program, started by `global-setup.ts` and stopped with the others: the whole way to the public series page; each warning; each failure; axe; pictures (US1 scenarios 1–6)
 

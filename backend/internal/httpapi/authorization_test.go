@@ -192,7 +192,7 @@ func productionRouter(
 	if err != nil {
 		t.Fatalf("creating content service: %v", err)
 	}
-	contentFoundation, err := NewContentFoundation(contentService)
+	contentFoundation, err := NewContentFoundation(contentService, limiter)
 	if err != nil {
 		t.Fatalf("creating content foundation: %v", err)
 	}

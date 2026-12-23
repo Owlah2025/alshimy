@@ -28,6 +28,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/schedule"
 	"github.com/Owlah2025/alshimy/backend/internal/settings"
 	"github.com/Owlah2025/alshimy/backend/internal/storage"
+	"github.com/Owlah2025/alshimy/backend/internal/youtube"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
@@ -94,11 +95,33 @@ func main() {
 	if err != nil {
 		log.Fatalf("building media foundation: %v", err)
 	}
-	contentService, err := content.NewService(content.Options{DB: pool, PublicURL: storageClient.PublicURL})
+	youTubeBudget, err := youtube.NewBudget(pool)
+	if err != nil {
+		log.Fatalf("building the YouTube budget: %v", err)
+	}
+	youTubeClient, err := youtube.New(youtube.Options{
+		APIKey: cfg.YouTube().APIKey(), BaseURL: cfg.YouTube().APIBaseURL(), Meter: youTubeBudget,
+	})
+	if err != nil {
+		log.Fatalf("building the YouTube client: %v", err)
+	}
+	contentService, err := content.NewService(content.Options{
+		DB: pool, PublicURL: storageClient.PublicURL, YouTube: youTubeClient, SyncInterval: cfg.YouTube().SyncInterval(),
+	})
 	if err != nil {
 		log.Fatalf("building content service: %v", err)
 	}
-	contentFoundation, err := httpapi.NewContentFoundation(contentService)
+	limiterRedis := redisConnection.NewRedisClient()
+	defer limiterRedis.Close()
+	limiter, err := ratelimit.New(
+		ratelimit.NewRedisStore(limiterRedis),
+		[]byte(cfg.Admission().LimiterHMACKey().Expose()),
+		cfg.Admission().RateLimitTimeout(),
+	)
+	if err != nil {
+		log.Fatalf("building the limiter of search and YouTube: %v", err)
+	}
+	contentFoundation, err := httpapi.NewContentFoundation(contentService, limiter)
 	if err != nil {
 		log.Fatalf("building content foundation: %v", err)
 	}
@@ -122,17 +145,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("building public store: %v", err)
 	}
-	searchRedis := redisConnection.NewRedisClient()
-	defer searchRedis.Close()
-	searchLimiter, err := ratelimit.New(
-		ratelimit.NewRedisStore(searchRedis),
-		[]byte(cfg.Admission().LimiterHMACKey().Expose()),
-		cfg.Admission().RateLimitTimeout(),
-	)
-	if err != nil {
-		log.Fatalf("building search limiter: %v", err)
-	}
-	publicFoundation, err := httpapi.NewPublicFoundation(publicStore, scheduleService, settingsService, searchLimiter)
+	publicFoundation, err := httpapi.NewPublicFoundation(publicStore, scheduleService, settingsService, limiter)
 	if err != nil {
 		log.Fatalf("building public foundation: %v", err)
 	}

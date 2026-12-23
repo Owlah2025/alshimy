@@ -1,0 +1,98 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"math"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/Owlah2025/alshimy/backend/internal/content"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/youtube"
+)
+
+// youTubeAnswerTime is how long an admin's request may wait for YouTube. It
+// stays below HTTP_WRITE_TIMEOUT, so that the admin reads why nothing happened
+// instead of a broken connection (spec 004, research R4).
+const youTubeAnswerTime = 25 * time.Second
+
+type youTubeLinkBody struct {
+	URL string `json:"url" binding:"required,max=2048"`
+}
+
+// mountYouTubeRoutes mounts what an admin asks of YouTube (spec 004). The group
+// is behind the CONTENT_MANAGEMENT boundary.
+func mountYouTubeRoutes(group *gin.RouterGroup, foundation *ContentFoundation) {
+	service := foundation.service
+	group.Use(limitedByAdmin(foundation.limiter, ratelimit.AdminYouTubePolicy()), answerInTime())
+
+	group.POST("/playlist-previews", body[youTubeLinkBody](), func(c *gin.Context) {
+		preview, err := service.PreviewPlaylist(c.Request.Context(), bound[youTubeLinkBody](c).URL)
+		answer(c, http.StatusOK, preview, err)
+	})
+	group.POST("/series-imports", body[content.ImportInput](), func(c *gin.Context) {
+		result, err := service.ImportPlaylist(c.Request.Context(), contentActor(c), *bound[content.ImportInput](c))
+		answer(c, http.StatusCreated, result, err)
+	})
+}
+
+// limitedByAdmin counts for the signed-in admin, so it runs behind the boundary.
+func limitedByAdmin(limiter *ratelimit.Limiter, policy ratelimit.Policy) gin.HandlerFunc {
+	return limitedBy(limiter, policy, func(c *gin.Context) ratelimit.Input {
+		return ratelimit.Input{ClientIP: c.ClientIP(), Identifier: c.GetString(ctxUserIDKey)}
+	})
+}
+
+func answerInTime() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		ctx, cancel := context.WithTimeout(c.Request.Context(), youTubeAnswerTime)
+		defer cancel()
+		c.Request = c.Request.WithContext(ctx)
+		c.Next()
+	}
+}
+
+// writeYouTubeProblem answers for what YouTube, or its budget, refused. It is
+// false for an error that has nothing to do with it.
+func writeYouTubeProblem(c *gin.Context, err error) bool {
+	var imported *content.PlaylistImportedError
+	var long *content.PlaylistTooLongError
+	switch {
+	case errors.As(err, &imported):
+		writeProblem(c, problem.PlaylistAlreadyImported(imported.SeriesID))
+		return true
+	case errors.As(err, &long):
+		writeProblem(c, problem.PlaylistTooLong(long.Count))
+		return true
+	case errors.Is(err, content.ErrPlaylistEmpty):
+		writeProblem(c, problem.PlaylistEmpty())
+		return true
+	}
+	switch youtube.OutcomeOf(err) {
+	case youtube.NotFound:
+		writeProblem(c, problem.PlaylistNotAvailable())
+	case youtube.KeyRefused:
+		writeProblem(c, problem.YouTubeNotConnected())
+	case youtube.Quota:
+		now := time.Now()
+		if next, zoneErr := youtube.NextDay(now); zoneErr == nil {
+			c.Header("Retry-After", strconv.Itoa(int(math.Ceil(next.Sub(now).Seconds()))))
+		}
+		writeProblem(c, problem.YouTubeLimitReached())
+	case youtube.SlowDown, youtube.Refused, youtube.Unavailable:
+		writeProblem(c, problem.YouTubeUnavailable())
+	default:
+		// The time ran out after YouTube's last answer, while writing. The
+		// transaction was undone.
+		if !errors.Is(err, context.DeadlineExceeded) {
+			return false
+		}
+		writeProblem(c, problem.YouTubeUnavailable())
+	}
+	return true
+}

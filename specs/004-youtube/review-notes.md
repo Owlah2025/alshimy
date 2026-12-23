@@ -32,6 +32,14 @@ Each took the simplest way that fits the documents. None changes a `[DECIDED]` r
 5. **A lesson that an admin makes has `locally_edited = true` from the start.** The daily check then never replaces its title,
    as `data-model.md` says for the lessons that exist.
 
+6. **A stream is "live" before it is "processing"** in the reasons of FR-003. YouTube has not processed a running stream either,
+   so the other order would tell the admin the wrong reason.
+7. **An import never fails because of its address name.** Two imports with one title at the same moment take two names. The form
+   has no field for the name, so an error about it could not be corrected.
+8. **`YOUTUBE_LIMIT_REACHED` says in `Retry-After` when the next day of YouTube begins.** `PLAYLIST_TOO_LONG` carries `count`,
+   `PLAYLIST_ALREADY_IMPORTED` carries `series_id`.
+9. **Search and the YouTube routes share one limiter** (one Redis connection), with policies of their own.
+
 ## The two open notes of 003's last review
 
 Both are in a commit of their own.

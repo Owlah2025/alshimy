@@ -373,6 +373,22 @@ func PublicSearchPolicy() Policy {
 	}
 }
 
+// AdminYouTubePolicy limits what one admin asks of YouTube: previews, imports,
+// syncs and confirmations together (spec 004, contracts/http-api.md). One
+// playlist may cost forty units of the day's budget.
+func AdminYouTubePolicy() Policy {
+	return Policy{
+		ID:       "admin-youtube-v1",
+		Category: "ADMIN",
+		Endpoint: "admin-youtube",
+		Window:   time.Minute,
+		Rules: []Rule{
+			{Dimension: DimensionIdentifier, Limit: 20, LocalLimit: 20},
+		},
+		LocalMaxKeys: 1024,
+	}
+}
+
 // ProtectedLearningProgressPolicy limits one Student's writes for one stable
 // Lesson. The key is assembled only from authenticated server state, never
 // from a request body.
