@@ -20,8 +20,20 @@ on:
         type: string
         default: ""
 
+# One release at a time. GitHub keeps one waiting run in a group and cancels the
+# one that waited before it. CI also ends for pull requests and other branches,
+# and each end starts this file, so a run that releases nothing stays out of the
+# group: it would push a waiting release out. The condition is the one of the
+# jobs "images" and "rollback".
 concurrency:
-  group: production
+  group: >-
+    ${{ ((github.event_name == 'workflow_run'
+    && github.event.workflow_run.conclusion == 'success'
+    && github.event.workflow_run.event == 'push'
+    && github.event.workflow_run.head_branch == 'main'
+    && github.event.workflow_run.head_repository.full_name == github.repository)
+    || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    && 'production' || format('nothing-{0}', github.run_id) }}
   cancel-in-progress: false
 
 permissions: {}
