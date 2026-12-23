@@ -773,6 +773,22 @@ export const strings = {
       wholeSchedule: "الجدول كامل",
       categories: "تصفّح حسب العلم",
     },
+    live: {
+      /** The badge (`BR-L5`), also what a screen reader hears when a stream begins. */
+      badge: (sheikhShortName: string) => `${sheikhShortName} مباشر الآن`,
+      over: "انتهى البث المباشر",
+      /** On the panel, and the button and the link that lead to the platform. */
+      platforms: {
+        youtube: { on: "على يوتيوب", caption: "بث مباشر على يوتيوب", watch: "شاهد على يوتيوب", open: "افتح على يوتيوب" },
+        facebook: { on: "على فيسبوك", caption: "بث مباشر على فيسبوك", watch: "شاهد على فيسبوك", open: "افتح على فيسبوك" },
+        telegram: { on: "على تليجرام", caption: "بث مباشر على تليجرام", watch: "شاهد على تليجرام", open: "افتح على تليجرام" },
+        other: { on: "", caption: "بث مباشر", watch: "شاهد البث", open: "افتح البث" },
+      },
+      viewers: (count: number) => `${count.toLocaleString("en")} يشاهد الآن`,
+      play: "شاهد البث المباشر",
+      watchHere: "شاهد على الموقع",
+      schedule: "جدول الدروس",
+    },
     about: {
       letter: "ش",
       biography: "ترجمة الشيخ",

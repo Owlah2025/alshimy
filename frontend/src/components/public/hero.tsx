@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Container } from "@/components/layout/container";
 import { Button } from "@/components/ui/button";
 import type { SiteConfig } from "@/config/site";
 import type { HeroSeries } from "@/lib/api/public-types";
@@ -8,6 +7,7 @@ import { relativeDay } from "@/lib/formatters/relative-day";
 import { seriesHref } from "@/lib/public-links";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
+import { HeroBand } from "./hero-band";
 
 const words = strings.public.home;
 
@@ -26,14 +26,6 @@ function heroFacts(series: HeroSeries, today: string): Fact[] {
     series.last_lesson_on ? { label: words.lastLesson, value: relativeDay(series.last_lesson_on, today) } : null,
   ];
   return facts.filter((fact) => fact !== null).slice(0, 4);
-}
-
-function HeroBand({ children }: { children: React.ReactNode }) {
-  return (
-    <section className="bg-pattern text-sh-ivory" data-testid="hero">
-      <Container className="px-4 pb-6 pt-5 lg:grid lg:grid-cols-2 lg:items-center lg:gap-10 lg:py-12">{children}</Container>
-    </section>
-  );
 }
 
 const title = "mt-3.5 text-h1 text-white lg:mt-[18px] lg:text-[52px] lg:leading-[1.3]";
