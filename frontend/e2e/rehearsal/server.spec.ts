@@ -79,7 +79,7 @@ test("youtube: a playlist becomes a series, and the players of YouTube and Faceb
   const players = /^https:\/\/([a-z0-9-]+\.)*(youtube|youtube-nocookie|facebook)\.com\//;
   const other = await browser.newContext();
   for (const context of [page.context(), other]) {
-    await context.route(players, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>player</title><p>مشغّل البروفة</p>" }));
+    await context.route(players, (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: "<!doctype html><title>player</title><p>مشغّل البروفة</p>" }));
   }
   await signIn(page, PASSWORD);
   await expect(page).toHaveURL(/\/admin/, { timeout: 40_000 });

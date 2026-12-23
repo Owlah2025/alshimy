@@ -31,7 +31,8 @@ while [ $# -gt 0 ]; do
 done
 if [ "${#parts[@]}" -eq 0 ]; then read -ra parts <<<"$ALL"; fi
 
-# Pictures and traces of a browser part that failed. A CI job keeps them.
+# Pictures and traces of a browser part that failed. A CI job keeps them. Playwright
+# empties its folder when it starts, so each part has its own.
 RESULTS="${REHEARSAL_RESULTS:-}"
 say() { printf '\n== %s\n' "$1"; }
 WORK="$(mktemp -d "$REPO/.rehearsal.XXXXXX")"
@@ -91,7 +92,7 @@ visitor() {
   docker run --rm --ipc host --env-file "$WORK/passwords" --add-host "alshimy.com:$address" --add-host "www.alshimy.com:$address" \
     --add-host "media.alshimy.com:$address" --add-host "made-up-account.r2.cloudflarestorage.com:$address" \
     --user "$(id -u):$(id -g)" --env HOME=/tmp --env NO_UPDATE_NOTIFIER=1 --env NODE_EXTRA_CA_CERTS=/trust/world-ca.crt --env ALSHIMY_E2E_EXTERNAL_ORIGIN=https://alshimy.com \
-    --env ALSHIMY_PLAYWRIGHT_OUTPUT_DIR=/results/run --env ALSHIMY_PLAYWRIGHT_HTML_DIR=/tmp/report \
+    --env ALSHIMY_PLAYWRIGHT_OUTPUT_DIR="/results/$part" --env ALSHIMY_PLAYWRIGHT_HTML_DIR=/tmp/report \
     --volume "$WORK:/trust:ro" --volume "$RESULTS:/results" --volume "$REPO/frontend:/work:ro" --workdir /work "$PLAYWRIGHT" npx playwright test "$@"
 }
 
