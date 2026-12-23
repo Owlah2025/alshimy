@@ -8,7 +8,8 @@ import { expect, test } from "./test";
 const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
 
-const comingSoonRoutes = ["/ask", "/qa", "/exams", "/me"];
+/** Sections whose features are not built: no link and no page (spec 009, FR-008). */
+const unbuiltRoutes = ["/ask", "/qa", "/exams", "/me"];
 
 async function activeBottomItem(page: Page): Promise<string | null> {
   const active = page.getByTestId("bottom-nav").locator('[aria-current="page"]');
@@ -32,8 +33,6 @@ test.describe("on a phone", () => {
     expect(await activeBottomItem(page)).toBe("السلاسل");
     await page.goto("/lectures");
     expect(await activeBottomItem(page)).toBe("السلاسل");
-    await page.goto("/qa");
-    expect(await activeBottomItem(page)).toBe("اسأل الشيخ");
     await page.goto("/search");
     expect(await activeBottomItem(page)).toBe("بحث");
     await page.goto("/schedule");
@@ -52,12 +51,11 @@ test.describe("on a phone", () => {
 
     await trigger.click();
     await expect(drawer).toBeVisible();
-    // The eight sections and, in the same list, the admin entry.
-    await expect(drawer.getByRole("navigation", { name: "أقسام الموقع" }).getByRole("link")).toHaveCount(9);
+    // The six open sections and, in the same list, the admin entry.
+    await expect(drawer.getByRole("navigation", { name: "أقسام الموقع" }).getByRole("link")).toHaveCount(7);
+    await expect(drawer.getByRole("link")).toHaveCount(7);
     await expect(drawer.getByRole("switch", { name: "الوضع الداكن" })).toBeVisible();
     await expect(drawer.getByRole("link", { name: /لوحة التحكم/ })).toBeVisible();
-    await expect(drawer.getByRole("link", { name: "حسابي" })).toBeVisible();
-    await expect(drawer.getByRole("link", { name: "اسأل الشيخ" })).toBeVisible();
 
     await drawer.getByRole("button", { name: "إغلاق القائمة" }).click();
     await expect(drawer).toBeHidden();
@@ -69,9 +67,12 @@ test.describe("on a phone", () => {
     await expect(drawer).toBeHidden();
     await expect(trigger).toBeFocused();
 
+    // The drawer is as wide as this phone, so the tap beside it needs a wider screen. It opens from the
+    // right (RTL start side); a tap on the overlay to its left closes it.
+    await page.setViewportSize({ width: 600, height: PHONE.height });
     await trigger.click();
     await expect(drawer).toBeVisible();
-    // The drawer opens from the right (RTL start side); a tap on the overlay to its left closes it.
+    expect((await drawer.boundingBox())!.x).toBeGreaterThan(100);
     await page.mouse.click(5, PHONE.height / 2);
     await expect(drawer).toBeHidden();
     await expect(trigger).toBeFocused();
@@ -107,11 +108,11 @@ test.describe("on a desktop", () => {
     await expect(header).toBeVisible();
     await expect(page.getByTestId("site-header")).toBeHidden();
     await expect(page.getByTestId("bottom-nav")).toBeHidden();
-    await expect(header.getByRole("navigation").getByRole("link")).toHaveCount(6);
+    await expect(header.getByRole("navigation").getByRole("link")).toHaveCount(5);
     await expect(header.locator('[aria-current="page"]')).toHaveText("الرئيسية");
 
-    await page.goto("/qa");
-    await expect(page.getByTestId("desktop-header").locator('[aria-current="page"]')).toHaveText("سؤال وجواب");
+    await page.goto("/about");
+    await expect(page.getByTestId("desktop-header").locator('[aria-current="page"]')).toHaveText("عن الشيخ");
     await page.goto("/search");
     await expect(page.getByTestId("desktop-header").locator('[aria-current="page"]')).toHaveCount(0);
   });
@@ -132,15 +133,18 @@ test.describe("routes", () => {
     }
   });
 
-  test("every coming-soon page renders inside the layout", async ({ page }) => {
+  test("a section that is not built is an unknown address, with the layout around it, and no page links to it", async ({ page }) => {
     await page.setViewportSize(PHONE);
-    for (const path of comingSoonRoutes) {
+    for (const path of unbuiltRoutes) {
       const response = await page.goto(path);
-      expect(response?.status(), path).toBe(200);
-      await expect(page.getByTestId("coming-soon"), path).toBeVisible();
+      expect(response?.status(), path).toBe(404);
       await expect(page.getByTestId("site-header"), path).toBeVisible();
       await expect(page.getByTestId("site-footer"), path).toBeVisible();
       await expect(page.locator("main#main"), path).toHaveCount(1);
+    }
+    for (const path of ["/", "/about", "/schedule"]) {
+      await page.goto(path);
+      for (const unbuilt of unbuiltRoutes) await expect(page.locator(`a[href="${unbuilt}"]`), `${path} to ${unbuilt}`).toHaveCount(0);
     }
   });
 });

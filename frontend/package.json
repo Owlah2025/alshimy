@@ -13,6 +13,7 @@
     "test:e2e": "playwright test",
     "test:e2e:development": "playwright test",
     "test:e2e:public": "ALSHIMY_E2E_SEED=public ALSHIMY_E2E_FRONTEND_MODE=production playwright test --project=public",
+    "site-check": "playwright test --project=site-check",
     "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {

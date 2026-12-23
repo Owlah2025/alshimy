@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { AdminsList } from "@/components/admin/admins-list";
 import { ScheduleList } from "@/components/admin/schedule-list";
 import { SettingsForm } from "@/components/admin/settings-form";
-import { SettingsHeader, settingsTabs, type SettingsTab } from "@/components/admin/settings-tabs";
-import { ComingSoon } from "@/components/layout/coming-soon";
+import { SettingsHeader } from "@/components/admin/settings-tabs";
+import { openItems, settingsTabs, type SettingsTab } from "@/components/layout/navigation";
 import { adminGet } from "@/lib/api/admin-server";
 import type { Series } from "@/lib/api/content";
 import type { ScheduleEntry } from "@/lib/api/schedule";
@@ -14,10 +14,10 @@ export const metadata: Metadata = { title: strings.settings.title };
 
 type Query = Record<string, string | string[] | undefined>;
 
-/** `/admin/settings`: الإعدادات, five tabs (AdminSettings artboard; `contracts/ui-routes.md` of 002 and 003). */
+/** `/admin/settings`: الإعدادات and its tabs; الأسئلة comes with 006 (AdminSettings artboard; `contracts/ui-routes.md` of 002 and 003). */
 export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
-  const tab: SettingsTab = settingsTabs.find((name) => name === query.tab) ?? "general";
+  const tab: SettingsTab = (openItems<(typeof settingsTabs)[number]>(settingsTabs).find(({ id }) => id === query.tab)?.id ?? "general") as SettingsTab;
   if (tab === "general" || tab === "channels") {
     // Keyed, so each tab starts from what is stored now.
     return <SettingsForm key={tab} tab={tab} initial={await adminGet<SiteSettings>("/site-settings")} />;
@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
     <>
       <SettingsHeader active={tab} />
       <div className="mt-[18px] max-w-[760px]">
-        {tab === "admins" ? <AdminsTab /> : <ComingSoon title={strings.settings.tabs.questions} variant="admin" level="h2" />}
+        <AdminsTab />
       </div>
     </>
   );

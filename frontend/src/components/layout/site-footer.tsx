@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Container } from "@/components/layout/container";
+import { footerItems, openItems } from "@/components/layout/navigation";
 import type { SiteChannels } from "@/config/site";
 import { getSite } from "@/lib/site-settings";
 import { strings } from "@/lib/strings";
@@ -17,20 +18,13 @@ export function channelLinks(channels: SiteChannels): { label: string; href: str
   return all.filter((entry): entry is [string, string] => Boolean(entry[1])).map(([label, href]) => ({ label, href }));
 }
 
-/** Site links of the desktop footer that lead to a route this build has. */
-const siteLinks = [
-  { label: strings.layout.items.series, href: "/series" },
-  { label: strings.layout.items.qa, href: "/qa" },
-  { label: strings.layout.items.schedule, href: "/schedule" },
-];
-
 const linkClass =
   "text-sh-gold-300 hover:text-sh-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sh-gold-300 rounded-sm";
 
 /**
  * The footer on the pattern band. Below 1024px it is the Main artboard's: the sheikh's name and the
  * channel links. At 1024px and wider it is the HomeDesktop artboard's three columns: name and
- * mosque line, the site links, and the official channels. A channel with no URL in the site
+ * mosque line, the open site links (سؤال وجواب comes with 006), and the official channels. A channel with no URL in the site
  * settings is hidden, and so is the channels column when none has one.
  */
 export async function SiteFooter() {
@@ -59,7 +53,7 @@ export async function SiteFooter() {
         </div>
         <div className="flex flex-[1_1_160px] flex-col gap-2 text-small">
           <span className="font-semibold text-white">{labels.site}</span>
-          {siteLinks.map((link) => (
+          {openItems(footerItems).map((link) => (
             <Link key={link.href} href={link.href} className={linkClass}>
               {link.label}
             </Link>

@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { activeBottomItem, bottomItems } from "@/components/layout/navigation";
+import { activeBottomItem, bottomItems, openItems } from "@/components/layout/navigation";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
+/** اسأل الشيخ comes back with 006; the open places share the width equally. */
+const places = openItems(bottomItems);
 const itemBox = "flex min-h-16 flex-col items-center justify-center gap-[3px] text-center text-xs";
 
 /**
- * The bottom navigation below 1024px (NavBar artboard): four equal targets, 64px high on a white bar
+ * The bottom navigation below 1024px (NavBar artboard): equal targets, 64px high on a white bar
  * with a hairline above. The active item, taken from the path, is navy at weight 600; the others
  * are muted. Above the device's home indicator, at the bottom of the viewport, where `PublicFrame` puts it.
  */
@@ -20,10 +22,10 @@ export function BottomNav() {
   return (
     <nav
       aria-label={strings.nav.primaryNavigation}
-      className="grid grid-cols-4 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="grid auto-cols-fr grid-flow-col border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
       data-testid="bottom-nav"
     >
-      {bottomItems.map((item) => {
+      {places.map((item) => {
         const on = item.id === active;
         return (
           <Link
@@ -52,8 +54,8 @@ export function BottomNav() {
  */
 export function BottomNavSpace() {
   return (
-    <div aria-hidden className="invisible grid grid-cols-4 pb-[env(safe-area-inset-bottom)] lg:hidden">
-      {bottomItems.map((item) => (
+    <div aria-hidden className="invisible grid auto-cols-fr grid-flow-col pb-[env(safe-area-inset-bottom)] lg:hidden">
+      {places.map((item) => (
         <span key={item.id} className={cn(itemBox, "font-semibold")}>
           <item.icon className="size-[22px]" strokeWidth={1.75} />
           {item.label}

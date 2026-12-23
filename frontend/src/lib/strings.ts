@@ -435,17 +435,6 @@ export const strings = {
       removed: (email: string) => `اتشال ${email} من المديرين.`,
     },
   },
-  /**
-   * The placeholder for a page whose feature is not built yet. The wording is not in the prototype;
-   * it is listed as a design decision in `specs/001-foundation-shell/review-notes.md`.
-   */
-  comingSoon: {
-    badge: "قريبًا",
-    body: "نجهّز هذه الصفحة الآن، وستكون متاحة قريبًا.",
-    home: "العودة إلى الرئيسية",
-    adminBody: "هذا القسم من لوحة التحكم قيد البناء، وسيُتاح في مرحلة قادمة.",
-    adminHome: "العودة إلى لوحة التحكم",
-  },
   /** The page a signed-in account without admin rights sees on `/admin` (a design decision). */
   notAllowed: {
     title: "هذه الصفحة للأدمن فقط",

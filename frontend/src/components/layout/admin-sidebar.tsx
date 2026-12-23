@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ExternalLink, Menu, X } from "lucide-react";
 import { StarMark } from "@/components/brand/star-mark";
-import { activeAdminItem, adminItems } from "@/components/layout/navigation";
+import { activeAdminItem, adminItems, openItems } from "@/components/layout/navigation";
 import { useSite } from "@/components/site-provider";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
@@ -28,12 +28,12 @@ function AdminBrand() {
   );
 }
 
-/** The ten sections in order, and «عرض الموقع» at the foot. */
+/** The open sections in order (navigation.ts says which feature brings each of the others), and «عرض الموقع» at the foot. */
 function AdminLinks({ onChoose }: { onChoose?: () => void }) {
   const active = activeAdminItem(usePathname() ?? "/admin");
   return (
     <>
-      {adminItems.map((item) => {
+      {openItems(adminItems).map((item) => {
         const on = item.id === active;
         return (
           <Link

@@ -289,6 +289,11 @@ and everything after that is released to a running site.
 | `009` | Deployment | VPS, domain, Cloudflare, R2 buckets, backups; Turnstile on sign-in, sign-up, the code by email and password reset; the sessions list with "sign out everywhere". [PROPOSAL, Ahmed confirms before the site opens] The links to اسأل الشيخ, and to every other section that is not built, are hidden until its feature opens it, and its address answers "not found" |
 | `010` | M9 | Launch |
 
+**Hidden sections.** Each feature opens its own, as described in `frontend/src/components/layout/README.md`: `004` the import and
+the live page of the admin panel; `005` none; `006` اسأل الشيخ, سؤال وجواب, the questions of the admin panel with their settings
+tab, and the dashboard; `007` الاختبارات, حسابي, and the exams and grading of the admin panel; `008` the ijazah requests and the
+templates.
+
 ## 9. Open questions
 
 | ID | Question | Current assumption |

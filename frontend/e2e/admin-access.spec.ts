@@ -1,7 +1,8 @@
 import fs from "fs";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { apiLogPath, RUN_STATE_FILE_PATH } from "../src/lib/api/e2e-infrastructure";
-import { ADMIN, STUDENT } from "./session/principals";
+import { ADMIN, SEEDED_ITEM_ID, SEEDED_SERIES_ID, STUDENT } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";
 
 /** How many requests of this run spent the API's session-resolution budget, from its own log. */
@@ -13,29 +14,32 @@ function sessionQuestions(): number {
     .filter((line) => /"method":"GET","route_template":"\/api\/v1\/(admin\/ping|session)"/.test(line)).length;
 }
 
-/** Built by spec 002; every other section is still its coming-soon page. */
-const built = new Set(["/admin/series", "/admin/settings"]);
-
 /**
  * US2 — who reaches the admin area (`contracts/ui-routes.md`). The server decides: the admin layout
  * asks `GET /api/v1/admin/ping` with the visitor's cookies before it renders anything.
  */
 
 const sections: [string, string][] = [
-  ["/admin", "الرئيسية"],
   ["/admin/series", "السلاسل والدروس"],
-  ["/admin/import", "استيراد من يوتيوب"],
-  ["/admin/questions", "الأسئلة"],
-  ["/admin/ijazah", "طلبات الإجازة"],
-  ["/admin/exams", "الاختبارات"],
-  ["/admin/grading", "تصحيح المقالي"],
-  ["/admin/templates", "قوالب الشهادة والإجازة"],
-  ["/admin/live", "البث والإعلانات"],
   ["/admin/settings", "الإعدادات"],
 ];
 
-// SC-007: every admin section, not only one, refuses a signed-out visitor and a student.
-for (const [path] of sections) {
+/** Every address that has an admin page: the sections, `/admin` itself, and the pages below them. */
+const addresses = [
+  "/admin",
+  ...sections.map(([path]) => path),
+  "/admin/series/new",
+  `/admin/series/${SEEDED_SERIES_ID}`,
+  `/admin/series/${SEEDED_SERIES_ID}/bulk-audio`,
+  "/admin/items/new",
+  `/admin/items/${SEEDED_ITEM_ID}`,
+];
+
+/** The sections that later features build. Until then they are addresses like any other unknown one. */
+const unbuilt = ["import", "questions", "ijazah", "exams", "grading", "templates", "live"].map((name) => `/admin/${name}`);
+
+// SC-007: every admin page, not only one, refuses a signed-out visitor and a student.
+for (const path of addresses) {
   test(`a signed-out visitor on ${path} is sent to sign in and carries the page they asked for`, async ({
     page,
   }) => {
@@ -48,11 +52,11 @@ for (const [path] of sections) {
 
 // Each refused student page costs about four session lookups (the ping, the password-change
 // question, and the page's own session check), and the API allows 60 session lookups a minute from
-// one address (`DevelopmentSessionPolicy`). The whole e2e run comes from one address, so these ten
+// one address (`DevelopmentSessionPolicy`). The whole e2e run comes from one address, so these
 // checks are paced to stay inside that limit rather than raise it.
 const STUDENT_CHECK_PACE_MS = 5_000;
 
-for (const [path] of sections) {
+for (const path of addresses) {
   test(`a student on ${path} sees the not-allowed page and none of the admin area`, async ({ context }) => {
     const page = await signInWithSeededSession(context, STUDENT);
     await page.waitForTimeout(STUDENT_CHECK_PACE_MS);
@@ -65,6 +69,19 @@ for (const [path] of sections) {
   });
 }
 
+test("the address of a section that is not built tells a visitor nothing", async ({ context }) => {
+  const answer = async (page: Page, path: string) => {
+    const response = await page.goto(path);
+    return { status: response?.status(), title: await page.title(), text: await page.locator("main").innerText() };
+  };
+  const signedOut = await context.newPage();
+  const unknown = await answer(signedOut, "/admin/no-such-section");
+  expect(unknown.status).toBe(404);
+  for (const path of unbuilt) expect(await answer(signedOut, path), path).toEqual(unknown);
+  const admin = await signInWithSeededSession(context, ADMIN);
+  for (const path of unbuilt) expect(await answer(admin, path), path).toEqual(unknown);
+});
+
 test("an admin gets the sidebar, and every section opens with that item active", async ({
   context,
 }) => {
@@ -73,14 +90,15 @@ test("an admin gets the sidebar, and every section opens with that item active",
   await page.goto("/admin");
   const sidebar = page.getByTestId("admin-sidebar");
   await expect(sidebar).toBeVisible();
-  await expect(sidebar.locator('[aria-current="page"]')).toHaveText("الرئيسية");
+  // Until 006 builds the dashboard, `/admin` leads to the first section.
+  await expect(page).toHaveURL(/\/admin\/series$/);
+  await expect(sidebar.locator('[aria-current="page"]')).toHaveText("السلاسل والدروس");
   await expect(sidebar.getByRole("link")).toHaveCount(sections.length + 1);
 
   for (const [path, label] of sections) {
     await sidebar.getByRole("link", { name: label, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByTestId("coming-soon")).toHaveCount(built.has(path) ? 0 : 1);
     await expect(page.getByTestId("admin-sidebar").locator('[aria-current="page"]')).toHaveText(label);
   }
 
@@ -102,7 +120,7 @@ test("on a phone the sections are behind a button, and choosing one closes the m
 
   await button.click();
   await expect(menu.getByRole("link")).toHaveCount(sections.length + 1);
-  await expect(menu.locator('[aria-current="page"]')).toHaveText("الرئيسية");
+  await expect(menu.locator('[aria-current="page"]')).toHaveText("السلاسل والدروس");
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(button).toBeFocused();

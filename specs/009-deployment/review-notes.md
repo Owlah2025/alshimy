@@ -51,6 +51,15 @@ Each is the simplest one that fits the documents. Ahmed can turn any of them rou
     break gets through.
 17. **T017.** One fixture replaces `browser.newContext` for every suite, so a context that a spec opens by itself also gets the
     stand-in. `e2e/test.ts` is the only file that imports Playwright's own `test`.
+18. **T019, T020.** The parts of the menu, the header and `/about` that wait for a feature stay in the code behind `opensIn`, so
+    that opening a section is one line, as FR-009 asks. `/robots.txt` still names `/me`: nothing is there, and 007 needs it.
+19. **T020.** `/admin` asks who the visitor is before it leads to السلاسل والدروس, so a signed-out visitor still carries `/admin`
+    to the sign-in page.
+20. **T022.** The site check does not ask other sites (YouTube, Facebook), which refuse such readers. A link of a filtered list
+    that adds one more filter is not followed, else it would open every combination. The menu is drawn by a script, so its links
+    are taken from `navigation.ts`. The address of the site is `ALSHIMY_E2E_EXTERNAL_ORIGIN`, which existed.
+21. **T022.** Without an address, the site check is a test of the public suite. Its data holds two placeholders on purpose, and the
+    check must find exactly those two. The base data has files that do not exist, so it is not crawled.
 
 ## Changed tests of earlier features
 
@@ -61,6 +70,13 @@ Each is the simplest one that fits the documents. Ahmed can turn any of them rou
 | `httpapi/*_test.go` | the foundations get a check that lets everybody through; three policies have their production names | the check is required now, and has its own tests in `human_check_test.go` |
 | `auth-experience.test.ts`, `password-policy-and-recovery.test.ts` | the text they look for in the forms' source has the check around it | what they demand is unchanged: which fields sign-up sends, and that the server accepts before the screen does |
 | `frontend/e2e/**/*.spec.ts` | they import `test` from `e2e/test.ts` | no suite may ask Cloudflare |
+| `e2e/layout.spec.ts` | the four "coming soon" pages are 404 now and no page links to them; six links in the menu and five in the header; the header's underline is tried on `/about` instead of `/qa`; the tap beside the menu is tried at 600 px | FR-008, D1–D3. On a phone of 390 px the menu covers the screen: that tap had hit a link of the menu, which closed it too |
+| `e2e/admin-access.spec.ts` | the seven unbuilt sections left the lists of sections; every page below the two that are left came in; new: an unbuilt address gives the same answer as an unknown one, signed out and as an admin | FR-008, FR-010. More addresses are tried than before for those that exist |
+| `e2e/public/about.spec.ts` | the note about questions is not there, instead of leading to `/ask` | D4 |
+| `e2e/public/{pages.ts,visibility.spec.ts}` | without the four deleted pages; `/me` is no exception any more to "a public page asks for no session" | FR-008 |
+| `e2e/public/visibility.spec.ts` | the rows of a page's data are compared without their order and numbers | the same change is on 003, choice 61 there |
+| `e2e/a11y.spec.ts` | without `/admin` and the tab الأسئلة | they are no pages any more |
+| `return-to.test.ts` | a student lands on `/`, not on `/me` | FR-010 |
 | `ci.yml`, "Refuse production down migrations" | the same three settings, with made-up values | the same |
 
 ## New interface words
@@ -81,7 +97,10 @@ Written by the plan (D7) and not yet seen by Ahmed on a screen.
 | `internal/humancheck` with `-race`, three times | pass |
 | `human_check_integration_test.go`: 400 forms without the check, on a real database | 0 passwords compared, 0 emails queued, one answer for a known and an unknown address |
 | One of the four checks removed on purpose | the tests of the order and of the route tables fail |
-| Frontend: `tsc`, `next lint`, unit tests | pass, 236 |
+| Frontend: `tsc`, `next lint`, unit tests | pass, 240 |
 | `human-check.spec.ts` and `auth-password-and-recovery.spec.ts` on the production build | 21 passed |
 | The same page once with Cloudflare's **real script** and its published test keys, by hand | passes unseen (box 0 px high) and signs in; asks in Arabic in a box of 65 px; fails with the first message |
+| `layout`, `admin-access`, `site-check/crawl` on the production build | pass, 9, 21 and 2 |
+| `public/about`, `public/pages`, `public/visibility` on the public data | pass |
+| The site check on the public data | 246 addresses in 49 seconds: no dead link, and the two placeholders of the data |
 
