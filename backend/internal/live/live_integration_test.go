@@ -595,3 +595,21 @@ func TestTheSameStreamByHand(t *testing.T) {
 		t.Errorf("without an answer of YouTube the site shows %+v", alone)
 	}
 }
+
+// SC-006: the live check's part of the day, also while there is a stream.
+func TestADayOfLiveChecks(t *testing.T) {
+	f := newFixture(t)
+	f.look()
+	f.exec(`DELETE FROM youtube_usage`)
+	checks := int(24 * time.Hour / defaultCheckInterval)
+	for check := range checks {
+		if check == checks/2 {
+			f.do(stream("testlive001", "بث تجريبي", 312))
+		}
+		f.look()
+	}
+	// The channel itself is read again once a day.
+	if units := f.count(`SELECT sum(units) FROM youtube_usage`); units < checks || units > 2*checks+1 {
+		t.Errorf("%d checks used %d units", checks, units)
+	}
+}

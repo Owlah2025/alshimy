@@ -738,3 +738,68 @@ func TestTheStatusSetsTheRhythm(t *testing.T) {
 	_, err := f.service.UpdateSeries(f.ctx, f.actor, byHand.ID, byHand.Version, SeriesInput{SyncEnabled: Some(true)})
 	f.wantField(err, "sync_enabled", CodeInvalid)
 }
+
+// SC-006: twenty series of 200 videos, half of them completed. The last video of
+// each ongoing one is added in the day. The live check uses 1,920 units
+// (internal/live), and both together stay under 5,000.
+func TestADayOfSyncs(t *testing.T) {
+	const series, videos, liveChecks, limit = 20, 200, 1920, 5000
+	f := newYouTubeFixture(t)
+	clock := time.Now().UTC().Truncate(time.Second)
+	f.service.now = func() time.Time { return clock }
+	add := func(list, video int) {
+		t.Helper()
+		f.fakeDo(youtubetest.Command{Do: "add", Playlist: fmt.Sprintf("PLtestday%04d", list), Video: fmt.Sprintf("day%03d%05d", list, video),
+			Title: ptr("درس تجريبي"), DurationSec: ptr(600), PublishedAt: ptr(clock)})
+	}
+	for list := range series {
+		id := fmt.Sprintf("PLtestday%04d", list)
+		f.fakeDo(youtubetest.Command{Do: "create_playlist", Playlist: id})
+		input, there := f.input(id), videos-1
+		if list >= series/2 {
+			input.Status, there = "completed", videos
+		}
+		for video := range there {
+			add(list, video)
+		}
+		_, err := f.service.ImportPlaylist(f.ctx, f.actor, input)
+		f.must(err)
+	}
+	_, err := f.pool.Exec(f.ctx, `DELETE FROM youtube_usage`)
+	f.must(err)
+
+	syncs, checked := 0, 0
+	for step := range 48 {
+		clock = clock.Add(defaultSyncInterval)
+		if step < series/2 {
+			add(step, videos-1)
+		}
+		for {
+			found, err := f.service.SyncDue(f.ctx)
+			f.must(err)
+			if !found {
+				break
+			}
+			syncs++
+		}
+		for {
+			asked, err := f.service.CheckVideos(f.ctx)
+			f.must(err)
+			if asked == 0 {
+				break
+			}
+			checked += asked
+		}
+	}
+	units := f.count(`SELECT sum(units) FROM youtube_usage`)
+	t.Logf("%d syncs, %d videos checked, %d units", syncs, checked, units)
+	if lessons := f.count(`SELECT count(*) FROM items`); lessons != series*videos {
+		t.Errorf("%d lessons", lessons)
+	}
+	if syncs < 10*48+10*4 || checked < series*videos-10 {
+		t.Errorf("%d syncs and %d videos are less than a day's work", syncs, checked)
+	}
+	if units+liveChecks >= limit {
+		t.Errorf("%d units, and %d of the live check", units, liveChecks)
+	}
+}
