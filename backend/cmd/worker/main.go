@@ -16,6 +16,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/db"
+	"github.com/Owlah2025/alshimy/backend/internal/edgecache"
 	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
@@ -187,6 +188,11 @@ func main() {
 		exitWorker(logger, "content_service_build", logging.ErrorClassOf(err))
 		return
 	}
+	retiredFiles, err := buildRetiredFileStore(cfg, storageClient)
+	if err != nil {
+		exitWorker(logger, "edge_cache_build", logging.ErrorClassOf(err))
+		return
+	}
 	server := redisConnection.NewServer(queue.ServerOptions{
 		Logger: workerQueueLogger{logger: logger},
 		ErrorHandler: asynq.ErrorHandlerFunc(func(ctx context.Context, task *asynq.Task, err error) {
@@ -228,7 +234,7 @@ func main() {
 	thumbnailCleanupDone := make(chan struct{})
 	go func() { defer close(thumbnailCleanupDone); runThumbnailCleanup(ctx, pool, storageClient, logger) }()
 	contentPurgeDone := make(chan struct{})
-	go func() { defer close(contentPurgeDone); runContentPurge(ctx, contentService, storageClient, logger) }()
+	go func() { defer close(contentPurgeDone); runContentPurge(ctx, contentService, retiredFiles, logger) }()
 	dispatcherDone := make(chan struct{})
 	go func() {
 		defer close(dispatcherDone)
@@ -426,6 +432,19 @@ func runMultipartCleanup(ctx context.Context, pool *pgxpool.Pool, store media.Ob
 		case <-ticker.C:
 		}
 	}
+}
+
+// buildRetiredFileStore is where the purge deletes files: the storage alone in
+// development, and with Cloudflare in front, its stored copies too (spec 009).
+func buildRetiredFileStore(cfg *config.Config, files edgecache.Files) (media.RetiredFileStore, error) {
+	if cfg.EdgePurge().Mode() == config.EdgePurgeNone {
+		return files, nil
+	}
+	edge, err := edgecache.NewCloudflare(cfg.EdgePurge(), cfg.PublicOrigin())
+	if err != nil {
+		return nil, err
+	}
+	return edgecache.NewStore(files, edge), nil
 }
 
 // runContentPurge removes content deleted more than 30 days ago, with its files

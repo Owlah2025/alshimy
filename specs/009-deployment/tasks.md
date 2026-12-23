@@ -99,9 +99,9 @@ decisions. Part A may be built on them, because each is one setting or one list.
 
 ## Phase 6: User Story 6 - A deleted recording really disappears (P2)
 
-- [ ] T027 [P] [US6] Tests with a stand-in for Cloudflare and a fixed clock: file deleted first, then two addresses cleared, then finished; a failure at either step leaves the file unfinished and the next run repeats it; hiding clears nothing; a refused answer with status 200 counts as a failure; the token appears nowhere (FR-032, FR-034)
-- [ ] T028 [US6] `backend/internal/edgecache/`: the client of contracts/edge.md and a store that wraps `media.RetiredFileStore`; entry in `scripts/expose-guard.sh`; wired in `backend/cmd/worker/main.go` for `runContentPurge`. `internal/media/attach.go` does not change
-- [ ] T029 [US6] 30 days for browsers in `backend/internal/storage/public.go` with its test and the comment that explained one year; the same in the notes of `specs/002-content-admin/review-notes.md`, "Waiting for Ahmed" (FR-033, Q3)
+- [x] T027 [P] [US6] Tests with a stand-in for Cloudflare and a fixed clock: file deleted first, then two addresses cleared, then finished; a failure at either step leaves the file unfinished and the next run repeats it; hiding clears nothing; a refused answer with status 200 counts as a failure; the token appears nowhere (FR-032, FR-034)
+- [x] T028 [US6] `backend/internal/edgecache/`: the client of contracts/edge.md and a store that wraps `media.RetiredFileStore`; entry in `scripts/expose-guard.sh`; wired in `backend/cmd/worker/main.go` for `runContentPurge`. `internal/media/attach.go` does not change
+- [x] T029 [US6] 30 days for browsers in `backend/internal/storage/public.go` with its test and the comment that explained one year; the same in the notes of `specs/002-content-admin/review-notes.md`, "Waiting for Ahmed" (FR-033, Q3)
 
 ---
 

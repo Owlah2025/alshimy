@@ -7,10 +7,17 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/edgecache"
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/storage"
 )
 
 func workerConfig(t *testing.T, emailEnabled bool, emailProvider string) *config.Config {
+	t.Helper()
+	return workerConfigWith(t, emailEnabled, emailProvider, nil)
+}
+
+func workerConfigWith(t *testing.T, emailEnabled bool, emailProvider string, more map[string]string) *config.Config {
 	t.Helper()
 	values := map[string]string{
 		"APP_ENV": "development", "SERVICE_ROLE": "worker", "REDIS_ADDR": "localhost:6379",
@@ -24,9 +31,13 @@ func workerConfig(t *testing.T, emailEnabled bool, emailProvider string) *config
 	if emailEnabled {
 		values["EMAIL_ENABLED"] = "true"
 	}
+	for name, value := range more {
+		values[name] = value
+	}
 	settings, err := config.LoadFrom(config.MapLookup(values), config.MapSecretResolver{
 		"DATABASE_URL": "postgres://x", "S3_ACCESS_KEY": "a", "S3_SECRET_KEY": "b",
 		"OUTBOX_PROTECTED_PAYLOAD_KEY": "12345678901234567890123456789012",
+		"CLOUDFLARE_PURGE_TOKEN":       "token",
 	})
 	if err != nil {
 		t.Fatalf("loading worker configuration: %v", err)
@@ -68,5 +79,23 @@ func TestWorkerBuildsConfiguredMailpitTransactionalEmailSender(t *testing.T) {
 	}
 	if sender.Provider() != string(config.EmailProviderMailpit) {
 		t.Fatalf("provider = %q", sender.Provider())
+	}
+}
+
+// With Cloudflare in front, the purge has to clear its copies too (009, FR-032).
+func TestWorkerClearsTheEdgeWhenItIsConfigured(t *testing.T) {
+	files := &storage.Client{}
+	plain, err := buildRetiredFileStore(workerConfig(t, false, string(config.EmailProviderFake)), files)
+	if err != nil || plain != files {
+		t.Fatalf("without Cloudflare the purge uses %T, %v", plain, err)
+	}
+	cleared, err := buildRetiredFileStore(workerConfigWith(t, false, string(config.EmailProviderFake), map[string]string{
+		"EDGE_PURGE_MODE": "cloudflare", "CLOUDFLARE_ZONE_ID": "0123456789abcdef0123456789abcdef",
+	}), files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, wrapped := cleared.(*edgecache.Store); !wrapped {
+		t.Fatalf("with Cloudflare the purge uses %T", cleared)
 	}
 }

@@ -55,6 +55,10 @@ func TestCopyToPublic_RealMinIO(t *testing.T) {
 	if resp.Header.Get("Content-Type") != "audio/mpeg" {
 		t.Errorf("Content-Type = %q", resp.Header.Get("Content-Type"))
 	}
+	// Spec 009, FR-033: 30 days in a browser, a year at Cloudflare.
+	if got := resp.Header.Get("Cache-Control"); got != "public, max-age=2592000, s-maxage=31536000, immutable" {
+		t.Errorf("Cache-Control = %q", got)
+	}
 	// Spec 003, FR-023: a visitor saves the file under the name it came with.
 	if got := resp.Header.Get("Content-Disposition"); got != audioDisposition("الدرس الأول.mp3") {
 		t.Errorf("Content-Disposition = %q", got)

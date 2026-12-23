@@ -69,6 +69,10 @@ Each is the simplest one that fits the documents. Ahmed can turn any of them rou
 24. **T025.** When ending all sessions fails, the window says so and stays. The ordinary sign-out hides a failure; here the
     other devices would still be open.
 25. **T025.** The pictures of المديرين keep two rows of the list with fixed times, because the real ones differ in every run.
+26. **T027.** The test that a file is finished only after both steps is in `internal/content`, where the purge and its fixtures
+    are; `internal/edgecache` holds the tests of the request, of each bad answer and of the order.
+27. **T028.** An error of the client is one fixed sentence without Cloudflare's reason, because its answer is a stranger's text.
+    The log then says that the purge failed; `host-check.sh` (T048) names a file that stays unfinished.
 
 ## Open question
 
@@ -126,3 +130,4 @@ Written by the plan (D7) and not yet seen by Ahmed on a screen.
 | The site check on the public data | 246 addresses in 49 seconds: no dead link, and the two placeholders of the data |
 | `internal/identity` and `internal/httpapi` with a real database, after T025 | pass |
 | `sessions.spec.ts` with two browsers, `admin-settings.spec.ts` on the production build | pass, 1 and 3 |
+| `internal/edgecache` with `-race`; the purge with a stand-in for Cloudflare on a real database; the header of a file in MinIO | pass |

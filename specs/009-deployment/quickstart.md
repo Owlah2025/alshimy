@@ -35,7 +35,7 @@ browsers are asked to sign in.
 ### A4. Cleared copies
 
 ```bash
-cd backend && go test -tags=integration ./internal/edgecache/... ./internal/media/... ./cmd/worker/...
+cd backend && go test -tags=integration ./internal/edgecache/... ./internal/content/... ./internal/storage/... ./cmd/worker/...
 ```
 
 ### A5. The whole rehearsal
