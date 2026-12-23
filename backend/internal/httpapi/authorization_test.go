@@ -189,7 +189,8 @@ func productionRouter(
 		t.Fatalf("creating media foundation: %v", err)
 	}
 
-	contentService, err := content.NewService(content.Options{DB: pool})
+	publicURL := func(key string) string { return "https://media.example/" + key }
+	contentService, err := content.NewService(content.Options{DB: pool, PublicURL: publicURL})
 	if err != nil {
 		t.Fatalf("creating content service: %v", err)
 	}
@@ -216,7 +217,7 @@ func productionRouter(
 		t.Fatalf("creating schedule foundation: %v", err)
 	}
 
-	publicStore, err := publicsite.NewStore(pool, func(key string) string { return "https://media.example/" + key })
+	publicStore, err := publicsite.NewStore(pool, publicURL)
 	if err != nil {
 		t.Fatalf("creating public store: %v", err)
 	}
@@ -224,11 +225,15 @@ func productionRouter(
 	if err != nil {
 		t.Fatalf("creating live service: %v", err)
 	}
-	liveFoundation, err := NewLiveFoundation(liveService)
+	promos, err := live.NewPromos(pool, contentService)
+	if err != nil {
+		t.Fatalf("creating announcements: %v", err)
+	}
+	liveFoundation, err := NewLiveFoundation(liveService, promos)
 	if err != nil {
 		t.Fatalf("creating live foundation: %v", err)
 	}
-	publicFoundation, err := NewPublicFoundation(publicStore, scheduleService, settingsService, liveService, limiter)
+	publicFoundation, err := NewPublicFoundation(publicStore, scheduleService, settingsService, liveService, promos, limiter)
 	if err != nil {
 		t.Fatalf("creating public foundation: %v", err)
 	}

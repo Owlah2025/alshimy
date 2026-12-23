@@ -80,6 +80,16 @@ func (s *sweepStore) state(table, id, state string) {
 	}
 }
 
+// promo is an announcement that shows from so many days after today to so many.
+func (s *sweepStore) promo(public bool, from, to int) {
+	s.Helper()
+	s.exec(`INSERT INTO promos (id, title, subtitle, image_asset_id, link, button_label, starts_on, ends_on, created_by, updated_by)
+		SELECT $1::uuid, $2, $3, $4::uuid, $5, $6, today + $7::int, today + $8::int, $9::uuid, $9::uuid
+		  FROM (SELECT (now() AT TIME ZONE 'Africa/Cairo')::date AS today) t`,
+		s.id(false), marked(public, "إعلان"), marked(public, "سطر"), s.file("IMAGE", "image/png", "png", "promo", public),
+		"/"+marked(public, "link"), marked(public, "زرار"), from, to, s.account)
+}
+
 // youtubeID is a valid id of eleven characters with the marker in it.
 func youtubeID(public bool, number int) string {
 	return fmt.Sprintf("%s%04d", marked(public, ""), number)
@@ -156,6 +166,11 @@ func (s *sweepStore) records() sweepRecords {
 			uploads_playlist_id = 'SECRET-list', video_id = $1, title = 'SECRET-بث', started_at = now(), checked_at = now() - interval '10 minutes'`,
 		youtubeID(false, 9000))
 
+	// Announcements of another day. Today's has a test of its own at the end: while
+	// it shows, the front page does not show the series.
+	s.promo(false, -9, -1)
+	s.promo(false, 1, 9)
+
 	types := map[bool]string{}
 	for _, public := range []bool{true, false} {
 		types[public] = s.id(public)
@@ -228,10 +243,9 @@ func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
 	unknown = withoutRequestID(t, unknown)
 
 	privateFields := []string{"state", "hidden_reason", "version", "deleted_at", "deleted_by", "created_by", "updated_by",
-		"started_by", "ends_at", "detection", "manual", "checked_at", "problem"}
-	for route, requests := range publicSweepCases {
+		"started_by", "ends_at", "detection", "manual", "checked_at", "problem", "starts_on", "ends_on", "when", "shown", "image_asset_id"}
+	sweep := func(route string, asked []sweepRequest) {
 		t.Run(route, func(t *testing.T) {
-			asked := requests(records)
 			shown := 0
 			for _, request := range asked {
 				status, body := get(request.path)
@@ -265,6 +279,9 @@ func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
 				t.Error("no request of this case reaches a public record; it proves nothing")
 			}
 		})
+	}
+	for route, requests := range publicSweepCases {
+		sweep(route, requests(records))
 	}
 
 	// The site map holds addresses alone, so a secret lesson of a public series would show neither a
@@ -304,5 +321,11 @@ func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("site map = %q\nwant %q", got, want)
 		}
+	})
+
+	store.promo(true, 0, 0)
+	sweep("/api/v1/home with an announcement", []sweepRequest{
+		{path: "/api/v1/home", says: `"hero":{"kind":"promo","title":"PUBLIC-إعلان","subtitle":"PUBLIC-سطر","image_url":"https://media.example/`},
+		{path: "/api/v1/home", says: `"link":"/PUBLIC-link","button_label":"PUBLIC-زرار"}`},
 	})
 }

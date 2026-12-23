@@ -91,3 +91,17 @@ func (s *Service) swapFile(ctx context.Context, tx pgx.Tx, actor Actor, field st
 	}
 	return result, nil
 }
+
+// SwapFile is swapFile for a record that another package keeps, and returns the
+// file the record has now.
+func (s *Service) SwapFile(ctx context.Context, tx pgx.Tx, actor Actor, field string, current *string, wanted Optional[string],
+	kind media.AssetKind, ownerKind, ownerID string,
+) (*string, error) {
+	file, err := s.swapFile(ctx, tx, actor, field, current, wanted, kind, ownerKind, ownerID)
+	return file.id, err
+}
+
+// Files are the files of a record that another package keeps, by their ids.
+func (s *Service) Files(ctx context.Context, ids ...*string) (map[string]File, error) {
+	return s.files(ctx, s.db, ids...)
+}

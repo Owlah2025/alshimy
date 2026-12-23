@@ -190,7 +190,7 @@ func (s *Service) Start(ctx context.Context, actor content.Actor, input ManualIn
 			checked.platform, checked.url, checked.videoID, checked.showAs, checked.title, actor.AccountID, now, now.Add(manualLasts)).Scan(&id); err != nil {
 			return fmt.Errorf("starting a manual stream: %w", err)
 		}
-		return audit(ctx, tx, actor, "LIVE_STARTED", id, map[string]any{"platform": checked.platform, "url": checked.url, "show_as": checked.showAs})
+		return audit(ctx, tx, actor, "LIVE_STARTED", overrideTarget, id, nil, map[string]any{"platform": checked.platform, "url": checked.url, "show_as": checked.showAs})
 	})
 	var refused *pgconn.PgError
 	if errors.As(err, &refused) && refused.ConstraintName == "live_overrides_one_on" {
@@ -231,7 +231,7 @@ func (s *Service) Stop(ctx context.Context, actor content.Actor, id string) erro
 		if _, err := tx.Exec(ctx, `UPDATE live_overrides SET stopped_at = $2, stopped_by = $3::uuid WHERE id = $1::uuid`, id, now, actor.AccountID); err != nil {
 			return fmt.Errorf("stopping a manual stream: %w", err)
 		}
-		return audit(ctx, tx, actor, "LIVE_STOPPED", id, map[string]any{})
+		return audit(ctx, tx, actor, "LIVE_STOPPED", overrideTarget, id, nil, map[string]any{})
 	})
 }
 
@@ -258,11 +258,17 @@ func (s *Service) manual(ctx context.Context, where string, argument any) (Manua
 	return manual, nil
 }
 
-func audit(ctx context.Context, tx pgx.Tx, actor content.Actor, action, targetID string, metadata map[string]any) error {
+// What an audit event is about.
+const (
+	overrideTarget = "LIVE_OVERRIDE"
+	promoTarget    = "PROMO"
+)
+
+func audit(ctx context.Context, tx pgx.Tx, actor content.Actor, action, targetType, targetID string, revision *int, metadata map[string]any) error {
 	event := admin.AuditEvent{
 		ActorAccountID: &actor.AccountID, ActorRole: "ADMIN", ActorDescriptor: actor.AccountID,
-		Action: action, Module: admin.AuditModuleContent, TargetType: "LIVE_OVERRIDE", TargetID: targetID,
-		Reason: "Changed in the admin area", Metadata: metadata,
+		Action: action, Module: admin.AuditModuleContent, TargetType: targetType, TargetID: targetID,
+		TargetRevision: revision, Reason: "Changed in the admin area", Metadata: metadata,
 	}
 	if actor.CorrelationID != "" {
 		event.CorrelationID = &actor.CorrelationID

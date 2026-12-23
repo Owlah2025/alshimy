@@ -101,6 +101,14 @@ Capability `CONTENT_MANAGEMENT`.
 | `POST /admin/promos`, `PATCH`, `DELETE /admin/promos/:id` | with `If-Match` for the last two |
 
 ```text
+promo      {id, title, subtitle, image: file|null, link, button_label, starts_on, ends_on, when, shown, version}
+body       {title, subtitle?, image_asset_id?: id|null, link, button_label?, starts_on, ends_on}
+```
+
+- A refused link of an announcement: 422, `#/link`, `NOT_A_PAGE_OR_HTTPS`. A last day before the first: `#/ends_on`,
+  `BEFORE_START`.
+
+```text
 detection  {connected: bool, channel: {title}|null, channel_problem|null,
             state: "live"|"not_live"|"unknown", title|null, checked_at|null, problem|null}
 manual     {id, platform, url, embed_url|null, show_as, title|null, started_by: name, started_at, ends_at}

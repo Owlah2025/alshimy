@@ -143,6 +143,10 @@ GET /api/v1/admin/live
 POST /api/v1/admin/live/previews
 POST /api/v1/admin/live/manual
 POST /api/v1/admin/live/manual/:id/stop
+GET /api/v1/admin/promos
+POST /api/v1/admin/promos
+PATCH /api/v1/admin/promos/:id
+DELETE /api/v1/admin/promos/:id
 GET /api/v1/admin/admins
 POST /api/v1/admin/admins
 DELETE /api/v1/admin/admins/:email

@@ -73,3 +73,37 @@ func TestFoundStreamOverHTTP(t *testing.T) {
 	h.wantPublicLive(`"youtube_id":"testlive001"`)
 	h.want(http.MethodGet, "/live", "", http.StatusOK, `"detection":{"connected":true,"channel":{"title":"`+youtubetest.ChannelTitle+`"},"channel_problem":null,"state":"live"`)
 }
+
+func TestAnnouncementsOverHTTP(t *testing.T) {
+	h := newYouTubeHTTP(t, "")
+	h.want(http.MethodGet, "/promos", "", http.StatusOK, `{"data":[]}`)
+	body := func(link, from, to string) string {
+		return `{"title":"درس تجريبي","link":"` + link + `","starts_on":"` + from + `","ends_on":"` + to + `"}`
+	}
+	for payload, want := range map[string]string{
+		body("javascript:alert(1)", "2026-12-01", "2026-12-02"): `"code":"NOT_A_PAGE_OR_HTTPS","location":"body","pointer":"#/link"`,
+		body("//example.org", "2026-12-01", "2026-12-02"):       `"code":"NOT_A_PAGE_OR_HTTPS"`,
+		body("http://example.org", "2026-12-01", "2026-12-02"):  `"code":"NOT_A_PAGE_OR_HTTPS"`,
+		body("/series", "2026-12-02", "2026-12-01"):             `"code":"BEFORE_START","location":"body","pointer":"#/ends_on"`,
+	} {
+		h.want(http.MethodPost, "/promos", payload, http.StatusUnprocessableEntity, want)
+	}
+	var created live.Promo
+	response := h.want(http.MethodPost, "/promos", body("/series", "2000-01-01", "2999-12-31"), http.StatusCreated, `"when":"now","shown":true,"version":1`)
+	if err := json.Unmarshal(response.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	path := "/promos/" + created.ID
+	h.want(http.MethodPatch, path, `{"title":"x"}`, http.StatusUnprocessableEntity, `"parameter":"If-Match"`)
+	h.want(http.MethodDelete, path, "", http.StatusUnprocessableEntity, `"parameter":"If-Match"`)
+	if response := h.callWith(http.MethodPatch, path, `{"button_label":"شوف"}`, 1); response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"button_label":"شوف"`) {
+		t.Fatalf("changing = %d %s", response.Code, response.Body)
+	}
+	if response := h.callWith(http.MethodDelete, path, "", 1); response.Code != http.StatusConflict {
+		t.Fatalf("deleting an old version = %d %s", response.Code, response.Body)
+	}
+	if response := h.callWith(http.MethodDelete, path, "", 2); response.Code != http.StatusNoContent {
+		t.Fatalf("deleting = %d %s", response.Code, response.Body)
+	}
+	h.want(http.MethodGet, "/promos", "", http.StatusOK, `{"data":[]}`)
+}

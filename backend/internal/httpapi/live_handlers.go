@@ -13,22 +13,25 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/problem"
 )
 
-// LiveFoundation is the live stream: what the site shows, and the admins' screen
-// (spec 004, US3, US4).
-type LiveFoundation struct{ service *live.Service }
-
-func NewLiveFoundation(service *live.Service) (*LiveFoundation, error) {
-	if service == nil {
-		return nil, errors.New("live service is required")
-	}
-	return &LiveFoundation{service: service}, nil
+// LiveFoundation is the top of the front page as the admins keep it: the live
+// stream and the announcements (spec 004, US3, US4, US6).
+type LiveFoundation struct {
+	service *live.Service
+	promos  *live.Promos
 }
 
-// WithLiveFoundation mounts the admin routes of the live stream. Its public side
-// is read by the public foundation.
+func NewLiveFoundation(service *live.Service, promos *live.Promos) (*LiveFoundation, error) {
+	if service == nil || promos == nil {
+		return nil, errors.New("the live service and the announcements are required")
+	}
+	return &LiveFoundation{service: service, promos: promos}, nil
+}
+
+// WithLiveFoundation mounts the admin routes of the live screen. Their public
+// side is read by the public foundation.
 func WithLiveFoundation(foundation *LiveFoundation) RouterOption {
 	return func(options *routerOptions) error {
-		if foundation == nil || foundation.service == nil {
+		if foundation == nil || foundation.service == nil || foundation.promos == nil {
 			return fmt.Errorf("complete live foundation is required")
 		}
 		if options.live != nil {
@@ -64,6 +67,7 @@ func mountLiveRoutes(admin *gin.RouterGroup, foundation *LiveFoundation, boundar
 		status, err := service.Status(c.Request.Context())
 		answer(c, http.StatusOK, status, err)
 	})
+	mountPromoRoutes(admin, foundation.promos, boundary)
 }
 
 // writeLiveProblem is false for an error that has nothing to do with a stream.

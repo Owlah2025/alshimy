@@ -107,8 +107,11 @@ func (s *publicSeeder) file(prefix, kind, name string, body []byte, seconds *int
 	assetID := fmt.Sprintf("%s0a-0000-0000-0000-%012d", prefix, s.files)
 	versionID := fmt.Sprintf("%s0f-0000-0000-0000-%012d", prefix, s.files)
 	contentType, extension := "audio/mpeg", "mp3"
-	if kind == "DOCUMENT" {
+	switch kind {
+	case "DOCUMENT":
 		contentType, extension = "application/pdf", "pdf"
+	case "IMAGE":
+		contentType, extension = "image/png", "png"
 	}
 	sourceKey := "quarantine/seed/" + versionID + "/source"
 	publicKey := "media/" + assetID + "/" + versionID + "." + extension

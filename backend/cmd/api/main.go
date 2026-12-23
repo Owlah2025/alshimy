@@ -150,11 +150,15 @@ func main() {
 	if err != nil {
 		log.Fatalf("building live service: %v", err)
 	}
-	liveFoundation, err := httpapi.NewLiveFoundation(liveService)
+	promos, err := live.NewPromos(pool, contentService)
+	if err != nil {
+		log.Fatalf("building the announcements: %v", err)
+	}
+	liveFoundation, err := httpapi.NewLiveFoundation(liveService, promos)
 	if err != nil {
 		log.Fatalf("building live foundation: %v", err)
 	}
-	publicFoundation, err := httpapi.NewPublicFoundation(publicStore, scheduleService, settingsService, liveService, limiter)
+	publicFoundation, err := httpapi.NewPublicFoundation(publicStore, scheduleService, settingsService, liveService, promos, limiter)
 	if err != nil {
 		log.Fatalf("building public foundation: %v", err)
 	}

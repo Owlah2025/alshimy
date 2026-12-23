@@ -91,7 +91,11 @@ func newYouTubeHTTP(t *testing.T, key string) *youTubeHTTP {
 	if err != nil {
 		t.Fatal(err)
 	}
-	liveFoundation, err := NewLiveFoundation(h.live)
+	promos, err := live.NewPromos(h.pool, service)
+	if err != nil {
+		t.Fatal(err)
+	}
+	liveFoundation, err := NewLiveFoundation(h.live, promos)
 	if err != nil {
 		t.Fatal(err)
 	}

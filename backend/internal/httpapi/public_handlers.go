@@ -29,19 +29,20 @@ type PublicFoundation struct {
 	schedule *schedule.Service
 	settings *settings.Service
 	live     *live.Service
+	promos   *live.Promos
 	limiter  *ratelimit.Limiter
 }
 
-func NewPublicFoundation(store *publicsite.Store, week *schedule.Service, site *settings.Service, stream *live.Service, limiter *ratelimit.Limiter) (*PublicFoundation, error) {
-	foundation := &PublicFoundation{store: store, schedule: week, settings: site, live: stream, limiter: limiter}
+func NewPublicFoundation(store *publicsite.Store, week *schedule.Service, site *settings.Service, stream *live.Service, promos *live.Promos, limiter *ratelimit.Limiter) (*PublicFoundation, error) {
+	foundation := &PublicFoundation{store: store, schedule: week, settings: site, live: stream, promos: promos, limiter: limiter}
 	if !foundation.complete() {
-		return nil, errors.New("the public reads require a store, the schedule, the settings, the live stream and a rate limiter")
+		return nil, errors.New("the public reads require a store, the schedule, the settings, the live stream, the announcements and a rate limiter")
 	}
 	return foundation, nil
 }
 
 func (f *PublicFoundation) complete() bool {
-	return f != nil && f.store != nil && f.schedule != nil && f.settings != nil && f.live != nil && f.limiter != nil
+	return f != nil && f.store != nil && f.schedule != nil && f.settings != nil && f.live != nil && f.promos != nil && f.limiter != nil
 }
 
 // WithPublicFoundation mounts the public reads.
@@ -174,6 +175,24 @@ func pagePath(page publicsite.Page) string {
 	}
 }
 
+// hero is what opens the front page while nobody is live: the announcement of
+// today, then the series (BR-L1).
+func hero(promo *live.PublicPromo, series *publicsite.HeroSeries) any {
+	switch {
+	case promo != nil:
+		return promoHero{Kind: "promo", PublicPromo: *promo}
+	case series != nil:
+		return gin.H{"kind": "series", "series": series}
+	default:
+		return gin.H{"kind": "none"}
+	}
+}
+
+type promoHero struct {
+	Kind string `json:"kind"`
+	live.PublicPromo
+}
+
 // mountPublicRoutes mounts the public reads of contracts/http-api.md. A new one
 // needs a case in public_sweep_test.go, which fails without it.
 func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
@@ -188,13 +207,13 @@ func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 		if err != nil {
 			return nil, err
 		}
-		week, err := foundation.schedule.Week(ctx)
-		hero := gin.H{"kind": "none"}
-		if home.Hero != nil {
-			hero = gin.H{"kind": "series", "series": home.Hero}
+		promo, err := foundation.promos.Current(ctx)
+		if err != nil {
+			return nil, err
 		}
+		week, err := foundation.schedule.Week(ctx)
 		return gin.H{
-			"live": stream, "hero": hero, "ongoing_series": home.Ongoing, "latest": home.Latest, "week": week, "categories": home.Categories,
+			"live": stream, "hero": hero(promo, home.Hero), "ongoing_series": home.Ongoing, "latest": home.Latest, "week": week, "categories": home.Categories,
 		}, err
 	})
 	mountPublicLive(v1, foundation.live)
