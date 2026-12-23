@@ -138,6 +138,18 @@ Each took the simplest way that fits the documents. None changes a `[DECIDED]` r
 57. **The address on that page is not in `SiteConfig`**, which every page sends to the browser: only «الخصوصية» has it. The API now
     also refuses to start with an `EMAIL_REPLY_TO` that is no address, although it sends no mail itself.
 
+58. **A day with 20 series of 200 videos uses 2,690 units for syncs and checks and 1,920 for the live check, 4,610 together**
+    (SC-006, `TestADayOfSyncs`, `TestADayOfLiveChecks`); the plan said 4,600. The place is tight: a playlist's 201st video needs
+    one more unit in each sync, so ten ongoing series of 201 videos would use 5,090, and that day's last syncs would wait for
+    the next day. Nothing is lost then, and plan.md names the first thing to change, 60 minutes for ongoing series.
+59. **Without YouTube** (`frontend/e2e/public/without-youtube.spec.ts`): every public page is as before, and none asks another
+    host before the press. The same file looks for the key in the logs, in the answers, also the failed ones, and in every built
+    file. The whole public suite, without the two files that need the fake, also ran once with no YouTube to reach at all.
+60. **`search.spec.ts` (003) read the answers from the browser**, which now and then never handed one over, once in about fifteen
+    searches here. The test now reads them on their way to the page. What it expects is unchanged.
+61. **Lighthouse also measures `/` with a live stream**, with 003's limits. Chrome does not start for Lighthouse in the container
+    used here, so CI's numbers count.
+
 ## The two open notes of 003's last review
 
 Both are in a commit of their own.
@@ -272,6 +284,11 @@ contracts/ui-routes.md lists are not repeated here:
 - `opensIn` of `import` and `live` leaves the admin menu (contracts/ui-routes.md).
 
 ## Seen on the way, not changed here
+
+- `TestAdmissionHiddenOutcomesAreHTTPEquivalent` (001) compares how long two answers take. On CI it failed once on `2bd3f6e` with
+  263 ms against 53 ms, and passed in the other run of the same commit. It guards against finding out who has an account, so it
+  stays as strict as it is; a busy runner can fail it.
+
 
 - `frontend/e2e/layout.spec.ts:47` (001) taps "outside" the open menu at 390 px, where the menu is as wide as the screen. It
   passes on the development server because the tap comes while the menu is still sliding in, and fails on a production build.
