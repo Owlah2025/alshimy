@@ -120,8 +120,9 @@ test.describe("S13 mandatory password change", () => {
     await page.getByTestId("password-change-confirm").fill("a brand new launch passphrase 9");
     await page.getByTestId("password-change-submit").click();
 
-    // Redirected off the change screen to the admin area.
-    await expect(page).toHaveURL(/\/admin(\/)?$/);
+    // Redirected off the change screen to the admin area. /admin itself only
+    // leads on to the lessons, so the address at the end is this one.
+    await expect(page).toHaveURL(/\/admin\/series$/);
 
     // The credential really moved, in the database, because the product moved
     // it — no SQL was written by this test.
