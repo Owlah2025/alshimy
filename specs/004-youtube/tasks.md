@@ -139,9 +139,9 @@ them into decisions. Part A may be built on them. Nothing goes online before his
 
 ## Phase 9: User Story 6 - Announcements (P2)
 
-- [ ] T045 [P] [US6] Tests: the first and last day at midnight in Cairo, two at once, future and past ones in no public answer, links that are refused (`javascript:`, `//host`, `http`), the picture attached, replaced, retired (FR-032, FR-033)
-- [ ] T046 [US6] `backend/internal/live/promos.go`, `backend/internal/httpapi/promo_handlers.go`, `hero.kind = "promo"`
-- [ ] T047 [US6] `frontend/src/components/admin/{promo-list,promo-form}.tsx` and `components/public/promo-hero.tsx`, D7, D8; end-to-end in `admin-live.spec.ts`; axe; pictures (US6 scenarios 1–3)
+- [x] T045 [P] [US6] Tests: the first and last day at midnight in Cairo, two at once, future and past ones in no public answer, links that are refused (`javascript:`, `//host`, `http`), the picture attached, replaced, retired (FR-032, FR-033)
+- [x] T046 [US6] `backend/internal/live/promos.go`, `backend/internal/httpapi/promo_handlers.go`, `hero.kind = "promo"`
+- [x] T047 [US6] `frontend/src/components/admin/{promo-list,promo-form}.tsx` and `components/public/promo-hero.tsx`, D7, D8; end-to-end in `admin-live.spec.ts`; axe; pictures (US6 scenarios 1–3)
 
 ---
 

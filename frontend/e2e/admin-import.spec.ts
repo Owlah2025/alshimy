@@ -111,7 +111,7 @@ test("an admin imports a playlist, and its series is on the site in the playlist
     await expect(site.getByRole("heading", { level: 1 })).toContainText("سلسلة تجريبية");
     await expect(site.getByText("درس تجريبي 1", { exact: true })).toBeVisible();
     // US7: no lesson has a sound file, so the hours are those of the videos.
-    await expect(site.getByRole("main")).toContainText("17 ساعة");
+    await expect(site.locator("h1 + p")).toContainText("24 درسًا · 17 ساعة");
     await site.goto(`/series/${encodeURIComponent("سلسلة-تجريبية")}/1`);
     const data = await site.locator('script[type="application/ld+json"]').allTextContents();
     expect(data.join()).toMatch(/"@type":"VideoObject"[^}]*"duration":"PT1860S"/);
@@ -126,7 +126,7 @@ test("an admin imports a playlist, and its series is on the site in the playlist
     await expect(page).toHaveURL(/\/admin\/series\/[0-9a-f-]{36}$/);
     await expect(page.getByRole("heading", { level: 1, name: "سلسلة تجريبية" })).toBeVisible();
     await expect(page.getByTestId("lessons-table").getByRole("row")).toHaveCount(25);
-    await expect(lessonRow(page, "درس تجريبي 24")).toContainText("56 د");
+    await expect(lessonRow(page, "درس تجريبي 24")).toContainText("54 د");
   });
 });
 

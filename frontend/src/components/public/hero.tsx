@@ -7,7 +7,7 @@ import { relativeDay } from "@/lib/formatters/relative-day";
 import { seriesHref } from "@/lib/public-links";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
-import { HeroBand } from "./hero-band";
+import { HeroBand, heroButton, heroText, heroTitle } from "./hero-band";
 
 const words = strings.public.home;
 
@@ -28,9 +28,6 @@ function heroFacts(series: HeroSeries, today: string): Fact[] {
   return facts.filter((fact) => fact !== null).slice(0, 4);
 }
 
-const title = "mt-3.5 text-h1 text-white lg:mt-[18px] lg:text-[52px] lg:leading-[1.3]";
-const text = "mt-1.5 text-[15px] leading-[1.7] text-on-navy-muted lg:mt-2.5 lg:max-w-[520px] lg:text-lg lg:leading-[1.8]";
-
 /**
  * The series that opens the front page (Main and HomeDesktop artboards, the state without a live
  * stream), with one button until 005 has exams, and its facts beside it from 1024px (D8).
@@ -44,9 +41,9 @@ export function SeriesHero({ series, today }: { series: HeroSeries; today: strin
         <p className="inline-flex rounded-pill border border-sh-gold-500 px-3 py-[3px] text-caption font-medium text-sh-gold-300 lg:px-3.5 lg:py-1 lg:text-sm">
           {words.heroStatus[series.status]}
         </p>
-        <h1 className={title}>{series.title}</h1>
-        <p className={cn(text, "line-clamp-4 whitespace-pre-line")}>{series.description || facts.join(" · ")}</p>
-        <Button asChild variant="gold" className="mt-[18px] text-[15px] focus-visible:ring-sh-gold-300 lg:mt-6 lg:h-[50px] lg:px-6 lg:text-base">
+        <h1 className={heroTitle}>{series.title}</h1>
+        <p className={cn(heroText, "line-clamp-4 whitespace-pre-line")}>{series.description || facts.join(" · ")}</p>
+        <Button asChild variant="gold" className={heroButton}>
           <Link href={seriesHref(series.slug)}>{words.openSeries}</Link>
         </Button>
       </div>
@@ -68,7 +65,7 @@ export function SiteHero({ site }: { site: SiteConfig }) {
     <HeroBand>
       <div>
         <h1 className="text-h1 text-white lg:text-[52px] lg:leading-[1.3]">{site.name}</h1>
-        <p className={text}>{site.mosqueLine}</p>
+        <p className={heroText}>{site.mosqueLine}</p>
       </div>
     </HeroBand>
   );

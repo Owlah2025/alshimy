@@ -186,6 +186,12 @@ export async function openForPicture(context: BrowserContext, { route, status = 
   if (path === "/admin/live") {
     await answerAndAsk(page, "**/api/v1/admin/live", liveScreen(route.endsWith("#on")));
     await expect(page.getByTestId("live-usage")).toContainText("1,820");
+    if (route.endsWith("#promo")) {
+      await page.getByRole("button", { name: "تعديل إعلان تجريبي عن درس جديد" }).click();
+      await expect(page.getByTestId("promo-form")).toBeVisible();
+      await page.getByTestId("promo-form").evaluate((element) => element.scrollIntoView({ block: "center" }));
+      await page.mouse.move(0, 0);
+    }
   }
   if (route.endsWith(FILES_SUFFIX)) {
     const files = FILES.map((name) => ({ name, mimeType: "audio/mpeg", buffer: Buffer.alloc(1_500_000) }));

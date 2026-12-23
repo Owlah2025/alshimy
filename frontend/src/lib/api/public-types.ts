@@ -129,11 +129,22 @@ export type LiveStream = {
 export type Home = {
   live: LiveStream | null;
   /** What opens the page without a live stream. */
-  hero: { kind: "series"; series: HeroSeries } | { kind: "none" };
+  hero: ({ kind: "promo" } & PublicPromo) | { kind: "series"; series: HeroSeries } | { kind: "none" };
   ongoing_series: SeriesCard[];
   latest: LatestRow[];
   week: WeekEntry[];
   categories: CategoryCount[];
+};
+
+/** The announcement of today. */
+export type PublicPromo = {
+  title: string;
+  subtitle: string;
+  image_url: string | null;
+  /** A path of this site, or an https address. */
+  link: string;
+  /** Empty for «التفاصيل». */
+  button_label: string;
 };
 
 export type PublicList<T> = { data: T[]; total: number; page: number; page_size: number };

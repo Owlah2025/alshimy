@@ -1,12 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { frontendOrigin } from "../src/lib/api/e2e-ports";
+import type { Promo } from "../src/lib/api/promos";
+import { uploadInto } from "./admin-content";
+import { signedInAdmin } from "./public/admin-api";
 import { ADMIN } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";
 import { CHANNEL, youTube } from "./youtube";
 
 /**
- * US3 and US4 of spec 004 — the live screen on a phone: what YouTube is found to show, and a stream from Facebook or
- * Telegram that an admin puts on the site (T033, T037, T038; quickstart A3, A4). YouTube is the run's own fake, and the
+ * US3, US4 and US6 of spec 004 — the live screen on a phone: what YouTube is found to show, a stream from Facebook or
+ * Telegram that an admin puts on the site, and the announcements (T033, T037, T038, T047; quickstart A3, A4). YouTube is the run's own fake, and the
  * players' addresses are answered here: no test talks to the real ones.
  */
 
@@ -214,5 +218,143 @@ test("the screen follows YouTube, says when it cannot, and a stream by hand come
   } finally {
     await youTube({ do: "work" });
     await setChannel(page, "");
+  }
+});
+
+/** The day in Cairo, so many days from today, as a date field takes it. */
+function day(fromToday: number): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo" }).format(new Date(Date.now() + fromToday * 86_400_000));
+}
+
+async function deletePromos(): Promise<void> {
+  const admin = await signedInAdmin();
+  try {
+    const { data } = (await admin.send("GET", "/promos")) as { data: Promo[] };
+    for (const { id, version } of data) await admin.send("DELETE", `/promos/${id}`, undefined, version);
+  } finally {
+    await admin.close();
+  }
+}
+
+test("an announcement is written, opens the front page on its days, and makes way for a stream", async ({ context, browser }) => {
+  test.setTimeout(240_000);
+  await deletePromos();
+  const page = await openScreen(context);
+  const list = page.getByTestId("promos");
+  const form = page.getByTestId("promo-form");
+  const field = (label: string) => form.getByLabel(label);
+  const save = form.getByRole("button", { name: "حفظ" });
+  const add = page.getByRole("button", { name: "إضافة إعلان" });
+  const row = (title: string) => list.getByRole("listitem").filter({ hasText: title });
+  const other = await browser.newContext();
+  try {
+    await expect(list).toContainText("لسه مفيش إعلانات. الرئيسية بتبدأ بأحدث سلسلة.");
+    await add.click();
+    await expect(form.getByRole("heading", { level: 2 })).toBeFocused();
+    await expect(field("من يوم")).toHaveValue(day(0));
+
+    await test.step("what does not fit is refused beside its field", async () => {
+      await field("عنوان").fill("إعلان تجريبي");
+      await field("لحد يوم").fill(day(3));
+      for (const address of ["javascript:alert(1)", "//example.org", "http://example.org/", "series"]) {
+        await field("الرابط").fill(address);
+        await save.click();
+        await expect(form).toContainText("أو رابط كامل بيبدأ بـ https://");
+      }
+      await field("الرابط").fill(`${frontendOrigin()}/series`);
+      await field("لحد يوم").fill(day(-1));
+      await save.click();
+      await expect(form).toContainText("لازم يكون نفس أول يوم أو بعده.");
+      await expectAccessible(page, "the form with an error");
+      await field("لحد يوم").fill(day(3));
+    });
+
+    await field("سطر تحته").fill("سطر تجريبي تحت العنوان");
+    await uploadInto(form.getByTestId("promo-image"), "cover.png");
+    await save.click();
+    await expect(list.getByTestId("notice")).toHaveText("الإعلان اتضاف.");
+    await expect(add).toBeFocused();
+    await expect(row("إعلان تجريبي")).toContainText("ظاهر دلوقتي");
+    await expectAccessible(page, "the list");
+
+    const home = await visitor(other);
+    const hero = home.getByTestId("hero");
+    await test.step("a visitor sees it", async () => {
+      await expect(home.getByRole("heading", { level: 1 })).toHaveText("إعلان تجريبي");
+      await expect(hero).toContainText("سطر تجريبي تحت العنوان");
+      // Copied from the browser with the site's address, and still a link inside the site.
+      await expect(hero.getByRole("link", { name: "التفاصيل" })).toHaveAttribute("href", "/series");
+      const picture = hero.locator("img");
+      await expect(picture).toHaveAttribute("alt", "");
+      await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+      expect((await picture.boundingBox())!.y, "the picture is above the title").toBeLessThan((await home.getByRole("heading", { level: 1 }).boundingBox())!.y);
+      await expectAccessible(home, "the front page with an announcement");
+      await home.setViewportSize(DESKTOP);
+      await expectAccessible(home, "the front page with an announcement, on a desktop");
+    });
+
+    await test.step("one of tomorrow is nowhere on the site", async () => {
+      await add.click();
+      await field("عنوان").fill("إعلان تجريبي بكرة");
+      await field("الرابط").fill("/schedule");
+      await field("من يوم").fill(day(1));
+      await field("لحد يوم").fill(day(1));
+      await save.click();
+      await expect(row("إعلان تجريبي بكرة")).toContainText("جاي");
+      for (const address of ["/", "/api/v1/home", "/api/v1/live"]) {
+        const answer = await home.request.get(address);
+        expect(answer.status(), address).toBe(200);
+        expect(await answer.text(), address).not.toContain("إعلان تجريبي بكرة");
+      }
+    });
+
+    await test.step("of two at the same time the newer one shows", async () => {
+      await add.click();
+      await field("عنوان").fill("إعلان تجريبي أحدث");
+      await field("الرابط").fill("https://example.org/book");
+      await field("كلام الزرار").fill("احجز مكانك");
+      await field("لحد يوم").fill(day(0));
+      await save.click();
+      await expect(row("إعلان تجريبي أحدث")).toContainText("ظاهر دلوقتي");
+      await expect(list.getByText("مش ظاهر: فيه إعلان أحدث منه في نفس الأيام.")).toHaveCount(1);
+      await home.goto("/");
+      await expect(home.getByRole("heading", { level: 1 })).toHaveText("إعلان تجريبي أحدث");
+      await expect(hero.locator("img")).toHaveCount(0);
+      const button = hero.getByRole("link", { name: "احجز مكانك" });
+      await expect(button).toHaveAttribute("href", "https://example.org/book");
+      await expect(button).toHaveAttribute("rel", "noopener");
+      await expectAccessible(home, "an announcement without a picture");
+    });
+
+    await test.step("a stream comes first, and the announcement is back after it", async () => {
+      await choose(page, "أخرى");
+      await link(page).fill("https://live.example.org/lesson");
+      await start(page).click();
+      await expect(on(page)).toBeVisible();
+      await home.goto("/");
+      await expect(home.getByTestId("live-badge")).toHaveText(BADGE);
+      await stop(page).click();
+      // The open page finds out by itself.
+      await expect(home.getByRole("heading", { level: 1 })).toHaveText("إعلان تجريبي أحدث", { timeout: 45_000 });
+    });
+
+    await test.step("it is changed and deleted", async () => {
+      await page.getByRole("button", { name: "تعديل إعلان تجريبي أحدث" }).click();
+      await field("عنوان").fill("إعلان تجريبي متغيّر");
+      await form.getByRole("button", { name: "إلغاء" }).click();
+      await page.getByTestId("confirm-cancel").click();
+      await save.click();
+      await expect(list.getByTestId("notice")).toHaveText("اتحفظ التعديل.");
+      await page.getByRole("button", { name: "حذف إعلان تجريبي متغيّر" }).click();
+      await page.getByTestId("confirm-accept").click();
+      await expect(list.getByTestId("notice")).toHaveText("الإعلان اتحذف.");
+      await expect(row("إعلان تجريبي متغيّر")).toHaveCount(0);
+      await expect(list.getByText("ظاهر دلوقتي")).toHaveCount(1);
+      await home.goto("/");
+      await expect(home.getByRole("heading", { level: 1 })).toHaveText("إعلان تجريبي");
+    });
+  } finally {
+    await other.close();
+    await deletePromos();
   }
 });

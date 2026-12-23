@@ -7,6 +7,7 @@ import { PageSection } from "@/components/public/page-section";
 import { LatestList } from "@/components/public/latest-list";
 import { OngoingList } from "@/components/public/ongoing-list";
 import { PageMain } from "@/components/public/page-main";
+import { PromoHero } from "@/components/public/promo-hero";
 import { WeekList } from "@/components/public/week-list";
 import { readHome } from "@/lib/api/public";
 import { todayInCairo } from "@/lib/formatters/relative-day";
@@ -38,7 +39,13 @@ export default async function HomePage() {
       <PageMain
         lead={
           <HeroSwitch live={home.live} renderedAt={home.live ? Date.now() : null}>
-            {home.hero.kind === "series" ? <SeriesHero series={home.hero.series} today={today} /> : <SiteHero site={site} />}
+            {home.hero.kind === "promo" ? (
+              <PromoHero promo={home.hero} />
+            ) : home.hero.kind === "series" ? (
+              <SeriesHero series={home.hero.series} today={today} />
+            ) : (
+              <SiteHero site={site} />
+            )}
           </HeroSwitch>
         }
         className="flex flex-col gap-7 pt-6 lg:gap-12 lg:pb-14 lg:pt-12"

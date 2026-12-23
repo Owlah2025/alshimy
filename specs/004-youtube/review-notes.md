@@ -113,6 +113,16 @@ Each took the simplest way that fits the documents. None changes a `[DECIDED]` r
     the answer already.
 49. **The seed marks its made-up videos as looked at.** The fake YouTube does not know them, so the daily check of the test run
     would call them missing and hide their lessons in the middle of other tests.
+50. **The page has the server's clock only while there is a stream.** Every front page had it in milliseconds, so no two answers
+    were the same, and 003's test that a public page is the same for everyone failed. The test is as it was. A stream that begins
+    on an open page takes the clock from the answer's own `Date`.
+51. **Announcements stand in the order of their first day**, newest first, with the one of a later date on top. That is also the
+    order in which one is chosen, so the list explains itself.
+52. **An address of this site is stored as its path.** Admins copy it from the browser; as a full address it would open a new tab
+    and show the arrow of another site.
+53. **A link with a space, a tab, a line break or `\` in it is refused**, because browsers read some of these as another site.
+54. **An announcement that another one covers says so** in the list, instead of «ظاهر دلوقتي», which would be untrue.
+55. **The announcements of the data set `youtube`** run until 2099: the API compares their days with the real clock.
 
 ## The two open notes of 003's last review
 
@@ -219,6 +229,23 @@ contracts/ui-routes.md lists are not repeated here:
 | embedding is off | «صاحب الفيديو قفل تشغيله برّه يوتيوب. الزائر هيلاقي رابط بس.» |
 | still processing | «الفيديو لسه بيتجهّز على يوتيوب.» |
 | a stream that is not over | «ده بث لسه مخلصش.» |
+
+**«الإعلانات»** (T047, D7), section `promos`; the fields are those of contracts/ui-routes.md:
+
+| Where | Words |
+|---|---|
+| under the title | «الإعلان بيظهر أول الصفحة الرئيسية طول أيامه، وبعدها بيختفي لوحده. وقت البث المباشر البث بيظهر مكانه.» |
+| none | «لسه مفيش إعلانات. الرئيسية بتبدأ بأحدث سلسلة.» |
+| buttons | «إضافة إعلان», «تعديل إعلان» |
+| days | «من 1 ديسمبر 2026 لحد 31 ديسمبر 2026» |
+| covered by another | «مش ظاهر: فيه إعلان أحدث منه في نفس الأيام.» |
+| under the picture | «بتتقص بالعرض (16:9). من غيرها بيظهر الكلام بس.» |
+| under the link | «صفحة من الموقع زي /series، أو رابط لموقع تاني.» |
+| a refused link | «اكتب صفحة من الموقع زي /series، أو رابط كامل بيبدأ بـ https://» |
+| a last day that is too early | «لازم يكون نفس أول يوم أو بعده.» |
+| before deleting | «هيتشال نهائي من الموقع ومن القايمة دي.» |
+| after it | «الإعلان اتضاف.», «اتحفظ التعديل.», «الإعلان اتحذف.» |
+| the button on the site without words | «التفاصيل» |
 
 ## To do when 009 is under this branch
 
