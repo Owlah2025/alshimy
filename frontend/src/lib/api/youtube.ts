@@ -55,4 +55,7 @@ export const youTubeApi = {
   preview: (url: string) => adminRequest<PlaylistPreview>("POST", "/youtube/playlist-previews", { body: { url } }),
   import: (body: PlaylistImport) => adminRequest<ImportResult>("POST", "/youtube/series-imports", { body }),
   sync: (seriesID: string) => adminRequest<SyncResult>("POST", `/series/${seriesID}/sync`),
+  /** Hides the lessons whose videos are still missing, unless there are more of them than `expected`. */
+  confirmMissing: (seriesID: string, expected: number) =>
+    adminRequest<{ hidden: number }>("POST", `/series/${seriesID}/confirm-missing`, { body: { expected } }),
 };

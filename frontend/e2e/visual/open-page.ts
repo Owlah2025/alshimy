@@ -169,6 +169,10 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await block.evaluate((element) => element.scrollIntoView({ block: "center" }));
     await page.mouse.move(0, 0);
   }
+  if (route.endsWith("#missing")) {
+    await page.getByTestId("missing-videos").getByText("اعرض الدروس (3 دروس)").click();
+    await page.mouse.move(0, 0);
+  }
   if (route.startsWith("/#live")) {
     await answerAndAsk(page, "**/api/v1/live", { live: route.endsWith("-card") ? TELEGRAM_STREAM : youTubeStream() });
     await expect(page.getByTestId("live-badge")).toBeVisible();

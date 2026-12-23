@@ -83,6 +83,31 @@ Each took the simplest way that fits the documents. None changes a `[DECIDED]` r
 35. **The pictures of a stream are answered by the test** and not by the API, so none waits for the worker, and no stream of one
     picture shows in the next.
 
+36. **The brake counts from the first look** (research R7), so the question can be there before a second look. Nothing is hidden
+    either way; when the videos are back at the next look, it goes by itself.
+37. **"Back" needs a look.** A lesson out of the trash has no row in `youtube_videos` until the check has asked. Until then its
+    mark stays, instead of saying that the video came back. "Back" also means that no look misses the video, not only that it
+    is not gone: with one of the two still missing it, nothing is said.
+38. **A confirmation hides what is missing in this series only.** The same video in another series, or in a lecture, is looked at
+    by the check right after, with that series' own brake.
+39. **A mark does not change the `version`** of a lesson, hiding does. An admin with the form open gets a conflict only when
+    something changed that the form shows.
+40. **Between two looks**: ten minutes for the sync and an hour for the daily check, as decided. Only when `SYNC_INTERVAL` is
+    shorter than ten minutes, which `internal/config` accepts in development alone, they shrink with it. So the browser tests
+    see a video disappear without waiting an hour.
+41. **An empty answer of the daily check** looks like videos that are gone, because YouTube leaves out what it does not show.
+    Series of four and more have the brake. A lecture and a shorter series are protected by the two looks an hour apart, as
+    the research says.
+42. **`video-review` for a draft**: «سيبه مسودة» instead of «سيبه مخفي», and «انشره» instead of «انشره تاني». «تمام، سيبه» sends
+    `publish` for a published lesson and `keep_hidden` for a draft, so its state stays. Publishing without video and sound is
+    refused, as everywhere.
+43. **The label is also in the table of a series and in «مواد مفردة»** (FR-017): without it nobody would find the lesson, or a
+    lecture that the site has hidden.
+44. **`NO_PLAYABLE_MEDIA` is 422**, as 002 made it. The table in contracts/http-api.md said 409.
+45. **«زامن دلوقتي» also says how many lessons it hid.** «مفيش جديد» alone would be wrong then.
+46. **The data set `youtube`** has a lesson for each of the three marks and a series with the question over its lessons, for the
+    pictures. Its times are fixed, and the worker of the run finds nothing to do in it.
+
 ## The two open notes of 003's last review
 
 Both are in a commit of their own.
@@ -164,6 +189,20 @@ For Ahmed to read. Words of the artboards and of `contracts/ui-routes.md` are no
 | YouTube does not know it | «مفيش قناة على يوتيوب بالرابط ده، فالبث مش هيظهر لوحده. اتأكد من الرابط.» |
 | a new link, not looked at yet | «لسه بندوّر على القناة. بص تاني بعد دقيقتين.» |
 | no key | «الموقع لسه مش متوصل بيوتيوب، فالبث والدروس الجديدة مش بيتسحبوا لوحدهم.» |
+
+**Videos that are gone** (T041, D4), sections `videoReview` and `missingVideos`; the sentences and buttons that
+contracts/ui-routes.md lists are not repeated here:
+
+| Where | Words |
+|---|---|
+| label in the lists | «محتاج مراجعة», «محتاج مراجعة (3)» |
+| a lecture | «الفيديو مش موجود على يوتيوب، فالمادة اتخفت.» |
+| a draft | «الفيديو مش موجود على يوتيوب، راجعه قبل ما تنشر.», «سيبه مسودة», «انشره» |
+| after a decision | «اتنشر على الموقع.», «هيفضل مخفي لحد ما تنشره بنفسك.», «هيفضل زي ما هو.» |
+| list of the missing ones | «اعرض الدروس (3 دروس)» |
+| the confirmation | «تخفي 3 دروس؟», «هنسأل يوتيوب تاني الأول. اللي فيديوهاتهم لسه مش موجودة هيختفوا من الموقع، وتقدر تنشرهم بعد كده.» |
+| after it | «اتخفى 3 دروس.» |
+| after «زامن دلوقتي» | «اتخفى 3 دروس عشان الفيديو مش موجود على يوتيوب.» |
 
 ## To do when 009 is under this branch
 

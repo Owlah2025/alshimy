@@ -12,6 +12,7 @@ export function adminMessage(error: unknown, now: Date = new Date()): string {
   const { code, status, usage_count: used, count } = error.problem;
   if (code === "IN_USE") return copy.errors.inUse(used ?? 1);
   if (code === "PLAYLIST_TOO_LONG") return copy.errors.playlistTooLong(count ?? 1001);
+  if (code === "MISSING_CHANGED") return copy.errors.missingChanged(count ?? 0);
   if (code === "YOUTUBE_LIMIT_REACHED") {
     return copy.errors.youTubeLimit(clockInCairo(new Date(now.getTime() + (error.retryAfter ?? 0) * 1000)));
   }

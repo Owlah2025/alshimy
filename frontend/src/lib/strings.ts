@@ -86,6 +86,8 @@ export const strings = {
     tabsAria: "أقسام المحتوى",
     tabs: { series: "سلاسل", items: "مواد مفردة", taxonomy: "علوم", trash: "المحذوفات" },
     states: { published: "منشور", draft: "مسودة", hidden: "مخفي" },
+    needsReview: "محتاج مراجعة",
+    needsReviewCount: (count: number) => `محتاج مراجعة (${count})`,
     status: { ongoing: "جارية", completed: "مكتملة" },
     award: { none: "بدون", certificate: "شهادة", ijazah: "إجازة" },
     awardBadge: { certificate: "عليها شهادة", ijazah: "عليها إجازة" },
@@ -173,6 +175,7 @@ export const strings = {
       audioOnly: "الدرس هيظهر صوت فقط.",
       youtubeURL: "رابط الفيديو",
       youtubeNote: "بيشتغل بمشغّل يوتيوب",
+      follows: "العنوان والوصف بيتحدّثوا من يوتيوب لحد ما تعدّلهم هنا.",
       audio: "ملف الصوت (MP3)",
       audioHint: "MP3 لحد 500 ميجا",
       attachments: "مرفقات PDF",
@@ -326,6 +329,7 @@ export const strings = {
       SYNC_RUNNING: "السلسلة بتتزامن دلوقتي. استنى دقيقة وجرّب تاني.",
       YOUTUBE_NOT_CONNECTED: "يوتيوب لسه مش متوصل بالموقع.",
       YOUTUBE_UNAVAILABLE: "يوتيوب مردش. مفيش حاجة اتغيرت، جرّب تاني.",
+      missingChanged: (count: number) => `العدد زاد وبقى ${count}. راجعهم تاني.`,
       playlistTooLong: (count: number) => `القائمة فيها ${count} فيديو، والحد 1000.`,
       youTubeLimit: (time: string) => `وصلنا للحد اليومي ليوتيوب. جرّب بعد الساعة ${time}.`,
       inUse: (count: number) => `مينفعش يتشال: مستخدم في ${count}.`,
@@ -420,6 +424,7 @@ export const strings = {
     syncing: "بيتزامن…",
     added: (count: number, lessons: string) =>
       count === 0 ? "مفيش جديد." : `نزل ${count === 1 ? "درس جديد" : `${lessons} ${count <= 10 ? "جداد" : "جديد"}`}.`,
+    hidden: (lessons: string) => `اتخفى ${lessons} عشان الفيديو مش موجود على يوتيوب.`,
     leftOut: (count: number) => `فيديوهات من غير دروس (${count})`,
     problems: {
       playlist_gone: "القائمة بقت خاصة أو اتمسحت من يوتيوب. الدروس زي ما هي، ومفيش جديد هينزل.",
@@ -428,6 +433,35 @@ export const strings = {
       key_refused: "يوتيوب مش متوصل بالموقع، فالمزامنة واقفة.",
       too_long: "القائمة عدّت 1000 فيديو، فالمزامنة واقفة.",
     },
+  },
+  /** The box over a lesson or lecture whose video changed on YouTube (spec 004, D4). */
+  videoReview: {
+    gone: {
+      lesson: "الفيديو مش موجود على يوتيوب، فالدرس اتخفى.",
+      item: "الفيديو مش موجود على يوتيوب، فالمادة اتخفت.",
+      draft: "الفيديو مش موجود على يوتيوب، راجعه قبل ما تنشر.",
+    },
+    video_back: "الفيديو رجع على يوتيوب.",
+    not_embeddable: "صاحب الفيديو قفل تشغيله برّه يوتيوب. الزائر هيلاقي رابط بس.",
+    publishAnyway: "انشره كده",
+    audioOnly: "خليه صوت بس وانشره",
+    publishAgain: "انشره تاني",
+    publish: "انشره",
+    keepHidden: "سيبه مخفي",
+    keepDraft: "سيبه مسودة",
+    understood: "تمام، سيبه",
+    done: { published: "اتنشر على الموقع.", hidden: "هيفضل مخفي لحد ما تنشره بنفسك.", draft: "هيفضل زي ما هو.", kept: "هيفضل زي ما هو." },
+  },
+  /** The question over the lessons of a series (spec 004, FR-016). */
+  missingVideos: {
+    title: "فيديوهات مش موجودة",
+    question: "أكتر من نص دروس السلسلة فيديوهاتها مش موجودة. ماخفيناش حاجة. بص عليها على يوتيوب الأول.",
+    list: (lessons: string) => `اعرض الدروس (${lessons})`,
+    hide: (lessons: string) => `أيوه، اخفي ${lessons}`,
+    confirmTitle: (lessons: string) => `تخفي ${lessons}؟`,
+    confirmBody: "هنسأل يوتيوب تاني الأول. اللي فيديوهاتهم لسه مش موجودة هيختفوا من الموقع، وتقدر تنشرهم بعد كده.",
+    hidden: (lessons: string) => `اتخفى ${lessons}.`,
+    back: "الفيديوهات رجعت. مفيش حاجة اتخفت.",
   },
   /** `/admin/live` (Admin artboard, live tab; spec 004). */
   liveScreen: {

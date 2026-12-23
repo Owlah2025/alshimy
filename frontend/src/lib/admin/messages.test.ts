@@ -21,6 +21,7 @@ test("each answer about YouTube has its own sentence", () => {
     assert.equal(adminMessage(refused(code)), strings.content.errors[code]);
   }
   assert.equal(adminMessage(refused("PLAYLIST_TOO_LONG", { count: 1240 })), "القائمة فيها 1240 فيديو، والحد 1000.");
+  assert.equal(adminMessage(refused("MISSING_CHANGED", { count: 14 })), "العدد زاد وبقى 14. راجعهم تاني.");
 });
 
 test("the daily limit names the hour in Cairo when YouTube counts again", () => {

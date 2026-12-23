@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import type { Item, Series } from "@/lib/api/content";
 import { formatDate } from "@/lib/formatters/date";
 import { strings } from "@/lib/strings";
-import { StateLabel } from "./state-label";
+import { StateLabel, WithReview } from "./state-label";
 import { AdminTable, Cell, RowHead, rowActionClass } from "./table";
 
 const copy = strings.content.list;
@@ -37,9 +37,12 @@ export function SeriesTable({ series, filtered }: { series: Series[]; filtered: 
       {series.map((row) => (
         <tr key={row.id}>
           <RowHead>
-            <Link href={`/admin/series/${row.id}`} className={rowActionClass}>
-              {row.title}
-            </Link>
+            {/* The number waits for the answer to the question in the editor. */}
+            <WithReview needed={row.missing_held || row.needs_review > 0} count={row.missing_held ? undefined : row.needs_review}>
+              <Link href={`/admin/series/${row.id}`} className={rowActionClass}>
+                {row.title}
+              </Link>
+            </WithReview>
           </RowHead>
           <Cell>{row.category_name}</Cell>
           <Cell>
@@ -88,9 +91,11 @@ export function ItemsTable({ items, filtered }: { items: Item[]; filtered: boole
       {items.map((item) => (
         <tr key={item.id}>
           <RowHead>
-            <Link href={`/admin/items/${item.id}`} className={rowActionClass}>
-              {item.title}
-            </Link>
+            <WithReview needed={item.review_reason !== null}>
+              <Link href={`/admin/items/${item.id}`} className={rowActionClass}>
+                {item.title}
+              </Link>
+            </WithReview>
           </RowHead>
           <Cell>{item.item_type_name}</Cell>
           <Cell>{item.category_name}</Cell>

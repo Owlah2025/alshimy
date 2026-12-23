@@ -54,9 +54,16 @@ export type Item = {
   audio: StoredFile | null;
   state: PublishState;
   hidden_reason: string | null;
+  /** What happened to its video, until an admin has decided about it. */
+  review_reason: ReviewReason | null;
+  /** Whether its title, description and date still come from YouTube. */
+  follows_youtube: boolean;
   version: number;
   attachments: Attachment[];
 };
+
+export type ReviewReason = "video_gone" | "video_back" | "not_embeddable";
+export type VideoDecision = "publish" | "audio_only" | "keep_hidden";
 
 export type ItemInput = Partial<{
   number: number;
@@ -83,6 +90,10 @@ export type Series = {
   state: PublishState;
   sync_enabled: boolean;
   sync_problem: SyncProblem | null;
+  /** How many of its lessons have a `review_reason`. */
+  needs_review: number;
+  /** Whether so many videos are missing that an admin is asked first. */
+  missing_held: boolean;
   version: number;
   lesson_count: number;
   published_lesson_count: number;
@@ -92,6 +103,8 @@ export type Series = {
   lessons?: Item[];
   /** Only when one series is read; null for a series that was not imported. */
   youtube: SeriesYouTube | null;
+  /** Only when one series is read, and only while `missing_held`. */
+  missing: { held_since: string; lessons: { id: string; number: number; title: string }[] } | null;
 };
 
 /** Why the last sync failed (`specs/004-youtube/data-model.md`). */
@@ -166,6 +179,8 @@ export const contentApi = {
     adminRequest<Item>("PATCH", `/items/${item.id}`, { body, version: item.version }),
   setItemState: (item: Versioned, state: PublishState) =>
     adminRequest<Item>("POST", `/items/${item.id}/state`, { body: { state }, version: item.version }),
+  reviewVideo: (item: Versioned, decision: VideoDecision) =>
+    adminRequest<Item>("POST", `/items/${item.id}/video-review`, { body: { decision }, version: item.version }),
   deleteItem: (item: Versioned) => adminRequest<null>("DELETE", `/items/${item.id}`, { version: item.version }),
   restoreItem: (item: Versioned) =>
     adminRequest<Item>("POST", `/items/${item.id}/restore`, { version: item.version }),

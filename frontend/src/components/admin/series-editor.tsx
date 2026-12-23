@@ -13,10 +13,11 @@ import { cn } from "@/lib/utils";
 import { FileName } from "./file-name";
 import { LessonPanel } from "./lesson-panel";
 import { useLeaveGuard } from "./leave-guard";
+import { MissingVideos } from "./missing-videos";
 import { PageHeader } from "./page-header";
 import { SeriesForm } from "./series-form";
 import { SeriesYouTube } from "./series-youtube";
-import { StateLabel } from "./state-label";
+import { StateLabel, WithReview } from "./state-label";
 import { AdminTable, Cell, RowHead, rowActionClass } from "./table";
 
 const copy = strings.content.series;
@@ -80,6 +81,13 @@ export function SeriesEditor({
   // A change to the series answers without its lessons, which it did not touch.
   const keepLessons = (saved: Series) => setSeries((current) => withLessons(saved, current.lessons ?? []));
 
+  // What YouTube changed. The version stays the one this page has read, so another admin's edit in the
+  // meantime is still a conflict for the form of the series.
+  const takeFresh = (fresh: Series) =>
+    setSeries((current) =>
+      withLessons({ ...current, youtube: fresh.youtube, sync_problem: fresh.sync_problem, missing: fresh.missing }, fresh.lessons ?? []),
+    );
+
   const selected = selection.kind === "lesson" ? (lessons.find((lesson) => lesson.id === selection.id) ?? null) : null;
   const panelClass = "flex-[1_1_340px]";
 
@@ -136,6 +144,20 @@ export function SeriesEditor({
 
       <div className="mt-[22px] flex flex-wrap items-start gap-5">
         <div className="min-w-0 flex-[999_1_520px]">
+          <MissingVideos
+            series={series}
+            // The answer changes the lesson in the panel too, so the panel starts again before and after.
+            beforeAsking={(ask) =>
+              guard.leave(() => {
+                setPanelKey((key) => key + 1);
+                ask();
+              })
+            }
+            onChanged={(fresh) => {
+              takeFresh(fresh);
+              setPanelKey((key) => key + 1);
+            }}
+          />
           {lessons.length === 0 ? (
             <EmptyState headingLevel={2} title={copy.noLessons} description={copy.noLessonsBody} />
           ) : (
@@ -156,9 +178,11 @@ export function SeriesEditor({
                   <tr key={lesson.id} className={on ? "bg-badge-ongoing" : undefined}>
                     <Cell className="text-small">{lesson.number}</Cell>
                     <RowHead className={on ? "font-semibold" : undefined}>
-                      <button type="button" aria-pressed={on} className={rowActionClass} onClick={() => (on ? undefined : select({ kind: "lesson", id: lesson.id }))}>
-                        {lesson.title}
-                      </button>
+                      <WithReview needed={lesson.review_reason !== null} onTint={on}>
+                        <button type="button" aria-pressed={on} className={rowActionClass} onClick={() => (on ? undefined : select({ kind: "lesson", id: lesson.id }))}>
+                          {lesson.title}
+                        </button>
+                      </WithReview>
                     </RowHead>
                     <Cell>
                       {lesson.video_source === "none" && !lesson.audio ? (
@@ -195,13 +219,7 @@ export function SeriesEditor({
                 series={series}
                 youTube={series.youtube}
                 onSaved={keepLessons}
-                // The version stays the one this page has read, so another admin's edit in the
-                // meantime is still a conflict for the form below.
-                onSynced={(fresh) =>
-                  setSeries((current) =>
-                    withLessons({ ...current, youtube: fresh.youtube, sync_problem: fresh.sync_problem }, fresh.lessons ?? []),
-                  )
-                }
+                onSynced={takeFresh}
               />
             ) : null}
             <SeriesForm

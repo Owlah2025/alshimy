@@ -14,7 +14,7 @@ function sessionQuestions(): number {
 }
 
 /** Built by specs 002 and 004; every other section is still its coming-soon page. */
-const built = new Set(["/admin/series", "/admin/import", "/admin/settings"]);
+const built = new Set(["/admin/series", "/admin/import", "/admin/live", "/admin/settings"]);
 
 /**
  * US2 — who reaches the admin area (`contracts/ui-routes.md`). The server decides: the admin layout

@@ -27,6 +27,7 @@ import { SourceSegmented } from "./source-segmented";
 import { StateSelect } from "./state-select";
 import { UploadField } from "./upload-field";
 import { useAction } from "./use-action";
+import { VideoReview } from "./video-review";
 
 const copy = strings.content.lesson;
 
@@ -234,11 +235,23 @@ export function LessonPanel({
       }
     });
 
+  // What the decision changed goes into the form; what the admin has typed and not saved stays.
+  const decided = (saved: Item) => {
+    const next = formOf(saved, context);
+    setBase(next);
+    setForm((current) => {
+      const kept = Object.entries(current).filter(([key, value]) => value !== base[key as keyof Form]);
+      return { ...next, ...Object.fromEntries(kept) };
+    });
+    onSaved(saved);
+  };
+
   const uploading = audioBusy || pdfBusy;
   const title = item ? (isLesson ? copy.edit(item.number ?? 0) : strings.content.item.edit) : isLesson ? copy.create : strings.content.item.newTitle;
 
   return (
     <Panel ref={headingRef} title={title} className={className} testID="lesson-panel">
+      {item ? <VideoReview item={item} disabled={action.busy || uploading} onDecided={decided} /> : null}
       <form
         noValidate
         className="flex flex-col gap-3.5"
@@ -270,6 +283,7 @@ export function LessonPanel({
                 ) : null}
               </p>
             ) : null}
+            {item?.follows_youtube ? <p className="col-span-2 text-[13px] text-muted-foreground">{copy.follows}</p> : null}
           </div>
         ) : (
           <>

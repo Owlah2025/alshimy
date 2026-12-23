@@ -20,7 +20,7 @@ export type ApiProblem = {
   usage_count?: number;
   /** With `PLAYLIST_ALREADY_IMPORTED`: the series that has the playlist. */
   series_id?: string;
-  /** With `PLAYLIST_TOO_LONG`: how many videos the playlist has. */
+  /** With `PLAYLIST_TOO_LONG`: how many videos the playlist has. With `MISSING_CHANGED`: how many lessons would be hidden now. */
   count?: number;
   /** With `LIVE_ALREADY_ON`: the stream that is on. */
   current?: ManualStream;

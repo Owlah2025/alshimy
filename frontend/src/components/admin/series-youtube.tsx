@@ -53,8 +53,12 @@ export function SeriesYouTube({
     void syncing.run(async () => {
       setNotice(null);
       try {
-        const { added } = await youTubeApi.sync(series.id);
-        setNotice({ ok: copy.added(added, countOf(added, "adminLesson")) });
+        const { added, hidden } = await youTubeApi.sync(series.id);
+        const words = [
+          added > 0 || hidden === 0 ? copy.added(added, countOf(added, "adminLesson")) : null,
+          hidden > 0 ? copy.hidden(countOf(hidden, "adminLesson")) : null,
+        ];
+        setNotice({ ok: words.filter(Boolean).join(" ") });
       } catch (error) {
         setNotice({ error });
       }

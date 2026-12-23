@@ -1,5 +1,5 @@
 import { NAWAWI, QASWA } from "../public/pages";
-import { IMPORTED_SERIES_ID, SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "../session/principals";
+import { HELD_SERIES_ID, IMPORTED_SERIES_ID, SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "../session/principals";
 import type { SeedSet } from "../seed-set";
 
 /**
@@ -15,7 +15,7 @@ import type { SeedSet } from "../seed-set";
  * `#share` are a lesson with «صوت فقط» chosen and with the share menu open, `#listened` is a page on a device that heard two
  * lessons and stopped in the third, `#ended` is a lesson that was played to its end, and `#cancelled` is the schedule's form
  * of the cancelled lesson. `/admin/import#preview` is the import with a playlist read, and `#done` after it. `#youtube` is
- * a series with its block «يوتيوب» in view. `/#live` is the front page with a stream from YouTube, `/#live-card` with one from
+ * a series with its block «يوتيوب» in view, and `#missing` one with the list of its missing videos open. `/#live` is the front page with a stream from YouTube, `/#live-card` with one from
  * Telegram, and `/admin/live#idle` and `#on` the live screen without and with a stream by hand.
  */
 export type Picture = {
@@ -91,7 +91,12 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("search-none", "/search?q=زلزال"),
     { ...accepted("not-found", "/not-a-page"), status: 404 },
   ],
-  youtube: [review("admin-series-youtube", `/admin/series/${IMPORTED_SERIES_ID}#youtube`)],
+  youtube: [
+    review("admin-series-youtube", `/admin/series/${IMPORTED_SERIES_ID}#youtube`),
+    review("admin-series-needs-review", "/admin/series"),
+    review("admin-series-video-gone", `/admin/series/${IMPORTED_SERIES_ID}?lesson=3`),
+    review("admin-series-missing", `/admin/series/${HELD_SERIES_ID}#missing`),
+  ],
 };
 
 export function opensMenu(route: string): boolean {

@@ -1,13 +1,15 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { lessonPanel, lessonRow, saveLesson, uploadInto } from "./admin-content";
+import { signedInAdmin } from "./public/admin-api";
 import { ADMIN } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";
 import { CHANNEL, MAIN_PLAYLIST, NEWEST_FIRST_PLAYLIST, OTHER_PLAYLIST, playlistLink, youTube } from "./youtube";
 
 /**
- * US1 and US2 of spec 004 — a playlist becomes a series, and new videos become lessons by themselves (T019, T026; quickstart
- * A1, A2). YouTube is the run's own fake: no test ever talks to the
- * real one.
+ * US1, US2 and US5 of spec 004 — a playlist becomes a series, new videos become lessons by themselves, and lessons whose
+ * videos are gone are hidden or asked about (T019, T026, T042; quickstart A1, A2, A5). YouTube is the run's own fake: no
+ * test ever talks to the real one.
  */
 
 const PHONE = { width: 390, height: 844 };
@@ -206,6 +208,182 @@ test("a new video becomes a lesson by itself, and an admin can ask for it or tur
     await expect(block.getByTestId("sync-problem")).toHaveCount(0);
   });
   await visitor.close();
+});
+
+test("a lesson whose video is gone is hidden, and an admin decides about it", async ({ context }) => {
+  test.setTimeout(300_000);
+  const playlist = "PLtestgone0001";
+  const video = (n: number) => `testgone0${n}0`;
+  await youTube({ do: "create_playlist", playlist, title: "سلسلة تجريبية بتنقص" });
+  for (const n of [1, 2, 3, 4, 5]) {
+    await youTube({ do: "add", playlist, video: video(n), title: `درس تجريبي ناقص ${n}`, duration_sec: 1200 });
+  }
+  const page = await signInWithSeededSession(context, ADMIN);
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/admin/import");
+  await preview(page, playlist);
+  const settings = page.getByTestId("playlist-settings");
+  await settings.getByLabel("العلم").selectOption({ label: "فقه" });
+  await settings.getByRole("button", { name: "استورد 5 دروس" }).click();
+  await page.getByTestId("playlist-done").getByRole("link", { name: "افتح محرر السلسلة" }).click();
+  await expect(page.getByTestId("lessons-table").getByRole("row")).toHaveCount(6);
+  const editor = page.url();
+
+  const panel = lessonPanel(page);
+  const review = panel.getByTestId("video-review");
+  const open = async (n: number) => {
+    await page.goto(`${editor}?lesson=${n}`);
+    await expect(panel.getByRole("heading", { name: `تعديل الدرس ${n}` })).toBeVisible();
+  };
+  const row = (n: number) => lessonRow(page, `درس تجريبي ناقص ${n}`);
+  const syncUntil = async (done: () => Promise<void>) => {
+    await expect(async () => {
+      await page.goto(editor);
+      await page.getByRole("button", { name: "بيانات السلسلة" }).click();
+      await page.getByTestId("series-youtube").getByRole("button", { name: "زامن دلوقتي" }).click();
+      await expect(page.getByTestId("series-youtube").getByTestId("notice")).toHaveText(/./, { timeout: 5_000 });
+      await done();
+    }).toPass({ timeout: 90_000, intervals: [3_000] });
+  };
+  const visitor = await context.browser()!.newContext({ viewport: DESKTOP });
+  const site = await visitor.newPage();
+  const status = async (n: number) => (await site.goto(`/series/${encodeURIComponent("سلسلة-تجريبية-بتنقص")}/${n}`))?.status();
+
+  await test.step("a lesson has sound beside its video", async () => {
+    await open(2);
+    await expect(panel.getByText("العنوان والوصف بيتحدّثوا من يوتيوب لحد ما تعدّلهم هنا.")).toBeVisible();
+    await uploadInto(panel.getByTestId("lesson-audio"), "silent-3s.mp3");
+    await saveLesson(page);
+    await expect(panel.getByTestId("notice")).toHaveText("اتحفظ الدرس.");
+  });
+
+  await test.step("two videos leave YouTube, and their lessons leave the site", async () => {
+    expect(await status(1)).toBe(200);
+    await youTube({ do: "set", video: video(1), privacy: "private" });
+    await youTube({ do: "delete", video: video(2) });
+    await syncUntil(async () => {
+      await expect(row(1)).toContainText("مخفي", { timeout: 1_000 });
+      await expect(row(2)).toContainText("مخفي", { timeout: 1_000 });
+    });
+    await expect(row(1).getByTestId("needs-review")).toHaveText("محتاج مراجعة");
+    await expect(row(3).getByTestId("needs-review")).toHaveCount(0);
+    expect(await status(1)).toBe(404);
+    expect(await status(2)).toBe(404);
+    expect(await status(3)).toBe(200);
+    await page.goto("/admin/series");
+    await expect(page.getByRole("row").filter({ hasText: "سلسلة تجريبية بتنقص" }).getByTestId("needs-review")).toHaveText("محتاج مراجعة (2)");
+  });
+
+  await test.step("the one with sound goes on without its video", async () => {
+    await open(2);
+    await expect(review).toContainText("الفيديو مش موجود على يوتيوب، فالدرس اتخفى.");
+    await expect(review.getByRole("button")).toHaveText(["انشره كده", "خليه صوت بس وانشره", "سيبه مخفي"]);
+    await expectAccessible(page, "the box over a lesson");
+    await page.setViewportSize(PHONE);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await expectAccessible(page, "the box over a lesson on a phone");
+    await page.setViewportSize(DESKTOP);
+    // What is typed and not saved outlives the decision.
+    await panel.getByLabel("وصف (اختياري)").fill("وصف تجريبي");
+    await review.getByRole("button", { name: "خليه صوت بس وانشره" }).click();
+    await expect(panel.getByTestId("notice")).toHaveText("اتنشر على الموقع.");
+    await expect(review).toHaveCount(0);
+    await expect(panel.getByLabel("وصف (اختياري)")).toHaveValue("وصف تجريبي");
+    await expect(panel.getByRole("radio", { name: "بدون فيديو" })).toBeChecked();
+    await expect(row(2)).toContainText("منشور");
+    expect(await status(2)).toBe(200);
+  });
+
+  await test.step("the other one comes back when its video does, and an admin says so", async () => {
+    await open(1);
+    await expect(review.getByRole("button")).toHaveText(["انشره كده", "سيبه مخفي"]);
+    await youTube({ do: "set", video: video(1), privacy: "public" });
+    await syncUntil(async () => {
+      await open(1);
+      await expect(review).toContainText("الفيديو رجع على يوتيوب.", { timeout: 1_000 });
+    });
+    expect(await status(1)).toBe(404);
+    await review.getByRole("button", { name: "انشره تاني" }).click();
+    await expect(panel.getByTestId("notice")).toHaveText("اتنشر على الموقع.");
+    expect(await status(1)).toBe(200);
+  });
+  await visitor.close();
+  // Nothing after this test waits for this series.
+  await page.goto(editor);
+  await page.getByRole("button", { name: "بيانات السلسلة" }).click();
+  const sync = page.getByTestId("series-youtube").getByRole("switch", { name: "مزامنة أوتوماتيك" });
+  await sync.click();
+  await expect(sync).not.toBeChecked();
+});
+
+test("when most of a series is missing, the site asks before it hides anything", async ({ context }) => {
+  test.setTimeout(240_000);
+  // Made by hand: no playlist knows these videos, and the daily check finds them.
+  const videos = [1, 2, 3, 4].map((n) => `testheld0${n}0`);
+  await youTube({ do: "create_playlist", playlist: "PLtestheld0001" });
+  for (const video of videos) await youTube({ do: "add", playlist: "PLtestheld0001", video, title: "درس تجريبي" });
+  for (const video of videos.slice(0, 3)) await youTube({ do: "set", video, privacy: "private" });
+  const admin = await signedInAdmin();
+  const { data: categories } = await admin.send("GET", "/categories");
+  const series = await admin.send("POST", "/series", { title: "سلسلة تجريبية يدوية ناقصة", category_id: categories[0].id });
+  for (const [index, video] of videos.entries()) {
+    const lesson = await admin.send("POST", `/series/${series.id}/lessons`, {
+      number: index + 1, title: `درس تجريبي يدوي ${index + 1}`, recorded_at: "2026-01-01",
+      video_source: "youtube", youtube_url: `https://youtu.be/${video}`,
+    });
+    await admin.send("POST", `/items/${lesson.id}/state`, { state: "published" }, lesson.version);
+  }
+
+  const page = await signInWithSeededSession(context, ADMIN);
+  await page.setViewportSize(DESKTOP);
+  const box = page.getByTestId("missing-videos");
+  await expect(async () => {
+    await page.goto(`/admin/series/${series.id}`);
+    await expect(box).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 150_000, intervals: [5_000] });
+
+  await test.step("the question names the lessons, and the list has a label", async () => {
+    await expect(box).toContainText("أكتر من نص دروس السلسلة فيديوهاتها مش موجودة. ماخفيناش حاجة. بص عليها على يوتيوب الأول.");
+    await box.getByText("اعرض الدروس (3 دروس)").click();
+    await expect(box.getByRole("listitem")).toHaveText(["1درس تجريبي يدوي 1", "2درس تجريبي يدوي 2", "3درس تجريبي يدوي 3"]);
+    await expect(page.getByTestId("lessons-table").getByText("منشور")).toHaveCount(4);
+    await expectAccessible(page, "the question");
+    await page.setViewportSize(PHONE);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await expectAccessible(page, "the question on a phone");
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/admin/series");
+    await expect(page.getByRole("row").filter({ hasText: "سلسلة تجريبية يدوية ناقصة" }).getByTestId("needs-review")).toHaveText("محتاج مراجعة");
+    await page.goto(`/admin/series/${series.id}`);
+  });
+
+  const confirm = async (words: string) => {
+    await box.getByRole("button", { name: words }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("هنسأل يوتيوب تاني الأول.");
+    await dialog.getByRole("button", { name: words }).click();
+    await expect(dialog).toBeHidden();
+  };
+  const notice = page.getByTestId("notice");
+  await test.step("one more is missing meanwhile: nothing is hidden, and the new number is shown", async () => {
+    await page.route("**/confirm-missing", (route) =>
+      route.fulfill({ status: 409, json: { type: "about:blank", title: "refused", status: 409, code: "MISSING_CHANGED", count: 4 } }),
+    );
+    await confirm("أيوه، اخفي 3 دروس");
+    await expect(notice).toHaveText("العدد زاد وبقى 4. راجعهم تاني.");
+    await page.unroute("**/confirm-missing");
+  });
+
+  await test.step("one is back when the admin confirms, and the others are hidden", async () => {
+    await youTube({ do: "set", video: videos[0], privacy: "public" });
+    await confirm("أيوه، اخفي 3 دروس");
+    await expect(notice).toHaveText("اتخفى درسين.");
+    await expect(box).toHaveCount(0);
+    await expect(lessonRow(page, "درس تجريبي يدوي 1")).toContainText("منشور");
+    await expect(lessonRow(page, "درس تجريبي يدوي 2")).toContainText("مخفي");
+    await expect(lessonRow(page, "درس تجريبي يدوي 3").getByTestId("needs-review")).toBeVisible();
+  });
+  await admin.close();
 });
 
 test("the preview warns about the order and about another channel", async ({ context }) => {

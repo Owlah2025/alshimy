@@ -21,3 +21,5 @@ export const SEEDED_SERIES_ID = "5e000000-0000-0000-0000-000000000001";
 export const SEEDED_ITEM_ID = "17e00000-0000-0000-0000-000000000001";
 /** The series of the data set `youtube` that was imported from a playlist. */
 export const IMPORTED_SERIES_ID = "5e000000-0000-0000-0000-000000000002";
+/** In the same set: three of its four videos are missing, and the site asks what to do. */
+export const HELD_SERIES_ID = "5e000000-0000-0000-0000-000000000003";
