@@ -67,7 +67,7 @@ running. With `--keep` the server stays: `docker exec -it alshimy-rehearsal bash
 | `settings` | `SITE_LISTED` and `HSTS_MAX_AGE` changed, `release.sh restart`: both headers are new. A value the configuration refuses: exit 2, nothing changed. A wrong password in `DATABASE_URL`, which only the health check notices: the old file is back, the edited one beside it, exit 1 |
 | `data-image` | another image of Redis in a release: its container is new, the queue is still there |
 | `gate` | a commit outside `main`, extra words, a semicolon: exit 2, nothing changed |
-| `backup` | backup, database deleted, restore, the site shows the same series; a stranger's copy of the file cannot be opened |
+| `backup` | backup, database deleted, restore, the site shows the same series; a stranger's copy of the file cannot be opened; a database without an answer is left alone; a copy from before a change of the database comes back under the version that runs |
 | `restore-test` | passes; with one table emptied in the copy it fails |
 | `faults` | each line of `host-check.sh` once, and only that one |
 | `logs` | the logs of the whole run have no password, code, key or token of this run |

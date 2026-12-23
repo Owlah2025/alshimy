@@ -120,11 +120,20 @@ step "changing the names"
 sql postgres "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('alshimy', 'alshimy_restored')" >/dev/null
 sql postgres 'BEGIN; ALTER DATABASE alshimy RENAME TO alshimy_before; ALTER DATABASE alshimy_restored RENAME TO alshimy; COMMIT'
 sql postgres 'DROP DATABASE alshimy_before WITH (FORCE)'
+# backup.sh refuses a copy of less than half the last one's size. From here on
+# that is the size of this copy, which can be much smaller than what it replaced.
+if [ -f "$STATE/last-backup.json" ]; then
+  jq --argjson bytes "$(stat -c %s "$WORK/dump")" '.dump_bytes = $bytes' "$STATE/last-backup.json" >"$STATE/last-backup.json.new"
+  mv "$STATE/last-backup.json.new" "$STATE/last-backup.json"
+fi
 
 if [ "$WANT" = --for-release ]; then
   step "done: $NAME"
 else
   # The state that a stopped release wanted to return to is gone.
   rm -f "$RELEASE"
-  step "done: $NAME. The maintenance page is on; \"release.sh restart\" starts the site and opens it"
+  # Not "release.sh restart": the copy can be older than the version that runs,
+  # and only a release brings a database up to it.
+  step "done: $NAME. The maintenance page is on. This starts the site and opens it:"
+  echo "$ROOT/releases/current/scripts/release.sh $(current)"
 fi

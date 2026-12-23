@@ -124,10 +124,12 @@ rollback to an older version is measured by what that version promised, and "`/a
 | `X-Robots-Tag` | as `SITE_LISTED` says |
 
 `release.sh restart` is for a change of an env file: steps 1, 2, the `-check-config` of 3, 6 and 7 with the running commit.
-It never touches the database and writes no `state/release.json`. In step 6 Compose makes the containers new whose values
-changed, `caddy` too, because it reads `SITE_LISTED` and `HSTS_MAX_AGE` only when it starts. That is a short gap, measured
-in the rehearsal. A reload would keep the old values. When a check fails, the files of `state/env-good/` come back, the
-edited ones stay beside them as `<name>.rejected`, and steps 6 and 7 run again → 1.
+It never touches the database and writes no `state/release.json`. When the database has another version than the running
+commit needs, which only an older copy brings about, it refuses (2) and names the command that helps: a release of that
+commit. In step 6 Compose makes the containers new whose values changed, `caddy` too, because it reads `SITE_LISTED` and
+`HSTS_MAX_AGE` only when it starts. That is a short gap, measured in the rehearsal. A reload would keep the old values. When
+a check fails, the files of `state/env-good/` come back, the edited ones stay beside them as `<name>.rejected`, and steps 6
+and 7 run again → 1.
 
 `release.sh --install <commit>` is the first release on an empty server, from its console: steps 1 to 4, an empty database,
 `alshimy-migrate up`, steps 6 and 7. There is no version to return to, so a failure stops with the maintenance page on (3).
@@ -167,6 +169,7 @@ The gate never passes `--restore-backup` on.
 |---|---|
 | `restore.sh --list` | names, times and sizes in the bucket |
 | `restore.sh --newest` or `--name <n>` with an empty database | download, open, compare the SHA-256, restore, compare the row counts, `alshimy-migrate version` |
+| the same with a database that does not say whether it holds accounts | refuses (2): what follows would replace it |
 | the same with a database that holds accounts | refuses, unless `--replace` and the date is typed; it makes a backup of the present state first |
 | `restore.sh --for-release backup` or `chosen` | the way without a question, for `release.sh` only (below) |
 
@@ -174,6 +177,11 @@ Every restore goes into a new empty database beside the present one; a leftover 
 the row counts and the version are right do the two change names, in one transaction (tried on PostgreSQL 16 on 2026-12-22), and
 then the old one is deleted. So a half-changed schema is left behind with the database that has it, and a restore that fails has
 destroyed nothing.
+
+A copy can be older than the version that runs. So a restore by hand ends with the command `release.sh <current commit>`,
+which changes the database if it has to and opens the site. It can also be much smaller than what it replaces, so every restore
+writes its size into `last-backup.json`: step 3 of the next backup compares with that. The rehearsal restores such a copy
+(part `backup`).
 
 A restore by hand with `--replace` deletes `state/release.json`: the state it wanted to return to is gone, and a later release
 must not bring it back.
@@ -191,8 +199,8 @@ idempotency key (`alshimy/` and the number of the event, `internal/email/dispatc
 so a stopped release that waits longer could send a waiting email twice; `release-stopped` reports it after 30 minutes.
 
 On a new server: `server-setup.sh`, `make-secrets.sh`, the two files that Ahmed types, `backup.key` from the password
-manager, `release.sh --install <commit>` (starts everything but opens nothing), `restore.sh --newest`, `release.sh restart`,
-then the DNS address at Cloudflare.
+manager, `release.sh --install <commit>` (starts everything but opens nothing), `restore.sh --newest`,
+`release.sh <commit>` once more, then the DNS address at Cloudflare.
 
 ## `first-admin.sh` and `email-check.sh`
 

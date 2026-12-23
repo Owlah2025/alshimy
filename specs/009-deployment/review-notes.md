@@ -182,6 +182,25 @@ it here: the column is navy down to the end, and its list stays in view.
 | `return-to.test.ts` | a student lands on `/`, not on `/me` | FR-010 |
 | `ci.yml`, "Refuse production down migrations" | the same three settings, with made-up values | the same |
 
+## The reviewer's notes on the build, changed after the merge
+
+Both are in a pull request of their own, which has to be merged before the first real release.
+
+| Note | Change |
+|---|---|
+| A restored copy that is older than the running version did not come back with `release.sh restart` | `restore.sh` now ends with the command that works, `release.sh <the current commit>`: it changes the database and opens the site. `restart` refuses (2) when the database has another version than the commit needs, before it stops anything, and names the same command. The runbook has it in «ترجع البيانات من نسخة» and in step 8 of a new server |
+| `has_accounts` said "no accounts" when its query failed | It ends the script (2) and nothing is changed. "No" is only what PostgreSQL itself answers: no database of the site, no table of accounts, or no row in it. `release.sh --install` asks through the same function |
+
+**Found beside them**: `backup.sh` refuses a copy of less than half the last one's size. After restoring an old, small copy that would
+have stopped the next release and every nightly backup, so a restore now writes the size of its copy into `last-backup.json`.
+
+The rehearsal's part `backup` does all of it: a database that takes no connections is left alone; under a version with one change
+more, a much smaller copy from before that change is restored, `restart` refuses, the command that `restore.sh` printed is run as
+printed, and the site shows the same series as before. Its numbers of the database's version are counted now and no longer written
+as 3 and 4, so the next migration does not break it.
+
+The third note, that nobody can sign out of one device only, was so before 009 and is not changed here.
+
 ## New interface words
 
 Written by the plan (D7) and not yet seen by Ahmed on a screen.
