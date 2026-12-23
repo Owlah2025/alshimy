@@ -26,6 +26,7 @@ import {
   FRONTEND_PORT_ENV,
   YOUTUBE_PORT_ENV,
 } from "../src/lib/api/e2e-ports";
+import { YOUTUBE_KEY } from "./youtube";
 
 const backendDir = path.resolve(__dirname, "../../backend");
 
@@ -196,7 +197,7 @@ export default async function globalSetup(config?: { workers?: number }) {
       OUTBOX_PROTECTED_PAYLOAD_KEY: "5123456789abcdef0123456789abcdef",
       OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION: "dev-v1",
       // Whatever the shell holds, a run talks to its own YouTube and never sends a real key.
-      YOUTUBE_API_KEY: "e2e-fixture",
+      YOUTUBE_API_KEY: YOUTUBE_KEY,
       YOUTUBE_API_BASE_URL: youTubeOrigin(),
       // Short enough for a spec to wait for. The worker still looks for due series every 30 seconds.
       SYNC_INTERVAL: "10s",

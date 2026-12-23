@@ -44,8 +44,11 @@ test("a result opens, and back finds the same list", async ({ page }) => {
 
 test("a search is shared by its address, and nothing in it hints at a secret record", async ({ page }) => {
   const answers: string[] = [];
-  page.on("response", async (response) => {
-    if (response.url().includes("/api/v1/search")) answers.push(await response.text());
+  // Read on the way: the browser does not always hand over the text of an answer that the page has used.
+  await page.route("**/api/v1/search?*", async (route) => {
+    const response = await route.fetch();
+    answers.push(await response.text());
+    await route.fulfill({ response });
   });
   for (const query of ["الصلاة", "SECRET", "secret الصلاة"]) {
     await page.goto(`/search?q=${encodeURIComponent(query)}`);
