@@ -154,7 +154,7 @@ decisions. Part A may be built on them, because each is one setting or one list.
 - [x] T052 [P] Security pass over the difference to `main`: the skill's list, and by hand: who can start a release, what a stolen deploy key, app key or backup key can do. Results in `review-notes.md`
 - [x] T053 Read `owner-checklist.md` against today's official pages; new prices with the new date
 - [x] T054 quickstart A1–A5 from the start on a clean machine; results and times in `review-notes.md`
-- [ ] T055 All guards, all suites, CI green; `[BUILDER]` comment with what part B needs
+- [x] T055 All guards, all suites, CI green; `[BUILDER]` comment with what part B needs
 
 ## Added by the first review
 
