@@ -328,8 +328,8 @@ the same, byte for byte, as in a trial of this merge; the checks had run on that
 
 ## Accepted screens that change (T054)
 
-Screenshots is red on `95f4cf7` for these and for nothing else. Each changed picture was compared with its accepted one, point by
-point; outside the two places below no accepted page moved.
+Screenshots is red for these and for nothing else. CI's pictures of `95f4cf7` were compared with the 160 accepted ones, point by
+point: 100 are the same, and in the other 60 every changed point lies in one of the two places below.
 
 | What changed | Where | Pages |
 |---|---|---|
