@@ -288,8 +288,6 @@ contracts/ui-routes.md lists are not repeated here:
 - `TestAdmissionHiddenOutcomesAreHTTPEquivalent` (001) compares how long two answers take. On CI it failed once on `2bd3f6e` with
   263 ms against 53 ms, and passed in the other run of the same commit. It guards against finding out who has an account, so it
   stays as strict as it is; a busy runner can fail it.
-
-
 - `frontend/e2e/layout.spec.ts:47` (001) taps "outside" the open menu at 390 px, where the menu is as wide as the screen. It
   passes on the development server because the tap comes while the menu is still sliding in, and fails on a production build.
   CI runs it on the development server. The test needs a wider phone for that step; it is not part of 004.

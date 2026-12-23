@@ -292,6 +292,10 @@ func seedFixtures(ctx context.Context, pool *pgxpool.Pool, set string) error {
 	if err := seed(ctx, tx); err != nil {
 		return fmt.Errorf("seeding content: %w", err)
 	}
+	// As migration 0004 says of every lesson that an admin made.
+	if _, err := tx.Exec(ctx, `UPDATE items SET locally_edited = true`); err != nil {
+		return fmt.Errorf("marking the lessons made by hand: %w", err)
+	}
 	if set == youTubeSeed {
 		if err := seedYouTube(ctx, tx); err != nil {
 			return fmt.Errorf("seeding content: %w", err)
