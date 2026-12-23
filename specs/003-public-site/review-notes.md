@@ -189,6 +189,10 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
     nothing, forgets nothing, and asks again at the next visit.
 61. **FR-006, found by the build review, round 1.** The visibility sweep compares the whole site map with the public pages,
     because an address without a marked text or an id could hide a secret lesson of a public series.
+61. **T070, a test that failed by chance.** Next.js sends a page's data in rows, numbered in the order in which they are ready.
+    Two copies of one page could therefore differ in the order and the numbers alone, and the comparison of the signed-in and the
+    signed-out page failed in one of two runs of the same commit. It compares the markup byte for byte, as before, and the rows
+    with their whole content, without their numbers and in one order.
 
 ## New interface words
 
