@@ -17,6 +17,8 @@ var requiredSessionPolicyEndpoints = [...]string{
 	"session-renewals",
 	"session-logout",
 	"password-changes",
+	"session-list",
+	"session-end-all",
 }
 
 type sessionCommands interface {
@@ -25,6 +27,8 @@ type sessionCommands interface {
 	Renew(context.Context, identity.SessionMutation) (identity.SessionGrant, error)
 	Logout(context.Context, identity.SessionMutation) error
 	ChangePassword(context.Context, identity.PasswordChangeCommand) (identity.SessionGrant, error)
+	ListOwn(ctx context.Context, accountID string) ([]identity.OwnSession, error)
+	LogoutAll(context.Context, identity.SessionMutation) error
 }
 
 // SessionFoundation is the validated dependency set for the four

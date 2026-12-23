@@ -1,7 +1,7 @@
 import { expect, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 import { LISTENED } from "../public/pages";
 import { ADMIN } from "../session/principals";
-import { ADMIN_PAGE_PACE_MS, signInWithSeededSession } from "../session/sign-in";
+import { ADMIN_PAGE_PACE_MS, issueSession, signInWithSeededSession } from "../session/sign-in";
 import { opensMenu, type Picture } from "./pages";
 
 /**
@@ -31,9 +31,31 @@ export function pictureName(picture: Picture, testInfo: TestInfo): string {
   return `${picture.name}-${viewport.width}-${theme}.png`;
 }
 
+/**
+ * The rows of the sessions list are real: their times are the server's and every admin picture adds
+ * one. The picture keeps this device and one other, with fixed times in the same writing.
+ */
+async function holdOwnSessionsStill(page: Page): Promise<void> {
+  await page.getByTestId("own-sessions").evaluate((list) => {
+    const rows = Array.from(list.children);
+    const here = rows.find((row) => row.textContent?.includes("الجهاز ده"));
+    const other = rows.find((row) => row !== here);
+    if (!here || !other) throw new Error("The list of sessions does not show this device and another one.");
+    const write = (row: Element, times: [string, string]) =>
+      row.querySelectorAll("span.block").forEach((line, index) => {
+        line.textContent = `${index === 0 ? "دخلت" : "آخر استخدام"} ${times[index]}`;
+      });
+    write(here, ["18\u200f/12\u200f/2026، 8:10 ص", "18\u200f/12\u200f/2026، 8:58 ص"]);
+    write(other, ["18\u200f/12\u200f/2026، 7:40 ص", "18\u200f/12\u200f/2026، 7:52 ص"]);
+    list.replaceChildren(here, other);
+  });
+}
+
 export async function openForPicture(context: BrowserContext, { route, status = 200 }: Picture): Promise<Page> {
   const path = pathOf(route);
   if (path.startsWith("/admin")) await new Promise((resolve) => setTimeout(resolve, ADMIN_PAGE_PACE_MS));
+  // «الأجهزة المفتوح عليها حسابك» needs another device to show.
+  if (path.endsWith("tab=admins")) issueSession(ADMIN);
   const page = path.startsWith("/admin") ? await signInWithSeededSession(context, ADMIN) : await context.newPage();
   await page.clock.setFixedTime(FIXED_CLOCK);
   // next-themes follows the device unless a choice is stored; store none, so the project's colour
@@ -88,6 +110,10 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     const files = FILES.map((name) => ({ name, mimeType: "audio/mpeg", buffer: Buffer.alloc(1_500_000) }));
     await page.getByTestId("drop-zone").locator('input[type="file"]').setInputFiles(files);
     await expect(page.getByTestId("bulk-table").getByRole("row")).toHaveCount(FILES.length + 1);
+  }
+  if (path.endsWith("tab=admins")) await holdOwnSessionsStill(page);
+  if (route.endsWith("#own-sessions")) {
+    await page.getByRole("button", { name: "خروج من كل الأجهزة" }).scrollIntoViewIfNeeded();
   }
   await page.evaluate(async () => {
     await document.fonts.ready;

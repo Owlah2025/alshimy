@@ -65,11 +65,13 @@ is in the admin panel. 007 can open them to students for حسابي.
 ```json
 {
   "data": [
-    { "id": "5f0c…", "current": true,  "signed_in_at": "2026-12-23T08:10:00Z", "last_used_at": "2026-12-23T09:02:11Z", "ends_at": "2026-12-23T20:10:00Z" },
-    { "id": "91ab…", "current": false, "signed_in_at": "2026-12-22T22:40:00Z", "last_used_at": "2026-12-23T08:55:00Z", "ends_at": "2026-12-23T10:40:00Z" }
+    { "id": "5f0c…", "current": true,  "signed_in_at": "2026-12-23T08:10:00Z", "last_used_at": "2026-12-23T08:22:11Z", "ends_at": "2026-12-23T08:40:00Z" },
+    { "id": "91ab…", "current": false, "signed_in_at": "2026-12-23T08:05:00Z", "last_used_at": "2026-12-23T08:11:00Z", "ends_at": "2026-12-23T08:35:00Z" }
   ]
 }
 ```
+
+`last_used_at` is right to about a minute. `ends_at` is the earlier of the session's two end times.
 
 Newest first, at most 50. Only the caller's own. `id` is the session's row id, not its secret. `401`, `403` as everywhere.
 `Cache-Control: no-store`.

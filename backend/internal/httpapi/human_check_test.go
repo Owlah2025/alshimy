@@ -407,13 +407,15 @@ func TestEveryAnonymousRouteIsInOneOfTheTwoTables(t *testing.T) {
 		records := log.records(t)
 		check := records[len(records)-1]["human_check"]
 		name := route.Method + " " + route.Path
+		// The tables hold POST routes; another method on the same path is not in them.
+		post := route.Method == http.MethodPost
 		switch {
-		case checked[route.Path]:
+		case post && checked[route.Path]:
 			seen++
 			if check != string(humancheck.Passed) {
 				t.Errorf("%s is served without the check that the contract names: %d %s", name, response.Code, response.Body)
 			}
-		case exempt[route.Path]:
+		case post && exempt[route.Path]:
 			seen++
 			if check != nil {
 				t.Errorf("%s asks for the check; the contract says that it does not", name)

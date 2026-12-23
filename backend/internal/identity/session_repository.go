@@ -424,6 +424,7 @@ type sessionRecord struct {
 	supersededAt       *time.Time
 	staleUseCount      int
 	revision           int
+	lastActivityAt     time.Time
 }
 
 // SessionResolutionRequest carries the session credential used to resolve a
@@ -445,9 +446,11 @@ func (r *SessionRepository) Resolve(ctx context.Context, request SessionResoluti
 	if record.credentialRowState == "SUPERSEDED" {
 		return r.resolveSuperseded(ctx, request.CredentialDigest, request.UseKind, request.RequestID)
 	}
-	if err := record.usable(r.now().UTC()); err != nil {
+	now := r.now().UTC()
+	if err := record.usable(now); err != nil {
 		return SessionView{}, err
 	}
+	r.noteUse(ctx, record, now)
 	csrfToken, err := r.csrfToken(record)
 	if err != nil {
 		return SessionView{}, err
@@ -485,7 +488,7 @@ const sessionRecordQuery = `SELECT a.id::text, s.id::text, a.display_name, a.rol
 		s.idle_expires_at, s.absolute_expires_at, a.status::text, a.session_epoch,
 		s.admitted_epoch, s.state::text, s.current_generation, c.state::text,
 		c.credential_digest, c.csrf_digest, c.superseded_at,
-		c.stale_use_count, a.revision
+		c.stale_use_count, a.revision, s.last_activity_at
 	   FROM session_credentials c
 	   JOIN sessions s ON s.id = c.session_id
 	   JOIN accounts a ON a.id = s.account_id
@@ -522,7 +525,7 @@ func loadSessionGeneration(
 		        s.idle_expires_at, s.absolute_expires_at, a.status::text, a.session_epoch,
 		        s.admitted_epoch, s.state::text, s.current_generation, c.state::text,
 		        c.credential_digest, c.csrf_digest, c.superseded_at,
-		        c.stale_use_count, a.revision
+		        c.stale_use_count, a.revision, s.last_activity_at
 		   FROM session_credentials c
 		   JOIN sessions s ON s.id = c.session_id
 		   JOIN accounts a ON a.id = s.account_id
@@ -558,6 +561,7 @@ func scanSessionRecord(row pgx.Row) (sessionRecord, error) {
 		&record.supersededAt,
 		&record.staleUseCount,
 		&record.revision,
+		&record.lastActivityAt,
 	)
 	if err != nil {
 		return record, err

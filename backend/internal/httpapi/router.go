@@ -356,6 +356,29 @@ func mountSessionRoutes(
 		requireCapability(principals, logger, identity.CapPasswordChange),
 		handlers.changePassword,
 	)
+
+	// Where the caller's own account is signed in, and ending all of it (spec
+	// 009, US8). For admins only while the admin panel is the one screen that
+	// asks; 007 can open both to students.
+	v1.GET(
+		"/sessions",
+		foundation.requireSessionRateDecision("session-list", sessionRateIdentifier),
+		requireAuth(authenticator),
+		requireCapability(principals, logger, identity.CapAdminOperations),
+		requireRole(identity.RoleAdmin),
+		noStore(),
+		handlers.listOwn,
+	)
+	v1.DELETE(
+		"/sessions",
+		foundation.requireSessionMutationSecurity(),
+		foundation.requireSessionRateDecision("session-end-all", sessionRateIdentifier),
+		foundation.requireMatchingSessionCSRF(),
+		requireAuth(authenticator),
+		requireCapability(principals, logger, identity.CapAdminOperations),
+		requireRole(identity.RoleAdmin),
+		handlers.logoutAll,
+	)
 }
 
 // mountAdminPingRoute mounts the one admin endpoint of this feature: a role

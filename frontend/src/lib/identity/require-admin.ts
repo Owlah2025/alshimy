@@ -96,9 +96,14 @@ export const requireAdmin = cache(async (): Promise<void> => {
  * the read itself, so its own answer is the gate and `/admin/ping` is not asked as well. That
  * question spends a rate budget all admins share, and asking it on every click used it up.
  */
-export async function adminRead(path: string): Promise<Response> {
+export function adminRead(path: string): Promise<Response> {
+  return gatedRead(`/admin${path}`);
+}
+
+/** The same for an address outside `/admin/` that the API opens to admins only. */
+export async function gatedRead(path: string): Promise<Response> {
   const visitor = await currentVisitor();
-  const response = await apiRequest(`/admin${path}`, visitor.cookieHeader);
+  const response = await apiRequest(path, visitor.cookieHeader);
   if (response.ok || response.status === 404) return response;
   return turnAway(response.status, visitor);
 }

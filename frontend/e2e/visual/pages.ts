@@ -14,7 +14,7 @@ import type { SeedSet } from "../seed-set";
  * A route ending in `#menu` is that page with the menu open, which exists below 1024 px only; `#audio` and
  * `#share` are a lesson with «صوت فقط» chosen and with the share menu open, `#listened` is a page on a device that heard two
  * lessons and stopped in the third, `#ended` is a lesson that was played to its end, and `#cancelled` is the schedule's form
- * of the cancelled lesson.
+ * of the cancelled lesson. `#own-sessions` is المديرين scrolled to the list of the admin's own sessions (009, D9).
  */
 export type Picture = {
   route: string;
@@ -49,6 +49,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("admin-items-one", `/admin/items/${SEEDED_ITEM_ID}`),
     accepted("admin-settings", "/admin/settings"),
     accepted("admin-settings-tab-admins", "/admin/settings?tab=admins"),
+    review("own-sessions", "/admin/settings?tab=admins#own-sessions"),
     accepted("admin-settings-tab-channels", "/admin/settings?tab=channels"),
     accepted("admin-settings-tab-questions", "/admin/settings?tab=questions"),
     // The base data has no schedule and no mosque details.

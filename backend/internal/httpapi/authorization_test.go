@@ -338,6 +338,12 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 	// belongs with the other lifecycle routes. That it is genuinely reachable in
 	// that state is asserted by TestRestrictedPrincipalReachesOnlyThePasswordChangeRoute.
 	"POST /api/v1/password-changes": {Method: http.MethodPost, Path: "/api/v1/password-changes", Class: ClassAuthenticatedSessionLifecycle},
+
+	// Where the caller's own account is signed in (spec 009). Not lifecycle: the
+	// admin panel is the only screen, so the sweeps refuse a student, a
+	// restricted admin and a signed-out caller here as on every admin route.
+	"GET /api/v1/sessions":    {Method: http.MethodGet, Path: "/api/v1/sessions", Class: ClassCapabilityProtected},
+	"DELETE /api/v1/sessions": {Method: http.MethodDelete, Path: "/api/v1/sessions", Class: ClassCapabilityProtected},
 }
 
 // adminRoutePrefix is where every admin route lives. A route under it is
@@ -376,8 +382,14 @@ func TestProtectedRouteSweepCoversEveryAdminRoute(t *testing.T) {
 	if mounted < 2 {
 		t.Fatalf("only %d admin routes are mounted; the sweeps would prove almost nothing", mounted)
 	}
-	if swept := len(derivedProtectedRoutes(r)); swept != mounted {
-		t.Fatalf("the sweeps cover %d routes and %d admin routes are mounted", swept, mounted)
+	protectedElsewhere := 0
+	for _, entry := range expectedRouteMatrix {
+		if entry.Class == ClassCapabilityProtected {
+			protectedElsewhere++
+		}
+	}
+	if swept := len(derivedProtectedRoutes(r)); swept != mounted+protectedElsewhere {
+		t.Fatalf("the sweeps cover %d routes; %d admin routes and %d others are protected", swept, mounted, protectedElsewhere)
 	}
 
 	open := func(c *gin.Context) { c.Status(http.StatusNoContent) }

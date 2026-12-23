@@ -327,6 +327,8 @@ func buildSessionFoundation(
 		"session-renewals":   ratelimit.SessionPolicy("session-renewals"),
 		"session-logout":     ratelimit.SessionPolicy("session-logout"),
 		"password-changes":   ratelimit.SessionPolicy("password-changes"),
+		"session-list":       ratelimit.SessionPolicy("session-list"),
+		"session-end-all":    ratelimit.SessionPolicy("session-end-all"),
 	} {
 		endpointPolicies[endpoint] = policy
 	}

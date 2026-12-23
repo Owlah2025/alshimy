@@ -60,6 +60,22 @@ Each is the simplest one that fits the documents. Ahmed can turn any of them rou
     are taken from `navigation.ts`. The address of the site is `ALSHIMY_E2E_EXTERNAL_ORIGIN`, which existed.
 21. **T022.** Without an address, the site check is a test of the public suite. Its data holds two placeholders on purpose, and the
     check must find exactly those two. The base data has files that do not exist, so it is not crawled.
+22. **T025.** The list promises the last use of a session, and nothing wrote it: `last_activity_at` moved only with
+    `POST /session-renewals`, which no page calls. Now a session that is used notes the time, at most once a minute. No end time
+    moves, so a session lives exactly as long as before. The new code is in `identity/own_sessions.go`, beside the 1,200 lines of
+    `session_repository.go`.
+23. **T025.** `ends_at` is the earlier of the two end times. The plan named the later one, at which the session has long ended.
+    The card does not show it.
+24. **T025.** When ending all sessions fails, the window says so and stays. The ordinary sign-out hides a failure; here the
+    other devices would still be open.
+25. **T025.** The pictures of المديرين keep two rows of the list with fixed times, because the real ones differ in every run.
+
+## Open question
+
+**An admin is signed out 30 minutes after signing in, even in the middle of work.** `ADMIN_SESSION_IDLE_EXPIRY` is 30 minutes
+"without use", but use never moves that end: only `POST /session-renewals` does, and no page has called it since 001. Found
+while building T025 and not changed, because it makes sessions live longer. Recommendation: let use move the idle end, never
+past the 12 hours of `ADMIN_SESSION_ABSOLUTE_EXPIRY`, in the same statement that now notes the use. Asked on PR 5.
 
 ## Changed tests of earlier features
 
@@ -76,6 +92,9 @@ Each is the simplest one that fits the documents. Ahmed can turn any of them rou
 | `e2e/public/{pages.ts,visibility.spec.ts}` | without the four deleted pages; `/me` is no exception any more to "a public page asks for no session" | FR-008 |
 | `e2e/public/visibility.spec.ts` | the rows of a page's data are compared without their order and numbers | the same change is on 003, choice 61 there |
 | `e2e/a11y.spec.ts` | without `/admin` and the tab الأسئلة | they are no pages any more |
+| `httpapi/authorization_test.go` | `/sessions` is swept with the admin routes, so the expected number counts protected routes outside `/admin/` too | FR-039; nothing is swept less |
+| `httpapi/human_check_test.go` | the two tables are compared with `POST` routes only, as the contract says | `DELETE /sessions` has the path of a checked `POST` and answers a visitor 401 |
+| `httpapi/public_sweep_test.go` | `/sessions` is an exception of the public sweep | it is no public address; the permission sweeps refuse everybody but an admin |
 | `return-to.test.ts` | a student lands on `/`, not on `/me` | FR-010 |
 | `ci.yml`, "Refuse production down migrations" | the same three settings, with made-up values | the same |
 
@@ -88,6 +107,8 @@ Written by the plan (D7) and not yet seen by Ahmed on a screen.
 | The four forms, when the check fails | «مقدرناش نتأكد إنك مش روبوت. جرّب تاني.» |
 | The same, when it works for nobody | «خدمة التأكد مش شغالة دلوقتي. جرّب بعد شوية.» |
 | The same, when the browser did not open it | «خطوة التأكد مافتحتش. اقفل مانع الإعلانات أو جرّب متصفح تاني.» |
+| المديرين, the card (D9) | «الأجهزة المفتوح عليها حسابك»، «كل مرة دخلت فيها ولسه ماخرجتش. لو فيه مرة مش فاكرها، اخرج من كل الأجهزة وغيّر كلمة المرور.»، «الجهاز ده»، «دخلت …»، «آخر استخدام …»، «خروج من كل الأجهزة» |
+| Its window | «تخرج من كل الأجهزة؟»، «حسابك هيتقفل على كل الأجهزة، والجهاز ده كمان، وهتسجل دخول من جديد.» |
 
 ## Checks
 
@@ -103,4 +124,5 @@ Written by the plan (D7) and not yet seen by Ahmed on a screen.
 | `layout`, `admin-access`, `site-check/crawl` on the production build | pass, 9, 21 and 2 |
 | `public/about`, `public/pages`, `public/visibility` on the public data | pass |
 | The site check on the public data | 246 addresses in 49 seconds: no dead link, and the two placeholders of the data |
-
+| `internal/identity` and `internal/httpapi` with a real database, after T025 | pass |
+| `sessions.spec.ts` with two browsers, `admin-settings.spec.ts` on the production build | pass, 1 and 3 |

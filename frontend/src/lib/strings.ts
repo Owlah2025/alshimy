@@ -434,6 +434,16 @@ export const strings = {
       removePendingBody: "مش هياخد صلاحية الأدمن، وأي حساب بالإيميل ده يفضل حساب طالب.",
       removed: (email: string) => `اتشال ${email} من المديرين.`,
     },
+    sessions: {
+      title: "الأجهزة المفتوح عليها حسابك",
+      intro: "كل مرة دخلت فيها ولسه ماخرجتش. لو فيه مرة مش فاكرها، اخرج من كل الأجهزة وغيّر كلمة المرور.",
+      current: "الجهاز ده",
+      signedIn: (moment: string) => `دخلت ${moment}`,
+      lastUsed: (moment: string) => `آخر استخدام ${moment}`,
+      endAll: "خروج من كل الأجهزة",
+      endAllTitle: "تخرج من كل الأجهزة؟",
+      endAllBody: "حسابك هيتقفل على كل الأجهزة، والجهاز ده كمان، وهتسجل دخول من جديد.",
+    },
   },
   /** The page a signed-in account without admin rights sees on `/admin` (a design decision). */
   notAllowed: {

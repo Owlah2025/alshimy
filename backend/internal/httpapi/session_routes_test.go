@@ -84,6 +84,14 @@ func (r *fakeSessionRepository) ChangePassword(
 	return r.changeGrant, r.changeErr
 }
 
+func (r *fakeSessionRepository) ListOwn(context.Context, string) ([]identity.OwnSession, error) {
+	return nil, nil
+}
+
+func (r *fakeSessionRepository) LogoutAll(context.Context, identity.SessionMutation) error {
+	return r.logoutErr
+}
+
 func sessionFixture() (
 	identity.AuthenticatedSession,
 	config.Secret,

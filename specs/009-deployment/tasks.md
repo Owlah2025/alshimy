@@ -91,8 +91,8 @@ decisions. Part A may be built on them, because each is one setting or one list.
 
 ## Phase 5: User Story 8 - Sign out everywhere (P2, needed before the admin panel is online)
 
-- [ ] T024 [P] [US8] Integration tests: only own sessions; ended, expired and old-epoch ones are not listed; ending closes all, clears the cookie, writes one audit event; both routes in the permission sweep and refused to a student (FR-039)
-- [ ] T025 [US8] `GET` and `DELETE /sessions` in `backend/internal/identity/session_repository.go` and `backend/internal/httpapi/session_handlers.go` per contracts/http-api.md, with `LOGOUT_ALL`; `frontend/src/components/admin/own-sessions.tsx` in المديرين with the confirmation window (D9, artboard AdminSettings); `frontend/e2e/sessions.spec.ts` with two browsers
+- [x] T024 [P] [US8] Integration tests: only own sessions; ended, expired and old-epoch ones are not listed; ending closes all, clears the cookie, writes one audit event; both routes in the permission sweep and refused to a student (FR-039)
+- [x] T025 [US8] `GET` and `DELETE /sessions` in `backend/internal/identity/session_repository.go` and `backend/internal/httpapi/session_handlers.go` per contracts/http-api.md, with `LOGOUT_ALL`; `frontend/src/components/admin/own-sessions.tsx` in المديرين with the confirmation window (D9, artboard AdminSettings); `frontend/e2e/sessions.spec.ts` with two browsers
 - [ ] T026 **Acceptance, waits for Ahmed**: pictures of D1–D6, D8 and D9 at 390 and 1440 px, light and dark, beside the artboards. After his yes, the baselines change in a commit of their own; those of `admin` and `admin-settings-tab-questions` are deleted. `frontend/e2e/visual/pages.ts` gets `human-check-box`, `maintenance` and `own-sessions`
 
 ---

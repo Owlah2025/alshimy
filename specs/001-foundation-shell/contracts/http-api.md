@@ -62,6 +62,8 @@ POST /api/v1/sessions
 GET /api/v1/session
 POST /api/v1/session-renewals
 DELETE /api/v1/session
+GET /api/v1/sessions
+DELETE /api/v1/sessions
 POST /api/v1/password-changes
 POST /api/v1/student-registrations
 POST /api/v1/email-verification-requests

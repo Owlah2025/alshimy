@@ -165,6 +165,20 @@ export function deleteSession(csrf: string) {
   return authenticatedRequest<null>("/session", "DELETE", csrf);
 }
 
+/** One place the account is signed in. `id` names it and opens nothing. */
+export type OwnSession = {
+  id: string;
+  current: boolean;
+  signed_in_at: string;
+  last_used_at: string;
+  ends_at: string;
+};
+
+/** Ends every session of the account, this one too, then clears the cookie. */
+export function deleteAllSessions(csrf: string) {
+  return authenticatedRequest<null>("/sessions", "DELETE", csrf);
+}
+
 /**
  * Changes the signed-in account's own password.
  *
