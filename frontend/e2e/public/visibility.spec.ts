@@ -4,6 +4,7 @@ import { signedInAdmin } from "./admin-api";
 import { lessonID, PUBLIC_PAGES, SECRET_ID, SECRET_TEXT, SHUJA, TAWHID } from "./pages";
 import { STUDENT } from "../session/principals";
 import { signInWithSeededSession } from "../session/sign-in";
+import { inOneOrder } from "../../src/lib/api/e2e-page-data";
 import { expect, test } from "./test";
 
 /**
@@ -121,17 +122,6 @@ test("a hidden lesson leaves the site map on the next load", async ({ request })
     await admin.close();
   }
 });
-
-/**
- * Next.js sends a page's data in rows, numbered in the order in which they are ready, so two copies of
- * one page may differ in that alone. This is all of a page, with its rows in one order and no numbers.
- */
-function inOneOrder(source: string): { markup: string; rows: string[] } {
-  const row = /<script>self\.__next_f\.push\(\[1,(".*?")\]\)<\/script>/g;
-  const data = [...source.matchAll(row)].map((match) => JSON.parse(match[1]) as string).join("");
-  const rows = data.split("\n").map((line) => line.replace(/^[0-9a-f]+:/, "").replace(/"\$([L@]?)[0-9a-f]+"/g, '"$$$1"'));
-  return { markup: source.replace(row, ""), rows: rows.sort() };
-}
 
 test("a public page asks for no session, and is the same for everyone", async ({ browser, page }) => {
   test.setTimeout(90_000);

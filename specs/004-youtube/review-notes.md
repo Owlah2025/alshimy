@@ -2,7 +2,8 @@
 
 Builder notes for the reviewer. The builder does not approve this slice.
 
-Commit range: `6ce6613..004-youtube`. The branch stands on `003-public-site` at `65d07cf`, approved but not merged.
+Commit range: `6ce6613..004-youtube`. The branch stands on `65d07cf`, the head of 003,
+which is in `main` since `c9813ed` (2026-12-23, the same files).
 
 ## Before any code (T001)
 
@@ -30,6 +31,16 @@ Each took the simplest way that fits the documents. None changes a `[DECIDED]` r
    and the admins' questions, and a new day starts from 0 without a second switch.
 5. **A lesson that an admin makes has `locally_edited = true` from the start.** The daily check then never replaces its title,
    as `data-model.md` says for the lessons that exist.
+
+## The two open notes of 003's last review
+
+Both are in a commit of their own.
+
+- The comparison of the signed-in with the signed-out page split the page's data on new lines. Next.js writes a text of 1,024
+  characters or more by its length, with no new line after it, so the row behind it kept its number. `frontend/src/lib/api/e2e-page-data.ts`
+  reads the rows by their format. It also puts together an Arabic letter that Next.js cuts between two scripts, and refuses data
+  that it does not understand, so such a page fails the test. Nothing is compared less strictly than before.
+- 003's `review-notes.md` had two choices numbered 61; the second is 62.
 
 ## Product documents (T004, T005)
 
