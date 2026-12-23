@@ -60,6 +60,14 @@ export type LinkCheck = {
   reason: Exclude<LeftOut, "repeated" | "unlisted" | "private"> | null;
 };
 
+/** Without a question there are no lessons in it. */
+export type UnfoundVideos = {
+  /** How many the daily check hides by itself in a day. */
+  limit: number;
+  /** A lecture has no series and no number. */
+  lessons: { id: string; series_title: string | null; number: number | null; title: string }[];
+};
+
 export const youTubeApi = {
   /** Whether the site can play the video of a link. */
   check: (url: string) => adminRequest<LinkCheck>("POST", "/youtube/video-checks", { body: { url } }),
@@ -69,4 +77,8 @@ export const youTubeApi = {
   /** Hides the lessons whose videos are still missing, unless there are more of them than `expected`. */
   confirmMissing: (seriesID: string, expected: number) =>
     adminRequest<{ hidden: number }>("POST", `/series/${seriesID}/confirm-missing`, { body: { expected } }),
+  /** The lessons and lectures of the whole site that the daily check did not hide, because they are too many. */
+  missing: () => adminRequest<UnfoundVideos>("GET", "/youtube/missing"),
+  confirmAllMissing: (expected: number) =>
+    adminRequest<{ hidden: number }>("POST", "/youtube/confirm-missing", { body: { expected } }),
 };

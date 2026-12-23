@@ -83,6 +83,17 @@ const liveScreen = (on: boolean) => ({
   usage: { units: 1820, limit: 10_000, resets_at: FIXED_CLOCK.toISOString() },
 });
 
+/** More lessons and lectures without their videos than the daily check hides by itself. */
+const UNFOUND = {
+  limit: 3,
+  lessons: [
+    { id: "1", series_title: "سلسلة تجريبية يدوية", number: 2, title: "درس تجريبي 2" },
+    { id: "2", series_title: "سلسلة تجريبية يدوية", number: 14, title: "درس تجريبي 14" },
+    { id: "3", series_title: null, number: null, title: "محاضرة تجريبية" },
+    { id: "4", series_title: null, number: null, title: "موعظة تجريبية" },
+  ],
+};
+
 function pathOf(route: string): string {
   return route.replace(/#.*$/, "") || "/";
 }
@@ -174,6 +185,8 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     });
   }
 
+  if (route.endsWith("#unfound")) await page.route("**/api/v1/admin/youtube/missing", (answer) => answer.fulfill({ json: UNFOUND }));
+
   const response = await page.goto(path, { waitUntil: "networkidle" });
   expect(response?.status(), route).toBe(status);
   if (opensMenu(route)) {
@@ -253,8 +266,8 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await page.getByLabel("رابط الفيديو").evaluate((element) => element.scrollIntoView({ block: "center" }));
     await page.mouse.move(0, 0);
   }
-  if (route.endsWith("#missing")) {
-    await page.getByTestId("missing-videos").getByText("اعرض الدروس (3 دروس)").click();
+  if (route.endsWith("#missing") || route.endsWith("#unfound")) {
+    await page.getByTestId("missing-videos").getByText("اعرض الدروس (").click();
     await page.mouse.move(0, 0);
   }
   if (route.startsWith("/#live")) {

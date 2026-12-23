@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/admin/page-header";
 import { ItemsTable, SeriesTable } from "@/components/admin/series-table";
 import { TaxonomyLists } from "@/components/admin/taxonomy-lists";
 import { TrashList } from "@/components/admin/trash-list";
+import { UnfoundVideos } from "@/components/admin/unfound-videos";
 import { Button } from "@/components/ui/button";
 import { adminGet } from "@/lib/api/admin-server";
 import type { Item, Series, Term, TrashEntry } from "@/lib/api/content";
@@ -43,6 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
         }
       />
       <ContentTabs active={tab} />
+      {tab === "series" || tab === "items" ? <UnfoundVideos /> : null}
       {tab === "series" ? <SeriesTab state={one("state")} category={one("category")} q={one("q")} /> : null}
       {tab === "items" ? (
         <ItemsTab state={one("state")} category={one("category")} type={one("type")} page={one("page")} />

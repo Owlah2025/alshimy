@@ -7,7 +7,8 @@ import { Upload } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { Item, Series, Term } from "@/lib/api/content";
+import { contentApi, type Item, type Series, type Term } from "@/lib/api/content";
+import { youTubeApi } from "@/lib/api/youtube";
 import { videoLength } from "@/lib/formatters/count";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
@@ -157,7 +158,9 @@ export function SeriesEditor({
       <div className="mt-[22px] flex flex-wrap items-start gap-5">
         <div className="min-w-0 flex-[999_1_520px]">
           <MissingVideos
-            series={series}
+            question={strings.missingVideos.question}
+            lessons={series.missing?.lessons ?? []}
+            confirm={(expected) => youTubeApi.confirmMissing(series.id, expected)}
             // The answer changes the lesson in the panel too, so the panel starts again before and after.
             beforeAsking={(ask) =>
               guard.leave(() => {
@@ -165,7 +168,9 @@ export function SeriesEditor({
                 ask();
               })
             }
-            onChanged={(fresh) => {
+            refresh={async () => {
+              const fresh = await contentApi.getSeries(series.id).catch(() => null);
+              if (!fresh) return;
               takeFresh(fresh);
               setPanelKey((key) => key + 1);
             }}
