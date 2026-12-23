@@ -122,6 +122,7 @@ func productionRouter(
 		},
 	}
 	sessionFoundation, err := NewSessionFoundation(SessionFoundationOptions{
+		HumanCheck:          testHumanCheck(t),
 		PublicOrigin:        "https://alshimy.example",
 		CookieSigningKey:    bytes.Repeat([]byte{0x31}, 32),
 		AnonymousCSRFKey:    bytes.Repeat([]byte{0x32}, 32),
@@ -141,11 +142,12 @@ func productionRouter(
 		"email-verification-codes", "email-verification-code-resends",
 		"password-reset-requests", "password-resets",
 	} {
-		admissionPolicies[endpoint] = ratelimit.DevelopmentAdmissionPolicy(endpoint)
+		admissionPolicies[endpoint] = ratelimit.AdmissionPolicy(endpoint)
 	}
 	admissionPolicies["session-bootstrap"] = ratelimit.DevelopmentAnonymousBootstrapPolicy()
 
 	admissionFoundation, err := NewAdmissionFoundation(AdmissionFoundationOptions{
+		HumanCheck:          testHumanCheck(t),
 		PublicOrigin:        "https://alshimy.example",
 		CookieSigningKey:    bytes.Repeat([]byte{0x31}, 32),
 		CSRFKey:             bytes.Repeat([]byte{0x32}, 32),

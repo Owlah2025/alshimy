@@ -26,6 +26,7 @@ var requiredRecoveryPolicyEndpoints = [...]string{
 // separate RecoveryFoundation so closing registration cannot close recovery.
 type AdmissionFoundation struct {
 	security         *anonymousSecurity
+	humanCheck       *HumanCheck
 	service          admissionCommands
 	limiter          *ratelimit.Limiter
 	endpointPolicies map[string]ratelimit.Policy
@@ -45,6 +46,7 @@ type AdmissionFoundationOptions struct {
 	CSRFKey             []byte
 	AnonymousSessionTTL time.Duration
 	Service             admissionCommands
+	HumanCheck          *HumanCheck
 	Limiter             *ratelimit.Limiter
 	EndpointPolicies    map[string]ratelimit.Policy
 }
@@ -58,6 +60,7 @@ type AnonymousBoundaryOptions struct {
 	CookieSigningKey    []byte
 	CSRFKey             []byte
 	AnonymousSessionTTL time.Duration
+	HumanCheck          *HumanCheck
 	Limiter             *ratelimit.Limiter
 	EndpointPolicies    map[string]ratelimit.Policy
 }
@@ -77,7 +80,7 @@ func NewAdmissionFoundation(options AdmissionFoundationOptions) (*AdmissionFound
 	if err != nil {
 		return nil, err
 	}
-	if options.Service == nil || options.Limiter == nil {
+	if options.Service == nil || options.HumanCheck == nil || options.Limiter == nil {
 		return nil, errors.New("admission foundation dependencies are required")
 	}
 	endpointPolicies, err := validatedEndpointPolicies(options.EndpointPolicies, requiredStudentAdmissionPolicyEndpoints[:])
@@ -86,6 +89,7 @@ func NewAdmissionFoundation(options AdmissionFoundationOptions) (*AdmissionFound
 	}
 	return &AdmissionFoundation{
 		security:         security,
+		humanCheck:       options.HumanCheck,
 		service:          options.Service,
 		limiter:          options.Limiter,
 		endpointPolicies: endpointPolicies,
@@ -105,8 +109,8 @@ func NewAnonymousBoundaryFoundation(options AnonymousBoundaryOptions) (*Admissio
 	if err != nil {
 		return nil, err
 	}
-	if options.Limiter == nil {
-		return nil, errors.New("anonymous boundary limiter is required")
+	if options.HumanCheck == nil || options.Limiter == nil {
+		return nil, errors.New("anonymous boundary human check and limiter are required")
 	}
 	endpointPolicies, err := validatedEndpointPolicies(options.EndpointPolicies, []string{"session-bootstrap"})
 	if err != nil {
@@ -114,6 +118,7 @@ func NewAnonymousBoundaryFoundation(options AnonymousBoundaryOptions) (*Admissio
 	}
 	return &AdmissionFoundation{
 		security:         security,
+		humanCheck:       options.HumanCheck,
 		limiter:          options.Limiter,
 		endpointPolicies: endpointPolicies,
 	}, nil

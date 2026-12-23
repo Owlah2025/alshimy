@@ -1,13 +1,18 @@
 package httpapi
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/humancheck"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/problem"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
@@ -36,11 +41,47 @@ func testSessionEndpointPolicies() map[string]ratelimit.Policy {
 	return map[string]ratelimit.Policy{
 		"session-bootstrap":  ratelimit.DevelopmentAnonymousBootstrapPolicy(),
 		"sessions":           ratelimit.DevelopmentLoginPolicy(),
-		"session-resolution": ratelimit.DevelopmentSessionPolicy("session-resolution"),
-		"session-renewals":   ratelimit.DevelopmentSessionPolicy("session-renewals"),
-		"session-logout":     ratelimit.DevelopmentSessionPolicy("session-logout"),
-		"password-changes":   ratelimit.DevelopmentSessionPolicy("password-changes"),
+		"session-resolution": ratelimit.SessionPolicy("session-resolution"),
+		"session-renewals":   ratelimit.SessionPolicy("session-renewals"),
+		"session-logout":     ratelimit.SessionPolicy("session-logout"),
+		"password-changes":   ratelimit.SessionPolicy("password-changes"),
 	}
+}
+
+// testHumanCheck lets everybody through and has limits of its own that are never
+// reached, for the tests that are about something else. The check itself is
+// tested in human_check_test.go and internal/humancheck.
+func testHumanCheck(t *testing.T) *HumanCheck {
+	t.Helper()
+	limiter, err := ratelimit.New(admissionRateStore{allowed: true}, bytes.Repeat([]byte{0x32}, 32), time.Second)
+	if err != nil {
+		t.Fatalf("constructing human check limiter: %v", err)
+	}
+	check, err := NewHumanCheck(HumanCheckOptions{
+		Checker: &countingChecker{outcome: humancheck.Passed}, SiteKey: config.TurnstileTestSiteKey, Limiter: limiter,
+	})
+	if err != nil {
+		t.Fatalf("constructing human check: %v", err)
+	}
+	return check
+}
+
+// countingChecker answers every check with one outcome and remembers what it
+// was asked.
+type countingChecker struct {
+	outcome humancheck.Outcome
+	asked   []checkedToken
+}
+
+type checkedToken struct {
+	token   string
+	action  humancheck.Action
+	address string
+}
+
+func (c *countingChecker) Check(_ context.Context, token string, action humancheck.Action, address string) humancheck.Outcome {
+	c.asked = append(c.asked, checkedToken{token, action, address})
+	return c.outcome
 }
 
 // testCompromisedSource is the network-free screening source. Constructed with

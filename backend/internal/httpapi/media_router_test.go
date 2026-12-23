@@ -144,6 +144,7 @@ func mediaRouterUnderTest(t *testing.T, principal identity.Principal) (*gin.Engi
 		t.Fatalf("creating session limiter: %v", err)
 	}
 	sessionFoundation, err := NewSessionFoundation(SessionFoundationOptions{
+		HumanCheck:          testHumanCheck(t),
 		PublicOrigin:        "https://alshimy.example",
 		CookieSigningKey:    bytes.Repeat([]byte("a"), 32),
 		AnonymousCSRFKey:    bytes.Repeat([]byte("b"), 32),

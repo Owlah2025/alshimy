@@ -31,12 +31,23 @@ Each is the simplest one that fits the documents. Ahmed can turn any of them rou
    A made-up private key inside a public repository would set off every secret scanner, and the guard itself.
 7. **T003.** The spike's file is the real `deploy/caddy/Caddyfile`, so what was proven is what is used. `SITE_LISTED` knows two
    words; Caddy does not start with a third, so a typing mistake cannot open the site to search engines or hide it unseen.
+8. **T009.** The second try is made after every result that says nothing about the token: no answer, an answer that cannot be
+   read, and Cloudflare's own `internal-error`, whose documented remedy is to repeat the request. The research names only the
+   first. The key is the same both times, so a token is never spent twice.
+9. **T009.** An answer that passes and names an error at the same time is treated as unreadable, not as a pass.
+10. **T012.** The check is a required part of all three foundations of the router. An API without it does not start, and there
+    is no switch to leave it out.
+11. **T012.** The log's `admission_failure_stage` has one new word, `HUMAN_CHECK`, beside the field `human_check`.
+12. **T010.** `ProductionAnonymousBootstrapPolicy` keeps 600 a minute for one address: every form asks for it, and it costs
+    no password comparison. The research does not change it.
 
 ## Changed tests of earlier features
 
 | Test | Change | Why |
 |---|---|---|
 | `config_test.go`, `cmd/api/compromised_source_test.go`, `cmd/bootstrap-admin/main_test.go`, `queue/connection_test.go` | their production settings have a human check | without one the production API does not start (FR-016) |
+| `ratelimit/limiter_test.go`: `TestProductionSessionPoliciesAdmitApprovedSameNATEnvelope`, `TestProductionLoginAdmissionAllowsFiveHundredDistinctBrowsersFromOneIPv4` | replaced by `…CountAddressesAndNotNetworks` and `TestProductionLoginBoundsOneAddress` | **stricter**: they demanded 500 sign-ins a minute from one address, for the campuses of Gradex. Q16 lowers it to 30 |
+| `httpapi/*_test.go` | the foundations get a check that lets everybody through; three policies have their production names | the check is required now, and has its own tests in `human_check_test.go` |
 | `ci.yml`, "Refuse production down migrations" | the same three settings, with made-up values | the same |
 
 ## New interface words
@@ -47,5 +58,8 @@ None yet.
 
 | Check | Result |
 |---|---|
-| `go vet ./...`, `gofmt`, `go test ./...` after T007 | pass |
+| `go vet ./...`, `gofmt`, `go test ./...` after T012 | pass |
+| `internal/humancheck` with `-race`, three times | pass |
+| `human_check_integration_test.go`: 400 forms without the check, on a real database | 0 passwords compared, 0 emails queued, one answer for a known and an unknown address |
+| One of the four checks removed on purpose | three tests fail |
 

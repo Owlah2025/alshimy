@@ -34,6 +34,7 @@ type SessionFoundation struct {
 	repository          sessionCommands
 	authenticator       *auth.SessionAuthenticator
 	compromised         identity.CompromisedRangeSource
+	humanCheck          *HumanCheck
 	limiter             *ratelimit.Limiter
 	endpointPolicies    map[string]ratelimit.Policy
 	loginRequestTimeout time.Duration
@@ -49,7 +50,10 @@ type SessionFoundationOptions struct {
 	// than optional so a deployment cannot mount the password-change route with
 	// screening quietly absent — the one route whose whole purpose is to
 	// install a credential that will not be changed again.
-	Compromised         identity.CompromisedRangeSource
+	Compromised identity.CompromisedRangeSource
+	// HumanCheck is required for the same reason: no deployment can answer
+	// sign-in without it.
+	HumanCheck          *HumanCheck
 	Limiter             *ratelimit.Limiter
 	EndpointPolicies    map[string]ratelimit.Policy
 	LoginRequestTimeout time.Duration
@@ -70,6 +74,9 @@ func NewSessionFoundation(options SessionFoundationOptions) (*SessionFoundation,
 	}
 	if options.Compromised == nil {
 		return nil, errors.New("session foundation compromised-password source is required")
+	}
+	if options.HumanCheck == nil {
+		return nil, errors.New("session foundation human check is required")
 	}
 	if options.LoginRequestTimeout <= 0 {
 		options.LoginRequestTimeout = time.Minute
@@ -98,6 +105,7 @@ func NewSessionFoundation(options SessionFoundationOptions) (*SessionFoundation,
 		repository:          options.Repository,
 		authenticator:       authenticator,
 		compromised:         options.Compromised,
+		humanCheck:          options.HumanCheck,
 		limiter:             options.Limiter,
 		endpointPolicies:    endpointPolicies,
 		loginRequestTimeout: options.LoginRequestTimeout,

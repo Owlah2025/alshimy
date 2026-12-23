@@ -32,6 +32,7 @@ const (
 	admissionFailureStageStructure       = logging.AdmissionFailureStructure
 	admissionFailureStageBrowserSecurity = logging.AdmissionFailureBrowserSecurity
 	admissionFailureStageRateDecision    = logging.AdmissionFailureRateDecision
+	admissionFailureStageHumanCheck      = logging.AdmissionFailureHumanCheck
 	admissionFailureStageDomain          = logging.AdmissionFailureDomain
 )
 
@@ -115,6 +116,7 @@ func requestLogger(logger *logging.Logger) gin.HandlerFunc {
 			ResponseSize:                size,
 			SafeErrorCode:               c.GetString(ctxSafeErrorCodeKey),
 			LimiterOutcome:              c.GetString(limiterOutcomeContextKey),
+			HumanCheckOutcome:           c.GetString(humanCheckOutcomeContextKey),
 			AdmissionFailureStage:       admissionFailureStageOf(c),
 			PasswordVerificationQueued:  c.GetBool(passwordVerificationQueuedContextKey),
 			PasswordVerificationOutcome: c.GetString(passwordVerificationOutcomeContextKey),
