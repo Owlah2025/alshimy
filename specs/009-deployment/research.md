@@ -213,7 +213,7 @@ production, but it may use Cloudflare's test keys and must not send real email. 
 unit tests of the configuration.
 
 Outside development the check for stolen passwords is the real one, so the rehearsal asks Have I Been Pwned about its own
-test passwords. Q11 is about real people's passwords and stays open until Ahmed answers.
+test passwords. Q11 is about real people's passwords; Ahmed said yes on 2026-12-23.
 
 It proves, in this order: first release on an empty server; first admin; sign-in; upload through a browser; the crawl;
 forged headers; a second release; a broken release and the automatic return; rollback; a release with a database change and

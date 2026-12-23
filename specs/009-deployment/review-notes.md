@@ -18,7 +18,8 @@ Each is the simplest one that fits the documents. Ahmed can turn any of them rou
 1. **T001.** 003 moved from `d7dc083` to `317eb14` in the page "not found" and in the answer for a lesson without sound. No
    assumption of the spec changed.
 2. **T004.** The answers to Q2 (hide the links) and Q15 (006 builds the dashboard) are written into `PRD.md` as `[PROPOSAL]`,
-   because Ahmed has not confirmed them. The order 003 → 009 → 004 is `[DECIDED]`: it is his.
+   because Ahmed had not confirmed them. The order 003 → 009 → 004 is `[DECIDED]`: it is his. On 2026-12-23 he accepted
+   Q1–Q16, so these and the lines about Q1 and Q3 in `OPERATIONS_COSTS.md` and `ARCHITECTURE.md` are `[DECIDED]` now.
 3. **T006, T007.** Each program reads only its own new settings: the API the human check, the worker the clearing. So the worker
    does not refuse a missing human check, and neither can use the other's secret.
 4. **T007, FR-022.** Errors of the configuration repeated the refused value ("got …"). A key typed into the wrong line of an env

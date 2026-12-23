@@ -28,7 +28,7 @@
 | **Hostinger KVM 2** | 2 vCPU, 8 GB RAM, 100 GB NVMe | **$215.76** paid at once for 24 months ($8.99 / month) → **$14.99 / month** | Half the processors, all of it paid ahead |
 | **Hetzner CX33, CPX22, CPX32** | see Hetzner | €8.99, €16.99–19.99, €30.49–35.99 / month before tax | All marked "currently unavailable" |
 
-**Recommendation [PROPOSAL, 009 Q1]:** **Contabo Cloud VPS 4** in a region in the EU, with encrypted nightly backups to R2. Move to a larger plan if transcoding queues get long (depends on `PRD.md OQ-3`).
+**Chosen [DECIDED 2026-12-23, 009 Q1], not bought yet:** **Contabo Cloud VPS 4** in a region in the EU, with encrypted nightly backups to R2. Move to a larger plan if transcoding queues get long (depends on `PRD.md OQ-3`).
 
 ## 3. Storage and traffic math
 

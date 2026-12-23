@@ -24,7 +24,7 @@ name, so this list and the code cannot drift apart.
 | `EMAIL_FROM_ADDRESS`, `EMAIL_REPLY_TO` | `no-reply@alshimy.com`, `info@alshimy.com` | |
 | `STUDENT_REGISTRATION_ENABLED` | `true` | Q5 |
 | `PASSWORD_SCREEN_MODE` | `adapter` | |
-| `COMPROMISED_PASSWORD_ADAPTER_APPROVED` | `true` **after Ahmed's yes to Q11** | the example file says `false` |
+| `COMPROMISED_PASSWORD_ADAPTER_APPROVED` | `true`: Ahmed said yes to Q11 on 2026-12-23 | the example file says `false`; T069 sets it on the server |
 | `AUTH_FAKE_MODE` | `false` | |
 | `HUMAN_CHECK_MODE` | `turnstile` | new |
 | `HUMAN_CHECK_SITE_KEY` | Turnstile's site key | new, public |

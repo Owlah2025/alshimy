@@ -4,9 +4,8 @@
 
 **Created**: 2026-12-22
 
-**Status**: Draft, waiting for a review. The questions are answered with the planner's recommendations, each marked
-"assumed, Ahmed to confirm" (see [Questions and answers](#questions-and-answers)). Three of them stop the site from going
-online until Ahmed answers: Q1, Q2 and Q11.
+**Status**: Plan approved, part A built. Ahmed accepted the answers to Q1–Q16 on 2026-12-23 (see
+[Questions and answers](#questions-and-answers)). Nothing is bought yet.
 
 **Input**: User description: "009-deployment: VPS, domain, Cloudflare, public and private R2 with CORS, email sending,
 Turnstile, first admin, CI deploy and rollback, nightly backups with a tested restore, monitoring, launch checks on real
@@ -37,15 +36,20 @@ to tell people and search engines about it (Q8).
 
 ### Session 2026-12-22
 
-Ahmed is asleep while this is written. He allowed ordinary questions to take the recommendation, recorded as "assumed,
-Ahmed to confirm". All of them are in one list, Q1–Q16, under [Questions and answers](#questions-and-answers). None of
-them changes a [DECIDED] rule. What he decided himself before this session:
+Ahmed was asleep while this was written. He allowed ordinary questions to take the recommendation until he could answer.
+All of them are in one list, Q1–Q16, under [Questions and answers](#questions-and-answers). None of them changes a
+[DECIDED] rule. What he decided himself before this session:
 
 - Q: Where does 009 come? → A: Right after 003, before 004 (2026-12-22).
 - Q: Which feature owns Turnstile on sign-in, sign-up and password reset? → A: 009, not 007 (2026-12-22).
 - Q: What happens to the file of a lesson that was deleted? → A: It goes after 30 days, and 009 clears its stored copies at
   that moment. The saved link of a *hidden* lesson keeps working (003, Q11, 2026-12-22).
 - Q: May a public page show a placeholder? → A: Never. A section without content is left out (constitution VI, 2026-12-22).
+
+### Session 2026-12-23
+
+- Q: Are the proposed answers to Q1–Q16 right? → A: Yes, all sixteen as proposed. Nothing is bought yet: the domain and the
+  server stay T062 and T063.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -461,9 +465,10 @@ No new database table and no migration.
 
 ## Questions and answers
 
-All of these are **assumed, Ahmed to confirm**. He answers in one go; the ones marked ⛔ stop the opening until he does.
+**[DECIDED 2026-12-23]** Ahmed accepted all sixteen answers as proposed. The ones marked ⛔ would have stopped the opening.
+Nothing is bought yet: Q1 says which server, and T063 buys it.
 
-| # | Question | Assumed answer | Changes |
+| # | Question | Answer | Changes |
 |---|---|---|---|
 | Q1 ⛔ | Which server? The plans in `OPERATIONS_COSTS.md` changed: Contabo sells "Cloud VPS 4" now, and Hetzner shows all its shared plans as unavailable | **Contabo Cloud VPS 4**: 4 vCPU, 8 GB, 100 GB, €5.76 a month for the first 24 months, a region in the EU. Hostinger KVM 2 is the second choice: $215.76 paid at once for 24 months | FR-001, `OPERATIONS_COSTS.md` |
 | Q2 ⛔ | 003 left this open: hide the links to اسأل الشيخ until 006, or let them lead to a "coming soon" page? | **Hide them**, and with them every other section that is not built (سؤال وجواب, الاختبارات, حسابي, and nine places in the admin panel). A page that says "coming soon" is a placeholder | FR-008–FR-010, D1–D5 |

@@ -12,8 +12,8 @@ description: "Task list for 009 Deployment"
 **Tests**: requested (SC-002–SC-007). Tests come before the code they cover.
 
 **Do not start** before 003 is merged and this plan is reviewed. (Ahmed, 2026-12-22: the build may start on the branch of 003
-while its review runs; this plan was approved on `81599a4`.) Q1–Q16 have assumed answers; only Ahmed can turn them into
-decisions. Part A may be built on them, because each is one setting or one list. Part B may not start without Q1, Q2 and Q11.
+while its review runs; this plan was approved on `81599a4`.) Ahmed accepted the answers to
+Q1–Q16 on 2026-12-23, so none of them stops part B.
 
 **The two parts**
 
@@ -172,7 +172,7 @@ without any address, key or personal email. [owner-checklist.md](owner-checklist
 
 ## Phase 12: Decisions and accounts
 
-- [ ] T060 **A** answers Q1–Q16, above all Q1 (server), Q2 (hidden sections) and Q11 (stolen passwords list). **B** writes the answers into spec.md
+- [x] T060 **A** answers Q1–Q16, above all Q1 (server), Q2 (hidden sections) and Q11 (stolen passwords list). **B** writes the answers into spec.md
 - [ ] T061 **A** makes the project email, turns on two-step sign-in everywhere and opens the password manager (Q14)
 - [ ] T062 **A** opens Cloudflare and buys `alshimy.com` there, with automatic renewal
 - [ ] T063 **A** buys the server after reading the total at the checkout: monthly price, set-up fee, tax, price after the first term

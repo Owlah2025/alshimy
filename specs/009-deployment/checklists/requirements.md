@@ -37,7 +37,7 @@
 - [x] Each acceptance criterion names how it is verified (constitution VII)
 - [x] No secret, address, account id or personal email in any file; the repository is public (constitution V)
 - [x] Prices have a date and a source; what an official page does not show is said
-- [ ] Ahmed has answered Q1–Q16. **Open**: all are "assumed, Ahmed to confirm"; Q1, Q2 and Q11 stop part B
+- [x] Ahmed has answered Q1–Q16: all as proposed, on 2026-12-23
 - [ ] An independent look at the plan. **Open**
 - [ ] 003 is merged, and A1–A16 were checked again on `main`. **Open** (T001)
 

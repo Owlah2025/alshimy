@@ -232,7 +232,7 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
   - Cloudflare keeps sound, PDFs and pictures for up to a year without a cache rule, because those copies can be cleared. It
     does not keep `.m3u8`, `.ts` and `.m4s` by itself, so 005 needs a cache rule.
   - Bucket CORS allows `https://alshimy.com`.
-  - Browsers keep a file for 30 days [PROPOSAL, 009 Q3], the time in which a deleted lesson can be restored. When a file is
+  - Browsers keep a file for 30 days [DECIDED 2026-12-23, 009 Q3], the time in which a deleted lesson can be restored. When a file is
     deleted for good, the worker also clears Cloudflare's copies, and does not call it finished before Cloudflare confirms.
 - **Private bucket CORS:** the admin's browser uploads straight to it, so it must allow `PUT` from `https://alshimy.com` and expose the `ETag` header (002). Without it no upload works.
 

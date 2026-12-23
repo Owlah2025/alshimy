@@ -52,7 +52,7 @@ All were fixed in the documents, except O1–O5, which are open.
 | V15 | Conflict | CRITICAL | contracts/operations.md | A migration that fails had no way back: only a failed check led to the return, the schema stayed dirty, and the next release stopped at reading its version. What a release does after a stopped one could be read as "skip the migration" | Every failure from step 5 on leads to step 8; "back to the start"; a restore goes into a new database; `rollback` finishes a stopped release. FR-026, US4 scenarios 6 and 7, T037–T039, T045, rehearsal parts `migrate-fails` and `stopped` |
 | V16 | Underspecified | HIGH | contracts/operations.md | Nothing said what happens when the request as a visitor fails, after the page is off | `opened`; the page on again, 3, nothing restored; rehearsal part `visitor` |
 | V17 | Conflict | MEDIUM | T041 | "An input" of a `push` trigger does not exist | `github.event_name == 'push'` |
-| O1 | Open | HIGH | Q1–Q16 | All answers are assumed. Q1, Q2 and Q11 stop part B; the pictures of D1–D9 wait for his eyes | Ahmed; T026, T060 |
+| O1 | Closed 2026-12-23 | HIGH | Q1–Q16 | All answers were assumed, and the pictures of D1–D9 waited for his eyes | Ahmed accepted both; T026, T060 |
 | O2 | Open | HIGH | research R2 | Caddy's pages were read after the first round and say what the plan needs, but not for this combination of Cloudflare's header, fixed ranges and two client certificates | T003, before anything is built on it |
 | O3 | Open | MEDIUM | 003 | 003 is not merged; T040 and T084 (real phones) are open there | T001, T077 |
 | O4 | Open | MEDIUM | owner-checklist | Contabo's page does not show a set-up fee, tax or the price after 24 months | T053, T063 |
