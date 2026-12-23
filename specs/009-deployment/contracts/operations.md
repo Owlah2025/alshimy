@@ -256,13 +256,16 @@ The monitor for the backup expects a sign every 24 hours and waits 2 hours: a mi
 | `production` | after `rehearsal`, environment `production` with approval | `contents: read` |
 | `rollback` | by hand only, environment `production` with approval | none |
 
-`concurrency: production`, `cancel-in-progress: false`. Actions pinned by commit. The SSH host key comes from the secret,
+`concurrency: production`, `cancel-in-progress: false`, for the runs that can release something: a green CI of a push to `main`,
+and a start by hand from `main`. GitHub keeps one waiting run in a group and cancels the one that waited before it, so every other
+run stays out of the group. Of two releases that wait, the newer one is left, and it holds the older one's changes. A rollback that
+waits can be pushed out in the same way; GitHub shows it as cancelled, and it is started once more. Actions pinned by commit. The SSH host key comes from the secret,
 never from asking the server. The last job writes the server's `status` into the run's summary.
 
 **Before the server exists.** The jobs `production` and `rollback` run only when the repository variable `DEPLOY_READY` is
 `yes`, which T070 sets last. GitHub creates an environment that a workflow names and that does not exist, without protection
-rules or secrets. Its page does not say whether a skipped job does this too; T058 looks. Either way nothing can be released:
-the job is skipped, no secret exists, and T070 sets the protection before it adds the first secret. It is a variable of the
+rules or secrets. A skipped job makes none (T058, 2026-12-23). Nothing can be released before T070: the job is skipped, no secret
+exists, and T070 sets the protection before it adds the first secret. It is a variable of the
 repository and not of the environment, because a job's `if` is read before its environment is.
 
 **How it is tried.** GitHub starts `workflow_run` and `workflow_dispatch` only from a file on the default branch. So:
