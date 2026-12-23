@@ -44,6 +44,14 @@ func (a *SessionAuthenticator) Authenticate(
 	request *http.Request,
 	useKind identity.CredentialUseKind,
 ) (identity.SessionView, error) {
+	return a.resolve(request, useKind, false)
+}
+
+func (a *SessionAuthenticator) resolve(
+	request *http.Request,
+	useKind identity.CredentialUseKind,
+	activity bool,
+) (identity.SessionView, error) {
 	if a == nil || a.repository == nil {
 		return identity.SessionView{}, identity.ErrAuthenticationRequired
 	}
@@ -55,11 +63,17 @@ func (a *SessionAuthenticator) Authenticate(
 		CredentialDigest: digest,
 		UseKind:          useKind,
 		RequestID:        requestid.FromContext(request.Context()),
+		Activity:         activity,
 	})
 }
 
+// AskedByItself is the route a page asks every second while a file is prepared.
+// It must not keep the session of an abandoned page alive.
+const AskedByItself = "/api/v1/admin/uploads/:id"
+
 func (a *SessionAuthenticator) UserFromRequest(c *gin.Context) (string, error) {
-	view, err := a.Authenticate(c.Request, identity.UseReadOnly)
+	activity := c.Request.Method != http.MethodGet || c.FullPath() != AskedByItself
+	view, err := a.resolve(c.Request, identity.UseReadOnly, activity)
 	if err != nil {
 		return "", err
 	}

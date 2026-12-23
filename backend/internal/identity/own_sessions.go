@@ -49,16 +49,27 @@ func (r *SessionRepository) ListOwn(ctx context.Context, accountID string) ([]Ow
 	return sessions, nil
 }
 
-// noteUse writes down that a session was used, for the list above. It is only
-// that: no expiry moves, so a session lives exactly as long as before. Once a
-// minute is precise enough, and a failure must not refuse the request.
-func (r *SessionRepository) noteUse(ctx context.Context, record sessionRecord, now time.Time) {
-	if now.Sub(record.lastActivityAt) < time.Minute {
+// noteUse writes down that a session was used. For activity it also moves the end
+// for lack of use to one idle window from now, and never past the absolute end.
+// Once a minute is precise enough, and a failure must not refuse the request.
+func (r *SessionRepository) noteUse(ctx context.Context, record sessionRecord, now time.Time, activity bool) {
+	idleEnd := record.session.IdleExpiresAt
+	if activity {
+		if moved := minTime(now.Add(r.window(record.session.Role).IdleExpiry()), record.session.AbsoluteExpiresAt); moved.After(idleEnd) {
+			idleEnd = moved
+		}
+	}
+	noted := now.Sub(record.lastActivityAt) < time.Minute
+	if noted && idleEnd.Sub(record.session.IdleExpiresAt) < time.Minute {
 		return
 	}
+	// The conditions repeat those of usable: a session that ended meanwhile stays ended.
 	_, _ = r.pool.Exec(ctx, `
-		UPDATE sessions SET last_activity_at = $2
-		 WHERE id = $1::uuid AND state = 'ACTIVE' AND last_activity_at < $2`, record.session.SessionID, now)
+		UPDATE sessions
+		   SET last_activity_at = GREATEST(last_activity_at, $2),
+		       idle_expires_at = GREATEST(idle_expires_at, $3)
+		 WHERE id = $1::uuid AND state = 'ACTIVE' AND idle_expires_at > $2 AND absolute_expires_at > $2`,
+		record.session.SessionID, now, idleEnd)
 }
 
 // LogoutAll ends every session of the caller's account, the caller's own too,

@@ -143,12 +143,20 @@ Read by hand over the difference to `003-public-site`, with the skill's list. Th
 - Accepted: images that `main` built are trusted by their name, not by a signature. Whoever could replace one in the registry
   could also push to the repository.
 
-## Open question
+## Answered by Ahmed on 2026-12-23
 
-**An admin is signed out 30 minutes after signing in, even in the middle of work.** `ADMIN_SESSION_IDLE_EXPIRY` is 30 minutes
-"without use", but use never moves that end: only `POST /session-renewals` does, and no page has called it since 001. Found
-while building T025 and not changed, because it makes sessions live longer. Recommendation: let use move the idle end, never
-past the 12 hours of `ADMIN_SESSION_ABSOLUTE_EXPIRY`, in the same statement that now notes the use. Asked on PR 5.
+**An admin was signed out 30 minutes after signing in, even in the middle of work.** `ADMIN_SESSION_IDLE_EXPIRY` is 30 minutes
+"without use", but use never moved that end. Ahmed said yes to the recommendation asked on PR 5: work moves it by 30 minutes,
+never past the 12 hours of `ADMIN_SESSION_ABSOLUTE_EXPIRY`. Students have the same rule with their 7 and 30 days.
+
+- What counts: a request behind the session, after the Origin and CSRF checks. What does not: `GET /session`, and
+  `GET /admin/uploads/:id`, which a page asks every second while a file is prepared; an abandoned page must not stay signed in.
+- Writing a long lesson sends nothing until it is saved. So the admin pages ask `/admin/ping` when a key or the mouse is
+  pressed, at most once in five minutes, and never by themselves (`lib/identity/keep-signed-in.ts`).
+- Sessions live longer than before for whoever works: that is the point, and it is what a reviewer should look at.
+
+**The admin side column ended in the middle of a long page** on a wide screen. It is from 002, and Ahmed said yes to repairing
+it here: the column is navy down to the end, and its list stays in view.
 
 ## Changed tests of earlier features
 

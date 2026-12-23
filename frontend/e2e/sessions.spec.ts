@@ -40,3 +40,30 @@ test("an admin ends their sessions on every device from one of them", async ({ b
   await mosque.close();
   await phone.close();
 });
+
+/** Writing a lesson sends nothing until it is saved, so work itself keeps the session open. */
+test("an admin at work keeps the session open, and an abandoned page does not", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 500 } });
+  const page = await signInWithSeededSession(context, ADMIN);
+  await page.clock.install();
+  await page.goto("/admin/settings");
+  let asked = 0;
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/v1/admin/ping") asked += 1;
+  });
+  await page.keyboard.press("Shift");
+  await page.clock.fastForward("20:00");
+  expect(asked).toBe(0);
+  const answer = page.waitForResponse((response) => response.url().endsWith("/api/v1/admin/ping"));
+  await page.keyboard.press("Shift");
+  expect((await answer).status()).toBe(204);
+  await page.keyboard.press("Shift");
+  expect(asked).toBe(1);
+
+  // The navy column reaches the end of a page that is taller than the screen.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const sidebar = await page.getByTestId("admin-sidebar").boundingBox();
+  expect(Math.round(sidebar!.y)).toBe(0);
+  expect(Math.round(sidebar!.height)).toBeGreaterThanOrEqual(500);
+  await context.close();
+});

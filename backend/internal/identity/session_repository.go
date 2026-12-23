@@ -433,6 +433,9 @@ type SessionResolutionRequest struct {
 	CredentialDigest string
 	UseKind          CredentialUseKind
 	RequestID        string
+	// Activity says that a person is at work, so the end for lack of use moves.
+	// A page that asks by itself, or a look at the session, is not that.
+	Activity bool
 }
 
 func (r *SessionRepository) Resolve(ctx context.Context, request SessionResolutionRequest) (SessionView, error) {
@@ -450,7 +453,7 @@ func (r *SessionRepository) Resolve(ctx context.Context, request SessionResoluti
 	if err := record.usable(now); err != nil {
 		return SessionView{}, err
 	}
-	r.noteUse(ctx, record, now)
+	r.noteUse(ctx, record, now, request.Activity)
 	csrfToken, err := r.csrfToken(record)
 	if err != nil {
 		return SessionView{}, err

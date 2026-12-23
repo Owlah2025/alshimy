@@ -52,7 +52,60 @@ func TestOwnSessionsAreOnlyTheOnesThatStillWork(t *testing.T) {
 	}
 }
 
-// The list says when a session was last used, and being used changes nothing else.
+// Work moves the end for lack of use, and never past the absolute end.
+func TestWorkKeepsASessionOpenUntilItsAbsoluteEnd(t *testing.T) {
+	ctx := context.Background()
+	pool := admissionPool(t)
+	start := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	mine := insertSessionAccount(t, pool, "mine@example.com", StatusActive, true)
+	grant := loginSession(t, sessionRepository(t, pool, start), "mine@example.com")
+	idle, absolute := grant.Session.IdleExpiresAt.Sub(start), grant.Session.AbsoluteExpiresAt
+	ask := func(at time.Time, activity bool) error {
+		_, err := sessionRepository(t, pool, at).Resolve(ctx, SessionResolutionRequest{
+			CredentialDigest: DigestToken(grant.Credential.Expose()), UseKind: UseReadOnly, Activity: activity,
+		})
+		return err
+	}
+	at, end := start, grant.Session.IdleExpiresAt
+	for at.Add(idle * 3 / 4).Before(absolute) {
+		at = at.Add(idle * 3 / 4)
+		// A page that asks by itself a moment earlier must not hide the work.
+		if err := ask(at.Add(-time.Second), false); err != nil {
+			t.Fatalf("asking at %s: %v", at, err)
+		}
+		if err := ask(at, true); err != nil {
+			t.Fatalf("working at %s: %v", at, err)
+		}
+		end = minTime(at.Add(idle), absolute)
+		listed, err := sessionRepository(t, pool, at).ListOwn(ctx, mine)
+		if err != nil || len(listed) != 1 || !listed[0].EndsAt.Equal(end) {
+			t.Fatalf("at %s: %+v, %v, want the end %s", at, listed, err, end)
+		}
+	}
+	if !end.Equal(absolute) {
+		t.Fatalf("the last end is %s, want the absolute end %s", end, absolute)
+	}
+	if err := ask(absolute, true); !errors.Is(err, ErrAuthenticationRequired) {
+		t.Fatalf("work at the absolute end = %v, want ErrAuthenticationRequired", err)
+	}
+}
+
+func TestWorkAfterTheEndOpensNothingAgain(t *testing.T) {
+	ctx := context.Background()
+	pool := admissionPool(t)
+	start := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	insertSessionAccount(t, pool, "mine@example.com", StatusActive, true)
+	grant := loginSession(t, sessionRepository(t, pool, start), "mine@example.com")
+	for range 2 {
+		if _, err := sessionRepository(t, pool, grant.Session.IdleExpiresAt).Resolve(ctx, SessionResolutionRequest{
+			CredentialDigest: DigestToken(grant.Credential.Expose()), UseKind: UseReadOnly, Activity: true,
+		}); !errors.Is(err, ErrAuthenticationRequired) {
+			t.Fatalf("work after the end = %v, want ErrAuthenticationRequired", err)
+		}
+	}
+}
+
+// The list says when a session was last used. A request that is no activity changes nothing else.
 func TestUsingASessionIsNotedAndDoesNotLengthenIt(t *testing.T) {
 	ctx := context.Background()
 	pool := admissionPool(t)
