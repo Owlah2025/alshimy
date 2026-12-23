@@ -1,0 +1,29 @@
+# The rehearsal's additions to deploy/compose.yaml, and nothing that the server
+# has: a road to the made-up outside world (deploy/test/world.compose.yaml) and
+# the authority that signed its addresses.
+
+services:
+  caddy:
+    environment:
+      # Only from the made-up Cloudflare is CF-Connecting-IP believed.
+      EDGE_RANGES: 10.88.0.10/32
+    # The other addresses of this machine are the made-up Cloudflare's.
+    ports: !override
+      - "127.0.0.1:443:443"
+    networks:
+      world:
+        ipv4_address: 10.88.0.30
+
+  api:
+    volumes: &trust
+      - /srv/world/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+    networks: [world]
+
+  worker:
+    volumes: *trust
+    networks: [world]
+
+networks:
+  world:
+    external: true
+    name: world

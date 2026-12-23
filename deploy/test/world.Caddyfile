@@ -1,0 +1,74 @@
+# See deploy/test/world.compose.yaml.
+{
+	auto_https off
+	log {
+		output file /log/world.log
+	}
+}
+
+(tls) {
+	tls /certs/world.crt /certs/world.key
+	log {
+		output file /log/world.log
+	}
+}
+
+# Cloudflare: it shows its own certificate to the site, says who the visitor is,
+# and lets through whatever else he claims about himself.
+(cloudflare) {
+	import tls
+	reverse_proxy https://10.88.0.30:443 {
+		header_up Host {host}
+		header_up CF-Connecting-IP {remote_host}
+		header_up X-Forwarded-For {header.X-Forwarded-For}
+		transport http {
+			tls_server_name {args[0]}
+			tls_client_auth /certs/cloudflare.crt /certs/cloudflare.key
+			tls_trust_pool file /certs/world-ca.crt
+		}
+	}
+}
+
+https://alshimy.com {
+	import cloudflare alshimy.com
+}
+
+https://www.alshimy.com {
+	import cloudflare www.alshimy.com
+}
+
+https://made-up-account.r2.cloudflarestorage.com {
+	import tls
+	reverse_proxy storage:9000
+}
+
+https://media.alshimy.com {
+	import tls
+	rewrite * /alshimy-media{uri}
+	reverse_proxy storage:9000 {
+		header_up Host storage:9000
+	}
+}
+
+https://ghcr.io {
+	import tls
+	reverse_proxy registry:5000
+}
+
+https://purge.alshimy.test {
+	import tls
+	header Content-Type application/json
+	respond `{"success":true,"errors":[],"messages":[],"result":{"id":"made-up"}}` 200
+}
+
+https://ping.alshimy.test {
+	import tls
+	respond "OK" 200
+}
+
+# The list of leaked passwords. No password of a rehearsal is in it.
+https://api.pwnedpasswords.com {
+	import tls
+	header Content-Type text/plain
+	respond "00000000000000000000000000000000000:1" 200
+}

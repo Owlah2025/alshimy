@@ -1,0 +1,637 @@
+#!/usr/bin/env bash
+#
+# rehearsal-server.sh PART — the parts of the rehearsal that run on its server.
+# rehearsal.sh makes the server and calls this. A part ends with 0 when it has
+# seen everything that the table in specs/009-deployment/quickstart.md names.
+
+set -euo pipefail
+umask 022
+
+SOURCE=/root/source
+ROOT=/srv/alshimy
+STATE="$ROOT/state"
+KEYS=/root/key
+HISTORY_FILE="$ROOT/releases/history.jsonl"
+# shellcheck source=../scripts/lib.sh
+. "$SOURCE/deploy/scripts/lib.sh"
+# shellcheck source=/dev/null
+[ ! -f /root/commits ] || . /root/commits
+
+fail() { echo "  NOT SO: $1" >&2; exit 1; }
+seen() { echo "  $1"; }
+scripts() { echo "$ROOT/releases/current/scripts"; }
+
+# ends CODE PROGRAM…: it ends with this code. Its words are kept in /tmp/said.
+ends() {
+  local want="$1" code=0
+  shift
+  "$@" >/tmp/said 2>&1 </dev/null || code=$?
+  sed 's/^/    | /' /tmp/said
+  cat /tmp/said >>/srv/world/log/scripts.log
+  [ "$code" -eq "$want" ] || fail "$(basename "$1") ends with $code instead of $want"
+}
+said() { grep -qF -- "$1" /tmp/said || fail "nobody said \"$1\""; }
+
+# github WORDS…: what deploy.yml does, with the deploy key.
+github() { ssh -q -o BatchMode=yes -o StrictHostKeyChecking=no -i "$KEYS/deploy" deploy@127.0.0.1 "$@"; }
+# asked CERTIFICATE ADDRESS CURL-ARGUMENTS…: straight to Caddy on this machine.
+asked() {
+  local certificate="$1" address="$2"
+  shift 2
+  curl -s --max-time 25 --resolve "alshimy.com:443:127.0.0.1" --resolve "www.alshimy.com:443:127.0.0.1" --cacert "$ROOT/tls/origin.crt" \
+    --cert "$ROOT/tls/$certificate.crt" --key "$ROOT/tls/$certificate.key" "$@" "https://alshimy.com$address"
+}
+status_of() { asked "$1" "$2" -o /dev/null -w '%{http_code}'; }
+address() { ip -4 -oneline address show eth0 | sed 's|.* inet \([0-9.]*\)/.*|\1|'; }
+runs() { [ "$(current)" = "$1" ] || fail "$(current) runs, not $1"; [ "$(status_of cloudflare /)" = 200 ] || fail "a visitor gets $(status_of cloudflare /)"; }
+page_is() { if [ "$1" = on ]; then [ -f "$PAGE" ] || fail "the maintenance page is off"; else [ ! -f "$PAGE" ] || fail "the maintenance page is on"; fi; }
+version() { sql alshimy 'SELECT version FROM schema_migrations WHERE NOT dirty'; }
+last() { tail -n 1 "$ROOT/releases/history.jsonl" | jq -r ".$1"; }
+no_release() { [ ! -f "$RELEASE" ] || fail "release.json is still there"; }
+now_ms() { date +%s%3N; }
+
+# type_date NAME PROGRAM…: answers the question for the date of a copy.
+type_date() {
+  local day
+  day="$(basename "$1")"
+  shift
+  printf '%s\n' "${day%%T*}" | "$@" >/tmp/said 2>&1 || { sed 's/^/    | /' /tmp/said; fail "$(basename "$1") ended with an error"; }
+  sed 's/^/    | /' /tmp/said
+}
+# undo: back to the version and the database before the newest release.
+undo() {
+  local copy
+  copy="$(jq -rs '[.[] | select(.result == "live")] | last | .backup' "$ROOT/releases/history.jsonl")"
+  type_date "$copy" "$(scripts)/release.sh" --rollback --restore-backup "$copy"
+}
+
+# base: version B runs and nothing is half done.
+base() {
+  no_release
+  page_is off
+  [ "$(current)" = "$B" ] || ends 0 "$(scripts)/release.sh" "$B"
+  runs "$B"
+  [ "$(version)" = 3 ] || fail "the database has version $(version)"
+}
+
+# watch: asks for the front page as a visitor until watched. A line is: when,
+# how long it took, both in milliseconds, and the status.
+watch() {
+  begun="$(now_ms)"
+  echo "$begun 0 200" >/tmp/watched
+  touch /tmp/watching
+  while [ -f /tmp/watching ]; do
+    asked_at="$(now_ms)"
+    code="$(curl -s -o /dev/null --max-time 30 -w '%{http_code}' --resolve "alshimy.com:443:$(address)" https://alshimy.com/ || true)"
+    echo "$asked_at $(($(now_ms) - asked_at)) $code" >>/tmp/watched
+    sleep 0.1
+  done &
+}
+# watched: puts into "gap" the longest time in milliseconds without the page. Not
+# for use in "$(…)": a subshell cannot wait for the program that watches.
+watched() {
+  until [ "$(tail -n 1 /tmp/watched | cut -d ' ' -f 3)" = 200 ]; do
+    [ $(($(now_ms) - begun)) -lt 900000 ] || fail "the visitor never saw the page again"
+    sleep 0.2
+  done
+  rm -f /tmp/watching
+  wait
+  gap="$(awk '$3 == 200 && $2 > longest { longest = $2 }
+    $3 != 200 && !since { since = $1 }
+    $3 == 200 && since { if ($1 + $2 - since > longest) longest = $1 + $2 - since; since = 0 }
+    END { print longest + 0 }' /tmp/watched)"
+}
+
+# stop_at CONDITION COMMIT: starts a release and kills it, with everything it
+# started, as soon as the condition is true. That is what a power cut leaves.
+stop_at() {
+  local condition="$1" process one
+  setsid "$ROOT/releases/current/scripts/release.sh" "$2" >/tmp/said 2>&1 </dev/null &
+  process=$!
+  until "$condition"; do
+    kill -0 "$process" 2>/dev/null || { cat /tmp/said && fail "the release ended before: $condition"; }
+    sleep 0.05
+  done
+  kill -KILL -- "-$process"
+  for one in $(docker ps --quiet --filter label=com.docker.compose.oneoff=True); do docker kill "$one" >/dev/null 2>&1 || true; done
+  wait "$process" 2>/dev/null || true
+  sed 's/^/    | /' /tmp/said
+  echo "    | (killed)"
+}
+half_changed() { [ "$(sql alshimy 'SELECT dirty FROM schema_migrations' 2>/dev/null)" = t ]; }
+# shellcheck disable=SC2153 # GOOD comes from /root/commits.
+migrated() { [ "$(release_get step)" = "starting ${GOOD:0:7}" ]; }
+opened() { [ -n "$(release_get opened)" ] && [ ! -f "$PAGE" ]; }
+copies() { "$(scripts)/restore.sh" --list | wc -l; }
+# cloudflare_away, cloudflare_back: a visitor's request fails and everything else goes on.
+cloudflare_away() { cp -p "$ROOT/tls/cloudflare.crt" /root/cloudflare.crt; cp /srv/world/certs/world.crt "$ROOT/tls/cloudflare.crt"; }
+cloudflare_back() { cp -p /root/cloudflare.crt "$ROOT/tls/cloudflare.crt"; }
+# header NAME: of the front page.
+header() { asked cloudflare / -o /dev/null -D - | tr -d '\r' | sed -n "s/^$1: //Ip"; }
+# in_file FILE NAME VALUE
+in_file() { sed -i "s|^$2=.*|$2=$3|" "$ROOT/env/$1.env"; }
+
+git_() { git -C /root/work -c user.name=rehearsal -c user.email=rehearsal@example.test "$@"; }
+# version_of NAME API-IMAGE WEB-IMAGE: one more commit on main, with its images in the registry.
+version_of() {
+  local commit
+  git_ add --all
+  git_ commit --quiet --allow-empty --message "$1"
+  commit="$(git_ rev-parse HEAD)"
+  docker tag "$2" "ghcr.io/owlah2025/alshimy-api:$commit"
+  docker tag "$3" "ghcr.io/owlah2025/alshimy-web:$commit"
+  docker push --quiet "ghcr.io/owlah2025/alshimy-api:$commit" >/dev/null
+  docker push --quiet "ghcr.io/owlah2025/alshimy-web:$commit" >/dev/null
+  docker image rm "ghcr.io/owlah2025/alshimy-api:$commit" "ghcr.io/owlah2025/alshimy-web:$commit" >/dev/null
+  echo "$1=$commit" >>/root/commits
+  printf -v "$1" %s "$commit"
+}
+# image NAME: standard input is its Dockerfile, /root/build what it can copy.
+image() { docker build --quiet --tag "$1" --file - /root/build >/dev/null; }
+
+case "${1:-}" in
+  machine)
+    mkdir -p "$KEYS" /root/.ssh /root/build
+    ssh-keygen -q -t ed25519 -N '' -C '' -f "$KEYS/admin"
+    ssh-keygen -q -t ed25519 -N '' -C '' -f "$KEYS/deploy"
+    cp "$KEYS/admin.pub" /root/.ssh/authorized_keys
+    git init --quiet --bare --initial-branch main /root/origin.git
+    git init --quiet --initial-branch main /root/work
+    cp -r "$SOURCE/." /root/work/
+    git_ add --all
+    git_ commit --quiet --message A
+    git_ push --quiet /root/origin.git main
+    export ALSHIMY_REPOSITORY=/root/origin.git
+    setup=("$SOURCE/deploy/scripts/server-setup.sh" --admin person --deploy-key "$(cut -d ' ' -f 1,2 "$KEYS/deploy.pub")")
+    "${setup[@]}"
+    "${setup[@]}" >/tmp/second
+    if grep -qE 'wrote|made|folder |installing|cloned' /tmp/second; then cat /tmp/second && fail "a second server-setup.sh changes something"; fi
+    [ "$(ssh -q -o BatchMode=yes -o StrictHostKeyChecking=no -i "$KEYS/admin" person@127.0.0.1 sudo id -u)" = 0 ] || fail "the admin cannot sign in"
+    if ssh -q -o BatchMode=yes -o StrictHostKeyChecking=no -i "$KEYS/admin" root@127.0.0.1 true; then fail "root can sign in"; fi
+    for user in person deploy; do
+      answer="$(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o PubkeyAuthentication=no "$user@127.0.0.1" true 2>&1 || true)"
+      [[ "$answer" == *'Permission denied (publickey)'* ]] || fail "SSH offers $user something else than a key"
+    done
+    [ "$(ufw status | grep -cE '^(22|443)/tcp +ALLOW')" = 2 ] && [ "$(ufw status | grep -c ALLOW)" = 4 ] || fail "the firewall has other rules"
+    seen "an empty Ubuntu is ready; a second run changed nothing; keys only, no root, 22 and 443"
+    ;;
+
+  world)
+    # Docker Hub does not always answer, and that is not what is rehearsed.
+    sed -n 's/^ *image: \([a-z/]*:\{0,1\}[^$ ]*@sha256:[0-9a-f]*\)$/\1/p' "$SOURCE/deploy/compose.yaml" "$SOURCE/deploy/test/world.compose.yaml" | sort -u >/tmp/images
+    [ "$(wc -l </tmp/images)" -ge 5 ] || fail "the names of the images were not found"
+    while read -r name; do
+      for try in 1 2 3 4 5 6 7 8; do
+        if docker image inspect "$name" >/dev/null 2>&1 || docker pull --quiet "$name" >/dev/null 2>&1; then break; fi
+        [ "$try" -lt 8 ] || fail "$name cannot be fetched"
+        sleep 5
+      done
+    done </tmp/images
+    "$SOURCE/deploy/scripts/make-secrets.sh"
+    find "$ROOT/env" "$ROOT/tls" -type f -exec sha256sum {} + >/tmp/sums
+    "$SOURCE/deploy/scripts/make-secrets.sh" >/dev/null
+    sha256sum --check --quiet /tmp/sums || fail "a second make-secrets.sh changes something"
+    "$SOURCE/deploy/test/fill-env.sh" "$ROOT"
+    # Staging: the rules of production, but Cloudflare's published test keys are allowed.
+    sed -i -e 's|^APP_ENV=.*|APP_ENV=staging|' -e 's|^HUMAN_CHECK_SITE_KEY=.*|HUMAN_CHECK_SITE_KEY=1x00000000000000000000AA|' "$ROOT/env/app.env"
+    echo 'EDGE_PURGE_ENDPOINT=https://purge.alshimy.test' >>"$ROOT/env/app.env"
+    sed -i 's|^HUMAN_CHECK_SECRET_KEY=.*|HUMAN_CHECK_SECRET_KEY=1x0000000000000000000000000000000AA|' "$ROOT/env/providers.env"
+    sed -i -e "s|^BACKUP_AGE_RECIPIENT=.*|BACKUP_AGE_RECIPIENT=$(sed -n 's/^# public key: //p' "$ROOT/env/backup.key")|" \
+      -e 's|http://127.0.0.1:9|https://ping.alshimy.test|' "$ROOT/env/backup.env"
+    cp "$SOURCE/deploy/compose.rehearsal.yaml" "$ROOT/compose.override.yaml"
+    "$SOURCE/deploy/test/world.sh"
+    install -m 644 "$SOURCE/deploy/test/keep-logs.service" /etc/systemd/system/keep-logs.service
+    systemctl daemon-reload
+    systemctl enable --quiet --now keep-logs
+
+    newest="$(docker run --rm rehearsal/next alshimy-migrate max-version)"
+    next="$(printf '%04d' "$newest")"
+    # Healthy settings, but it never answers.
+    cat >/root/build/mute.sh <<'MUTE'
+#!/bin/sh
+case "$*" in *-check-config*) exec alshimy-api-real "$@" ;; esac
+exec sleep 100000
+MUTE
+    chmod 755 /root/build/mute.sh
+    printf 'CREATE TABLE rehearsal_notes (id int);\nSELECT pg_sleep(4);\nINSERT INTO rehearsal_notes VALUES (1);\n' >/root/build/good.sql
+    printf 'CREATE TABLE rehearsal_notes (id int);\nINSERT INTO there_is_no_such_table VALUES (1);\n' >/root/build/bad.sql
+    image rehearsal/mute <<<$'FROM rehearsal/api\nUSER root\nRUN mv /usr/local/bin/alshimy-api /usr/local/bin/alshimy-api-real\nCOPY mute.sh /usr/local/bin/alshimy-api\nUSER alshimy'
+    image rehearsal/good <<<$'FROM rehearsal/next\nCOPY good.sql internal/db/migrations/'"${next}_rehearsal.up.sql"
+    image rehearsal/bad <<<$'FROM rehearsal/next\nCOPY bad.sql internal/db/migrations/'"${next}_rehearsal.up.sql"
+    image rehearsal/good-mute <<<$'FROM rehearsal/good\nUSER root\nRUN mv /usr/local/bin/alshimy-api /usr/local/bin/alshimy-api-real\nCOPY mute.sh /usr/local/bin/alshimy-api\nUSER alshimy'
+    version_of A rehearsal/api rehearsal/web
+    version_of B rehearsal/api rehearsal/web
+    version_of MUTE rehearsal/mute rehearsal/web
+    version_of GOOD rehearsal/good rehearsal/web
+    version_of GOODMUTE rehearsal/good-mute rehearsal/web
+    version_of BAD rehearsal/bad rehearsal/web
+    # The same Redis under another name counts as another image.
+    sed -i 's|image: redis:[^@]*@|image: redis:7-alpine@|' /root/work/deploy/compose.yaml
+    version_of REDIS rehearsal/api rehearsal/web
+    git_ checkout --quiet -- . && git_ checkout --quiet "$B" -- deploy
+    # Caddy lets the checks through and no visitor.
+    sed -i 's|^\troute {$|\t@visitor vars {tls_client_subject} "CN=alshimy-cloudflare"\n&\n\t\trespond @visitor 500|' /root/work/deploy/caddy/Caddyfile
+    version_of CLOSED rehearsal/api rehearsal/web
+    git_ push --quiet /root/origin.git main
+    git_ checkout --quiet -b elsewhere
+    version_of STRANGER rehearsal/api rehearsal/web
+    git_ push --quiet /root/origin.git elsewhere
+    git_ checkout --quiet main
+    printf 'REHEARSAL_EMAIL=first@example.test\nREHEARSAL_FIRST_PASSWORD=%s\nREHEARSAL_PASSWORD=%s\n' "first-$(openssl rand -hex 12)" "second-$(openssl rand -hex 12)" >/root/passwords
+    chmod 600 /root/passwords
+    seen "secrets, the outside world and nine versions are there; a second make-secrets.sh changed nothing"
+    ;;
+
+  install)
+    ends 2 "$SOURCE/deploy/scripts/release.sh" "$A"
+    git -C "$ROOT/repo" fetch --quiet origin
+    ends 0 "$SOURCE/deploy/scripts/release.sh" --install "$A"
+    runs "$A"
+    page_is off
+    no_release
+    [ "$(last result)" = live ] || fail "history has no live line"
+    ends 2 "$(scripts)/release.sh" --install "$A"
+    [ "$(docker ps --format '{{.Names}} {{.Ports}}' | grep alshimy- | grep -c -- '->')" = 1 ] || fail "not exactly one service has a port"
+    seen "an empty folder became a site; it cannot be installed a second time"
+    ;;
+
+  admin)
+    # shellcheck source=/dev/null
+    . /root/passwords
+    make() { printf '%s\nالمدير الأول\n%s\n%s\n' "$REHEARSAL_EMAIL" "$REHEARSAL_FIRST_PASSWORD" "$REHEARSAL_FIRST_PASSWORD" | "$(scripts)/first-admin.sh"; }
+    # While it runs, its password must be in no list of processes and in no list of containers.
+    : >/tmp/lists
+    (for _ in $(seq 1 40); do { ps -eww -o args; docker ps --all --no-trunc; } >>/tmp/lists 2>/dev/null; sleep 0.2; done) &
+    watcher=$!
+    make >/tmp/said 2>&1 || { cat /tmp/said; fail "first-admin.sh ended with an error"; }
+    said "created Administrator"
+    wait "$watcher"
+    grep -q alshimy-bootstrap-admin /tmp/lists || fail "the lists were taken at the wrong time"
+    make >/tmp/said 2>&1 || fail "a second first-admin.sh ended with an error"
+    said "already completed"
+    [ "$(sql alshimy 'SELECT count(*) FROM accounts')" = 1 ] || fail "there is not exactly one account"
+    if grep -qF "$REHEARSAL_FIRST_PASSWORD" /tmp/lists /tmp/said /srv/world/log/*.log /root/.bash_history 2>/dev/null; then fail "the password can be read somewhere"; fi
+    seen "one admin, a second run changes nothing, the password is in no list, no log and no history"
+    ;;
+
+  upload)
+    store=https://made-up-account.r2.cloudflarestorage.com/alshimy-private/x
+    allowed() { curl -s -X OPTIONS -o /dev/null -D - -H "Origin: $1" -H 'Access-Control-Request-Method: PUT' "$store" | grep -ci "^access-control-allow-origin: $1" || true; }
+    [ "$(allowed https://alshimy.com)" = 1 ] || fail "the site may not upload"
+    [ "$(allowed https://another.example)" = 0 ] || fail "another site may upload"
+    [ "$(sql alshimy "SELECT count(*) FROM media_assets")" -ge 3 ] || fail "there are fewer than three files"
+    seen "the site's page may upload and another site's page may not"
+    ;;
+
+  edge)
+    refused() { if curl -sk --max-time 5 -o /dev/null "$@"; then fail "a connection without the right certificate: $*"; fi; }
+    refused --resolve alshimy.com:443:127.0.0.1 https://alshimy.com/
+    refused https://127.0.0.1/
+    openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=alshimy-release-check" -keyout /tmp/other.key -out /tmp/other.crt 2>/dev/null
+    refused --resolve alshimy.com:443:127.0.0.1 --cert /tmp/other.crt --key /tmp/other.key https://alshimy.com/
+    [ "$(status_of cloudflare /healthz)" = 404 ] || fail "/healthz is open"
+    asked cloudflare /api/health | jq -e '[.. | strings | select(. == "failed")] | length == 0' >/dev/null || fail "/api/health is not well"
+
+    # The API writes no address into its log, but it counts the searches of each one:
+    # a visitor who claims another address every time still runs out, and a second
+    # visitor on another machine does not.
+    search='https://alshimy.com/api/v1/search?q=%D8%AF%D8%B1%D8%B3'
+    limited=0
+    for number in $(seq 1 60); do
+      forged="203.0.113.$number"
+      code="$(curl -s -o /dev/null -w '%{http_code}' -H "X-Forwarded-For: $forged" -H "X-Real-IP: $forged" -H "CF-Connecting-IP: $forged" \
+        --resolve "alshimy.com:443:$(address)" "$search")"
+      case "$code" in 200) ;; 429) limited="$number" && break ;; *) fail "search answers $code" ;; esac
+    done
+    [ "$limited" -gt 1 ] || fail "60 searches with forged headers were not too many, so the API believes the headers"
+    docker run --rm --network world --add-host alshimy.com:10.88.0.10 "$(docker inspect --format '{{.Config.Image}}' alshimy-caddy-1)" \
+      wget -q -O /dev/null --no-check-certificate "$search" || fail "another visitor has no budget of his own"
+    [ "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --resolve "www.alshimy.com:443:$(address)" 'https://www.alshimy.com/series?x=1')" = '301 https://alshimy.com/series?x=1' ] \
+      || fail "www does not lead to the site"
+    asked cloudflare / -o /dev/null -D /tmp/headers
+    while read -r header; do grep -qi "^$header" /tmp/headers || { cat /tmp/headers; fail "no header $header"; }; done <<'HEADERS'
+strict-transport-security: max-age=86400
+x-content-type-options: nosniff
+referrer-policy: strict-origin-when-cross-origin
+permissions-policy: camera=(), microphone=(), geolocation=(), payment=()
+content-security-policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com
+x-robots-tag: noindex, nofollow
+HEADERS
+    if grep -qiE '^(server|x-powered-by|via):' /tmp/headers; then fail "a header names a program"; fi
+    # Nothing that Cloudflare could keep by mistake.
+    for path in / /series /about /auth/login /api/v1/home /api/v1/session/bootstrap; do
+      asked cloudflare "$path" -o /dev/null -D - | grep -i '^cache-control:' | grep -qiE 'no-store|private' || fail "$path could be stored: $(asked cloudflare "$path" -o /dev/null -D - | grep -i '^cache-control')"
+    done
+    seen "no connection without the certificate; www; the headers of contracts/edge.md; no page can be stored"
+    ;;
+
+  release)
+    [ "$(current)" = "$A" ] || fail "this part starts with A"
+    watch
+    ends 0 "$(scripts)/release.sh" "$B"
+    took=$((($(now_ms) - begun) / 1000))
+    watched
+    runs "$B"
+    no_release
+    [ "$gap" -le 5000 ] || fail "a visitor waited $gap ms"
+    [ "$took" -lt 600 ] || fail "it took $took seconds"
+    seen "from A to B in $took s; the longest wait of a visitor was $gap ms"
+    ;;
+
+  broken)
+    base
+    watch
+    ends 1 "$(scripts)/release.sh" "$MUTE"
+    watched
+    runs "$B"
+    page_is off
+    no_release
+    [ "$(last result)" = returned ] || fail "history says $(last result)"
+    [ "$gap" -le 180000 ] || fail "nobody could read the site for $gap ms"
+    seen "the version before is back; the site was away for $((gap / 1000)) s"
+    ;;
+
+  rollback)
+    ends 0 "$(scripts)/release.sh" "$A"
+    ends 0 "$(scripts)/release.sh" "$B"
+    ends 0 "$(scripts)/release.sh" --rollback
+    runs "$A"
+    [ "$(last result)" = rolled_back ] || fail "history says $(last result)"
+    ends 2 "$(scripts)/release.sh" --rollback
+    runs "$A"
+    seen "from B back to A; a second rollback has nowhere to go"
+    ;;
+
+  gate)
+    base
+    "$SOURCE/deploy/test/gate_test.sh" "$KEYS/deploy" "$A" "$STRANGER"
+    github status >/tmp/said || fail "status ended with an error"
+    said "runs: $B"
+    github "release $A" >/tmp/said 2>&1 || { cat /tmp/said && fail "GitHub cannot release"; }
+    runs "$A"
+    github rollback >/tmp/said 2>&1 || { cat /tmp/said && fail "GitHub cannot roll back"; }
+    runs "$B"
+    # The connection is cut, the release goes on.
+    timeout 4 ssh -q -o BatchMode=yes -o StrictHostKeyChecking=no -i "$KEYS/deploy" deploy@127.0.0.1 "release $A" >/dev/null 2>&1 </dev/null || true
+    for _ in $(seq 1 100); do if [ "$(current)" = "$A" ] && [ ! -f "$RELEASE" ]; then break; fi; sleep 1; done
+    runs "$A"
+    seen "no other word than the three does anything; release, rollback and status work; a cut connection stops no release"
+    ;;
+
+  settings)
+    base
+    cp -pr "$ROOT/env" /root/env-before
+    in_file app SITE_LISTED yes
+    in_file app HSTS_MAX_AGE 31536000
+    watch
+    ends 0 "$(scripts)/release.sh" restart
+    watched
+    [ -z "$(header x-robots-tag)" ] || fail "the site is still hidden from search engines"
+    [ "$(header strict-transport-security)" = "max-age=31536000" ] || fail "HSTS is $(header strict-transport-security)"
+    cp -p /root/env-before/app.env "$ROOT/env/app.env"
+    ends 0 "$(scripts)/release.sh" restart
+    [ "$(header x-robots-tag)" = "noindex, nofollow" ] || fail "the site is not hidden again"
+
+    before="$(docker ps --quiet | sort | md5sum)"
+    in_file app APP_ENV nonsense
+    ends 2 "$(scripts)/release.sh" restart
+    [ "$(docker ps --quiet | sort | md5sum)" = "$before" ] || fail "a refused value changed a container"
+    cp -p /root/env-before/app.env "$ROOT/env/app.env"
+
+    # Only a connection shows that this password is wrong.
+    right="$(env_value "$ROOT/env/generated.env" POSTGRES_PASSWORD)"
+    sed -i "/^DATABASE_URL=/s|$right|wrong$right|" "$ROOT/env/generated.env"
+    cmp -s /root/env-before/generated.env "$ROOT/env/generated.env" && fail "the password was not changed"
+    ends 1 "$(scripts)/release.sh" restart
+    cmp -s /root/env-before/generated.env "$ROOT/env/generated.env" || fail "the good file is not back"
+    [ -f "$ROOT/env/generated.env.rejected" ] || fail "the edited file is gone"
+    rm -r "$ROOT/env/generated.env.rejected" /root/env-before
+    runs "$B"
+    seen "changed settings are live after a wait of $gap ms at most; a refused one changes nothing; a wrong password is taken back"
+    ;;
+
+  data-image)
+    base
+    redis() { docker exec -e REDISCLI_AUTH="$(env_value "$ROOT/env/generated.env" REDIS_PASSWORD)" "$(container redis)" redis-cli --no-auth-warning --tls --cacert /certs/redis-ca.crt "$@"; }
+    redis RPUSH rehearsal:queue one two >/dev/null
+    before="$(container redis)"
+    ends 0 "$(scripts)/release.sh" "$REDIS"
+    [ "$(container redis)" != "$before" ] || fail "Redis was not replaced"
+    [ "$(redis LLEN rehearsal:queue)" = 2 ] || fail "the queue is gone"
+    [ -n "$(last backup)" ] || fail "no backup was made"
+    ends 0 "$(scripts)/release.sh" --rollback
+    [ "$(redis LLEN rehearsal:queue)" = 2 ] || fail "the queue is gone after the rollback"
+    redis DEL rehearsal:queue >/dev/null
+    runs "$B"
+    seen "another image of Redis: a new container, a backup first, the queue is still there"
+    ;;
+
+  migrate)
+    base
+    watch
+    ends 0 "$(scripts)/release.sh" "$GOOD"
+    watched
+    runs "$GOOD"
+    page_is off
+    [ "$(version)" = 4 ] || fail "the database has version $(version)"
+    grep -q ' 503$' /tmp/watched || fail "a visitor never saw the maintenance page"
+    copy="$(last backup)"
+    ends 2 "$(scripts)/release.sh" --rollback
+    said "--restore-backup $copy"
+    code=0
+    echo 2020-01-01 | "$(scripts)/release.sh" --rollback --restore-backup "$copy" >/tmp/said 2>&1 || code=$?
+    [ "$code" = 2 ] && [ "$(version)" = 4 ] || fail "another date was enough"
+    undo
+    runs "$B"
+    page_is off
+    [ "$(version)" = 3 ] || fail "after the undo the database has version $(version)"
+    seen "a change of the database with a backup before it, away for $((gap / 1000)) s; its undo asks for the date"
+    ;;
+
+  migrate-broken | migrate-fails)
+    base
+    rows="$(counts alshimy)"
+    if [ "$1" = migrate-broken ]; then ends 1 "$(scripts)/release.sh" "$GOODMUTE"; else ends 1 "$(scripts)/release.sh" "$BAD"; fi
+    runs "$B"
+    page_is off
+    no_release
+    [ "$(version)" = 3 ] || fail "the database has version $(version)"
+    [ "$(sql alshimy "SELECT to_regclass('public.rehearsal_notes') IS NULL")" = t ] || fail "the change is still there"
+    [ "$(counts alshimy)" = "$rows" ] || fail "the database has other rows than before"
+    [ "$(last result)" = returned ] || fail "history says $(last result)"
+    seen "the backup came back without a question, and the version before answers"
+    ;;
+
+  stopped)
+    base
+    for place in half_changed migrated; do
+      for next in "$GOOD" --rollback; do
+        stop_at "$place" "$GOOD"
+        page_is on
+        stopped_release || fail "nobody can see that this release stopped"
+        copy="$(release_get backup)"
+        number="$(copies)"
+        ends 2 "$(scripts)/release.sh" restart
+        ends 1 "$(scripts)/backup.sh"
+        ends 0 "$(scripts)/release.sh" "$next"
+        page_is off
+        no_release
+        [ "$(copies)" = "$number" ] || fail "a second backup was made"
+        if [ "$next" = --rollback ]; then
+          runs "$B"
+          [ "$(version)" = 3 ] || fail "the database has version $(version)"
+        else
+          runs "$GOOD"
+          [ "$(version)" = 4 ] && [ "$(last backup)" = "$copy" ] || fail "version $(version), backup $(last backup)"
+          undo
+        fi
+        base
+      done
+    done
+
+    # Somebody took the page off: visitors may have written.
+    stop_at migrated "$GOOD"
+    rm "$PAGE"
+    ends 2 "$(scripts)/release.sh" "$GOOD"
+    said "needs the console"
+    ends 2 "$(scripts)/release.sh" --rollback
+    said "needs the console"
+    [ "$(version)" = 4 ] || fail "something was restored"
+    touch "$PAGE"
+    ends 0 "$(scripts)/release.sh" --rollback
+    base
+
+    # After the site was opened nothing is taken back.
+    cloudflare_away
+    stop_at opened "$GOOD"
+    cloudflare_back
+    sql alshimy 'INSERT INTO rehearsal_notes VALUES (2)'
+    ends 2 "$(scripts)/release.sh" --rollback
+    ends 0 "$(scripts)/release.sh" "$GOOD"
+    runs "$GOOD"
+    [ "$(sql alshimy 'SELECT count(*) FROM rehearsal_notes WHERE id = 2')" = 1 ] || fail "what a visitor wrote is gone"
+    ends 2 "$(scripts)/release.sh" --rollback
+    copy="$(jq -rs 'map(select(.commit == "'"$GOOD"'" and .backup != "")) | last | .backup' "$HISTORY_FILE")"
+    type_date "$copy" "$(scripts)/release.sh" --rollback --restore-backup "$copy"
+    base
+    seen "six stopped releases, each ended well by the next command"
+    ;;
+
+  visitor)
+    base
+    cloudflare_away
+    ends 3 "$(scripts)/release.sh" "$GOOD"
+    page_is on
+    [ "$(version)" = 4 ] || fail "something was restored"
+    cloudflare_back
+    ends 0 "$(scripts)/release.sh" "$GOOD"
+    runs "$GOOD"
+    page_is off
+    copy="$(jq -rs 'map(select(.backup != "")) | last | .backup' "$HISTORY_FILE")"
+    type_date "$copy" "$(scripts)/release.sh" --rollback --restore-backup "$copy"
+    base
+    ends 1 "$(scripts)/release.sh" "$CLOSED"
+    runs "$B"
+    seen "only a visitor's request fails: after a change of the database nothing is taken back, without one the version before is"
+    ;;
+
+  backup)
+    base
+    rows="$(counts alshimy)"
+    series() { asked cloudflare /series | grep -oE '/series/[^"/<]+' | sort -u; }
+    shown="$(series)"
+    ends 0 "$(scripts)/backup.sh"
+    copy="$(jq -r .name "$STATE/last-backup.json")"
+    ends 0 "$(scripts)/restore.sh" --list
+    said "$copy"
+    for ending in dump json; do
+      file="$ROOT/backups/$(basename "$copy").$ending.age"
+      head -c 21 "$file" | grep -q '^age-encryption.org/v1' || fail "$file is not encrypted"
+      age-keygen 2>/dev/null >/tmp/stranger.key
+      if age --decrypt --identity /tmp/stranger.key "$file" >/dev/null 2>&1; then fail "a stranger can read the copy"; fi
+    done
+    ends 2 "$(scripts)/restore.sh" --newest
+    said "holds accounts"
+    rm "$ROOT/backups/"*.age
+    sql postgres 'DROP DATABASE alshimy WITH (FORCE)'
+    sql postgres 'CREATE DATABASE alshimy'
+    begun=$SECONDS
+    ends 0 "$(scripts)/restore.sh" --newest
+    page_is on
+    ends 0 "$(scripts)/release.sh" restart
+    page_is off
+    [ "$(counts alshimy)" = "$rows" ] || fail "the database has other rows than before"
+    [ "$(series)" = "$shown" ] || fail "the site shows other series than before"
+    seen "the database was deleted and is back from the bucket, $((SECONDS - begun)) s with the start of the site"
+    ;;
+
+  restore-test)
+    base
+    ends 0 "$(scripts)/backup.sh"
+    good="$(jq -r .name "$STATE/last-backup.json")"
+    ends 0 "$(scripts)/restore-test.sh"
+    # A copy whose numbers were written down before somebody emptied a table.
+    bad="$(date -u -d '1 minute' +%Y-%m-%dT%H%M%SZ)"
+    sql postgres 'CREATE DATABASE emptied'
+    in_postgres sh -c 'pg_dump --username alshimy --format=custom alshimy | pg_restore --username alshimy --dbname emptied'
+    sql emptied 'TRUNCATE accounts CASCADE'
+    in_postgres pg_dump --username alshimy --format=custom emptied >/tmp/dump
+    sql postgres 'DROP DATABASE emptied'
+    age --decrypt --identity "$ROOT/env/backup.key" "$ROOT/backups/$(basename "$good").json.age" \
+      | jq --arg sha "$(sha256sum /tmp/dump | cut -d ' ' -f 1)" '.sha256 = $sha' >/tmp/json
+    for ending in dump json; do
+      age --encrypt --recipient "$(env_value "$ROOT/env/backup.env" BACKUP_AGE_RECIPIENT)" --output "/tmp/$ending.age" "/tmp/$ending"
+      bucket copyto "/tmp/$ending.age" "backup:$(bucket_name)/daily/$bad.$ending.age"
+    done
+    rm /tmp/dump /tmp/json
+    ends 1 "$(scripts)/restore-test.sh"
+    said "failed: counting its rows"
+    for ending in dump json; do bucket deletefile "backup:$(bucket_name)/daily/$bad.$ending.age"; done
+    [ -z "$(docker ps --all --quiet --filter name=alshimy-restore-test)" ] || fail "its database is still there"
+    [ -z "$(find "$ROOT/backups" -mindepth 1 -name '.*')" ] || fail "an open copy is still on the disk"
+    grep -q '"/restore/fail"' /srv/world/log/world.log || fail "the monitor was not told"
+    runs "$B"
+    [ "$(systemctl list-timers --all 'alshimy-*' --no-legend | wc -l)" = 3 ] || fail "there are not three timers"
+    systemctl start alshimy-host-check || fail "the timer's service does not start"
+    seen "the newest copy can be opened; one with an emptied table is found out; nothing of it stays"
+    ;;
+
+  faults)
+    base
+    [ -f "$STATE/last-backup.json" ] || ends 0 "$(scripts)/backup.sh"
+    "$SOURCE/deploy/test/faults.sh"
+    runs "$B"
+    seen "each line of host-check.sh was caused once and named alone"
+    ;;
+
+  logs)
+    # shellcheck source=/dev/null
+    . /root/passwords
+    journalctl --no-pager >/srv/world/log/journal.log
+    logs=(/srv/world/log/containers.log /srv/world/log/scripts.log /srv/world/log/journal.log "$ROOT"/state/log/*)
+    grep -q '"READY"' /srv/world/log/containers.log || fail "the logs of the containers are not there"
+    : >/tmp/secrets
+    for name in POSTGRES_PASSWORD DATABASE_URL REDIS_PASSWORD SESSION_CSRF_KEY ANONYMOUS_COOKIE_SIGNING_KEY ANONYMOUS_CSRF_KEY IDENTITY_OTP_PEPPER \
+      ADMISSION_LIMITER_HMAC_KEY OUTBOX_PROTECTED_PAYLOAD_KEY; do
+      echo "$name $(env_value "$ROOT/env/generated.env" "$name")" >>/tmp/secrets
+    done
+    for name in S3_SECRET_KEY EMAIL_API_KEY HUMAN_CHECK_SECRET_KEY CLOUDFLARE_PURGE_TOKEN; do echo "$name $(env_value "$ROOT/env/providers.env" "$name")" >>/tmp/secrets; done
+    echo "BACKUP_SECRET_KEY $(env_value "$ROOT/env/backup.env" BACKUP_SECRET_KEY)" >>/tmp/secrets
+    echo "backup.key $(grep '^AGE-SECRET-KEY' "$ROOT/env/backup.key")" >>/tmp/secrets
+    echo "first-password $REHEARSAL_FIRST_PASSWORD" >>/tmp/secrets
+    echo "second-password $REHEARSAL_PASSWORD" >>/tmp/secrets
+    while read -r name value; do
+      [ "${#value}" -ge 12 ] || fail "$name is too short to be looked for"
+      if cat "${logs[@]}" | grep -qF -- "$value"; then fail "$name is in a log"; fi
+    done </tmp/secrets
+    rm /tmp/secrets
+    # Cookies, signed addresses, codes and tokens of the visitors.
+    if cat "${logs[@]}" | grep -E '__Host-[a-z_]+=[A-Za-z0-9]|X-Amz-Signature=|"(code|token|password|authorization)":"[^"]+"|BEGIN [A-Z ]*PRIVATE KEY' | head -n 3 | grep .; then fail "something of a visitor is in a log"; fi
+    seen "$(cat "${logs[@]}" | wc -l) lines of logs without a password, key, cookie or code of this run"
+    ;;
+
+  *)
+    echo "rehearsal-server: unknown part: ${1:-}" >&2
+    exit 2
+    ;;
+esac

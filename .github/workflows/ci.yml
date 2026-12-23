@@ -654,3 +654,45 @@ jobs:
           ./scripts/deploy-guard-test.sh
       - name: The secrets of the server
         run: ./deploy/test/make-secrets_test.sh
+
+  rehearsal:
+    name: Rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Does this change touch the server
+        id: touches
+        # On main always; on a branch when something differs from main that the
+        # server runs or reads.
+        run: |
+          git fetch --quiet origin main
+          if [ "$GITHUB_REF" = refs/heads/main ] || ! git diff --quiet origin/main...HEAD -- \
+            deploy backend/Dockerfile frontend/Dockerfile backend/internal/config .github/workflows; then
+            echo "server=yes" >>"$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        if: steps.touches.outputs.server == 'yes'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install from lockfile
+        if: steps.touches.outputs.server == 'yes'
+        working-directory: frontend
+        run: npm ci
+      - name: The whole life of the server
+        if: steps.touches.outputs.server == 'yes'
+        env:
+          REHEARSAL_RESULTS: ${{ runner.temp }}/rehearsal
+        run: ./deploy/test/rehearsal.sh
+      - name: Upload what a failed browser part saw
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: rehearsal-${{ github.sha }}
+          path: ${{ runner.temp }}/rehearsal
+          if-no-files-found: ignore
+          retention-days: 7
