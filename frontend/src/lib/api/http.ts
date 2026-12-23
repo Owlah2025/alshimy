@@ -121,6 +121,10 @@ export async function authenticatedRequest<T>(
 export async function readJSONResponse<T>(response: Response): Promise<T> {
   const body: unknown = await response.json().catch(() => null);
   if (response.ok) return body as T;
-  if (isProblem(body)) throw new ProblemError(body);
+  if (isProblem(body)) throw new ProblemError(body, secondsOf(response.headers.get("Retry-After")));
   throw new Error("The server returned an unreadable response.");
+}
+
+function secondsOf(retryAfter: string | null): number | null {
+  return retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) : null;
 }

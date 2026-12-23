@@ -39,6 +39,12 @@ Each took the simplest way that fits the documents. None changes a `[DECIDED]` r
 8. **`YOUTUBE_LIMIT_REACHED` says in `Retry-After` when the next day of YouTube begins.** `PLAYLIST_TOO_LONG` carries `count`,
    `PLAYLIST_ALREADY_IMPORTED` carries `series_id`.
 9. **Search and the YouTube routes share one limiter** (one Redis connection), with policies of their own.
+10. **After an import the list and the settings go away**, and the field is empty. The artboard draws the banner over the old
+    list, but its button would offer the same import again.
+11. **A length of an hour or more is «1:12 س»**, a shorter one «47 د». The artboard writes «61 د».
+12. **A playlist that is a series already** shows its list and the link «افتح السلسلة», and no settings (contracts/ui-routes.md).
+13. **The end-to-end tests ask the fake** (`cmd/youtube-fixture`), which the global setup builds and starts on a free port of the
+    run. CI needs no new step for it.
 
 ## The two open notes of 003's last review
 
@@ -57,4 +63,14 @@ yet (T062).
 
 ## Interface words
 
-None yet.
+For Ahmed to read. Words of the artboards and of `contracts/ui-routes.md` are not repeated.
+
+**`/admin/import`** (T018), all in `lib/strings.ts`, section `playlist`, and `content.errors`:
+
+| Where | Words |
+|---|---|
+| under the numbers' switch | «آخر فيديو في القائمة يبقى الدرس الأول» |
+| nothing in the list can be imported | «مفيش فيديو ينفع يتستورد من القائمة دي.» beside it, «القائمة دي مفيهاش ولا فيديو ينفع يتستورد.» as the answer |
+| in the list | «من غير عنوان», «قناة تانية», «موجود كمان في «{name}»» |
+| while it imports | «بيتستورد…» |
+| more than 20 questions in a minute | «طلبات كتير ورا بعض. استنى دقيقة وجرّب تاني.» |

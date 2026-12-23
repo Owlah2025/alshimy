@@ -4,12 +4,12 @@ import * as React from "react";
 import { Input } from "@/components/ui/input";
 import type { VideoSource } from "@/lib/api/content";
 import { strings } from "@/lib/strings";
-import { cn } from "@/lib/utils";
 import { describe } from "./panel";
+import { RadioSegmented, type RadioOption } from "./radio-segmented";
 
 const copy = strings.content.lesson;
 
-const options: { value: VideoSource; label: string; disabled?: boolean }[] = [
+const options: RadioOption<VideoSource>[] = [
   { value: "youtube", label: copy.youtube },
   // Shown so the choice is known, and off until spec 005 (US2, scenario 3).
   { value: "r2", label: copy.r2, disabled: true },
@@ -37,36 +37,11 @@ export function SourceSegmented({
   const urlID = `${id}-url`;
   return (
     <>
-      <fieldset className="flex flex-col gap-1.5" aria-describedby={`${id}-r2`}>
-        <legend className="mb-1.5 text-[13px] font-semibold text-nav-muted">{copy.source}</legend>
-        <div className="grid grid-cols-3 rounded-[10px] bg-secondary p-1">
-          {options.map((option) => (
-            <label
-              key={option.value}
-              className={cn(
-                "relative flex h-9 items-center justify-center rounded-md text-[13px] font-semibold text-nav-muted",
-                "has-[:checked]:bg-card has-[:checked]:text-heading has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-                option.disabled ? "cursor-not-allowed" : "cursor-pointer",
-              )}
-            >
-              <input
-                type="radio"
-                name={id}
-                value={option.value}
-                checked={source === option.value}
-                disabled={option.disabled}
-                onChange={() => onSource(option.value)}
-                // 36px as drawn: the clear radio over it also covers the track's padding, 44px in all.
-                className="absolute -inset-y-1 inset-x-0 h-11 w-full cursor-[inherit] opacity-0"
-              />
-              <span className={option.disabled ? "opacity-70" : undefined}>{option.label}</span>
-            </label>
-          ))}
-        </div>
+      <RadioSegmented id={id} label={copy.source} options={options} value={source} onChange={onSource} describedBy={`${id}-r2`}>
         <p id={`${id}-r2`} className="text-xs text-muted-foreground">
           {copy.r2}: {copy.r2Later}
         </p>
-      </fieldset>
+      </RadioSegmented>
       {source === "youtube" ? (
         <div className="flex flex-col gap-1.5">
           <label htmlFor={urlID} className="text-[13px] font-semibold text-nav-muted">

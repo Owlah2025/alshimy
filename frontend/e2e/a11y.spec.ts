@@ -23,6 +23,7 @@ const ADMIN_PAGES = [
   `/admin/series/${SEEDED_SERIES_ID}?lesson=4`,
   `/admin/series/${SEEDED_SERIES_ID}/bulk-audio`,
   "/admin/items/new",
+  "/admin/import",
   `/admin/items/${SEEDED_ITEM_ID}`,
   "/admin/settings",
   "/admin/settings?tab=admins",

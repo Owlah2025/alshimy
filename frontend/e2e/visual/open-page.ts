@@ -84,6 +84,23 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await page.getByRole("button", { name: "تعديل شرح متن أبي شجاع (الخميس)" }).click();
     await expect(page.getByTestId("schedule-form")).toBeVisible();
   }
+  if (route.endsWith("#preview") || route.endsWith("#done")) {
+    await page.getByLabel("رابط الـplaylist").fill("https://www.youtube.com/playlist?list=PLtestmain0001");
+    await page.getByRole("button", { name: "اعرض الفيديوهات" }).click();
+    await expect(page.getByTestId("playlist-table").getByRole("row")).toHaveCount(11);
+  }
+  if (route.endsWith("#done")) {
+    // Answered here and not by the API: a series that is really made would show in the pictures after this one.
+    await page.route("**/api/v1/admin/youtube/series-imports", (answer) =>
+      answer.fulfill({
+        status: 201,
+        json: { series: { id: "import", sync_enabled: true }, imported: 24, left_out: 2, without_description: [4, 9, 12] },
+      }),
+    );
+    await page.getByLabel("العلم").selectOption({ label: "فقه" });
+    await page.getByRole("button", { name: "استورد 24 درس" }).click();
+    await expect(page.getByTestId("playlist-done")).toBeFocused();
+  }
   if (route.endsWith(FILES_SUFFIX)) {
     const files = FILES.map((name) => ({ name, mimeType: "audio/mpeg", buffer: Buffer.alloc(1_500_000) }));
     await page.getByTestId("drop-zone").locator('input[type="file"]').setInputFiles(files);

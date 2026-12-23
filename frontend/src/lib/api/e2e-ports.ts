@@ -51,6 +51,7 @@ export function runPort(envVar: string): number {
 
 export const FRONTEND_PORT_ENV = "ALSHIMY_E2E_FRONTEND_PORT";
 export const API_PORT_ENV = "ALSHIMY_E2E_API_PORT";
+export const YOUTUBE_PORT_ENV = "ALSHIMY_E2E_YOUTUBE_PORT";
 
 function externalOrigin(): string | null {
   const configured = process.env.ALSHIMY_E2E_EXTERNAL_ORIGIN;
@@ -70,6 +71,11 @@ export function frontendOrigin(): string {
 
 export function apiOrigin(): string {
   return `http://127.0.0.1:${runPort(API_PORT_ENV)}`;
+}
+
+/** The run's YouTube in memory (`backend/cmd/youtube-fixture`, spec 004). */
+export function youTubeOrigin(): string {
+  return `http://127.0.0.1:${runPort(YOUTUBE_PORT_ENV)}`;
 }
 
 /**

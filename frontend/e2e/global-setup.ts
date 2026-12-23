@@ -12,11 +12,20 @@ import {
   API_BINARY_PATH,
   SEED_BINARY_PATH,
   WORKER_BINARY_PATH,
+  YOUTUBE_BINARY_PATH,
   RUN_STATE_FILE_PATH,
   RunState,
 } from "../src/lib/api/e2e-infrastructure";
 import { SEED_SET_ENV, seedSet } from "./seed-set";
-import { apiOrigin, assertPortIsFree, frontendOrigin, runPort, API_PORT_ENV, FRONTEND_PORT_ENV } from "../src/lib/api/e2e-ports";
+import {
+  assertPortIsFree,
+  frontendOrigin,
+  runPort,
+  youTubeOrigin,
+  API_PORT_ENV,
+  FRONTEND_PORT_ENV,
+  YOUTUBE_PORT_ENV,
+} from "../src/lib/api/e2e-ports";
 
 const backendDir = path.resolve(__dirname, "../../backend");
 
@@ -69,6 +78,7 @@ export default async function globalSetup(config?: { workers?: number }) {
   let dbCreated = false;
   let apiProcess: any = null;
   let workerProcess: any = null;
+  let youTubeProcess: any = null;
   let stateWritten = false;
 
   try {
@@ -80,7 +90,9 @@ export default async function globalSetup(config?: { workers?: number }) {
     // fixed number, and neither may belong to a process this run does not own.
     const port = runPort(API_PORT_ENV);
     const frontendPort = runPort(FRONTEND_PORT_ENV);
+    const youTubePort = runPort(YOUTUBE_PORT_ENV);
     await assertPortIsFree(port, "The run-owned Go API");
+    await assertPortIsFree(youTubePort, "The run-owned YouTube fixture");
 
     console.log(`[E2E Setup] Run ID: ${runId}`);
     console.log(`[E2E Setup] Allocated API Port: ${port}`);
@@ -92,6 +104,9 @@ export default async function globalSetup(config?: { workers?: number }) {
 
     console.log("[E2E Setup] Compiling Go worker binary to external output path...");
     execSync(`go build -o ${WORKER_BINARY_PATH} ./cmd/worker`, { cwd: backendDir, stdio: "inherit" });
+
+    console.log("[E2E Setup] Compiling the YouTube fixture to external output path...");
+    execSync(`go build -o ${YOUTUBE_BINARY_PATH} ./cmd/youtube-fixture`, { cwd: backendDir, stdio: "inherit" });
 
     console.log("[E2E Setup] Compiling E2E seeder binary to external output path...");
     execSync(`go test -c -o ${SEED_BINARY_PATH} ./cmd/e2e-seed`, { cwd: backendDir, stdio: "inherit" });
@@ -132,6 +147,17 @@ export default async function globalSetup(config?: { workers?: number }) {
       },
     });
 
+    // A YouTube in memory, with invented playlists (spec 004). Its state belongs to the run, and a spec changes it with
+    // `POST /_control`.
+    console.log(`[E2E Setup] Starting the YouTube fixture on port ${youTubePort}...`);
+    youTubeProcess = spawn(YOUTUBE_BINARY_PATH, ["-listen", `127.0.0.1:${youTubePort}`], {
+      env: { ...process.env, APP_ENV: "development" },
+      stdio: "ignore",
+    });
+    if (!youTubeProcess.pid) {
+      throw new Error("[E2E Setup] Failed to spawn the YouTube fixture");
+    }
+
     console.log(`[E2E Setup] Starting Go API server on port ${port}...`);
     const env = {
       ...process.env,
@@ -169,6 +195,9 @@ export default async function globalSetup(config?: { workers?: number }) {
       ADMISSION_LIMITER_HMAC_KEY: createHash("sha256").update(`alshimy-e2e-limiter-${runId}`).digest("hex"),
       OUTBOX_PROTECTED_PAYLOAD_KEY: "5123456789abcdef0123456789abcdef",
       OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION: "dev-v1",
+      // Whatever the shell holds, a run talks to its own YouTube and never sends a real key.
+      YOUTUBE_API_KEY: "e2e-fixture",
+      YOUTUBE_API_BASE_URL: youTubeOrigin(),
       PUBLIC_ORIGIN: frontendOrigin(),
       CORS_ALLOWED_ORIGINS: frontendOrigin(),
       CORS_ALLOW_CREDENTIALS: "true",
@@ -237,6 +266,7 @@ export default async function globalSetup(config?: { workers?: number }) {
       pid: apiProcess.pid,
       workerPid: workerProcess.pid,
       workerExecPath: WORKER_BINARY_PATH,
+      youTubePid: youTubeProcess.pid,
       port,
       apiExecPath: API_BINARY_PATH,
       apiListenAddr: `127.0.0.1:${port}`,
@@ -253,6 +283,7 @@ export default async function globalSetup(config?: { workers?: number }) {
 
     process.env.ALSHIMY_API_ORIGIN = `http://127.0.0.1:${port}`;
     await waitForHealth(`http://127.0.0.1:${port}/readyz`, 15000);
+    await waitForHealth(`${youTubeOrigin()}/_control`, 15000);
     console.log(`[E2E Setup] Go API readiness probe passed on port ${port}.`);
   } catch (err: any) {
     console.error("[E2E Setup Failure] Setup failed. Cleaning up acquired resources...", err);
@@ -264,6 +295,7 @@ export default async function globalSetup(config?: { workers?: number }) {
       dbName: dbCreated ? dbName : null,
       apiPid: apiProcess?.pid || null,
       workerPid: workerProcess?.pid || null,
+      youTubePid: youTubeProcess?.pid || null,
       stateFilePath: stateWritten ? RUN_STATE_FILE_PATH : undefined,
     });
     throw err;
