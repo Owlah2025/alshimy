@@ -195,12 +195,33 @@ Four lessons or more, and more than half of them missing: nothing in this series
 It is cleared as soon as half or fewer are missing: the loop counts these series again at every turn, without a call, because an
 admin may have solved it by hand. While it is set, the daily check looks at the missing videos every six hours.
 It is counted this way because the second look asks mostly, often only, for missing videos: counted over the run, they would
-always be "more than half". A lecture belongs to no series and has no brake; two looks an hour apart are its protection.
+always be "more than half". A lecture belongs to no series and has no brake, and neither has a series of three. What protects
+them is the next rule.
+
+**The limit of one day** (Ahmed, 2026-12-23, from the review of the build): the daily check hides at most **three** lessons and
+lectures of the whole site by itself. From the fourth on it hides none, and an admin is asked about all of them.
+
+- **Why three.** A whole series of three could always go without a question, because the brake begins with four; so both rules
+  begin to ask at the same number. The two mistakes do not cost the same: a question too many is one press, and a lesson hidden
+  by mistake has to be published again by hand, one by one. And videos disappear one at a time. Four on one day have a common
+  cause, and a person should look which.
+- **A run is a day**, not one call. The check asks for 50 videos at a time, and each video has an hour of its own. If YouTube
+  answered 200 with nothing in it, a limit for one call would let the whole site go, three by three. So what was hidden since
+  the day before the first of them went missing counts with what is missing now (`items.hidden_by_check_at`).
+- **A question stays open** until an admin answers or the videos are back, and not until the next day. Meanwhile the missing
+  videos are looked at every six hours, and nothing else is hidden by the check either.
+- **Only after a fresh look.** When some are back and the rest are few enough, the rest are not hidden at once, because they may
+  be back too. Their next look decides.
+- **What does not count**: lessons of a series whose brake holds, which has its own question; what an admin confirmed; and what
+  the sync hides because it left the playlist. That is another call, which does not believe an empty answer (FR-016).
+- **The sync does not go round it**: a lesson that only the daily check misses is never hidden by a sync.
 
 **An admin confirms** in the editor of the series, whatever kind of series it is, with `POST
 /admin/series/:id/confirm-missing`. It asks YouTube once more: for the missing videos, and when the sync is on for the
 playlist, as a normal sync does. Then it hides the lessons of those that are still missing, without the brake. When these
 are more than the admin saw, nothing is hidden and the new number is shown.
+
+The question about the whole site is answered in the same way, with `POST /admin/youtube/confirm-missing`.
 
 **The check in the lesson panel** (FR-019): the same call for one video, asked by the admin's browser through the API, half a
 second after the last key. No answer, no key, no budget: the panel says nothing, and saving works.

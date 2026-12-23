@@ -7,7 +7,7 @@ proposals of the planner; they go into `lib/strings.ts` and into a list in `revi
 |---|---|---|
 | `/admin/import` | استيراد من يوتيوب | **AdminImport**; D1, D2 |
 | `/admin/live` | البث والإعلانات | **Admin** (live tab); D5–D7 |
-| `/admin/series`, `/admin/series/[id]` | label, block «يوتيوب», the box over a lesson | **AdminContent**; D3, D4 |
+| `/admin/series`, `/admin/series/[id]` | label, block «يوتيوب», the box over a lesson, the question of the daily check (FR-018) | **AdminContent**; D3, D4 |
 | `/admin/items/[id]` | the same box for a lecture | D4 |
 | `/admin/settings?tab=channels` | line under «قناة يوتيوب» | **AdminSettings**; D11 |
 | `/` | live hero, announcement | **Main**, **HomeDesktop** with `liveNow`; D8–D10 |

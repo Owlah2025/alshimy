@@ -96,8 +96,8 @@ Each took the simplest way that fits the documents. None changes a `[DECIDED]` r
     shorter than ten minutes, which `internal/config` accepts in development alone, they shrink with it. So the browser tests
     see a video disappear without waiting an hour.
 41. **An empty answer of the daily check** looks like videos that are gone, because YouTube leaves out what it does not show.
-    Series of four and more have the brake. A lecture and a shorter series are protected by the two looks an hour apart, as
-    the research says.
+    Series of four and more have the brake. A lecture and a shorter series were protected by the two looks an hour apart alone;
+    since the review of the build there is also a limit for one day (the section "The two notes of the build's review").
 42. **`video-review` for a draft**: «سيبه مسودة» instead of «سيبه مخفي», and «انشره» instead of «انشره تاني». «تمام، سيبه» sends
     `publish` for a published lesson and `keep_hidden` for a draft, so its state stays. Publishing without video and sound is
     refused, as everywhere.
@@ -160,6 +160,34 @@ Both are in a commit of their own.
   that it does not understand, so such a page fails the test. Nothing is compared less strictly than before.
 - 003's `review-notes.md` had two choices numbered 61; the second is 62.
 
+## The two notes of the build's review
+
+The reviewer approved the build on `a739c47` with two notes. Ahmed asked for both on 2026-12-23, in a pull request of their own.
+
+**1. A limit for one day of the daily check: three** (FR-018; research R7 has the rule and the reason for the number).
+
+- The new test `TestWrongAnswerCannotEmptyTheSitePartByPart` lets the fake answer 200 with nothing in it for 36 hours, while twelve
+  lectures have their looks two hours apart. Counting only what is missing at one moment hid them one after another. Counting what
+  the day has hidden stops at three.
+- The same test showed a second mistake: when YouTube was right again, the last three that waited for their next look were hidden
+  because of the old one. So the check hides only what it has just looked at. For the brake of a series this is new too: when an
+  admin solves it by hand, what only the daily check misses is hidden after its next look (six hours at most) and not at once.
+  `TestBrakeEndsWhenTheAdminSolvesIt` says so now.
+- Two tests hid more than three lessons by the daily check, and now have the question instead: 10 of 20 in `TestBrake`, and four
+  kinds together in `TestDailyCheckHidesLessonsOfVideosThatAreGone`, which now has three. The four together are in the new tests.
+- The limit is the daily check's, as Ahmed was asked. When an admin takes videos out of a playlist, the sync hides their lessons
+  as before, up to half of the series.
+- A lesson with an old missing video that an admin publishes again can bring the question although it is the only one. That is the
+  safe side.
+- The question is a new part of a screen, over the tabs «سلاسل» and «مواد مفردة». Its picture, `admin-series-unfound`, is no baseline
+  until Ahmed has seen it.
+
+**2. `0004` down and then up** (data-model.md, "Down and then up"). The up makes the sync of an imported series due again. That alone
+would have made something worse: the memory of the playlist is gone, so the next sync would have published the lessons again that an
+admin had deleted or given another video. So the first reading without a memory only remembers.
+`TestSyncGoesOnAfterTheMigrationWasTakenBack` runs both files on a site with imported series. `0004` itself is changed, because no
+server has run it. **A database on a laptop that has run it already** has to be made again, or taken down with the old files first.
+
 ## Product documents (T004, T005)
 
 Ahmed answered Q1–Q14 on 2026-12-23 (T062). `BR-Y4` (Q1), the line of `BR-Y3` about where the flags are shown (Q13) and PRD §4.16
@@ -195,6 +223,13 @@ For Ahmed to read. Words of the artboards and of `contracts/ui-routes.md` are no
 | no working key | «يوتيوب مش متوصل بالموقع، فالمزامنة واقفة.» |
 | more than 1,000 | «القائمة عدّت 1000 فيديو، فالمزامنة واقفة.» |
 | badge, imported and not synced | «من يوتيوب · المزامنة مقفولة» |
+
+**The question of the daily check** over السلاسل والدروس (FR-018), section `missingVideos`. The rest is as in the editor of a series:
+
+| Where | Words |
+|---|---|
+| the question | «الموقع بيخفي لوحده 3 دروس في اليوم بالكتير، والفيديوهات اللي مش موجودة على يوتيوب أكتر من كده. الدروس دي ماخفيناهاش. بص عليها على يوتيوب الأول.» |
+| under a lecture in the list | «مادة مفردة»; under a lesson, its series |
 
 **The front page while he is live** (T031), section `public.live`, in the site's formal Arabic:
 
