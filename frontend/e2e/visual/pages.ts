@@ -39,11 +39,12 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
   // Ahmed accepted the layouts of 001 on 2026-12-19, the content admin of 002 on 2026-12-21, and the public site and the tabs
   // of the settings on 2026-12-22. On 2026-12-23 he accepted the lessons, the lectures, the small player and the changed عام and
   // not-found.
+  // On the same day he accepted the check's box, the maintenance page, the list of the admin's sessions, and the menus without
+  // the sections that are not built (009), which are on almost every picture.
   base: [
     accepted("auth-login", "/auth/login"),
-    review("human-check-box", "/auth/login#asked"),
-    review("maintenance", MAINTENANCE),
-    accepted("admin", "/admin"),
+    accepted("human-check-box", "/auth/login#asked"),
+    accepted("maintenance", MAINTENANCE),
     accepted("admin-menu", "/admin#menu"),
     accepted("admin-series", "/admin/series"),
     accepted("admin-series-tab-items", "/admin/series?tab=items"),
@@ -55,9 +56,8 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("admin-items-one", `/admin/items/${SEEDED_ITEM_ID}`),
     accepted("admin-settings", "/admin/settings"),
     accepted("admin-settings-tab-admins", "/admin/settings?tab=admins"),
-    review("own-sessions", "/admin/settings?tab=admins#own-sessions"),
+    accepted("own-sessions", "/admin/settings?tab=admins#own-sessions"),
     accepted("admin-settings-tab-channels", "/admin/settings?tab=channels"),
-    accepted("admin-settings-tab-questions", "/admin/settings?tab=questions"),
     // The base data has no schedule and no mosque details.
     accepted("schedule-empty", "/schedule"),
     accepted("about-empty", "/about"),
