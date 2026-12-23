@@ -17,6 +17,16 @@ export function outcomeOfPing(status: number): AdminGateOutcome {
   return { kind: "fault", status };
 }
 
+/**
+ * The visitor's address, as the web server in front wrote it: one value, or nothing. A list means
+ * that somebody else added to it, so none of it is passed on. The API counts reads of a session by
+ * address, and without this every admin would share the web container's budget (spec 009, R6).
+ */
+export function visitorAddress(forwardedFor: string | null): string | null {
+  const address = forwardedFor?.trim() ?? "";
+  return /^[0-9a-fA-F.:]+$/.test(address) ? address : null;
+}
+
 /** The session cookie the API sets (`auth.SessionCookieName` in the backend). */
 export const sessionCookieName = "__Host-alshimy_session";
 

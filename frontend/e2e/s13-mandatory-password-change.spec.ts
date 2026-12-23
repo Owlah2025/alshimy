@@ -1,6 +1,7 @@
 import { execFileSync } from "child_process";
 import fs from "fs";
-import { test, expect, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { test, expect } from "./test";
 import {
   e2eDatabaseEnvironment,
   SEED_BINARY_PATH,

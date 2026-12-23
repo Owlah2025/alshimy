@@ -38,10 +38,12 @@ export type VerificationRequestAccepted = {
   verification: VerificationChallenge;
 };
 
-export function registerStudent(input: StudentRegistrationInput) {
+/** `humanCheck` is the token of a check made for this form, here and in the three calls like it. */
+export function registerStudent(input: StudentRegistrationInput, humanCheck: string) {
   return postJSON<RegistrationAccepted>(
     "/student-registrations",
     input,
+    humanCheck,
   );
 }
 
@@ -54,11 +56,13 @@ export function registerStudent(input: StudentRegistrationInput) {
  * "this address has an account".
  */
 export function requestEmailVerification(
-  email: string
+  email: string,
+  humanCheck: string
 ) {
   return postJSON<VerificationRequestAccepted>(
     "/email-verification-requests",
-    { email }
+    { email },
+    humanCheck
   );
 }
 
@@ -114,11 +118,13 @@ export function consumeEmailVerification(
  */
 export function createSession(
   email: string,
-  password: string
+  password: string,
+  humanCheck: string
 ) {
   return postJSON<AuthenticatedSession>(
     "/sessions",
-    { email, password }
+    { email, password },
+    humanCheck
   );
 }
 
@@ -189,10 +195,11 @@ export function changePassword(
  * for unknown, unverified, suspended, and eligible addresses, so callers must
  * not branch on it to say whether an account exists.
  */
-export function requestPasswordReset(email: string) {
+export function requestPasswordReset(email: string, humanCheck: string) {
   return postJSON<{ code: "PASSWORD_RESET_REQUEST_ACCEPTED" }>(
     "/password-reset-requests",
-    { email }
+    { email },
+    humanCheck
   );
 }
 

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
 import { actionLinkFor, waitForMessageMatching } from "./mailpit";
 import { ADMIN } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";

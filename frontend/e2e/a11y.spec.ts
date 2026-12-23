@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
 import { ADMIN, SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "./session/principals";
 import { ADMIN_PAGE_PACE_MS, signInWithSeededSession } from "./session/sign-in";
 

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
 
 /**
  * US1 — the public layout (`contracts/ui-routes.md`; Main, Menu, NavBar and HomeDesktop artboards).

@@ -5,7 +5,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { passwordChangePath, withReturnTo } from "./return-to";
 import { signInPath } from "./surface-access";
-import { carriesSession, outcomeOfPing } from "./admin-gate";
+import { carriesSession, outcomeOfPing, visitorAddress } from "./admin-gate";
 
 /** The request header `src/middleware.ts` sets to the path being rendered. */
 export const pathnameHeader = "x-alshimy-pathname";
@@ -18,8 +18,9 @@ export function apiOrigin(): string {
   return (process.env.ALSHIMY_API_ORIGIN ?? "http://127.0.0.1:8080").replace(/\/$/, "");
 }
 
-/** One GET to the API with the visitor's own cookies. */
+/** One GET to the API with the visitor's own cookies and address. */
 export async function apiRequest(path: string, cookieHeader: string): Promise<Response> {
+  const address = visitorAddress((await headers()).get("x-forwarded-for"));
   return fetch(`${apiOrigin()}/api/v1${path}`, {
     method: "GET",
     cache: "no-store",
@@ -28,6 +29,7 @@ export async function apiRequest(path: string, cookieHeader: string): Promise<Re
       Accept: "application/json, application/problem+json",
       "Accept-Language": "ar",
       ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+      ...(address ? { "X-Forwarded-For": address } : {}),
     },
   });
 }

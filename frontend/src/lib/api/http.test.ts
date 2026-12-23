@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { postJSON } from "./http";
+import { humanCheckSiteKey, postJSON } from "./http";
 
 test("postJSON refreshes an anonymous CSRF token once after a stale-token rejection", async () => {
   const originalFetch = globalThis.fetch;
@@ -40,6 +40,28 @@ test("postJSON refreshes an anonymous CSRF token once after a stale-token reject
     assert.deepEqual(calls.map((call) => call.token), ["csrf-1", "csrf-2"]);
     // The site is Arabic only: every request asks for Arabic problem details.
     assert.deepEqual(calls.map((call) => call.language), ["ar", "ar"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("postJSON keeps the human check for its one repeat, and sends no empty header without one", async () => {
+  const originalFetch = globalThis.fetch;
+  const checks: Array<string | null> = [];
+  globalThis.fetch = async (input, init) => {
+    if (String(input).endsWith("/session/bootstrap")) {
+      return Response.json({ csrf_token: "csrf", human_check: { site_key: "site-key" } });
+    }
+    checks.push(new Headers(init?.headers).get("X-Human-Check"));
+    return checks.length === 1
+      ? Response.json({ code: "CSRF_VALIDATION_FAILED", status: 403, title: "rejected", type: "about:blank" }, { status: 403 })
+      : Response.json({ code: "OK" });
+  };
+  try {
+    await postJSON("/sessions", {}, "check-token");
+    await postJSON("/password-resets", {});
+    assert.deepEqual(checks, ["check-token", "check-token", null]);
+    assert.equal(await humanCheckSiteKey(), "site-key");
   } finally {
     globalThis.fetch = originalFetch;
   }

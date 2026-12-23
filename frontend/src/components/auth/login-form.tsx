@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { useHumanCheck, WithHumanCheck } from "@/components/auth/human-check";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Alert } from "@/components/ui/alert";
 import { createSession } from "@/lib/api/identity";
 import { ProblemError } from "@/lib/api/problem";
+import { humanCheckMessage } from "@/lib/identity/human-check";
 import { validEmail } from "@/lib/identity/validation";
 import { postAuthenticationDestination, withReturnTo } from "@/lib/identity/return-to";
 import { setSession } from "@/lib/identity/session";
@@ -30,6 +32,7 @@ export function LoginForm() {
   // both read the old value and both reach the network — the disabled button
   // only takes effect on the next render. This closes before that.
   const inFlight = React.useRef(false);
+  const humanCheck = useHumanCheck("signin");
   const refs = {
     email: React.useRef<HTMLInputElement>(null),
     password: React.useRef<HTMLInputElement>(null),
@@ -76,9 +79,8 @@ export function LoginForm() {
     inFlight.current = true;
     setSubmitting(true);
     try {
-      const session = await createSession(
-        fields.email,
-        fields.password,
+      const session = await humanCheck.send((token) =>
+        createSession(fields.email, fields.password, token),
       );
       // Clear the password from component state before navigating so it does
       // not sit in memory behind the next screen.
@@ -95,6 +97,12 @@ export function LoginForm() {
         ),
       );
     } catch (error) {
+      // About the check and not about the password, which stays for the next try.
+      const checkFailed = humanCheckMessage(error);
+      if (checkFailed) {
+        setRequestError(checkFailed);
+        return;
+      }
       // Every hidden Account state shares one message. Only rate limiting and
       // fail-closed unavailability are distinguishable, and neither reveals
       // whether the Account exists.
@@ -164,9 +172,11 @@ export function LoginForm() {
 
       {/* Explicit, so the form's submit is distinguishable from the password
           field's reveal control without relying on either order or wording. */}
-      <Button type="submit" className="w-full" size="lg" disabled={submitting}>
-        {submitting ? strings.auth.login.signingIn : strings.auth.login.signIn}
-      </Button>
+      <WithHumanCheck box={humanCheck.box}>
+        <Button type="submit" className="w-full" size="lg" disabled={submitting}>
+          {submitting ? strings.auth.login.signingIn : strings.auth.login.signIn}
+        </Button>
+      </WithHumanCheck>
 
       <p className="text-center text-sm">
         <Link

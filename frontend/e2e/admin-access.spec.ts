@@ -1,5 +1,5 @@
 import fs from "fs";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { apiLogPath, RUN_STATE_FILE_PATH } from "../src/lib/api/e2e-infrastructure";
 import { ADMIN, STUDENT } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";

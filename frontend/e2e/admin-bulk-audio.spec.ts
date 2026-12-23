@@ -1,5 +1,5 @@
 import fs from "fs";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { addLesson, createSeries, fixture } from "./admin-content";
 import { ADMIN } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";

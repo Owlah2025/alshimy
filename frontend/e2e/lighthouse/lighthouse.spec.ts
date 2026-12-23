@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { chromium, expect, test } from "@playwright/test";
+import { chromium } from "@playwright/test";
+import { expect, test } from "../test";
 import { frontendOrigin } from "../../src/lib/api/e2e-ports";
 import { lessonHref, seriesHref } from "../../src/lib/public-links";
 import { NAWAWI } from "../public/pages";

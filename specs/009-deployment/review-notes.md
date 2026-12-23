@@ -40,6 +40,17 @@ Each is the simplest one that fits the documents. Ahmed can turn any of them rou
 11. **T012.** The log's `admission_failure_stage` has one new word, `HUMAN_CHECK`, beside the field `human_check`.
 12. **T010.** `ProductionAnonymousBootstrapPolicy` keeps 600 a minute for one address: every form asks for it, and it costs
     no password comparison. The research does not change it.
+13. **T014.** Every check is a widget of its own, which is taken away once it has answered. A check is started when the form
+    opens and again after a refusal, so the next try does not wait. A submit takes the check that is ready or running, and
+    nothing else can use it afterwards.
+14. **T014.** Cloudflare's error codes become D7's three messages like this: the site key is wrong or switched off, «خدمة التأكد
+    مش شغالة»; its frame does not open, the browser is too old, or nothing happens for 30 seconds, «خطوة التأكد مافتحتش»;
+    everything else, «مقدرناش نتأكد». While the visitor is being asked something there is no time limit of ours.
+15. **T015.** When only the check failed, the password stays in its field. After a wrong password it is cleared, as before.
+16. **T016.** An address is passed on only when it is made of the characters of an IP address, so neither a list nor a line
+    break gets through.
+17. **T017.** One fixture replaces `browser.newContext` for every suite, so a context that a spec opens by itself also gets the
+    stand-in. `e2e/test.ts` is the only file that imports Playwright's own `test`.
 
 ## Changed tests of earlier features
 
@@ -48,11 +59,19 @@ Each is the simplest one that fits the documents. Ahmed can turn any of them rou
 | `config_test.go`, `cmd/api/compromised_source_test.go`, `cmd/bootstrap-admin/main_test.go`, `queue/connection_test.go` | their production settings have a human check | without one the production API does not start (FR-016) |
 | `ratelimit/limiter_test.go`: `TestProductionSessionPoliciesAdmitApprovedSameNATEnvelope`, `TestProductionLoginAdmissionAllowsFiveHundredDistinctBrowsersFromOneIPv4` | replaced by `…CountAddressesAndNotNetworks` and `TestProductionLoginBoundsOneAddress` | **stricter**: they demanded 500 sign-ins a minute from one address, for the campuses of Gradex. Q16 lowers it to 30 |
 | `httpapi/*_test.go` | the foundations get a check that lets everybody through; three policies have their production names | the check is required now, and has its own tests in `human_check_test.go` |
+| `auth-experience.test.ts`, `password-policy-and-recovery.test.ts` | the text they look for in the forms' source has the check around it | what they demand is unchanged: which fields sign-up sends, and that the server accepts before the screen does |
+| `frontend/e2e/**/*.spec.ts` | they import `test` from `e2e/test.ts` | no suite may ask Cloudflare |
 | `ci.yml`, "Refuse production down migrations" | the same three settings, with made-up values | the same |
 
 ## New interface words
 
-None yet.
+Written by the plan (D7) and not yet seen by Ahmed on a screen.
+
+| Where | Words |
+|---|---|
+| The four forms, when the check fails | «مقدرناش نتأكد إنك مش روبوت. جرّب تاني.» |
+| The same, when it works for nobody | «خدمة التأكد مش شغالة دلوقتي. جرّب بعد شوية.» |
+| The same, when the browser did not open it | «خطوة التأكد مافتحتش. اقفل مانع الإعلانات أو جرّب متصفح تاني.» |
 
 ## Checks
 
@@ -61,5 +80,8 @@ None yet.
 | `go vet ./...`, `gofmt`, `go test ./...` after T012 | pass |
 | `internal/humancheck` with `-race`, three times | pass |
 | `human_check_integration_test.go`: 400 forms without the check, on a real database | 0 passwords compared, 0 emails queued, one answer for a known and an unknown address |
-| One of the four checks removed on purpose | three tests fail |
+| One of the four checks removed on purpose | the tests of the order and of the route tables fail |
+| Frontend: `tsc`, `next lint`, unit tests | pass, 236 |
+| `human-check.spec.ts` and `auth-password-and-recovery.spec.ts` on the production build | 21 passed |
+| The same page once with Cloudflare's **real script** and its published test keys, by hand | passes unseen (box 0 px high) and signs in; asks in Arabic in a box of 65 px; fails with the first message |
 

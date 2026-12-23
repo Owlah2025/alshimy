@@ -5,11 +5,22 @@ const apiBase = "/api/v1";
 /** The site is Arabic only, so every request asks for Arabic problem details. */
 const language = "ar";
 
-let anonymousCSRFToken: string | null = null;
-let bootstrapRequest: Promise<string> | null = null;
+type AnonymousBrowser = { csrf_token: string; human_check: { site_key: string } };
+
+let anonymousBrowser: AnonymousBrowser | null = null;
+let bootstrapRequest: Promise<AnonymousBrowser> | null = null;
 
 export async function ensureAnonymousBrowser(): Promise<string> {
-  if (anonymousCSRFToken) return anonymousCSRFToken;
+  return (await bootstrap()).csrf_token;
+}
+
+/** The public key the human check is made with. It comes from the API, which holds the secret one. */
+export async function humanCheckSiteKey(): Promise<string> {
+  return (await bootstrap()).human_check.site_key;
+}
+
+async function bootstrap(): Promise<AnonymousBrowser> {
+  if (anonymousBrowser) return anonymousBrowser;
   if (!bootstrapRequest) {
     bootstrapRequest = fetch(`${apiBase}/session/bootstrap`, {
       method: "GET",
@@ -17,10 +28,10 @@ export async function ensureAnonymousBrowser(): Promise<string> {
       cache: "no-store",
       headers: { Accept: "application/json, application/problem+json" },
     })
-      .then(readJSONResponse<{ csrf_token: string }>)
+      .then(readJSONResponse<AnonymousBrowser>)
       .then((body) => {
-        anonymousCSRFToken = body.csrf_token;
-        return body.csrf_token;
+        anonymousBrowser = body;
+        return body;
       })
       .finally(() => {
         bootstrapRequest = null;
@@ -30,7 +41,7 @@ export async function ensureAnonymousBrowser(): Promise<string> {
 }
 
 function invalidateAnonymousBrowser(): void {
-  anonymousCSRFToken = null;
+  anonymousBrowser = null;
   bootstrapRequest = null;
 }
 
@@ -48,7 +59,12 @@ export async function getJSON<T>(path: string): Promise<T> {
   return readJSONResponse<T>(response);
 }
 
-export async function postJSON<T>(path: string, body: unknown): Promise<T> {
+/**
+ * Sends a form that needs no account. `humanCheck` is the token of the check, for the forms that ask
+ * for one. The one repeat, after an old form token, may carry it again: the server looks at the form
+ * token first, so the check was not used.
+ */
+export async function postJSON<T>(path: string, body: unknown, humanCheck?: string): Promise<T> {
   let csrf = await ensureAnonymousBrowser();
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const response = await fetch(`${apiBase}${path}`, {
@@ -60,6 +76,7 @@ export async function postJSON<T>(path: string, body: unknown): Promise<T> {
         "Accept-Language": language,
         "Content-Type": "application/json",
         "X-CSRF-Token": csrf,
+        ...(humanCheck === undefined ? {} : { "X-Human-Check": humanCheck }),
       },
       body: JSON.stringify(body),
     });
