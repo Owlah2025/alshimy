@@ -51,10 +51,22 @@ Docker Engine and the Compose plugin.
   no second port, and a visitor cannot meet it: his connection ends at Cloudflare. Not chosen: a secret header (a visitor can
   send headers) and a second port on the server's own address (a second way in, with rules that can drift from the first).
 
-**To verify first (T003)**. Caddy's pages, read on 2026-12-22 after the first review: by default it ignores the
-`X-Forwarded-*` values of a request "to prevent spoofing"; `client_ip_headers` is read only from the ranges in
-`trusted_proxies`; everyone else gets the address of the connection. That is what this plan needs, but the pages do not
-describe our combination. The spike proves it in a container before anything is built on it.
+**Proven (T003, 2026-12-23)**, with Caddy 2.10.2 in a container, a made-up Cloudflare at an address inside the trusted range,
+a second caller outside it, and a program behind Caddy that repeats what it received:
+
+| | Tried | Result |
+|---|---|---|
+| a | `X-Forwarded-For` with two addresses, `X-Real-IP`, `Forwarded`, `True-Client-IP`, `X-Forwarded-Proto: http` and `X-Forwarded-Host` of another site, from inside and outside the range | none arrives. The program gets one address: the one in `CF-Connecting-IP` from inside the range (IPv4 and IPv6; of two values the first), and the address of the connection from outside, or when that header is missing or nonsense |
+| b | no client certificate; one with the right name from another authority; the server's bare address; another `Host`; port 80 | the handshake fails; the same; the same; 421; nobody listens |
+| c | the program is away for 6 seconds | a `GET` and a `POST` are answered 200 as soon as it is back. When it never comes back: 502 after 20 seconds, with our headers |
+| d | the maintenance file exists; both send `X-Release-Check` and `CF-Connecting-IP: 127.0.0.1` | Cloudflare's certificate gets the page and 503; the certificate `alshimy-release-check` gets the site |
+
+Two things that Caddy's pages do not say, found here:
+
+- A `POST` that found nobody was not tried again: its body was gone after the first try, and the visitor got 502. With
+  `request_buffers 1MB`, the size of the largest body we allow, it works.
+- Docker gives a container without a fixed address the first free one, which can be the one that Caddy needs. The network
+  gets a range of its own for those (`ip_range`), away from the fixed addresses.
 
 ## R3. One Compose project
 

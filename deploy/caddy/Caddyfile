@@ -1,0 +1,126 @@
+# The web server in front of alshimy.com (specs/009-deployment/contracts/edge.md).
+#
+# Every visitor arrives through Cloudflare, which shows a client certificate of
+# our own authority. Nobody else gets an answer. {$NAME:default} is read from
+# the environment when Caddy starts.
+{
+	auto_https off
+	servers {
+		# Cloudflare does not speak HTTP/3 to a server.
+		protocols h1 h2
+		# The addresses that https://www.cloudflare.com/ips/ names, read on
+		# 2026-12-22. Only from them CF-Connecting-IP is the visitor's address.
+		trusted_proxies static {$EDGE_RANGES:173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32}
+		client_ip_headers CF-Connecting-IP
+		timeouts {
+			read_header 10s
+		}
+	}
+}
+
+(certificates) {
+	tls /certs/origin.crt /certs/origin.key {
+		client_auth {
+			mode require_and_verify
+			trust_pool file /certs/edge-ca.crt
+		}
+	}
+}
+
+(headers) {
+	header {
+		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:86400}"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com"
+		-Server
+		-X-Powered-By
+		-Via
+		defer
+	}
+	import listed_{$SITE_LISTED:no}
+}
+
+# Only the word "yes" opens the site to search engines. Another word than these
+# two is a mistake, and Caddy does not start with it.
+(listed_no) {
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		defer
+	}
+}
+
+(listed_yes) {
+}
+
+# The one road to the programs behind Caddy. The visitor's address is the only
+# value of X-Forwarded-For; whatever else a request says about it is dropped.
+(pass_to) {
+	reverse_proxy {args[0]} {
+		header_up X-Forwarded-For {client_ip}
+		header_up X-Forwarded-Proto https
+		header_up X-Forwarded-Host "{host}"
+		header_up -X-Real-IP
+		header_up -Forwarded
+		header_up -True-Client-IP
+		header_up -CF-*
+		# A program that is being replaced comes back within seconds. A body is
+		# kept so that it can be sent when the first try found nobody.
+		request_buffers 1MB
+		lb_try_duration 20s
+		lb_try_interval 250ms
+	}
+}
+
+https://www.{$SITE_HOST:alshimy.com} {
+	import certificates
+	import headers
+	redir https://{$SITE_HOST:alshimy.com}{uri} 301
+}
+
+https://{$SITE_HOST:alshimy.com} {
+	import certificates
+	import headers
+	encode zstd gzip
+	request_body {
+		max_size 1MB
+	}
+
+	# The page exists as long as release.sh keeps the file. Only the scripts on
+	# this server pass it: they show a certificate that a visitor cannot have.
+	@maintenance {
+		file {
+			root /state
+			try_files /maintenance
+		}
+		not vars {tls_client_subject} "CN=alshimy-release-check"
+	}
+
+	route {
+		handle @maintenance {
+			root * /etc/caddy
+			rewrite * /maintenance.html
+			header Cache-Control no-store
+			header Retry-After 120
+			file_server {
+				status 503
+			}
+		}
+		handle /api/health {
+			rewrite * /readyz
+			import pass_to api:8080
+		}
+		handle /api/* {
+			import pass_to api:8080
+		}
+		handle {
+			import pass_to web:3000
+		}
+	}
+
+	handle_errors {
+		import headers
+		respond "" {err.status_code}
+	}
+}

@@ -29,6 +29,8 @@ Each is the simplest one that fits the documents. Ahmed can turn any of them rou
    has them.
 6. **T002.** The test folder "that has one of each" is made by `scripts/deploy-guard-test.sh` in a temporary place on every run.
    A made-up private key inside a public repository would set off every secret scanner, and the guard itself.
+7. **T003.** The spike's file is the real `deploy/caddy/Caddyfile`, so what was proven is what is used. `SITE_LISTED` knows two
+   words; Caddy does not start with a third, so a typing mistake cannot open the site to search engines or hide it unseen.
 
 ## Changed tests of earlier features
 
