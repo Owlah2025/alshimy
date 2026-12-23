@@ -107,7 +107,16 @@ func (noRedis) Decide(context.Context, []ratelimit.Entry) (bool, error) {
 
 func (h *youTubeHTTP) call(method, path, payload string) *httptest.ResponseRecorder {
 	h.Helper()
+	return h.callWith(method, path, payload, 0)
+}
+
+// callWith names the version that is changed.
+func (h *youTubeHTTP) callWith(method, path, payload string, version int) *httptest.ResponseRecorder {
+	h.Helper()
 	request := sessionRequest(method, "/api/v1/admin"+path, h.cookie, h.csrf)
+	if version > 0 {
+		request.Header.Set("If-Match", strconv.Quote(strconv.Itoa(version)))
+	}
 	if payload != "" {
 		request.Body = io.NopCloser(strings.NewReader(payload))
 		request.ContentLength = int64(len(payload))
@@ -235,5 +244,62 @@ func TestOneAdminAsksYouTubeTwentyTimesAMinute(t *testing.T) {
 	if response.Header().Get("Retry-After") == "" {
 		t.Error("no Retry-After")
 	}
+	h.want(http.MethodGet, "/series", "", http.StatusOK, "")
+}
+
+func TestSyncOverHTTP(t *testing.T) {
+	h := newYouTubeHTTP(t, "test-key")
+	var imported struct {
+		Series struct {
+			ID      string `json:"id"`
+			Version int    `json:"version"`
+		} `json:"series"`
+	}
+	response := h.want(http.MethodPost, imports, h.importBody(youtubetest.MainPlaylist), http.StatusCreated, `"problem":null`)
+	if err := json.Unmarshal(response.Body.Bytes(), &imported); err != nil {
+		t.Fatal(err)
+	}
+	series := "/series/" + imported.Series.ID
+	h.want(http.MethodPost, series+"/sync", "", http.StatusOK, `{"added":0,"hidden":0,"updated":0,"left_out":2}`)
+	h.want(http.MethodGet, series, "", http.StatusOK, `"left_out":[{"youtube_id":"testvid0007","title":null,"reason":"private"}`)
+
+	// Someone else is at it.
+	if _, err := h.pool.Exec(context.Background(), `UPDATE series SET sync_claim = gen_random_uuid(), sync_claim_until = now() + interval '1 minute'`); err != nil {
+		t.Fatal(err)
+	}
+	h.want(http.MethodPost, series+"/sync", "", http.StatusConflict, "SYNC_RUNNING")
+	if _, err := h.pool.Exec(context.Background(), `UPDATE series SET sync_claim_until = now() - interval '1 second'`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := h.fake.Do(youtubetest.Command{Do: "fail", As: "500"}); err != nil {
+		t.Fatal(err)
+	}
+	h.want(http.MethodPost, series+"/sync", "", http.StatusServiceUnavailable, "YOUTUBE_UNAVAILABLE")
+	h.want(http.MethodGet, "/series", "", http.StatusOK, `"sync_problem":"unavailable"`)
+	if err := h.fake.Do(youtubetest.Command{Do: "work"}); err != nil {
+		t.Fatal(err)
+	}
+
+	off := h.callWith(http.MethodPatch, series, `{"sync_enabled":false,"sync_from_end":true}`, imported.Series.Version)
+	if off.Code != http.StatusOK || !strings.Contains(off.Body.String(), `"sync_enabled":false,"from_end":true`) || !strings.Contains(off.Body.String(), `"next_sync_at":null,"problem":null`) {
+		t.Fatalf("off: %d %s", off.Code, off.Body)
+	}
+	h.want(http.MethodPost, series+"/sync", "", http.StatusUnprocessableEntity, "#/sync_enabled")
+	h.want(http.MethodPost, "/series/00000000-0000-0000-0000-000000000000/sync", "", http.StatusNotFound, "NOT_FOUND")
+	h.want(http.MethodPost, "/series", `{"title":"سلسلة تجريبية","category_id":"`+h.category+`","sync_enabled":true}`, http.StatusUnprocessableEntity, "#/sync_enabled")
+}
+
+func TestSyncsAndPreviewsShareOneLimit(t *testing.T) {
+	h := newYouTubeHTTP(t, "test-key")
+	unknown := "/series/00000000-0000-0000-0000-000000000000/sync"
+	for n := range 20 {
+		if n%2 == 0 {
+			h.want(http.MethodPost, unknown, "", http.StatusNotFound, "")
+		} else {
+			h.want(http.MethodPost, previews, `{"url":"https://example.org"}`, http.StatusUnprocessableEntity, "")
+		}
+	}
+	h.want(http.MethodPost, unknown, "", http.StatusTooManyRequests, "RATE_LIMITED")
 	h.want(http.MethodGet, "/series", "", http.StatusOK, "")
 }

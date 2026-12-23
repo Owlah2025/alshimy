@@ -94,10 +94,10 @@ type ImportResult struct {
 	WithoutDescription []int `json:"without_description"`
 }
 
-// readPlaylist reads the whole playlist and the details of all its videos, or
-// fails.
-func (s *Service) readPlaylist(ctx context.Context, id string) (youtube.Playlist, []playlistVideo, error) {
-	reader := s.youtube.For(youtube.UseAdmin)
+// readPlaylist reads the whole playlist and the details of its videos, or
+// fails. The details of the `known` ones are not asked for.
+func (s *Service) readPlaylist(ctx context.Context, use youtube.Use, id string, known map[string]bool) (youtube.Playlist, []playlistVideo, error) {
+	reader := s.youtube.For(use)
 	playlist, err := reader.Playlist(ctx, id)
 	if err != nil {
 		return youtube.Playlist{}, nil, err
@@ -112,7 +112,7 @@ func (s *Service) readPlaylist(ctx context.Context, id string) (youtube.Playlist
 	if err != nil {
 		return youtube.Playlist{}, nil, err
 	}
-	videos, err := reader.Videos(ctx, availableIDs(entries))
+	videos, err := reader.Videos(ctx, availableIDs(entries, known))
 	if err != nil {
 		return youtube.Playlist{}, nil, err
 	}
@@ -120,11 +120,11 @@ func (s *Service) readPlaylist(ctx context.Context, id string) (youtube.Playlist
 }
 
 // availableIDs are the videos worth asking about, each once.
-func availableIDs(entries []youtube.Entry) []string {
+func availableIDs(entries []youtube.Entry, known map[string]bool) []string {
 	ids := make([]string, 0, len(entries))
 	seen := make(map[string]bool, len(entries))
 	for _, entry := range entries {
-		if entry.Available && !seen[entry.VideoID] {
+		if entry.Available && !known[entry.VideoID] && !seen[entry.VideoID] {
 			seen[entry.VideoID] = true
 			ids = append(ids, entry.VideoID)
 		}
@@ -141,7 +141,7 @@ func (s *Service) PreviewPlaylist(ctx context.Context, link string) (PlaylistPre
 	case err != nil:
 		return PlaylistPreview{}, &FieldError{"url", CodeNotPlaylist}
 	}
-	playlist, places, err := s.readPlaylist(ctx, id)
+	playlist, places, err := s.readPlaylist(ctx, youtube.UseAdmin, id, nil)
 	if err != nil {
 		return PlaylistPreview{}, err
 	}
@@ -295,7 +295,7 @@ func (s *Service) ImportPlaylist(ctx context.Context, actor Actor, input ImportI
 		return ImportResult{}, &PlaylistImportedError{existing.ID}
 	}
 
-	_, places, err := s.readPlaylist(ctx, input.PlaylistID)
+	_, places, err := s.readPlaylist(ctx, youtube.UseAdmin, input.PlaylistID, nil)
 	if err != nil {
 		return ImportResult{}, err
 	}
@@ -415,26 +415,34 @@ func storeVideos(ctx context.Context, tx pgx.Tx, places []playlistVideo, now tim
 	return nil
 }
 
-// storePlaces remembers every video of a new series' playlist. Titles of the
-// ones left out are kept only while the sync reads them again (FR-036).
+// storePlaces remembers the videos that a playlist has, as the last reading
+// found them. Titles of the ones left out are kept only while the sync reads
+// them again (FR-036).
 func storePlaces(ctx context.Context, tx pgx.Tx, seriesID string, places []playlistVideo, titles bool, now time.Time) error {
-	rows := make([][]any, 0, len(places))
+	ids, positions := make([]string, 0, len(places)), make([]int, 0, len(places))
+	reasons, names := make([]*string, 0, len(places)), make([]*string, 0, len(places))
 	for _, place := range places {
 		if place.leftOut == LeftOutRepeated {
 			continue
 		}
-		var leftOut, title *string
+		var reason, name *string
 		if place.leftOut != "" {
-			leftOut = &place.leftOut
+			reason = &place.leftOut
 			if titles {
-				title = titleOf(place.video)
+				name = titleOf(place.video)
 			}
 		}
-		rows = append(rows, []any{seriesID, place.entry.VideoID, place.leftOut == "", leftOut, title, place.entry.Position, now, now})
+		ids, positions = append(ids, place.entry.VideoID), append(positions, place.entry.Position)
+		reasons, names = append(reasons, reason), append(names, name)
 	}
-	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"series_videos"},
-		[]string{"series_id", "youtube_video_id", "handled", "left_out", "title", "position", "created_at", "read_at"},
-		pgx.CopyFromRows(rows)); err != nil {
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO series_videos (series_id, youtube_video_id, handled, left_out, title, "position", created_at, read_at)
+		SELECT $1::uuid, id, reason IS NULL, reason, title, place, $6, $6
+		  FROM unnest($2::text[], $3::text[], $4::text[], $5::int[]) AS v (id, reason, title, place)
+		ON CONFLICT (series_id, youtube_video_id) DO UPDATE SET handled = excluded.handled, left_out = excluded.left_out,
+		       title = excluded.title, "position" = excluded."position", read_at = excluded.read_at,
+		       missing_since = NULL, gone = false, chosen_by_admin = false
+	`, seriesID, ids, reasons, names, positions, now); err != nil {
 		return fmt.Errorf("remembering the playlist: %w", err)
 	}
 	return nil

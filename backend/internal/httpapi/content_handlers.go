@@ -107,7 +107,7 @@ func mountContentRoutes(admin *gin.RouterGroup, foundation *ContentFoundation, b
 
 	group("/trash").GET("", h.listTrash)
 
-	mountYouTubeRoutes(group("/youtube"), foundation)
+	mountYouTubeRoutes(group("/youtube"), series, foundation)
 }
 
 func mountVocabulary(group *gin.RouterGroup, service *content.Service, vocabulary content.Vocabulary) {

@@ -169,7 +169,7 @@ func main() {
 		exitWorker(logger, "worker_registration", logging.ErrorClassOf(err))
 		return
 	}
-	contentService, err := content.NewService(content.Options{DB: pool})
+	contentService, err := buildYouTubeContent(pool, cfg.YouTube())
 	if err != nil {
 		exitWorker(logger, "content_service_build", logging.ErrorClassOf(err))
 		return
@@ -216,6 +216,9 @@ func main() {
 	go func() { defer close(thumbnailCleanupDone); runThumbnailCleanup(ctx, pool, storageClient, logger) }()
 	contentPurgeDone := make(chan struct{})
 	go func() { defer close(contentPurgeDone); runContentPurge(ctx, contentService, storageClient, logger) }()
+	youTubeFailures := newYouTubeFailures(logger)
+	youTubeSyncDone := make(chan struct{})
+	go func() { defer close(youTubeSyncDone); runYouTubeSync(ctx, contentService, youTubeFailures) }()
 	dispatcherDone := make(chan struct{})
 	go func() {
 		defer close(dispatcherDone)
@@ -262,6 +265,7 @@ func main() {
 	<-emailDispatcherDone
 	<-thumbnailCleanupDone
 	<-contentPurgeDone
+	<-youTubeSyncDone
 	logger.WorkerLifecycle(logging.WorkerStopped)
 }
 

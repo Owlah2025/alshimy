@@ -453,6 +453,30 @@ func (l *Logger) WorkerFailed(ev WorkerFailureEvent) {
 	l.slog.Error("worker_failure", attrs...)
 }
 
+// YouTubeFailureEvent says what a call to YouTube came to: its name, a closed
+// classification and the HTTP status. The address, the key and the answer never
+// reach it.
+type YouTubeFailureEvent struct {
+	Operation, Call, Outcome string
+	// HTTPStatus is 0 when there was no answer.
+	HTTPStatus int
+	// NeedsSomeone is true for a failure that no later try repairs.
+	NeedsSomeone bool
+}
+
+func (l *Logger) YouTubeFailed(ev YouTubeFailureEvent) {
+	level := slog.LevelWarn
+	if ev.NeedsSomeone {
+		level = slog.LevelError
+	}
+	l.slog.Log(context.Background(), level, "youtube_failure",
+		slog.String("operation", Sanitize(ev.Operation)),
+		slog.String("call", Sanitize(ev.Call)),
+		slog.String("outcome", Sanitize(ev.Outcome)),
+		slog.Int("http_status", ev.HTTPStatus),
+	)
+}
+
 // ObserveTransactionalEmail records only safe lifecycle classifications. The
 // delivery package never supplies recipient, content, action URL, or provider
 // error text to this boundary.

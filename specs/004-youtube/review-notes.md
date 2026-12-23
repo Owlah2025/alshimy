@@ -45,6 +45,14 @@ Each took the simplest way that fits the documents. None changes a `[DECIDED]` r
 12. **A playlist that is a series already** shows its list and the link «افتح السلسلة», and no settings (contracts/ui-routes.md).
 13. **The end-to-end tests ask the fake** (`cmd/youtube-fixture`), which the global setup builds and starts on a free port of the
     run. CI needs no new step for it.
+14. **«زامن دلوقتي» needs the sync to be on.** For a series with the sync off, or without a playlist, the route answers 422 on
+    `sync_enabled`. Turning it on makes the series due at once.
+15. **An empty playlist that had lessons** is the problem `unavailable`, not `playlist_gone`: the playlist is there, and the
+    reading is not believed.
+16. **A sync that was stopped** (the worker shuts down, the admin leaves the page) writes no problem. Its claim ends after two
+    minutes, and until then «زامن دلوقتي» answers `SYNC_RUNNING`.
+17. **A failure of YouTube is one log line** `youtube_failure`: a warning when a later try can repair it, an error when somebody
+    has to act. A refused key is written once an hour for all loops together.
 
 ## The two open notes of 003's last review
 

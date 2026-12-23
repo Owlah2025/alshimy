@@ -363,6 +363,13 @@ func PlaylistAlreadyImported(seriesID string) Problem {
 	return p
 }
 
+// SyncRunning refuses a second sync of a series at the same time.
+func SyncRunning() Problem {
+	return New(http.StatusConflict, "sync-running",
+		"The series is being synced",
+		"This series is being compared with its playlist right now. Try again shortly.")
+}
+
 // YouTubeNotConnected reports that the site has no key for YouTube, or one
 // that YouTube refuses.
 func YouTubeNotConnected() Problem {

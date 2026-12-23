@@ -344,8 +344,28 @@ func lockItem(ctx context.Context, tx pgx.Tx, id string, version int) (Item, err
 	return item, nil
 }
 
+// lockSeriesOfItem holds the series of a lesson as it is until the end of the
+// transaction. A lesson never changes its series, and a lecture has none.
+func lockSeriesOfItem(ctx context.Context, tx pgx.Tx, id string) error {
+	if err := knownID(id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM series WHERE id = (SELECT series_id FROM items WHERE id = $1::uuid) FOR SHARE`, id); err != nil {
+		return fmt.Errorf("locking the series of a lesson: %w", err)
+	}
+	return nil
+}
+
 func (s *Service) UpdateItem(ctx context.Context, actor Actor, id string, version int, input ItemInput) (Item, error) {
 	err := s.write(ctx, func(tx pgx.Tx) error {
+		if input.VideoSource.Set || input.YouTubeURL.Set {
+			// The sync looks which videos the lessons have before it adds one, so it
+			// and a change of video wait for each other: here at the series, before
+			// the lesson is locked, as the sync does.
+			if err := lockSeriesOfItem(ctx, tx, id); err != nil {
+				return err
+			}
+		}
 		before, err := lockItem(ctx, tx, id, version)
 		if err != nil {
 			return err

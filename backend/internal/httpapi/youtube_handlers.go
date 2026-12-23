@@ -25,11 +25,13 @@ type youTubeLinkBody struct {
 	URL string `json:"url" binding:"required,max=2048"`
 }
 
-// mountYouTubeRoutes mounts what an admin asks of YouTube (spec 004). The group
-// is behind the CONTENT_MANAGEMENT boundary.
-func mountYouTubeRoutes(group *gin.RouterGroup, foundation *ContentFoundation) {
+// mountYouTubeRoutes mounts what an admin asks of YouTube (spec 004). Both
+// groups are behind the CONTENT_MANAGEMENT boundary, and one limit counts all
+// these questions together.
+func mountYouTubeRoutes(group, series *gin.RouterGroup, foundation *ContentFoundation) {
 	service := foundation.service
-	group.Use(limitedByAdmin(foundation.limiter, ratelimit.AdminYouTubePolicy()), answerInTime())
+	limited := limitedByAdmin(foundation.limiter, ratelimit.AdminYouTubePolicy())
+	group.Use(limited, answerInTime())
 
 	group.POST("/playlist-previews", body[youTubeLinkBody](), func(c *gin.Context) {
 		preview, err := service.PreviewPlaylist(c.Request.Context(), bound[youTubeLinkBody](c).URL)
@@ -38,6 +40,11 @@ func mountYouTubeRoutes(group *gin.RouterGroup, foundation *ContentFoundation) {
 	group.POST("/series-imports", body[content.ImportInput](), func(c *gin.Context) {
 		result, err := service.ImportPlaylist(c.Request.Context(), contentActor(c), *bound[content.ImportInput](c))
 		answer(c, http.StatusCreated, result, err)
+	})
+
+	series.POST("/:id/sync", limited, answerInTime(), func(c *gin.Context) {
+		result, err := service.SyncSeries(c.Request.Context(), contentActor(c), c.Param("id"))
+		answer(c, http.StatusOK, result, err)
 	})
 }
 
@@ -71,6 +78,9 @@ func writeYouTubeProblem(c *gin.Context, err error) bool {
 		return true
 	case errors.Is(err, content.ErrPlaylistEmpty):
 		writeProblem(c, problem.PlaylistEmpty())
+		return true
+	case errors.Is(err, content.ErrSyncRunning):
+		writeProblem(c, problem.SyncRunning())
 		return true
 	}
 	switch youtube.OutcomeOf(err) {
