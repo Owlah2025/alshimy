@@ -44,16 +44,18 @@ cd backend && go test -tags=integration ./internal/edgecache/... ./internal/cont
 deploy/test/rehearsal.sh
 ```
 
-About 20 minutes. It prints a table with one line for each part and leaves nothing running. With `--keep` the stack stays up
-at `https://alshimy.localhost:8443`; `--part <name>` runs one part.
+It makes an "empty server" in one container, sets it up and prints a table with one line for each part. It leaves nothing
+running. With `--keep` the server stays: `docker exec -it alshimy-rehearsal bash`, and a later run goes on with it;
+`--part <name>` runs one part, and a server that was just made needs `install` first.
 
 | Part | What must be seen |
 |---|---|
 | `install` | an empty machine folder to a running site; a second `make-secrets.sh` changes nothing |
-| `admin` | through `first-admin.sh`: one admin; a second run changes nothing; the forced new password; no password in `docker logs` or the shell's history file |
+| `admin` | through `first-admin.sh`: one admin; a second run changes nothing; no password in the process list, the list of containers, a log or the shell's history file |
+| `sign-in` | in a browser, with Cloudflare's real check: the forced new password, and only the new one works then |
 | `upload` | an MP3, a PDF and a cover through a browser; another origin is refused |
 | `crawl` | 0 dead links, 0 placeholders |
-| `edge` | without the client certificate no connection; three forged headers do not change the address in the API's log; `www` redirects; the headers of `contracts/edge.md` |
+| `edge` | without the client certificate no connection; a visitor who forges three headers cannot get another budget for searches; `www` redirects; the headers of `contracts/edge.md` |
 | `release` | A, then B; no request fails for more than 5 seconds |
 | `broken` | C, which never gets healthy: B answers again within 3 minutes, exit 1 |
 | `rollback` | from B to A |

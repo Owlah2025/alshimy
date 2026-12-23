@@ -92,6 +92,56 @@ Each is the simplest one that fits the documents. Ahmed can turn any of them rou
     may write, because Next.js stores a page beside the others when it makes it again. Nothing runs as root but Caddy.
 36. **T032.** Port 443 is published on IPv4 only. Docker replaces the caller's address on IPv6, and then Cloudflare's own
     addresses would not be recognised. Cloudflare is given the IPv4 address.
+37. **T035.** The person that `server-setup.sh --admin` makes may use `sudo` without a password: he signs in with a key only, so
+    he has no password to type. His key opens everything, as root's key did before.
+38. **T035.** `authorized_keys` of `deploy` belongs to root, so the user behind the deploy key cannot give himself a second key or
+    take the forced command away.
+39. **T035, T040.** The gate is the file `deploy/scripts/gate.sh`, installed as `/usr/local/sbin/alshimy-gate`; with its ending the
+    guard and `shellcheck` find it.
+40. **T036.** The rehearsal does not run beside this machine's own services on other ports. The "server" is one container with
+    Ubuntu 24.04, systemd, SSH, a firewall and a Docker of its own, so `server-setup.sh`, the gate, the timers and the paths are
+    the real ones, and the site has its real name. The made-up outside world runs in the same container under the real names:
+    Cloudflare in front of the site, R2, GitHub's registry, the purge address, the monitor and the list of leaked passwords. A
+    file `compose.override.yaml` in `/srv/alshimy` gives the site a road to it; no server has that file.
+41. **T036.** Cloudflare's Turnstile is the only real service of the rehearsal, with its published test keys, so `APP_ENV` is
+    `staging`. The rules of `staging` for everything else are those of production.
+42. **T036, found by the rehearsal.** Next.js sends `s-maxage=60, stale-while-revalidate=…` with pages that it made ahead, such as
+    `/auth/login`. The contract says that no page is kept anywhere, so Caddy changes that value to `no-store`.
+43. **T037.** The images that change the database are built from `deploy/test/next-schema.Dockerfile`, which raises the newest
+    version in a copy, and the migrations are written by `rehearsal-server.sh`. "Killed" means every process of the release and its
+    one-off containers at once, as when the power goes.
+44. **T041.** The workflow signs in to the registry with `docker login` and needs no further action. A release by hand and a
+    rollback start only from the workflow's file on `main`.
+45. **T042.** The job Rehearsal always exists and ends at once when nothing of the server differs from `main`, so branch protection
+    can ask for it.
+46. **T046.** The restore test keeps its database on the disk and not in memory: the memory of this server belongs to the site.
+    The container and its data are deleted at the end, also after a failure.
+47. **T048.** A container that is still starting is no fault for its first five minutes, so a release at the wrong moment does not
+    wake anybody. Without an answer of Cloudflare the clock is not judged.
+48. **T050.** The runbook is in Egyptian Arabic like the owner's checklist, because Ahmed is its reader. `docs-guard.sh` knew only
+    Latin letters in headings; it reads Arabic ones now, so the runbook's links are checked.
+
+## Security pass (T052)
+
+Read by hand over the difference to `003-public-site`, with the skill's list. This is the builder's own look and no approval.
+
+| Who has it | Can | Cannot |
+|---|---|---|
+| A visitor who knows the server's address | nothing: port 443 ends the connection without Cloudflare's certificate, 22 takes keys only | reach the API, the web app, PostgreSQL or Redis; they have no port on the machine |
+| A stolen **deploy key** | move the site between versions that were merged into `main` and have images, also to an old one with a known fault; read the status | run another program, open a tunnel, copy a file, read a secret, restore a backup (`gate_test.sh`) |
+| Somebody who can merge into `main` | put any code on the server, after Ahmed approved the run | release without the approval, once T070 has set the protection |
+| The **app's key** of R2 | read, replace and delete recordings and files in the two buckets of the site | touch the backups: another token, another bucket |
+| The **backup's key** of R2 | read the names and the encrypted copies, add copies | open one: the private half is on the server and with Ahmed. Delete a copy of the last 14 days, once the locks are set (T073) |
+| The private half of the **backup key** alone | nothing without a copy | |
+| Root on the server | everything on it, and today's copies | delete locked copies in the bucket |
+| A program that was taken over inside `api` or `web` | what that program can; `web` has no secret of the others | write its own files (`api`, `worker`), get more rights, or reach Docker |
+
+- No key, address or password is in a file, a log, a picture or a workflow: `expose-guard`, `deploy-guard`, and the
+  rehearsal's part `logs`, which looks for the values of that very run.
+- Accepted: the person's key opens root without a further question (choice 37). It needs a passphrase of its own, which the
+  owner's checklist asks for on the day of T064.
+- Accepted: images that `main` built are trusted by their name, not by a signature. Whoever could replace one in the registry
+  could also push to the repository.
 
 ## Open question
 
@@ -151,3 +201,6 @@ Written by the plan (D7) and not yet seen by Ahmed on a screen.
 | `internal/identity` and `internal/httpapi` with a real database, after T025 | pass |
 | `sessions.spec.ts` with two browsers, `admin-settings.spec.ts` on the production build | pass, 1 and 3 |
 | `internal/edgecache` with `-race`; the purge with a stand-in for Cloudflare on a real database; the header of a file in MinIO | pass |
+| Services of the images with exactly what the server gives them (`services_test.sh`), `make-secrets_test.sh` | pass |
+| The rehearsal's parts, on 2026-12-23 on this machine: `install`, `admin`, `sign-in`, `upload`, `crawl`, `edge`, `release`, `broken`, `rollback`, `gate`, `settings`, `data-image`, `migrate`, `migrate-broken`, `migrate-fails` | pass. From A to B in 41 s, and a visitor waited 2.9 s at most. After a broken version the old one answered again after 94 s |
+| The prices of `owner-checklist.md` on 2026-12-23 | the same as the day before, except costgoat.com, which did not answer. Contabo's page also says that a monthly contract has a set-up fee and a longer one has none; the list says so now |

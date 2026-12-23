@@ -112,7 +112,8 @@ def prose(markdown: str) -> str:
 def slugify(heading: str) -> str:
     s = heading.strip().lower()
     s = re.sub(r"`|\*|_", "", s)
-    s = re.sub(r"[^a-z0-9\- ]", "", s)
+    # GitHub keeps the letters of every language.
+    s = re.sub(r"[^\w\- ]", "", s)
     return s.replace(" ", "-")
 
 def anchors(path: str) -> set:

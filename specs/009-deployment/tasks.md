@@ -112,7 +112,7 @@ decisions. Part A may be built on them, because each is one setting or one list.
 - [x] T032 [US1] `deploy/compose.yaml` per research R3: six services, two networks, fixed addresses, limits, health checks, logs, digests; for each service only its own secrets, `EMAIL_ENABLED` and `SERVICE_ROLE`; Caddy's files from a fixed folder; read-only file systems and no extra rights where the image allows it (FR-001, FR-003, FR-038)
 - [x] T033 [US1] `deploy/caddy/Caddyfile` and `maintenance.html` per contracts/edge.md, using what T003 proved, with the one exception to the maintenance page for the release checks. The page needs no other file and has the site's colours as plain values, the one place where that is allowed, because no stylesheet is reachable then (D8, FR-002–FR-007)
 - [x] T034 [P] [US3] `deploy/r2/cors-private.json`, `lifecycle-backups.json`, `locks-backups.json` and the text that says where each is pasted (FR-019, FR-029)
-- [ ] T035 [US1] `deploy/scripts/server-setup.sh` for an empty Ubuntu 24.04: users, SSH with keys only, Docker, firewall for 22 and 443, automatic security updates, clock, 2 GB swap, folders, timers, the user `deploy` with its one `sudo` rule and no other group. Tried in a virtual machine or a system container; running it twice changes nothing
+- [x] T035 [US1] `deploy/scripts/server-setup.sh` for an empty Ubuntu 24.04: users, SSH with keys only, Docker, firewall for 22 and 443, automatic security updates, clock, 2 GB swap, folders, timers, the user `deploy` with its one `sudo` rule and no other group. Tried in a virtual machine or a system container; running it twice changes nothing
 - [ ] T036 [US1] [US3] `deploy/test/rehearsal.sh` with `deploy/compose.rehearsal.yaml`, parts `install`, `admin`, `upload`, `crawl`, `edge`, `logs` (quickstart A5); `admin` runs `first-admin.sh` (T056). The browser uses Cloudflare's published test keys against the real service
 
 **Checkpoint**: the whole site runs on one machine as it will on the server.
@@ -121,10 +121,10 @@ decisions. Part A may be built on them, because each is one setting or one list.
 
 ## Phase 8: User Story 4 - Releases (P1)
 
-- [ ] T037 [US4] The rehearsal's parts `release`, `broken`, `rollback`, `migrate`, `migrate-broken`, `migrate-fails`, `stopped`, `visitor`, `settings`, `data-image`, `gate`, written before the scripts. For `migrate` a third image from a temporary copy of the code with a patch that adds one migration and raises the newest version; for `migrate-fails` and `stopped` one whose migration fails in its second statement, or waits, so that the schema is dirty. The patches live in `deploy/test/`, never in the product code
-- [ ] T038 [US4] `deploy/scripts/release.sh` per contracts/operations.md: the lock and its inheritance, same schema, checks from the commit's own `deploy/checks.tsv` through the release certificate, automatic return, `restart` with `env-good`, history, cleaning (FR-023, FR-025)
-- [ ] T039 [US4] The way with a database change or another image of `postgres` or `redis`: maintenance page, `backup.sh --for-release`, the return with `restore.sh --for-release` after **any** failure from step 5 on, the stopped release that comes first, `opened`, the undo by hand (FR-026, FR-027)
-- [ ] T040 [US4] `deploy/scripts/gate` with `deploy/test/gate_test.sh`: a list of 20 bad inputs, all exit 2; as the user `deploy`: no write in `/srv/alshimy`, no read of `env/`, no Docker, no other `sudo`; the connection cut during a release: it ends by itself (FR-024)
+- [x] T037 [US4] The rehearsal's parts `release`, `broken`, `rollback`, `migrate`, `migrate-broken`, `migrate-fails`, `stopped`, `visitor`, `settings`, `data-image`, `gate`, written before the scripts. For `migrate` a third image from a temporary copy of the code with a patch that adds one migration and raises the newest version; for `migrate-fails` and `stopped` one whose migration fails in its second statement, or waits, so that the schema is dirty. The patches live in `deploy/test/`, never in the product code
+- [x] T038 [US4] `deploy/scripts/release.sh` per contracts/operations.md: the lock and its inheritance, same schema, checks from the commit's own `deploy/checks.tsv` through the release certificate, automatic return, `restart` with `env-good`, history, cleaning (FR-023, FR-025)
+- [x] T039 [US4] The way with a database change or another image of `postgres` or `redis`: maintenance page, `backup.sh --for-release`, the return with `restore.sh --for-release` after **any** failure from step 5 on, the stopped release that comes first, `opened`, the undo by hand (FR-026, FR-027)
+- [x] T040 [US4] `deploy/scripts/gate` with `deploy/test/gate_test.sh`: a list of 20 bad inputs, all exit 2; as the user `deploy`: no write in `/srv/alshimy`, no read of `env/`, no Docker, no other `sudo`; the connection cut during a release: it ends by itself (FR-024)
 - [ ] T041 [US4] `.github/workflows/deploy.yml` per contracts/operations.md. GitHub starts its real triggers only from the default branch, so here it is tried with a temporary `push` trigger for the build branch; a run with `github.event_name == 'push'` ends before `production`: images as `trial-<commit>`, the rehearsal with them. The trigger goes in the last commit of the pull request; until then the guard of T002 is red on purpose, and the `[BUILDER]` comment says so. The real triggers are T058
 - [ ] T042 [US4] The job Rehearsal in `ci.yml`: on changes of `deploy/`, a Dockerfile, `internal/config`, `deploy.yml`, and on `main`; its time in `review-notes.md`
 
@@ -133,8 +133,8 @@ decisions. Part A may be built on them, because each is one setting or one list.
 ## Phase 9: User Story 5 - Backups (P1)
 
 - [ ] T043 [US5] The rehearsal's parts `backup` and `restore-test`, before the scripts
-- [ ] T044 [US5] `deploy/scripts/backup.sh` (FR-028)
-- [ ] T045 [US5] `deploy/scripts/restore.sh`: into a new database that changes names with the old one only when its numbers are right; also for an empty server; and `--for-release`, which refuses in each of these cases: no release is running, the page is off, the API runs, the site was `opened`, no name under the word. `--replace` by hand deletes `release.json` (FR-026, FR-031)
+- [x] T044 [US5] `deploy/scripts/backup.sh` (FR-028)
+- [x] T045 [US5] `deploy/scripts/restore.sh`: into a new database that changes names with the old one only when its numbers are right; also for an empty server; and `--for-release`, which refuses in each of these cases: no release is running, the page is off, the API runs, the site was `opened`, no name under the word. `--replace` by hand deletes `release.json` (FR-026, FR-031)
 - [ ] T046 [US5] `deploy/scripts/restore-test.sh`; the timers of backup and test (FR-030)
 
 ---
@@ -149,17 +149,17 @@ decisions. Part A may be built on them, because each is one setting or one list.
 
 ## Phase 11: Finish of part A
 
-- [ ] T050 `deploy/RUNBOOK.md`: one page for each case of FR-041, for someone tired at night, every command complete, "what you should see" after each
+- [x] T050 `deploy/RUNBOOK.md`: one page for each case of FR-041, for someone tired at night, every command complete, "what you should see" after each
 - [ ] T051 [P] axe and keyboard on the four forms, the card and the maintenance page; Lighthouse through Caddy is not lower than CI's numbers
-- [ ] T052 [P] Security pass over the difference to `main`: the skill's list, and by hand: who can start a release, what a stolen deploy key, app key or backup key can do. Results in `review-notes.md`
-- [ ] T053 Read `owner-checklist.md` against today's official pages; new prices with the new date
+- [x] T052 [P] Security pass over the difference to `main`: the skill's list, and by hand: who can start a release, what a stolen deploy key, app key or backup key can do. Results in `review-notes.md`
+- [x] T053 Read `owner-checklist.md` against today's official pages; new prices with the new date
 - [ ] T054 quickstart A1–A5 from the start on a clean machine; results and times in `review-notes.md`
 - [ ] T055 All guards, all suites, CI green; `[BUILDER]` comment with what part B needs
 
 ## Added by the first review
 
-- [ ] T056 [US3] `deploy/scripts/first-admin.sh` and `email-check.sh` per contracts/operations.md, before T036. A test looks for the typed value in the process list, the shell's history, `docker logs` and the container list, and finds it nowhere (FR-020, FR-021)
-- [ ] T057 [US4] In `deploy/RUNBOOK.md`: "change a setting" with the lines for `SITE_LISTED` and `HSTS_MAX_AGE`, "a release stopped half-way" (press release or rollback at GitHub), "the page came back on after a release" (exit 3 after `opened`: repair, then the same commit), "a certificate ends", with a new certificate for each of the six (FR-036, FR-041)
+- [x] T056 [US3] `deploy/scripts/first-admin.sh` and `email-check.sh` per contracts/operations.md, before T036. A test looks for the typed value in the process list, the shell's history, `docker logs` and the container list, and finds it nowhere (FR-020, FR-021)
+- [x] T057 [US4] In `deploy/RUNBOOK.md`: "change a setting" with the lines for `SITE_LISTED` and `HSTS_MAX_AGE`, "a release stopped half-way" (press release or rollback at GitHub), "the page came back on after a release" (exit 3 after `opened`: repair, then the same commit), "a certificate ends", with a new certificate for each of the six (FR-036, FR-041)
 
 T059 is free.
 
