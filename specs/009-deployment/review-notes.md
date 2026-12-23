@@ -159,6 +159,30 @@ never past the 12 hours of `ADMIN_SESSION_ABSOLUTE_EXPIRY`. Students have the sa
 **The admin side column ended in the middle of a long page** on a wide screen. It is from 002, and Ahmed said yes to repairing
 it here: the column is navy down to the end, and its list stays in view.
 
+## The workflow of the releases on `main` (T058)
+
+Tried on 2026-12-23, after pull request 5 was merged. No deploy secret existed, `DEPLOY_READY` was not set, and there was no
+environment.
+
+| Case | What happened |
+|---|---|
+| The CI of the merge (`27434b2`) ended green | `deploy.yml` started by itself 3 seconds later: images pushed, the rehearsal with these images passed, `production` and `rollback` skipped. 9 minutes |
+| An environment `production` for the skipped job | GitHub made none. T070 makes it, with its protection, before the first secret |
+| The CI of another branch ended red; the CI of pull request 7 ended green | nothing released: every job of the run was skipped. One of these runs never started: see below |
+| By hand, a commit of a branch whose CI is green (`b69ea5b`) | refused in `images`: "CI is not green for a push of this commit to main" |
+| By hand, a commit of `main` whose CI is red (`9c6c5ad`, of 2026-12-18) | refused with the same words |
+| By hand, a commit of a branch whose CI is red (`169fdc7`) | refused with the same words |
+| By hand, the commit of `main` (`27434b2`) | the same way as after the CI: images, a rehearsal that passed, `production` and `rollback` skipped |
+
+**Found: a release that waits could be lost.** All runs were in one group, also those that release nothing, and GitHub keeps one
+waiting run in a group and cancels the one before it. While the run of `main` was busy, the two runs after pull request 7's CI
+came, and the second one cancelled the first, one second after it was made. Had the first been a release of `main`, nobody would
+have been told that it was gone.
+Now only runs that can release something are in the group; the others get a group of their own and end at once.
+
+This change can only be tried on `main`: GitHub reads `workflow_run` from there. After the merge, look once whether a pull request's
+CI that ends during a run of `main` starts a run that does not wait.
+
 ## Changed tests of earlier features
 
 | Test | Change | Why |
