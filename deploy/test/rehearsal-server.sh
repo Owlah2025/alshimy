@@ -591,8 +591,20 @@ HEADERS
     sql postgres 'ALTER DATABASE alshimy WITH ALLOW_CONNECTIONS false'
     ends 2 "$(scripts)/restore.sh" --newest
     said "does not say whether it holds accounts"
-    sql postgres 'ALTER DATABASE alshimy WITH ALLOW_CONNECTIONS true'
     page_is off
+    # The way out, with the commands of RUNBOOK.md: it is put aside, not deleted.
+    touch "$ROOT/state/page/maintenance" && docker stop alshimy-api-1 alshimy-worker-1 >/dev/null
+    docker exec alshimy-postgres-1 psql -U alshimy -d postgres -v ON_ERROR_STOP=1 \
+      -c 'ALTER DATABASE alshimy RENAME TO alshimy_damaged' -c 'CREATE DATABASE alshimy'
+    ends 0 "$(scripts)/restore.sh" --newest
+    page_is on
+    ends 0 "$(scripts)/release.sh" "$(basename "$(readlink "$ROOT/releases/current")")"
+    page_is off
+    [ "$(counts alshimy)" = "$rows" ] || fail "the database has other rows than before"
+    [ "$(series)" = "$shown" ] || fail "the site shows other series than before"
+    sql postgres 'ALTER DATABASE alshimy_damaged WITH ALLOW_CONNECTIONS true'
+    [ "$(counts alshimy_damaged)" = "$rows" ] || fail "the database that was put aside lost rows"
+    sql postgres 'DROP DATABASE alshimy_damaged'
 
     # A copy that is older than the version that runs: the command that
     # restore.sh ends with brings the database up to it, and a restart does not.
@@ -612,7 +624,7 @@ HEADERS
     [ "$(series)" = "$shown" ] || fail "the site shows other series than before"
     undo
     base
-    seen "an older copy came back under a newer version; a database without an answer was left alone"
+    seen "a database without an answer was left alone, then put aside; an older copy came back under a newer version"
     ;;
 
   restore-test)

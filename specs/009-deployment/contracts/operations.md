@@ -169,7 +169,7 @@ The gate never passes `--restore-backup` on.
 |---|---|
 | `restore.sh --list` | names, times and sizes in the bucket |
 | `restore.sh --newest` or `--name <n>` with an empty database | download, open, compare the SHA-256, restore, compare the row counts, `alshimy-migrate version` |
-| the same with a database that does not say whether it holds accounts | refuses (2): what follows would replace it |
+| the same with a database that does not say whether it holds accounts | refuses (2), also with `--replace`: what follows would replace it. The way out is below |
 | the same with a database that holds accounts | refuses, unless `--replace` and the date is typed; it makes a backup of the present state first |
 | `restore.sh --for-release backup` or `chosen` | the way without a question, for `release.sh` only (below) |
 
@@ -182,6 +182,14 @@ A copy can be older than the version that runs. So a restore by hand ends with t
 which changes the database if it has to and opens the site. It can also be much smaller than what it replaces, so every restore
 writes its size into `last-backup.json`: step 3 of the next backup compares with that. The rehearsal restores such a copy
 (part `backup`).
+
+**A damaged database.** When a page of `accounts` is broken, the question whether the database holds accounts fails each time,
+and `restore.sh` goes on refusing. There is no option that skips the question. A person puts the database aside under the name
+`alshimy_damaged` and makes an empty `alshimy`, both by hand, with the maintenance page on and `api` and `worker` stopped (a
+database in use cannot be renamed). `restore.sh --newest` then sees no accounts, asks nothing, and makes no backup first, which
+a damaged database would not give. Dropping the database without making an empty one does not work: the last step renames it
+(both tried on PostgreSQL 16.14 with a page overwritten, 2026-12-23). The commands are in `deploy/RUNBOOK.md`, and the rehearsal
+runs them (part `backup`). The damaged one is deleted by the builder, never by a script.
 
 A restore by hand with `--replace` deletes `state/release.json`: the state it wanted to return to is gone, and a later release
 must not bring it back.
@@ -267,9 +275,17 @@ The monitor for the backup expects a sign every 24 hours and waits 2 hours: a mi
 
 `concurrency: production`, `cancel-in-progress: false`, for the runs that can release something: a green CI of a push to `main`,
 and a start by hand from `main`. GitHub keeps one waiting run in a group and cancels the one that waited before it, so every other
-run stays out of the group. Of two releases that wait, the newer one is left, and it holds the older one's changes. A rollback that
-waits can be pushed out in the same way; GitHub shows it as cancelled, and it is started once more. Actions pinned by commit. The SSH host key comes from the secret,
-never from asking the server. The last job writes the server's `status` into the run's summary.
+run stays out of the group. Of two releases that wait, the newer one is left, and it holds the older one's changes. Three cases
+are left to the person, and `deploy/RUNBOOK.md` names them:
+
+- A rollback that waits can be pushed out by a newer run. GitHub shows it as cancelled, and it is started once more.
+- A start by hand joins the group before its job `images` looks at the commit. So a start that is then refused (red CI, a typing
+  mistake), or a rollback while `DEPLOY_READY` is not `yes`, can push a waiting release out and release nothing itself.
+- A release that waits for the approval is a run that has not ended, so it holds the group, and a rollback waits behind it. The
+  waiting release is rejected first; a rollback from the server's console does not wait. This is read from GitHub's description
+  of groups and not tried: there is no environment before T070.
+
+Actions pinned by commit. The SSH host key comes from the secret, never from asking the server. The last job writes the server's `status` into the run's summary.
 
 **Before the server exists.** The jobs `production` and `rollback` run only when the repository variable `DEPLOY_READY` is
 `yes`, which T070 sets last. GitHub creates an environment that a workflow names and that does not exist, without protection

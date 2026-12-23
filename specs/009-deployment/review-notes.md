@@ -183,6 +183,20 @@ Now only runs that can release something are in the group; the others get a grou
 This change can only be tried on `main`: GitHub reads `workflow_run` from there. After the merge, look once whether a pull request's
 CI that ends during a run of `main` starts a run that does not wait.
 
+## The reviewer's small notes on pull requests 7 and 8
+
+Written down after both were merged, in the branch of 004:
+
+- **A damaged database** (#7, note 1): `RUNBOOK.md` and `operations.md` have the way out. The check itself is not changed, and there
+  is no option around it. The review proposed to drop the database; tried, that stops `restore.sh` at its last step, which renames
+  `alshimy`. So the damaged one gets another name, nothing is deleted, and an empty one takes its place. The rehearsal runs these
+  commands in the part `backup`.
+- **Waiting releases** (#8, notes 1 and 2): `RUNBOOK.md` says to reject a waiting release before a rollback, and to look for a waiting
+  one before any start by hand, because a refused start can push it out too.
+- **Not done, for a later decision**: GitHub can keep more than one waiting run since May 2026 (`queue: max` in the group). With it no
+  run would be pushed out, and old releases would then ask for approval one after the other. It is a change of `deploy.yml` that can
+  only be tried on `main`.
+
 ## Changed tests of earlier features
 
 | Test | Change | Why |

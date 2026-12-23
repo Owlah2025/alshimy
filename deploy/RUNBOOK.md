@@ -94,6 +94,10 @@ docker logs --tail 50 alshimy-api-1
 
 **تشوف إيه:** علامة صح خضرا، وتحت في الصفحة `result live`. لو علامة حمرا، روح للقسم اللي بعده.
 
+**قبل ما تدوس Run workflow بإيدك في أي وقت:** بص في **Actions** ← **Deploy**. لو فيه نشر مكتوب عليه `Pending`، استنى لما يخلص.
+GitHub بيسيب واحد بس يستنى، فاللي هتشغّله هيلغي اللي قبله، حتى لو بتاعك اترفض بعدها. لو ده حصل هتلاقي القديم مكتوب عليه
+`Cancelled`: انشره تاني (Run workflow ← `release`، واكتب رقم النسخة).
+
 ## النشر فشل
 
 افتح النشر عند GitHub وبص على آخر سطر:
@@ -107,9 +111,12 @@ docker logs --tail 50 alshimy-api-1
 
 ## ترجع للنسخة اللي قبلها
 
-من GitHub: **Actions** ← **Deploy** ← **Run workflow** ← اختار `rollback` ← **Run workflow** ← وافق.
+**الأول** بص في **Actions** ← **Deploy**: لو فيه نشر مستني موافقتك، افتحه ← **Review deployments** ← علّم على `production` ←
+**Reject**. من غير كده الرجوع هيفضل واقف وراه.
 
-أو من السيرفر:
+بعدها من GitHub: **Actions** ← **Deploy** ← **Run workflow** ← اختار `rollback` ← **Run workflow** ← وافق.
+
+أو من السيرفر، وده مبيستناش GitHub:
 
 ```bash
 /srv/alshimy/releases/current/scripts/release.sh --rollback
@@ -217,6 +224,35 @@ Cloudflare والسيرفر، ومفيش بيانات رجعت.
 
 **لو قال `does not say whether it holds accounts`:** قاعدة البيانات مردتش، فهو ممسحش حاجة. شوف
 [جزء من الموقع واقف](#جزء-من-الموقع-واقف) وجرّب تاني.
+
+**لو فضل يقول كده:** قاعدة البيانات نفسها تالفة. كلّم اللي بيبني الأول، ومتعملش الخطوات دي لوحدك. فكرتها إن القاعدة التالفة
+تتركن على جنب باسم تاني من غير ما تتمسح، والنسخة ترجع مكانها:
+
+1. شغّل صفحة الصيانة ووقّف اللي بيكتب:
+
+   ```bash
+   touch /srv/alshimy/state/page/maintenance && docker stop alshimy-api-1 alshimy-worker-1
+   ```
+
+2. اركن القاعدة التالفة واعمل واحدة فاضية مكانها:
+
+   ```bash
+   docker exec alshimy-postgres-1 psql -U alshimy -d postgres -v ON_ERROR_STOP=1 -c 'ALTER DATABASE alshimy RENAME TO alshimy_damaged' -c 'CREATE DATABASE alshimy'
+   ```
+
+   **تشوف إيه:** `ALTER DATABASE` وبعدها `CREATE DATABASE`. لو طلع `already exists`، يبقى فيه واحدة مركونة من قبل كده: وقّف وكلّم
+   اللي بيبني.
+
+3. رجّع أحدث نسخة. المرة دي مش هيسألك عن التاريخ، ومش هيعمل نسخة من الوضع الحالي. **كل اللي اتكتب بعد النسخة مش هيبقى في
+   الموقع**، بس فاضل في القاعدة المركونة، وممكن اللي بيبني يطلّع منها حاجة:
+
+   ```bash
+   /srv/alshimy/releases/current/scripts/restore.sh --newest
+   ```
+
+4. افتح الموقع بنفس أمر الخطوة 3 اللي فوق (`release.sh`).
+
+متمسحش `alshimy_damaged` بنفسك. اللي بيبني يشيلها بعد ما يتأكد إن كل حاجة رجعت.
 
 ## ترجع الموقع على سيرفر جديد
 
