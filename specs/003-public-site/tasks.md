@@ -94,7 +94,7 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T015 [US1] Routes `GET /series`, `/series/:slug`, `/series/:slug/lessons`, `/series/:slug/index`, `/series/:slug/lessons/:number` in `public_handlers.go`, with their sweep cases
 - [x] T016 [US1] `frontend/src/app/(public)/series/[slug]/page.tsx` and `[number]/page.tsx` read their content before rendering and answer a real 404 status; the full screens follow in US2
 - [x] T079 [US1] The "not found" page and the error state inside the public layout: one `components/public/not-found-content.tsx`, shown by `app/(public)/not-found.tsx` for a missing record and by `app/not-found.tsx`, which wears the public layout, for a wrong address; `app/(public)/error.tsx` with `ErrorState` and a retry (FR-002, research R4) — D4, D16
-- [ ] T080 [US1] **Acceptance**: `/not-a-page`, and the error state shown with the API stopped (SC-008)
+- [x] T080 [US1] **Acceptance**: `/not-a-page`, and the error state shown with the API stopped (SC-008)
 
 **Checkpoint**: the sweep passes on real routes, and a hidden lesson's address answers 404 on the next load.
 
@@ -124,7 +124,7 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T027 [US2] Lesson page, desktop: breadcrumb and `components/public/lesson-list.tsx` beside the player: the 50 lessons around the current one, scrolled to it, with a link to the whole series — artboard LessonDesktop without the exam card
 - [x] T028 [P] [US2] `frontend/src/components/public/share-menu.tsx`: share sheet, else copy, WhatsApp, Telegram (FR-035) — D7
 - [x] T029 [US2] `frontend/src/lib/seo/{metadata,json-ld}.ts` with tests (escaped `<`, an empty field adds nothing, cover over 600 KB falls back) and `frontend/public/og-default.png` without a name; use them on series and lesson pages (FR-033, research R13)
-- [ ] T083 [US2] **Acceptance**: the series list, a series, and a lesson as video and as audio. Replaces the accepted `/series` (SC-008)
+- [x] T083 [US2] **Acceptance**: the series list, a series, and a lesson as video and as audio. Replaces the accepted `/series` (SC-008)
 
 **Checkpoint**: the public can browse and listen on mobile (the milestone's "done when").
 
@@ -151,7 +151,7 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T038 [US3] Listening marks: «علّم كمسموع» on the lesson page, row states, «سمعت n من N», the main button «أكمل من الدرس n» / «ابدأ من الدرس n», in `lesson-row.tsx`, `lesson-list.tsx`, `series/[slug]/page.tsx`; counts from `GET /series/:slug/index`, asked only when the device has a record for the series; the server renders the neutral state first (FR-022) — artboards Lesson, SeriesDetail, LessonDesktop
 - [x] T039 [US3] End of a lesson: stop, offer the next one (FR-024) — D11
 - [ ] T040 [US3] The full phone test: the lock screen, background sound, a phone call and a headset on one real iPhone and one real Android phone; write models, versions and results in `review-notes.md` (FR-020)
-- [ ] T085 [US3] **Acceptance**: the small player, the resume line and the listening marks (SC-008)
+- [x] T085 [US3] **Acceptance**: the small player, the resume line and the listening marks (SC-008)
 
 **Checkpoint**: M3's "done when" with "audio player with resume": US1 + US2 + US3.
 
@@ -180,7 +180,7 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T049 [US5] `frontend/src/app/(public)/lectures/[slug]/page.tsx` from the lesson page's parts, without series parts — artboard Lesson
 - [x] T050 [US5] `frontend/src/app/(public)/category/[slug]/page.tsx` — D2
 - [x] T051 [P] [US5] `frontend/e2e/public/lectures.spec.ts`: filter by type, open, play, back keeps the filter; open a علم
-- [ ] T087 [US5] **Acceptance**: the lectures list, a lecture, a علم (SC-008)
+- [x] T087 [US5] **Acceptance**: the lectures list, a lecture, a علم (SC-008)
 
 ---
 
@@ -207,7 +207,7 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T060 [US7] `frontend/src/components/admin/{schedule-list,schedule-form}.tsx` and the tab «الجدول» in `app/admin/settings/` with the kept conflict message and unsaved-changes guard (FR-028) — artboard AdminSettings pattern; D9
 - [x] T089 [US7] The four fields in the عام tab, `frontend/src/components/admin/settings-form.tsx`: a hint under each empty field and an empty biography that its part of the site is hidden until it is filled, and the new photo hint (FR-031, Q7). Here and not in US8, so that the four settings screens change once — D10
 - [x] T061 [P] [US7] `frontend/e2e/public/schedule.spec.ts`: admin adds, orders, cancels with an end date, visitor sees it on both pages; a student is refused; the page does not mention the admin panel (SC-009, FR-029)
-- [ ] T090 [US7] **Acceptance**: the schedule with entries and without any, the home page with this week's lessons, the tab «الجدول», and the four settings screens, which replace the accepted ones. Check that no other admin picture changed (SC-008, FR-041)
+- [x] T090 [US7] **Acceptance**: the schedule with entries and without any, the home page with this week's lessons, the tab «الجدول», and the four settings screens, which replace the accepted ones. Check that no other admin picture changed (SC-008, FR-041)
 
 ---
 
@@ -234,7 +234,7 @@ as they are, `/`, `/#menu` and `/series` now on the public set.
 - [x] T073 [P] Final pass over `docs/product/`: what 003 built (tables, search, player, schedule), and that the ask card with its Q&A on the home page, and Q&A in search, are left to 006; and, in the 009 row of `PRD.md` §8, that hiding the other links to اسأل الشيخ is decided before any publication that comes before 006 (constitution I, Q5, spec "Before going online")
 - [x] T074 List in `review-notes.md` every test that was changed or deleted, with its reason; the reviewer checks that no security test was weakened
 - [x] T075 Run quickstart.md and record the results in `review-notes.md`
-- [ ] T076 Check the accepted pictures as a whole: every screen of contracts/ui-routes.md is in the accepted lists of `pages.ts`; against `main`, the only pictures of 002 that changed are `/`, `/#menu`, `/series` and the four settings screens; those of the ten other admin screens and of `/auth/login` are the same files (FR-036, FR-041)
+- [x] T076 Check the accepted pictures as a whole: every screen of contracts/ui-routes.md is in the accepted lists of `pages.ts`; against `main`, the only pictures of 002 that changed are `/`, `/#menu`, `/series` and the four settings screens; those of the ten other admin screens and of `/auth/login` are the same files (FR-036, FR-041)
 - [x] T077 Open the PR "003: public site" with the commit range, review notes, design decisions and questions; name the amendment of principle VI and Ahmed's approval of 2026-12-22; do not merge
 
 ---

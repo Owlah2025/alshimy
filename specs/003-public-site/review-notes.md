@@ -183,8 +183,7 @@ written, A3, A4 and A5 included; `data-model.md` and the visibility table needed
     there is no API, so for its first minute it showed the default settings, without the channel links in the footer. Its accepted
     pictures at 390 px were taken in that minute and those at 1440 px after it, so the check depended on the time. The page is
     made on each request now, like the public pages, and `visibility.spec.ts` checks it. At 390 px the footer has the channel
-    links, as on every other page: `not-found` at 390 px waits for Ahmed's next look, keeps its old baseline, and is red until
-    then.
+    links, as on every other page: Ahmed accepted `not-found` at 390 px on 2026-12-23.
 60. **FR-005, found by the build review, round 1.** `GET /items/:id/playback` answered 404 for a public lesson without a sound
     too, and the device then forgot its place and its «سمعت» mark. It answers 200 with `audio: null` now. The player offers
     nothing, forgets nothing, and asks again at the next visit.
@@ -272,7 +271,7 @@ production build with the public data; a person did none of them, and the phone 
 | 7 Schedule | `NoticeEnds`; `schedule` | passes |
 | 8 About | `about` | passes |
 | 9 Speed and access | `a11y` on every page in both themes; Lighthouse in CI | passes, scores in choice 48 |
-| 10 The whole gate | CI on the pull request | see the pull request; Screenshots is red for `admin-settings`, and for `not-found` at 390 px, until Ahmed's next look |
+| 10 The whole gate | CI on the pull request | see the pull request |
 
 The full suites ran on GitHub, not on this machine: Ahmed asked for `flock` around every full local suite, and `flock` is not
 allowed in the builder's shell here. The frontend's unit tests ran twice locally without it before this was noticed.
@@ -281,14 +280,20 @@ allowed in the builder's shell here. The frontend's unit tests ran twice locally
 
 | Phase | Shown on | Ahmed's answer | Baselines commit |
 |---|---|---|---|
-| US1 (T080) | 2026-12-22 | accepted 2026-12-22; at 390 px `not-found` changed after that (choice 59) and waits for his next look | `a276268` |
-| US2 (T083) | 2026-12-22 | the series list, one علم and a series accepted 2026-12-22; `lesson-video`, `lesson-audio` and `lesson-share` changed after that (his border and his 15, the listening mark) and wait for his next look | `a276268` |
-| US3 (T085) | | `mini-player`, `lesson-resume`, `lesson-ended`, `series-detail-marks` wait for his first look | |
+| US1 (T080) | 2026-12-22 | accepted 2026-12-22; at 390 px `not-found` changed after that (choice 59) and was accepted 2026-12-23 | `a276268`, `bf59ae3` |
+| US2 (T083) | 2026-12-22 | the series list, one علم and a series accepted 2026-12-22; `lesson-video`, `lesson-audio` and `lesson-share` changed after that (his border and his 15, the listening mark) and were accepted 2026-12-23 | `a276268`, `bf59ae3` |
+| US3 (T085) | 2026-12-23 | `mini-player`, `lesson-resume`, `lesson-ended`, `series-detail-marks` accepted 2026-12-23 | `bf59ae3` |
 | US4 (T086) | 2026-12-22 | accepted 2026-12-22 | `a276268` |
-| US5 (T087) | 2026-12-22 | the علم accepted 2026-12-22; `lectures` (his two words) and `lecture` (as the lesson) wait for his next look | `a276268` |
+| US5 (T087) | 2026-12-22 | the علم accepted 2026-12-22; `lectures` (his two words) and `lecture` (as the lesson) accepted 2026-12-23 | `a276268`, `bf59ae3` |
 | US6 (T088) | 2026-12-22 | accepted 2026-12-22 | `a276268` |
-| US7 (T090) | 2026-12-22 | the schedule, the home page, «الجدول» and three settings tabs accepted 2026-12-22; `admin-settings` (عام, his new label) waits for his next look and keeps its old baseline, so it is red until then | `a276268` |
+| US7 (T090) | 2026-12-22 | the schedule, the home page, «الجدول» and three settings tabs accepted 2026-12-22; `admin-settings` (عام, his new label) accepted 2026-12-23 | `a276268`, `bf59ae3` |
 | US8 (T092) | 2026-12-22 | accepted 2026-12-22 | `a276268` |
 
 The pictures of `a276268` are those of CI run 51111616003 on `ea15f60`, which are the ones Ahmed was shown. Of the pictures
 accepted before, 22 changed: `/`, `/#menu`, `/series`, and three of the four settings screens.
+
+The pictures of `bf59ae3` are those of CI run 51178360297 on `317eb14`, with the same pixels as the ones in the pull request.
+
+**T076, 2026-12-23.** Every screen of `contracts/ui-routes.md` is in the accepted lists of `pages.ts`; only the development page
+`/styleguide` is not. Against `main`, the pictures of 002 that changed are `/`, `/#menu`, `/series` and the four settings screens
+(26 files). Those of the other admin screens and of `/auth/login` are the same files.
