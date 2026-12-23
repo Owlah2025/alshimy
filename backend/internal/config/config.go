@@ -392,6 +392,7 @@ type Config struct {
 	email          EmailSettings
 	admission      AdmissionSettings
 	loginAdmission LoginAdmissionSettings
+	youtube        YouTubeSettings
 }
 
 func (c *Config) Environment() Environment { return c.environment }
@@ -487,6 +488,7 @@ func (c *Config) MediaScannerMode() MediaScannerMode     { return c.mediaScanner
 func (c *Config) AuthFakeMode() bool { return c.authFakeMode }
 
 func (c *Config) Site() SiteSettings                     { return c.site }
+func (c *Config) YouTube() YouTubeSettings               { return c.youtube }
 func (c *Config) Email() EmailSettings                   { return c.email }
 func (c *Config) Admission() AdmissionSettings           { return c.admission }
 func (c *Config) LoginAdmission() LoginAdmissionSettings { return c.loginAdmission }
@@ -606,6 +608,12 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 			telegramURL:    p.str("SITE_TELEGRAM_URL", ""),
 			telegramBotURL: p.str("SITE_TELEGRAM_BOT_URL", ""),
 		},
+
+		youtube: YouTubeSettings{
+			apiBaseURL:        p.str("YOUTUBE_API_BASE_URL", GoogleYouTubeAPIBaseURL),
+			liveCheckInterval: p.duration("LIVE_CHECK_INTERVAL", defaultLiveCheckInterval),
+			syncInterval:      p.duration("SYNC_INTERVAL", defaultSyncInterval),
+		},
 	}
 
 	// Provider gates are read as settings here and turned into capabilities in
@@ -629,6 +637,7 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 		{Name: "OUTBOX_PROTECTED_PAYLOAD_KEY"},
 		{Name: "SESSION_CSRF_KEY"},
 		{Name: "IDENTITY_OTP_PEPPER"},
+		{Name: "YOUTUBE_API_KEY"},
 	} {
 		s, err := resolver.Resolve(ref)
 		if err != nil {
@@ -647,6 +656,7 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 	cfg.s3AccessKey = secrets["S3_ACCESS_KEY"]
 	cfg.s3SecretKey = secrets["S3_SECRET_KEY"]
 	cfg.sessions.csrfKey = secrets["SESSION_CSRF_KEY"]
+	cfg.youtube.apiKey = secrets["YOUTUBE_API_KEY"]
 
 	cfg.email = emailSettings(emailSettingsInput{
 		environment: cfg.environment,
@@ -983,6 +993,7 @@ func (c *Config) validate(p *parser) {
 	if err := validatePublicMediaBaseURL(c.publicMediaBase, c.environment); err != nil {
 		p.errf("PUBLIC_MEDIA_BASE_URL %v", err)
 	}
+	c.youtube.validate(c.environment, p)
 
 	for _, d := range []struct {
 		name string
