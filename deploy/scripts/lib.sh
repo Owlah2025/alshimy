@@ -93,10 +93,17 @@ counts() {
   sql "$1" "SELECT json_build_object($(IFS=,; echo "${list[*]}"))"
 }
 
-# has_accounts: somebody uses this database already.
+# has_accounts: somebody uses this database already. What follows a "no" replaces
+# the database, so a question without an answer ends the script.
 has_accounts() {
-  [ "$(sql alshimy "SELECT to_regclass('public.accounts') IS NOT NULL")" = t ] || return 1
-  [ "$(sql alshimy 'SELECT count(*) > 0 FROM accounts')" = t ]
+  local answer unknown="the database does not say whether it holds accounts; nothing was changed"
+  # A first installation that stopped between two steps has no database at all.
+  answer="$(sql postgres "SELECT count(*) FROM pg_database WHERE datname = 'alshimy'")" || stop 2 "$unknown"
+  [ "$answer" = 1 ] || return 1
+  answer="$(sql alshimy "SELECT to_regclass('public.accounts') IS NOT NULL")" || stop 2 "$unknown"
+  [ "$answer" = t ] || return 1
+  answer="$(sql alshimy 'SELECT count(*) > 0 FROM accounts')" || stop 2 "$unknown"
+  [ "$answer" = t ]
 }
 
 # The lock (contracts/operations.md, "The lock"). lock SECONDS waits that long.

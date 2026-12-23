@@ -492,6 +492,12 @@ elif [ "$MODE" != restart ]; then
     fi
   fi
 else
+  # After restore.sh the database can be older than the version that runs, and a
+  # restart changes no database. Without an answer the start says what is wrong.
+  have="$(sql alshimy 'SELECT version FROM schema_migrations' 2>/dev/null || true)"
+  if [ -n "$have" ] && [ "$have" != "$AFTER" ]; then
+    stop 2 "the database has version $have and ${COMMIT:0:7} needs $AFTER; this brings it there: release.sh $COMMIT"
+  fi
   AFTER=""
   PHASE=changing
 fi

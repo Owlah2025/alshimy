@@ -71,7 +71,7 @@ base() {
   page_is off
   [ "$(current)" = "$B" ] || ends 0 "$(scripts)/release.sh" "$B"
   runs "$B"
-  [ "$(version)" = 3 ] || fail "the database has version $(version)"
+  [ "$(version)" = "$SCHEMA" ] || fail "the database has version $(version)"
 }
 
 # watch: asks for the front page as a visitor until watched. A line is: when,
@@ -208,6 +208,8 @@ case "${1:-}" in
 
     newest="$(docker run --rm rehearsal/next alshimy-migrate max-version)"
     next="$(printf '%04d' "$newest")"
+    # The database's version with this code, and with one change more.
+    echo "SCHEMA=$((newest - 1)) NEXT_SCHEMA=$newest" >>/root/commits
     # Healthy settings, but it never answers.
     cat >/root/build/mute.sh <<'MUTE'
 #!/bin/sh
@@ -435,18 +437,18 @@ HEADERS
     watched
     runs "$GOOD"
     page_is off
-    [ "$(version)" = 4 ] || fail "the database has version $(version)"
+    [ "$(version)" = "$NEXT_SCHEMA" ] || fail "the database has version $(version)"
     grep -q ' 503$' /tmp/watched || fail "a visitor never saw the maintenance page"
     copy="$(last backup)"
     ends 2 "$(scripts)/release.sh" --rollback
     said "--restore-backup $copy"
     code=0
     echo 2020-01-01 | "$(scripts)/release.sh" --rollback --restore-backup "$copy" >/tmp/said 2>&1 || code=$?
-    [ "$code" = 2 ] && [ "$(version)" = 4 ] || fail "another date was enough"
+    [ "$code" = 2 ] && [ "$(version)" = "$NEXT_SCHEMA" ] || fail "another date was enough"
     undo
     runs "$B"
     page_is off
-    [ "$(version)" = 3 ] || fail "after the undo the database has version $(version)"
+    [ "$(version)" = "$SCHEMA" ] || fail "after the undo the database has version $(version)"
     seen "a change of the database with a backup before it, away for $((gap / 1000)) s; its undo asks for the date"
     ;;
 
@@ -457,7 +459,7 @@ HEADERS
     runs "$B"
     page_is off
     no_release
-    [ "$(version)" = 3 ] || fail "the database has version $(version)"
+    [ "$(version)" = "$SCHEMA" ] || fail "the database has version $(version)"
     [ "$(sql alshimy "SELECT to_regclass('public.rehearsal_notes') IS NULL")" = t ] || fail "the change is still there"
     [ "$(counts alshimy)" = "$rows" ] || fail "the database has other rows than before"
     [ "$(last result)" = returned ] || fail "history says $(last result)"
@@ -481,10 +483,10 @@ HEADERS
         [ "$(copies)" = "$number" ] || fail "a second backup was made"
         if [ "$next" = --rollback ]; then
           runs "$B"
-          [ "$(version)" = 3 ] || fail "the database has version $(version)"
+          [ "$(version)" = "$SCHEMA" ] || fail "the database has version $(version)"
         else
           runs "$GOOD"
-          [ "$(version)" = 4 ] && [ "$(last backup)" = "$copy" ] || fail "version $(version), backup $(last backup)"
+          [ "$(version)" = "$NEXT_SCHEMA" ] && [ "$(last backup)" = "$copy" ] || fail "version $(version), backup $(last backup)"
           undo
         fi
         base
@@ -498,7 +500,7 @@ HEADERS
     said "needs the console"
     ends 2 "$(scripts)/release.sh" --rollback
     said "needs the console"
-    [ "$(version)" = 4 ] || fail "something was restored"
+    [ "$(version)" = "$NEXT_SCHEMA" ] || fail "something was restored"
     touch "$PAGE"
     ends 0 "$(scripts)/release.sh" --rollback
     base
@@ -524,7 +526,7 @@ HEADERS
     cloudflare_away
     ends 3 "$(scripts)/release.sh" "$GOOD"
     page_is on
-    [ "$(version)" = 4 ] || fail "something was restored"
+    [ "$(version)" = "$NEXT_SCHEMA" ] || fail "something was restored"
     cloudflare_back
     ends 0 "$(scripts)/release.sh" "$GOOD"
     runs "$GOOD"
@@ -565,6 +567,33 @@ HEADERS
     [ "$(counts alshimy)" = "$rows" ] || fail "the database has other rows than before"
     [ "$(series)" = "$shown" ] || fail "the site shows other series than before"
     seen "the database was deleted and is back from the bucket, $((SECONDS - begun)) s with the start of the site"
+
+    # A database that gives no answer is not an empty one.
+    sql postgres 'ALTER DATABASE alshimy WITH ALLOW_CONNECTIONS false'
+    ends 2 "$(scripts)/restore.sh" --newest
+    said "does not say whether it holds accounts"
+    sql postgres 'ALTER DATABASE alshimy WITH ALLOW_CONNECTIONS true'
+    page_is off
+
+    # A copy that is older than the version that runs: the command that
+    # restore.sh ends with brings the database up to it, and a restart does not.
+    # What it replaces is many times larger, and the next backup is not taken for a damaged one.
+    ends 0 "$(scripts)/release.sh" "$GOOD"
+    sql alshimy 'CREATE TABLE rehearsal_filler AS SELECT gen_random_uuid() AS id FROM generate_series(1, 300000)'
+    type_date "$copy" "$(scripts)/restore.sh" --name "$copy" --replace
+    read -ra again <<<"$(tail -n 1 /tmp/said)"
+    page_is on
+    [ "$(version)" = "$SCHEMA" ] || fail "the database has version $(version)"
+    ends 2 "$(scripts)/release.sh" restart
+    said "release.sh $GOOD"
+    ends 0 "${again[@]}"
+    runs "$GOOD"
+    page_is off
+    [ "$(version)" = "$NEXT_SCHEMA" ] || fail "the database has version $(version)"
+    [ "$(series)" = "$shown" ] || fail "the site shows other series than before"
+    undo
+    base
+    seen "an older copy came back under a newer version; a database without an answer was left alone"
     ;;
 
   restore-test)
