@@ -38,7 +38,8 @@ For the 15-minute check (`host-check.sh`), read only:
 │   ├── release.lock         locked by release, rollback, backup and restore; free when the process ends
 │   ├── release.json         what a running or stopped release is doing (below)
 │   ├── env-good/            the env files of the last release or restart that passed its checks
-│   ├── maintenance          exists while the maintenance page is on
+│   ├── page/maintenance     exists while the maintenance page is on; caddy sees this folder only
+│   ├── log/                 the output of the releases that the gate started
 │   └── last-backup.json     the numbers of the newest finished backup
 ├── data/{postgres,redis}/   the only data on the disk
 └── backups/                 the last local copy, encrypted

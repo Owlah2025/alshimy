@@ -49,7 +49,7 @@ system frees it when the process ends, however it ends.
 
 ## Checks while the maintenance page is on
 
-Caddy shows the page as long as `state/maintenance` exists, except on a connection whose client certificate has the name
+Caddy shows the page as long as `state/page/maintenance` exists, except on a connection whose client certificate has the name
 `alshimy-release-check`. `make-secrets.sh` makes this certificate from our own authority, beside the one for Cloudflare
 (contracts/edge.md); its key is readable by root only and never leaves the server.
 

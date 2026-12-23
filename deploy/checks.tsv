@@ -1,0 +1,15 @@
+# What a release promises: release.sh asks for these before it opens the site and
+# after every way back (specs/009-deployment/contracts/operations.md). Fields are
+# separated by one tab: address, status, text that must be there, text that must
+# not. "-" is nothing. @series and @lesson are the first of each in the site map
+# and are skipped when there is none; @worker is the container and its log;
+# @listed is the header X-Robots-Tag as SITE_LISTED says.
+/api/health	200	"ok"	"failed"
+@worker	-	-	-
+/	200	أحمد بن علي الشيمي	الموقع في صيانة قصيرة
+@series	200	-	-
+@lesson	200	-	-
+/auth/login	200	-	-
+/api/v1/session/bootstrap	200	"site_key":"	-
+/ask	404	-	-
+@listed	-	-	-

@@ -613,6 +613,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the backend image
         run: docker build --target runtime -t alshimy-backend:ci backend
+      # The seeder writes test accounts with known passwords and the fixture
+      # answers as a storage: neither may exist where the real site runs.
+      - name: The backend image holds the server's programs and no test program
+        run: |
+          got="$(docker run --rm alshimy-backend:ci sh -c 'cd /usr/local/bin && ls alshimy-* | sort | xargs')"
+          want="alshimy-api alshimy-bootstrap-admin alshimy-email-preflight alshimy-enhancement-drain alshimy-migrate alshimy-worker"
+          if [ "$got" != "$want" ]; then
+            echo "in the image: $got" >&2
+            echo "expected:     $want" >&2
+            exit 1
+          fi
+      - name: Each program starts with exactly what the server gives it
+        run: ./deploy/test/services_test.sh alshimy-backend:ci
       - name: Build the frontend image
         run: docker build -t alshimy-frontend:ci frontend
       - name: Validate the compose file
@@ -628,7 +641,7 @@ jobs:
       - name: Install ripgrep
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ripgrep
+          sudo apt-get install -y --no-install-recommends ripgrep age
       - name: Product guard
         run: ./scripts/product-guard.sh
       - name: Documentation guard
@@ -639,3 +652,5 @@ jobs:
         run: |
           ./scripts/deploy-guard.sh
           ./scripts/deploy-guard-test.sh
+      - name: The secrets of the server
+        run: ./deploy/test/make-secrets_test.sh

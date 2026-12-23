@@ -73,6 +73,25 @@ Each is the simplest one that fits the documents. Ahmed can turn any of them rou
     are; `internal/edgecache` holds the tests of the request, of each bad answer and of the order.
 27. **T028.** An error of the client is one fixed sentence without Cloudflare's reason, because its answer is a stranger's text.
     The log then says that the purge failed; `host-check.sh` (T048) names a file that stays unfinished.
+28. **T030.** The Images job names all programs of the image, not only the two that must be missing: a new one has
+    to be put on that list on purpose.
+29. **T031.** The four env files are `app`, `generated`, `providers` and `backup`, so there are four examples; the plan's tree
+    shows three. `generated.env.example` holds names only, and `release.sh` compares the server's files with all four.
+30. **T031.** `OUTBOX_PROTECTED_PAYLOAD_KEY` is used by the code as it stands and has to be exactly 32 characters long. So it is
+    24 random bytes written in 32 characters (192 bits), and not 32 bytes like the other keys.
+31. **T031.** `make-secrets.sh` also makes `env/backup.key` (research R10 makes it on the server, and T069 lets Ahmed copy it
+    from there).
+32. **T031.** `alshimy-migrate` and `alshimy-bootstrap-admin` cannot stop after reading their settings. The test starts the real
+    programs without a network and demands that they get as far as looking for the database. That says more than the Go test
+    of the contract, which would load the configuration without the program.
+33. **T032.** Caddy and the API share both networks, so Caddy asks for `api-inside`, a name that only the inner network knows.
+    With `api` Docker may choose the other network, and then Caddy would not come from the address in `TRUSTED_PROXIES`.
+34. **T032.** The maintenance file is `state/page/maintenance` and not `state/maintenance`: Caddy gets this one folder and cannot
+    see `state/env-good/`, which holds secrets.
+35. **T032.** Every container has a read-only file system and no extra right, except: Caddy may open port 443, and the web app
+    may write, because Next.js stores a page beside the others when it makes it again. Nothing runs as root but Caddy.
+36. **T032.** Port 443 is published on IPv4 only. Docker replaces the caller's address on IPv6, and then Cloudflare's own
+    addresses would not be recognised. Cloudflare is given the IPv4 address.
 
 ## Open question
 
@@ -112,6 +131,7 @@ Written by the plan (D7) and not yet seen by Ahmed on a screen.
 | The same, when it works for nobody | «خدمة التأكد مش شغالة دلوقتي. جرّب بعد شوية.» |
 | The same, when the browser did not open it | «خطوة التأكد مافتحتش. اقفل مانع الإعلانات أو جرّب متصفح تاني.» |
 | المديرين, the card (D9) | «الأجهزة المفتوح عليها حسابك»، «كل مرة دخلت فيها ولسه ماخرجتش. لو فيه مرة مش فاكرها، اخرج من كل الأجهزة وغيّر كلمة المرور.»، «الجهاز ده»، «دخلت …»، «آخر استخدام …»، «خروج من كل الأجهزة» |
+| The maintenance page (D8) | «الشيخ أحمد بن علي الشيمي»، «الموقع في صيانة قصيرة وهيرجع بعد دقايق.»؛ its title «صيانة قصيرة · الشيخ أحمد بن علي الشيمي» |
 | Its window | «تخرج من كل الأجهزة؟»، «حسابك هيتقفل على كل الأجهزة، والجهاز ده كمان، وهتسجل دخول من جديد.» |
 
 ## Checks

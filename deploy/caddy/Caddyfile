@@ -5,6 +5,10 @@
 # the environment when Caddy starts.
 {
 	auto_https off
+	# Compose asks the admin address every ten seconds whether Caddy is well.
+	log default {
+		exclude admin.api
+	}
 	servers {
 		# Cloudflare does not speak HTTP/3 to a server.
 		protocols h1 h2
@@ -109,10 +113,10 @@ https://{$SITE_HOST:alshimy.com} {
 		}
 		handle /api/health {
 			rewrite * /readyz
-			import pass_to api:8080
+			import pass_to api-inside:8080
 		}
 		handle /api/* {
-			import pass_to api:8080
+			import pass_to api-inside:8080
 		}
 		handle {
 			import pass_to web:3000
