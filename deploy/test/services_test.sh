@@ -36,7 +36,7 @@ has() {
 }
 both=(DATABASE_URL REDIS_PASSWORD SESSION_CSRF_KEY ANONYMOUS_COOKIE_SIGNING_KEY ANONYMOUS_CSRF_KEY IDENTITY_OTP_PEPPER
   ADMISSION_LIMITER_HMAC_KEY OUTBOX_PROTECTED_PAYLOAD_KEY OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION S3_ACCESS_KEY S3_SECRET_KEY
-  SERVICE_ROLE EMAIL_ENABLED)
+  YOUTUBE_API_KEY SERVICE_ROLE EMAIL_ENABLED)
 has api "${both[@]}" HUMAN_CHECK_SECRET_KEY
 has worker "${both[@]}" EMAIL_API_KEY CLOUDFLARE_PURGE_TOKEN
 has web ALSHIMY_API_ORIGIN
@@ -81,6 +81,17 @@ extra=(-e "BOOTSTRAP_ADMIN_PASSWORD=made-up for this test only")
 reaches_database "connecting to the database" api alshimy-bootstrap-admin -email first@example.test -display-name First \
   -operation-id first-admin -principal services-test -confirm-production
 extra=()
+
+# Without a key for YouTube, and without its line, the site still starts.
+[ "$(value api YOUTUBE_API_KEY)" = made-up-youtube-key ] && [ "$(value worker YOUTUBE_API_KEY)" = made-up-youtube-key ] \
+  || fail "the key for YouTube is not handed on"
+for change in 's/^YOUTUBE_API_KEY=.*/YOUTUBE_API_KEY=/' '/^YOUTUBE_API_KEY=/d'; do
+  sed -i "$change" "$ALSHIMY_ROOT/env/providers.env"
+  compose "$HERE/.." config --format json >"$WORK/config.json"
+  [ -z "$(value api YOUTUBE_API_KEY)$(value worker YOUTUBE_API_KEY)" ] || fail "there is still a key for YouTube"
+  starts api alshimy-api -check-config
+  starts worker alshimy-worker -check-config
+done
 
 # The other way round: the test would notice a service that got too little.
 sed -i '/^HUMAN_CHECK_SITE_KEY=/d' "$ALSHIMY_ROOT/env/app.env"

@@ -16,7 +16,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 SERVER=alshimy-rehearsal
 PLAYWRIGHT="${REHEARSAL_PLAYWRIGHT:-mcr.microsoft.com/playwright:v1.62.0-noble}"
-ALL="install admin sign-in upload crawl edge release broken rollback gate settings data-image migrate migrate-broken migrate-fails stopped visitor backup restore-test faults logs"
+ALL="install admin sign-in upload youtube crawl edge release broken rollback gate settings data-image migrate migrate-broken migrate-fails stopped visitor backup restore-test faults logs"
 
 parts=() keep=no api="" web=""
 while [ $# -gt 0 ]; do
@@ -61,6 +61,7 @@ if ! docker inspect "$SERVER" >/dev/null 2>&1; then
   fi
   docker build --quiet ${REHEARSAL_BUILD_NETWORK:+--network "$REHEARSAL_BUILD_NETWORK"} --tag alshimy-rehearsal-next --build-arg "API=$api" \
     --file "$HERE/next-schema.Dockerfile" "$REPO/backend"
+  docker build --quiet ${REHEARSAL_BUILD_NETWORK:+--network "$REHEARSAL_BUILD_NETWORK"} --target proof --tag alshimy-rehearsal-youtube "$REPO/backend"
   docker build --quiet ${REHEARSAL_BUILD_NETWORK:+--network "$REHEARSAL_BUILD_NETWORK"} --tag alshimy-rehearsal-server \
     --file "$HERE/server.Dockerfile" "$HERE"
 
@@ -75,7 +76,8 @@ if ! docker inspect "$SERVER" >/dev/null 2>&1; then
   docker tag "$api" rehearsal/api
   docker tag "$web" rehearsal/web
   docker tag alshimy-rehearsal-next rehearsal/next
-  docker save rehearsal/api rehearsal/web rehearsal/next | docker exec --interactive "$SERVER" docker load >/dev/null
+  docker tag alshimy-rehearsal-youtube rehearsal/youtube
+  docker save rehearsal/api rehearsal/web rehearsal/next rehearsal/youtube | docker exec --interactive "$SERVER" docker load >/dev/null
   docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh world
 fi
 
@@ -102,6 +104,7 @@ for part in "${parts[@]}"; do
   case "$part" in
     sign-in) visitor --project=rehearsal --grep "sign-in:" || code=$? ;;
     upload) { visitor --project=rehearsal --grep "upload:" && docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh upload; } || code=$? ;;
+    youtube) { visitor --project=rehearsal --grep "youtube:" && docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh youtube; } || code=$? ;;
     crawl) visitor --project=site-check || code=$? ;;
     *) docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh "$part" || code=$? ;;
   esac

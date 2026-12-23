@@ -71,6 +71,15 @@ waiting media-waiting "SELECT count(*) FROM outbox_events e WHERE e.source_modul
 waiting files-not-cleared "SELECT count(*) FROM media_assets
   WHERE kind IN ('AUDIO', 'DOCUMENT', 'IMAGE') AND files_deleted_at IS NULL AND retired_at < now() - interval '30 days 6 hours'"
 
+# YouTube, only with a key: without one nobody expects an answer. Both columns
+# hold the last good time, and youtube_live forgets it when there is no channel.
+if [ -n "$(env_value "$ROOT/env/providers.env" YOUTUBE_API_KEY)" ]; then
+  waiting youtube-live "SELECT count(*) FROM youtube_live
+    WHERE checked_at < now() - interval '30 minutes' OR failed_at < now() - interval '30 minutes'"
+  waiting youtube-sync "SELECT count(*) FROM series
+    WHERE sync_enabled AND deleted_at IS NULL AND COALESCE(last_synced_at, created_at) < now() - interval '24 hours'"
+fi
+
 # clock: a code that expires, a signed address and a certificate all need it.
 # Without an answer there is nothing to compare with.
 there="$(curl --silent --head --max-time 10 https://www.cloudflare.com/cdn-cgi/trace | tr -d '\r' | sed -n 's/^date: //Ip' | head -n 1)" || there=""

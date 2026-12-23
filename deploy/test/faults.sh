@@ -84,6 +84,21 @@ row media-waiting "INSERT INTO outbox_events (id, event_type, schema_version, so
 row files-not-cleared "INSERT INTO media_assets (id, kind, owner_account_id, visibility, retired_at) VALUES ('$event', 'AUDIO', '$event', 'PUBLIC', now() - interval '31 days')" \
   "DELETE FROM media_assets WHERE id = '$event'"
 
+# channel NAME, playlist NAME: YouTube has not answered for too long, and the check says NAME.
+channel() { row "$1" "UPDATE youtube_live SET failed_at = now() - interval '31 minutes', problem = 'unavailable'" "UPDATE youtube_live SET failed_at = NULL, problem = NULL"; }
+playlist() {
+  row "$1" "INSERT INTO series (id, title, slug, category_id, youtube_playlist_id, sync_enabled, created_at)
+    VALUES ('$event', 'rehearsal', 'rehearsal-fault', '$event', 'PLrehearsalfault', true, now() - interval '25 hours')" "DELETE FROM series WHERE id = '$event'"
+}
+channel youtube-live
+playlist youtube-sync
+# Without a key nobody expects YouTube to answer.
+cp -p "$ROOT/env/providers.env" "$FAKE/providers.env"
+sed -i '/^YOUTUBE_API_KEY=/d' "$ROOT/env/providers.env"
+channel fine
+playlist fine
+cp -p "$FAKE/providers.env" "$ROOT/env/providers.env"
+
 pretend curl "case \"\$*\" in *cdn-cgi/trace*) echo \"Date: \$(date -u -R -d '5 minutes ago')\" ;; *) exec $(command -v curl) \"\$@\" ;; esac"
 only clock
 honest curl

@@ -54,6 +54,7 @@ running. With `--keep` the server stays: `docker exec -it alshimy-rehearsal bash
 | `admin` | through `first-admin.sh`: one admin; a second run changes nothing; no password in the process list, the list of containers, a log or the shell's history file |
 | `sign-in` | in a browser, with Cloudflare's real check: the forced new password, and only the new one works then |
 | `upload` | an MP3, a PDF and a cover through a browser; another origin is refused |
+| `youtube` (004) | with a made-up YouTube: a playlist becomes a series through a browser, the channel is looked at, the frames of YouTube and Facebook may show; without a key the site stays as it is |
 | `crawl` | 0 dead links, 0 placeholders |
 | `edge` | without the client certificate no connection; a visitor who forges three headers cannot get another budget for searches; `www` redirects; the headers of `contracts/edge.md` |
 | `release` | A, then B; no request fails for more than 5 seconds |

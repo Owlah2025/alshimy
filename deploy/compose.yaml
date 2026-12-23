@@ -32,6 +32,8 @@ x-backend-environment: &backend-environment
   OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION: ${OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION:?}
   S3_ACCESS_KEY: ${S3_ACCESS_KEY:?}
   S3_SECRET_KEY: ${S3_SECRET_KEY:?}
+  # The only one that may be missing: the site runs without YouTube.
+  YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
 
 services:
   # The only one with a port. It knows no secret of the site.

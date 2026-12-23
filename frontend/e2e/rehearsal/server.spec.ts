@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { addLesson, createSeries, lessonPanel, saveLesson, uploadInto } from "../admin-content";
+import { CHANNEL, MAIN_PLAYLIST, playlistLink } from "../youtube";
 
 /**
  * The part of the rehearsal that needs a browser (spec 009, quickstart A5). `deploy/test/rehearsal.sh` starts
@@ -70,4 +71,48 @@ test("upload: a recording, a PDF and a cover from the browser, and a visitor hea
   await visitor.getByRole("button", { name: "تشغيل", exact: true }).first().click();
   const file = await asked;
   expect((await file.response())?.ok()).toBe(true);
+});
+
+test("youtube: a playlist becomes a series, and the players of YouTube and Facebook may show on the site", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  // The API's YouTube is the one of the made-up world. The players are answered here: nobody asks the real ones.
+  const players = /^https:\/\/([a-z0-9-]+\.)*(youtube|youtube-nocookie|facebook)\.com\//;
+  const other = await browser.newContext();
+  for (const context of [page.context(), other]) {
+    await context.route(players, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>player</title><p>مشغّل البروفة</p>" }));
+  }
+  await signIn(page, PASSWORD);
+  await expect(page).toHaveURL(/\/admin/, { timeout: 40_000 });
+
+  await page.goto("/admin/settings?tab=channels");
+  await page.getByLabel("قناة يوتيوب").fill(CHANNEL);
+  await page.getByRole("button", { name: "حفظ التغييرات" }).click();
+  await expect(page.getByTestId("notice")).toHaveText("اتحفظت التغييرات.");
+
+  await page.goto("/admin/import");
+  await page.getByLabel("رابط الـplaylist").fill(playlistLink(MAIN_PLAYLIST));
+  await page.getByRole("button", { name: "اعرض الفيديوهات" }).click();
+  const settings = page.getByTestId("playlist-settings");
+  await settings.getByLabel("العلم").selectOption({ label: "علم البروفة" });
+  await settings.getByRole("button", { name: "استورد 24 درس" }).click();
+  await expect(page.getByTestId("playlist-done")).toContainText("اتعملت السلسلة: 24 درس منشور");
+
+  // A frame that the site's own headers refuse stays without these words.
+  const visitor = await other.newPage();
+  await visitor.goto(`/series/${encodeURIComponent("سلسلة-تجريبية")}/1`);
+  await expect(visitor.getByRole("heading", { level: 1 })).toContainText("درس تجريبي 1");
+  await visitor.getByRole("button", { name: "شغّل الفيديو" }).first().click();
+  await expect(visitor.frameLocator("iframe").getByText("مشغّل البروفة")).toBeVisible();
+
+  await page.goto("/admin/live");
+  await page.getByRole("radio", { name: "فيسبوك", exact: true }).check();
+  await page.getByLabel("رابط البث").fill("https://www.facebook.com/testpage/videos/1234567890");
+  await page.getByRole("button", { name: "ابدأ البث على الموقع" }).click();
+  await expect(page.getByTestId("manual-on")).toBeVisible();
+  await visitor.goto("/");
+  await visitor.getByRole("button", { name: "شاهد البث المباشر" }).click();
+  await expect(visitor.getByTestId("hero").frameLocator("iframe").getByText("مشغّل البروفة")).toBeVisible();
+  await page.getByRole("button", { name: "أوقف البث" }).click();
+  await expect(page.getByTestId("notice")).toHaveText("البث اليدوي وقف.");
+  await other.close();
 });

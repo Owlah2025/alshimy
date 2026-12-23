@@ -287,6 +287,25 @@ MUTE
     seen "the site's page may upload and another site's page may not"
     ;;
 
+  youtube)
+    # The browser imported a playlist and set the channel; its frames were answered there.
+    [ "$(sql alshimy "SELECT count(*) FROM items i JOIN series s ON s.id = i.series_id WHERE s.sync_enabled AND i.state = 'published'")" = 24 ] \
+      || fail "the playlist did not become 24 lessons"
+    until [ "$(sql alshimy 'SELECT checked_at IS NOT NULL FROM youtube_live')" = t ]; do
+      [ "${waited:=0}" -lt 180 ] || fail "nobody looked whether the channel is live"
+      sleep 3
+      waited=$((waited + 3))
+    done
+    imported="$(asked cloudflare /series | grep -oE '/series/[^"/<]+' | sort -u)"
+    in_file providers YOUTUBE_API_KEY ''
+    ends 0 "$(scripts)/release.sh" restart
+    runs "$(current)"
+    [ "$(asked cloudflare /series | grep -oE '/series/[^"/<]+' | sort -u)" = "$imported" ] || fail "without a key the site shows other series"
+    in_file providers YOUTUBE_API_KEY made-up-youtube-key
+    ends 0 "$(scripts)/release.sh" restart
+    seen "a playlist became a series and the channel is looked at; without a key the site stays as it is"
+    ;;
+
   edge)
     refused() { if curl -sk --max-time 5 -o /dev/null "$@"; then fail "a connection without the right certificate: $*"; fi; }
     refused --resolve alshimy.com:443:127.0.0.1 https://alshimy.com/
@@ -318,7 +337,7 @@ strict-transport-security: max-age=86400
 x-content-type-options: nosniff
 referrer-policy: strict-origin-when-cross-origin
 permissions-policy: camera=(), microphone=(), geolocation=(), payment=()
-content-security-policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com
+content-security-policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-src https://www.youtube-nocookie.com https://www.facebook.com https://challenges.cloudflare.com
 x-robots-tag: noindex, nofollow
 HEADERS
     if grep -qiE '^(server|x-powered-by|via):' /tmp/headers; then fail "a header names a program"; fi
@@ -646,7 +665,7 @@ HEADERS
       ADMISSION_LIMITER_HMAC_KEY OUTBOX_PROTECTED_PAYLOAD_KEY; do
       echo "$name $(env_value "$ROOT/env/generated.env" "$name")" >>/tmp/secrets
     done
-    for name in S3_SECRET_KEY EMAIL_API_KEY HUMAN_CHECK_SECRET_KEY CLOUDFLARE_PURGE_TOKEN; do echo "$name $(env_value "$ROOT/env/providers.env" "$name")" >>/tmp/secrets; done
+    for name in S3_SECRET_KEY EMAIL_API_KEY HUMAN_CHECK_SECRET_KEY CLOUDFLARE_PURGE_TOKEN YOUTUBE_API_KEY; do echo "$name $(env_value "$ROOT/env/providers.env" "$name")" >>/tmp/secrets; done
     echo "BACKUP_SECRET_KEY $(env_value "$ROOT/env/backup.env" BACKUP_SECRET_KEY)" >>/tmp/secrets
     echo "backup.key $(grep '^AGE-SECRET-KEY' "$ROOT/env/backup.key")" >>/tmp/secrets
     echo "first-password $REHEARSAL_FIRST_PASSWORD" >>/tmp/secrets

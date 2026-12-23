@@ -47,12 +47,12 @@ app, which repeats the value it received from Caddy when it asks the API for an 
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=()` |
-| `Content-Security-Policy` | `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com` |
+| `Content-Security-Policy` | `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-src https://www.youtube-nocookie.com https://www.facebook.com https://challenges.cloudflare.com` |
 | `X-Robots-Tag` | `noindex, nofollow` while `SITE_LISTED` is not `yes` |
 | `Server`, `X-Powered-By` | removed |
 
-006 needs the microphone for voice answers and changes `Permissions-Policy` for `/admin`. 004 adds `https://www.facebook.com`
-to `frame-src`: the live hero in `PRD.md` §4.1 and `BR-L4` plays Facebook's videos too. YouTube's player is the same frame.
+006 needs the microphone for voice answers and changes `Permissions-Policy` for `/admin`. `https://www.facebook.com` in
+`frame-src` came with 004: the live hero in `PRD.md` §4.1 and `BR-L4` plays Facebook's videos too.
 
 `media.alshimy.com` gets `X-Content-Type-Options: nosniff` through a Cloudflare response header rule, made in T066.
 

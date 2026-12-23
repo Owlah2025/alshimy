@@ -19,7 +19,7 @@ if [ ! -f world.crt ]; then
     -addext "basicConstraints=critical,CA:TRUE" 2>/dev/null
   openssl req -newkey rsa:2048 -nodes -subj "/CN=world" -keyout world.key -out world.csr 2>/dev/null
   openssl x509 -req -days 30 -in world.csr -CA world-ca.crt -CAkey world-ca.key -out world.crt 2>/dev/null \
-    -extfile <(echo "subjectAltName=DNS:alshimy.com,DNS:www.alshimy.com,DNS:$STORE,DNS:media.alshimy.com,DNS:ghcr.io,DNS:purge.alshimy.test,DNS:ping.alshimy.test,DNS:api.pwnedpasswords.com")
+    -extfile <(echo "subjectAltName=DNS:alshimy.com,DNS:www.alshimy.com,DNS:$STORE,DNS:media.alshimy.com,DNS:ghcr.io,DNS:purge.alshimy.test,DNS:ping.alshimy.test,DNS:api.pwnedpasswords.com,DNS:www.googleapis.com")
 fi
 openssl x509 -req -days 90 -in "$ROOT/tls/origin.csr" -CA world-ca.crt -CAkey world-ca.key -copy_extensions copy \
   -out "$ROOT/tls/origin.crt" 2>/dev/null

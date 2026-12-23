@@ -157,6 +157,8 @@ ready() {
   for file in app generated providers backup; do
     [ -f "$ROOT/env/$file.env" ] || stop 2 "env/$file.env is missing"
     while IFS= read -r name; do
+      # What Compose may leave empty, the owner may too.
+      if grep -qF "\${$name:-}" "$ROOT/releases/$1/compose.yaml"; then continue; fi
       [ -n "$(env_value "$ROOT/env/$file.env" "$name")" ] || stop 2 "$name has no value in env/$file.env"
     done < <(grep -oE '^[A-Z0-9_]+=' "$ROOT/releases/$1/env/$file.env.example" | tr -d =)
   done

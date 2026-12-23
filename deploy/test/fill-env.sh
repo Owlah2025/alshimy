@@ -34,7 +34,8 @@ fill providers.env \
   "S3_SECRET_KEY=made-up\$secret" \
   EMAIL_API_KEY=re_made-up-key \
   HUMAN_CHECK_SECRET_KEY=0x4AAAAAAAmade-up-secret \
-  CLOUDFLARE_PURGE_TOKEN=made-up-token
+  CLOUDFLARE_PURGE_TOKEN=made-up-token \
+  YOUTUBE_API_KEY=made-up-youtube-key
 fill backup.env \
   BACKUP_S3_ENDPOINT=https://made-up-account.r2.cloudflarestorage.com \
   BACKUP_BUCKET=alshimy-backups \

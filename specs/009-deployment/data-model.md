@@ -20,6 +20,8 @@ For the 15-minute check (`host-check.sh`), read only:
 | Emails that wait too long | `status = 'QUEUED'` and `next_attempt_at` more than 15 minutes ago |
 | Media work that waits too long | `outbox_events` of `MEDIA_AND_ASSETS` without a row in `media_outbox_dispatches`, `available_at` more than 15 minutes ago |
 | Deleted files that are not finished | `media_assets` with `retired_at` more than 30 days and 6 hours ago, `files_deleted_at IS NULL`, and a kind that `DeleteRetiredFiles` handles |
+| The channel cannot be looked at (004) | `youtube_live` with `checked_at` or `failed_at` more than 30 minutes ago |
+| A playlist is not followed (004) | `series` with `sync_enabled`, not deleted, `last_synced_at` (or `created_at`) more than 24 hours ago |
 
 ## On the server
 

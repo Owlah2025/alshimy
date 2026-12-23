@@ -241,6 +241,7 @@ Every 15 minutes. Sends "fine", or "failed" with one line for each problem:
 | `service <name>` | not running, not healthy, or restarted more than 3 times in an hour |
 | `backup` | the last finished one is older than 26 hours |
 | `email-failed`, `email-waiting`, `media-waiting`, `files-not-cleared` | the queries of [data-model.md](../data-model.md) |
+| `youtube-live`, `youtube-sync` (004) | the queries of data-model.md; silent while `YOUTUBE_API_KEY` is empty |
 | `clock` | more than 60 seconds from the `Date` of Cloudflare's answer |
 | `release-stopped` | `state/release.json` without its process, or older than 30 minutes; or the maintenance page on for more than 30 minutes |
 | `certificate <name>` | one of these ends in less than 60 days: the Origin certificate, the one Cloudflare shows us, the one of the release checks, the one of Redis, and the two authorities |
