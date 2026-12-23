@@ -1,8 +1,9 @@
 -- 0004_youtube (spec 004, data-model.md): importing playlists and keeping them
 -- up to date, the live stream, and announcements.
 --
--- Runs as one implicit transaction. It changes one value in existing rows,
--- items.locally_edited, and writes one empty row, youtube_live.
+-- Runs as one implicit transaction. In existing rows it changes
+-- items.locally_edited, and after a down also series.sync_next_at. It writes one
+-- empty row, youtube_live.
 
 -- ---------------------------------------------------------------------------
 -- Series: when and how a playlist is synced.
@@ -32,6 +33,11 @@ ALTER TABLE public.series
 -- can be imported again.
 CREATE UNIQUE INDEX series_playlist_live ON public.series (youtube_playlist_id) WHERE youtube_playlist_id IS NOT NULL AND deleted_at IS NULL;
 CREATE INDEX series_sync_due ON public.series (sync_next_at) WHERE sync_next_at IS NOT NULL;
+
+-- Before 0004 nothing switched the sync on, so this finds a series only when 0004
+-- was here before and was taken back. Its sync goes on, and is due now. Without a
+-- time it would never run again, and still look switched on.
+UPDATE public.series SET sync_next_at = now() WHERE sync_enabled;
 
 -- ---------------------------------------------------------------------------
 -- Lessons: what an admin has to look at.

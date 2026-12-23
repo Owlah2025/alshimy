@@ -1,6 +1,11 @@
 -- Reverts 0004_youtube. The memory of the playlists, the lengths of the videos,
 -- manual streams and announcements are lost. Lessons stay, also imported ones;
 -- a lesson hidden because its video is gone stays hidden.
+--
+-- An imported series keeps its playlist and whether its sync is on, so the up
+-- lets the sync go on. Its first reading then makes no lessons, because the
+-- memory of the deleted ones is lost: videos that were added to the playlist in
+-- the meantime have to be added by their links.
 
 DROP VIEW IF EXISTS public.public_promos;
 

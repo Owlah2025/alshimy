@@ -82,6 +82,16 @@ func TestYouTubeMigration(t *testing.T) {
 		t.Errorf("lengths = %d and %d, want the video's 1800 and the sound's 60", first, second)
 	}
 
+	const byHand, stopped = "5e000000-0000-0000-0000-000000000002", "5e000000-0000-0000-0000-000000000003"
+	if _, err := pool.Exec(ctx, `
+		UPDATE series SET youtube_playlist_id = 'PLtestmain0001', sync_enabled = true, sync_next_at = now() + interval '1 hour' WHERE id = '`+testSeries+`';
+		INSERT INTO series (id, title, slug, category_id, youtube_playlist_id)
+		VALUES ('`+byHand+`', 'سلسلة يدوية', 's2', '`+testCategory+`', NULL),
+		       ('`+stopped+`', 'سلسلة من غير مزامنة', 's3', '`+testCategory+`', 'PLtestmain0002');
+	`); err != nil {
+		t.Fatalf("an imported series: %v", err)
+	}
+
 	if err := m.Migrate(PublicSiteSchemaVersion); err != nil {
 		t.Fatalf("down to 0003: %v", err)
 	}
@@ -95,6 +105,19 @@ func TestYouTubeMigration(t *testing.T) {
 	}
 	if err := m.Up(); err != nil {
 		t.Fatalf("up again: %v", err)
+	}
+	// The sync of an imported series is due, and nobody else's was switched on.
+	var due string
+	if err := pool.QueryRow(ctx, `SELECT string_agg(id::text, ',') FROM series WHERE sync_enabled OR sync_next_at IS NOT NULL`).Scan(&due); err != nil {
+		t.Fatal(err)
+	}
+	if due != testSeries {
+		t.Errorf("series with a sync after going back and up = %s, want %s", due, testSeries)
+	}
+	var overdue bool
+	if err := pool.QueryRow(ctx, `SELECT sync_enabled AND sync_next_at <= now() AND youtube_playlist_id = 'PLtestmain0001' FROM series WHERE id = '`+testSeries+`'`).
+		Scan(&overdue); err != nil || !overdue {
+		t.Errorf("the imported series is synced again: %t, %v", overdue, err)
 	}
 }
 

@@ -270,6 +270,13 @@ func (s *Service) compare(ctx context.Context, tx pgx.Tx, seriesID string, place
 	if err != nil {
 		return nil, nil, err
 	}
+	// An import always leaves a row. Without any, 0004 was taken back and run
+	// again, and nobody knows any more which videos had a lesson that an admin
+	// deleted. So this reading only remembers what the playlist has.
+	remembers, err := exists(ctx, tx, `SELECT 1 FROM series_videos WHERE series_id = $1::uuid`, seriesID)
+	if err != nil {
+		return nil, nil, err
+	}
 	for _, place := range places {
 		id := place.entry.VideoID
 		switch {
@@ -282,7 +289,7 @@ func (s *Service) compare(ctx context.Context, tx pgx.Tx, seriesID string, place
 			// It has had its lesson, or an admin added it by its link. Whatever
 			// became of that lesson, there is no second one (FR-012).
 			place.leftOut = ""
-		case place.leftOut == "":
+		case place.leftOut == "" && remembers:
 			added = append(added, place)
 		}
 		here = append(here, place)
