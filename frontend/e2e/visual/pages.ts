@@ -15,7 +15,8 @@ import type { SeedSet } from "../seed-set";
  * `#share` are a lesson with «صوت فقط» chosen and with the share menu open, `#listened` is a page on a device that heard two
  * lessons and stopped in the third, `#ended` is a lesson that was played to its end, and `#cancelled` is the schedule's form
  * of the cancelled lesson. `/admin/import#preview` is the import with a playlist read, and `#done` after it. `#youtube` is
- * a series with its block «يوتيوب» in view.
+ * a series with its block «يوتيوب» in view. `/#live` is the front page with a stream from YouTube, `/#live-card` with one from
+ * Telegram, and `/admin/live#idle` and `#on` the live screen without and with a stream by hand.
  */
 export type Picture = {
   route: string;
@@ -55,6 +56,8 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     review("admin-import", "/admin/import"),
     review("admin-import-preview", "/admin/import#preview"),
     review("admin-import-done", "/admin/import#done"),
+    review("admin-live", "/admin/live#idle"),
+    review("admin-live-on", "/admin/live#on"),
     // The base data has no schedule and no mosque details.
     accepted("schedule-empty", "/schedule"),
     accepted("about-empty", "/about"),
@@ -65,6 +68,8 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
   public: [
     accepted("home", "/"),
     accepted("home-menu", "/#menu"),
+    review("home-live", "/#live"),
+    review("home-live-card", "/#live-card"),
     accepted("series", "/series"),
     accepted("series-category", "/series?category=فقه"),
     accepted("series-detail", nawawi),

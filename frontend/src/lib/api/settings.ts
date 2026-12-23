@@ -1,5 +1,6 @@
 import type { PublicSettings } from "../../config/site";
 import { adminRequest } from "./admin";
+import type { ChannelProblem } from "./admin-live";
 
 /** The settings and the admins list (`specs/002-content-admin/contracts/http-api.md`). */
 
@@ -8,12 +9,15 @@ export type SiteSettings = PublicSettings & {
   mosque_address: string | null;
   mosque_map_url: string | null;
   sheikh_role_line: string | null;
+  /** What YouTube knows of the link in `youtube_url`. Both are null until the site has looked at a new one. */
+  youtube_channel: { title: string } | null;
+  youtube_channel_problem: ChannelProblem | null;
   version: number;
   updated_at: string;
 };
 
 /** What the form sends: the record without what the server keeps. */
-export type SiteSettingsInput = Omit<SiteSettings, "version" | "updated_at">;
+export type SiteSettingsInput = Omit<SiteSettings, "version" | "updated_at" | "youtube_channel" | "youtube_channel_problem">;
 
 export type AdminEntry = {
   email: string;

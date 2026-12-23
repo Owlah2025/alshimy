@@ -1,12 +1,21 @@
 import type { Metadata } from "next";
-import { ComingSoon } from "@/components/layout/coming-soon";
+import { LiveScreen } from "@/components/admin/live-screen";
+import { PageHeader } from "@/components/admin/page-header";
+import type { LiveStatus } from "@/lib/api/admin-live";
+import { adminGet } from "@/lib/api/admin-server";
 import { strings } from "@/lib/strings";
 
 const title = strings.admin.items.live;
 
 export const metadata: Metadata = { title };
 
-/** `/admin/live`: a coming-soon page in 001 (`contracts/ui-routes.md`). */
-export default function Page() {
-  return <ComingSoon title={title} variant="admin" />;
+/** `/admin/live`: البث والإعلانات (`specs/004-youtube/contracts/ui-routes.md`). */
+export default async function Page() {
+  const status = await adminGet<LiveStatus>("/live");
+  return (
+    <>
+      <PageHeader title={title} subtitle={strings.liveScreen.subtitle} />
+      <LiveScreen initial={status} />
+    </>
+  );
 }

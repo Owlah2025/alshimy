@@ -1,3 +1,5 @@
+import type { ManualStream } from "./admin-live";
+
 export type ProblemViolation = {
   code: string;
   detail?: string;
@@ -20,6 +22,8 @@ export type ApiProblem = {
   series_id?: string;
   /** With `PLAYLIST_TOO_LONG`: how many videos the playlist has. */
   count?: number;
+  /** With `LIVE_ALREADY_ON`: the stream that is on. */
+  current?: ManualStream;
 };
 
 export class ProblemError extends Error {

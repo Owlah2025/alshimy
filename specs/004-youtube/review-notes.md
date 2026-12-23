@@ -62,6 +62,26 @@ Each took the simplest way that fits the documents. None changes a `[DECIDED]` r
 21. **A third data set for the pictures**, `ALSHIMY_E2E_SEED=youtube`: the base data and an imported series with fixed times.
     An imported series in the base data would have changed pictures that Ahmed has accepted.
 22. **The daily check marks a video as gone in its own table now**; hiding its lessons comes with T040.
+23. **A channel that YouTube does not know is asked for again once an hour**, a known one once a day.
+24. **The same YouTube stream started by hand and found by itself is one stream**: its id is made of the platform and the address.
+    A visitor who watches it keeps the player when the one takes over from the other. YouTube's own title, start and viewers
+    are used where they are known.
+25. **`WRONG_PLATFORM` is the one answer for every link that does not fit**, also for a YouTube link that is no video.
+26. **The "limits" of T035** are the lengths of the fields, one stream at a time and six hours. There is no limit per minute, as
+    for the other changes of an admin.
+27. **Stopping answers with the whole screen**, so the page shows at once what the site shows now.
+28. **`fb.watch` has no player.** The server opens no link that a person pasted, so it cannot learn the real address. With
+    «مشغّل» the form says so; with «كارت» it is taken. T003 compares the frame's width with Facebook's own code.
+29. **A detected stream leaves the site at once when the link of the settings changes**: it belongs to another channel.
+30. **An open front page asks `/live` without a cookie**, and `/live` answers everyone the same.
+31. **«رجوع» to the front page asks at once when its answer is older than 30 seconds.** Next.js shows such a page as it was.
+32. **While a stream is on, the live screen shows it in place of the form**, with its link and who started it. The artboard keeps
+    the form beside «أوقف البث», where a new link would do nothing.
+33. **Without a stream's title, a card says the sentence of `BR-L4` as its title** and «بث مباشر على …» on the panel. With a title
+    the sentence is on the panel. It is never there twice.
+34. **The link «افتح على يوتيوب» stays under the panel**, as in a lesson (003), for a player that does not work somewhere.
+35. **The pictures of a stream are answered by the test** and not by the API, so none waits for the worker, and no stream of one
+    picture shows in the next.
 
 ## The two open notes of 003's last review
 
@@ -107,6 +127,51 @@ For Ahmed to read. Words of the artboards and of `contracts/ui-routes.md` are no
 | no working key | «يوتيوب مش متوصل بالموقع، فالمزامنة واقفة.» |
 | more than 1,000 | «القائمة عدّت 1000 فيديو، فالمزامنة واقفة.» |
 | badge, imported and not synced | «من يوتيوب · المزامنة مقفولة» |
+
+**The front page while he is live** (T031), section `public.live`, in the site's formal Arabic:
+
+| Where | Words |
+|---|---|
+| under the title | «بدأ الآن», «بدأ منذ دقيقة», «بدأ منذ 14 دقيقة», «بدأ منذ ساعتين» |
+| on the panel | «بث مباشر على فيسبوك», «بث مباشر على تليجرام», «بث مباشر» |
+| button of a card | «شاهد على يوتيوب», «شاهد على فيسبوك», «شاهد على تليجرام», «شاهد البث» |
+| link under a player | «افتح على يوتيوب», «افتح على فيسبوك» |
+| for a screen reader | «شاهد البث المباشر», «الشيخ الشيمي مباشر الآن», «انتهى البث المباشر» |
+
+**`/admin/live`** (T037), section `liveScreen`:
+
+| Where | Words |
+|---|---|
+| under the title | «بث يوتيوب بيظهر على الموقع لوحده. غيره بتشغّله من هنا.» |
+| the day's limit | «وصلنا للحد اليومي ليوتيوب، فالفحص بقى كل ربع ساعة لحد بكرة.» |
+| the key is refused | «يوتيوب رفض مفتاح الموقع، فالفحص واقف.» |
+| no answer | «يوتيوب مردش آخر مرة. هنجرّب تاني لوحدنا.» |
+| under the title's field | «من غيره بيظهر سطر «مباشر الآن» بس.» |
+| Facebook, «مشغّل» | «لازم الفيديو يكون عام على فيسبوك، وإلا مش هيشتغل عند الزوار. شوف المعاينة قبل ما تبدأ.» |
+| Facebook, «كارت» | «بيظهر زرار بيفتح البث على فيسبوك.» |
+| `fb.watch` with «مشغّل» | «الرابط المختصر ده مالوش مشغّل. اختار «كارت»، أو انسخ رابط الفيديو نفسه.» |
+| a link of another platform | «ده مش رابط فيسبوك.», «ده مش رابط تليجرام.», «ده مش رابط فيديو يوتيوب.» |
+| one is on | «الرئيسية بتعرض دلوقتي: الشيخ الشيمي مباشر الآن على فيسبوك · بيقف لوحده الساعة 10:15 م», «شغّله {name} · من 12 دقيقة», «افتح البث» |
+| a second start | «فيه بث شغال على الموقع بالفعل. أوقفه الأول لو عايز تبدأ غيره.» |
+| after the stop | «البث اليدوي وقف.» |
+
+**Under «قناة يوتيوب»** in the settings and on the live screen (T033, D11), section `settings.youTubeLine`:
+
+| When | Words |
+|---|---|
+| no link (live screen) | «مفيش رابط لقناة يوتيوب في الإعدادات، فالبث مش هيظهر لوحده.» |
+| the link is no channel | «الرابط ده مش رابط قناة، فالبث مش هيظهر لوحده. افتح القناة على يوتيوب وانسخ رابطها.» |
+| YouTube does not know it | «مفيش قناة على يوتيوب بالرابط ده، فالبث مش هيظهر لوحده. اتأكد من الرابط.» |
+| a new link, not looked at yet | «لسه بندوّر على القناة. بص تاني بعد دقيقتين.» |
+| no key | «الموقع لسه مش متوصل بيوتيوب، فالبث والدروس الجديدة مش بيتسحبوا لوحدهم.» |
+
+## To do when 009 is under this branch
+
+- **`GET /admin/live` must not keep a session open.** An open live screen asks every 15 seconds by itself. 009 moves the end of
+  an admin's session with every request except the one named in `auth.AskedByItself`. This route has to join it, with its line in
+  `TestOnlyWorkIsActivity`, in the same push as the rebase.
+- 009's security headers need `frame-src` for `www.youtube-nocookie.com` and `www.facebook.com`, and nothing more (T050).
+- `opensIn` of `import` and `live` leaves the admin menu (contracts/ui-routes.md).
 
 ## Seen on the way, not changed here
 

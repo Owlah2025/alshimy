@@ -55,7 +55,15 @@ export function LiveHero({
             {badge}
           </p>
         )}
-        <h1 className="order-3 mt-1 break-words text-2xl leading-[1.4] text-white focus:outline-none lg:mt-[18px] lg:text-[44px] lg:leading-[1.35]">{title}</h1>
+        <h1
+          className={cn(
+            "order-3 break-words text-2xl leading-[1.4] text-white focus:outline-none lg:mt-[18px] lg:text-[44px] lg:leading-[1.35]",
+            // A player has the link to its platform in between.
+            card ? "mt-3.5" : "mt-1",
+          )}
+        >
+          {title}
+        </h1>
         {facts.length > 0 ? (
           <p data-testid="live-facts" className="order-4 mt-1 text-sm text-on-navy-muted lg:mt-2 lg:text-lg lg:leading-[1.7]">
             {facts.join(" · ")}

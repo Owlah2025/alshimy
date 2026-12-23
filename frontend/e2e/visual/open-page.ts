@@ -20,6 +20,67 @@ export const FIXED_CLOCK = new Date("2026-12-18T09:00:00+02:00");
 const FILES_SUFFIX = "#files";
 const FILES = ["أبي شجاع 01.mp3", "أبي شجاع ٠٤.mp3", "abi-shuja-05.mp3", "abi-shuja-05-new.mp3", "تسجيل بدون رقم.mp3"];
 
+/**
+ * An open page asks at once when it is looked at again. The answer comes from here and not from the API, so a picture does
+ * not wait for the worker, and no stream of one picture shows in the next.
+ */
+async function answerAndAsk(page: Page, address: string, json: unknown): Promise<void> {
+  await page.route(address, (route) => route.fulfill({ json }));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+}
+
+/** As the artboard draws it: begun 14 minutes ago by the server's clock, which is not fixed. */
+const youTubeStream = () => ({
+  id: "youtube",
+  platform: "youtube",
+  show_as: "player",
+  youtube_id: "testlive001",
+  embed_url: null,
+  url: "https://www.youtube.com/watch?v=testlive001",
+  title: "درس تجريبي مباشر: باب المسح على الخفين",
+  started_at: new Date(Date.now() - 14.5 * 60_000).toISOString(),
+  viewers: 312,
+});
+
+const TELEGRAM_STREAM = {
+  id: "telegram",
+  platform: "telegram",
+  show_as: "card",
+  youtube_id: null,
+  embed_url: null,
+  url: "https://t.me/testchannel",
+  title: null,
+  started_at: new Date().toISOString(),
+  viewers: null,
+};
+
+const liveScreen = (on: boolean) => ({
+  detection: {
+    connected: true,
+    channel: { title: "قناة تجريبية" },
+    channel_problem: null,
+    state: "not_live",
+    title: null,
+    checked_at: new Date(FIXED_CLOCK.getTime() - 40_000).toISOString(),
+    problem: null,
+  },
+  manual: on
+    ? {
+        id: "manual",
+        platform: "facebook",
+        url: "https://www.facebook.com/testpage/videos/1",
+        embed_url: null,
+        show_as: "player",
+        title: "درس تجريبي مباشر",
+        started_by: "أدمن تجريبي",
+        started_at: new Date(FIXED_CLOCK.getTime() - 12 * 60_000).toISOString(),
+        ends_at: new Date(FIXED_CLOCK.getTime() + 348 * 60_000).toISOString(),
+      }
+    : null,
+  shown: null,
+  usage: { units: 1820, limit: 10_000, resets_at: FIXED_CLOCK.toISOString() },
+});
+
 function pathOf(route: string): string {
   return route.replace(/#.*$/, "") || "/";
 }
@@ -107,6 +168,14 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await block.getByText("فيديوهات من غير دروس (2)").click();
     await block.evaluate((element) => element.scrollIntoView({ block: "center" }));
     await page.mouse.move(0, 0);
+  }
+  if (route.startsWith("/#live")) {
+    await answerAndAsk(page, "**/api/v1/live", { live: route.endsWith("-card") ? TELEGRAM_STREAM : youTubeStream() });
+    await expect(page.getByTestId("live-badge")).toBeVisible();
+  }
+  if (path === "/admin/live") {
+    await answerAndAsk(page, "**/api/v1/admin/live", liveScreen(route.endsWith("#on")));
+    await expect(page.getByTestId("live-usage")).toContainText("1,820");
   }
   if (route.endsWith(FILES_SUFFIX)) {
     const files = FILES.map((name) => ({ name, mimeType: "audio/mpeg", buffer: Buffer.alloc(1_500_000) }));

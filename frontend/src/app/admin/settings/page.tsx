@@ -4,6 +4,7 @@ import { ScheduleList } from "@/components/admin/schedule-list";
 import { SettingsForm } from "@/components/admin/settings-form";
 import { SettingsHeader, settingsTabs, type SettingsTab } from "@/components/admin/settings-tabs";
 import { ComingSoon } from "@/components/layout/coming-soon";
+import type { LiveStatus } from "@/lib/api/admin-live";
 import { adminGet } from "@/lib/api/admin-server";
 import type { Series } from "@/lib/api/content";
 import type { ScheduleEntry } from "@/lib/api/schedule";
@@ -19,8 +20,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
   const query = await searchParams;
   const tab: SettingsTab = settingsTabs.find((name) => name === query.tab) ?? "general";
   if (tab === "general" || tab === "channels") {
+    const [settings, live] = await Promise.all([
+      adminGet<SiteSettings>("/site-settings"),
+      tab === "channels" ? adminGet<LiveStatus>("/live") : null,
+    ]);
     // Keyed, so each tab starts from what is stored now.
-    return <SettingsForm key={tab} tab={tab} initial={await adminGet<SiteSettings>("/site-settings")} />;
+    return <SettingsForm key={tab} tab={tab} initial={settings} youTubeConnected={live?.detection.connected} />;
   }
   if (tab === "schedule") return <ScheduleTab />;
   return (

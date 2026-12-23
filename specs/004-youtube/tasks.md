@@ -101,7 +101,7 @@ them into decisions. Part A may be built on them. Nothing goes online before his
 - [x] T030 [US3] `backend/internal/live/current.go`; `GET /live`, `live` in `GET /home`, `GET /admin/live` in `backend/internal/httpapi/live_handlers.go` and `public_handlers.go`
 - [x] T031 [US3] `frontend/src/components/public/{hero-switch,live-hero}.tsx`, `lib/live/poll.ts`, `lib/formatters/minutes-ago.ts`, `lib/api/{live,public-types}.ts` with unit tests for the poll (30 seconds, hidden page, failed answer keeps what is shown) and for the Arabic of minutes and hours. The badge, the panel and the lines per contracts/ui-routes.md; the player of 003 pauses. Artboards Main, HomeDesktop, D10 (FR-024–FR-026)
 - [x] T032 [US3] `frontend/e2e/public/live.spec.ts`: a page opened before and one after the start; the end; the end while playing; focus and scroll place; a lesson is paused; 0 requests to another host before the press; the text for screen readers; without JavaScript; axe; pictures (US3 scenarios 1–6)
-- [ ] T033 [US3] The line under «قناة يوتيوب» in `frontend/src/components/admin/settings-form.tsx` and its two fields in `GET /admin/site-settings`, D11 (FR-021)
+- [x] T033 [US3] The line under «قناة يوتيوب» in `frontend/src/components/admin/settings-form.tsx` and its two fields in `GET /admin/site-settings`, D11 (FR-021)
 
 **Checkpoint**: the constitution's journey "live hero switching" is tested.
 
@@ -114,8 +114,8 @@ them into decisions. Part A may be built on them. Nothing goes online before his
 - [x] T034 [P] [US4] Tests in `backend/internal/live/`: links for each platform, look-alike hosts (`facebook.com.example.org`), user names and ports in links, `fb.watch`; one at a time with two admins at once; six hours with a moved clock; a start after one that is over; stop twice; manual before detected (FR-029–FR-031)
 - [x] T035 [US4] `backend/internal/live/manual.go` and its three routes per contracts/http-api.md, with audit and limits
 - [x] T036 [US4] `frontend/src/components/player/facebook-frame.tsx` and the card in `live-hero.tsx`, D9 (FR-025, FR-031)
-- [ ] T037 [US4] `frontend/src/app/admin/live/page.tsx`, `components/admin/{live-status,manual-live}.tsx`: detection, daily use, manual stream with the preview. Artboard Admin (live tab), D5, D6 (FR-035)
-- [ ] T038 [US4] `frontend/e2e/admin-live.spec.ts` at 390 px: start, see it on the home page, stop, for Facebook (its address answered by the test) and Telegram; the second admin; axe; pictures (US4 scenarios 1–5)
+- [x] T037 [US4] `frontend/src/app/admin/live/page.tsx`, `components/admin/{live-status,manual-live}.tsx`: detection, daily use, manual stream with the preview. Artboard Admin (live tab), D5, D6 (FR-035)
+- [x] T038 [US4] `frontend/e2e/admin-live.spec.ts` at 390 px: start, see it on the home page, stop, for Facebook (its address answered by the test) and Telegram; the second admin; axe; pictures (US4 scenarios 1–5)
 
 ---
 
