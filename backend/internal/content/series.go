@@ -44,7 +44,11 @@ type Series struct {
 	HiddenReason *string `json:"hidden_reason"`
 	SyncEnabled  bool    `json:"sync_enabled"`
 	// SyncProblem is why the last sync failed, or null.
-	SyncProblem          *string    `json:"sync_problem"`
+	SyncProblem *string `json:"sync_problem"`
+	// NeedsReview is how many of its lessons have a ReviewReason.
+	NeedsReview int `json:"needs_review"`
+	// MissingHeld: so many videos are missing that an admin is asked first.
+	MissingHeld          bool       `json:"missing_held"`
 	PublishedAt          *time.Time `json:"published_at"`
 	UpdatedAt            time.Time  `json:"updated_at"`
 	Version              int        `json:"version"`
@@ -56,10 +60,12 @@ type Series struct {
 	Matn    *File          `json:"matn"`
 	Lessons []Item         `json:"lessons,omitempty"`
 	YouTube *SeriesYouTube `json:"youtube"`
+	Missing *MissingVideos `json:"missing"`
 
 	coverID, matnID, playlistID *string
 	syncFromEnd                 bool
 	lastSyncedAt, syncNextAt    *time.Time
+	missingHeldAt               *time.Time
 }
 
 type SeriesInput struct {
@@ -81,11 +87,11 @@ type SeriesFilter struct{ State, CategoryID, Query string }
 const seriesSQL = `SELECT s.id::text, s.title, s.slug, s.description, s.category_id::text, c.name, s.status,
 	       s.award_type, s.state, s.hidden_reason, s.sync_enabled, s.sync_problem, s.published_at, s.updated_at, s.version,
 	       l.total, l.published, l.last_on, s.cover_asset_id::text, s.matn_asset_id::text,
-	       s.youtube_playlist_id, s.sync_from_end, s.last_synced_at, s.sync_next_at
+	       s.youtube_playlist_id, s.sync_from_end, s.last_synced_at, s.sync_next_at, l.review, s.missing_held_at
 	  FROM series s JOIN categories c ON c.id = s.category_id
 	 CROSS JOIN LATERAL (
 		SELECT count(*)::int AS total, count(*) FILTER (WHERE state = 'published')::int AS published,
-		       to_char(max(recorded_at), 'YYYY-MM-DD') AS last_on
+		       to_char(max(recorded_at), 'YYYY-MM-DD') AS last_on, count(review_reason)::int AS review
 		  FROM items WHERE series_id = s.id AND deleted_at IS NULL) l `
 
 func scanSeries(row pgx.CollectableRow) (Series, error) {
@@ -93,7 +99,8 @@ func scanSeries(row pgx.CollectableRow) (Series, error) {
 	err := row.Scan(&s.ID, &s.Title, &s.Slug, &s.Description, &s.CategoryID, &s.CategoryName, &s.Status,
 		&s.AwardType, &s.State, &s.HiddenReason, &s.SyncEnabled, &s.SyncProblem, &s.PublishedAt, &s.UpdatedAt, &s.Version,
 		&s.LessonCount, &s.PublishedLessonCount, &s.LastLessonOn, &s.coverID, &s.matnID,
-		&s.playlistID, &s.syncFromEnd, &s.lastSyncedAt, &s.syncNextAt)
+		&s.playlistID, &s.syncFromEnd, &s.lastSyncedAt, &s.syncNextAt, &s.NeedsReview, &s.missingHeldAt)
+	s.MissingHeld = s.missingHeldAt != nil
 	return s, err
 }
 
@@ -129,6 +136,9 @@ func (s *Service) GetSeries(ctx context.Context, id string) (Series, error) {
 	}
 	series.Cover, series.Matn = files.get(series.coverID), files.get(series.matnID)
 	if series.YouTube, err = s.seriesYouTube(ctx, series); err != nil {
+		return Series{}, err
+	}
+	if series.Missing, err = s.missingVideos(ctx, series); err != nil {
 		return Series{}, err
 	}
 	return series, nil

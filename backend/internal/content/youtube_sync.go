@@ -25,6 +25,10 @@ const (
 	goneAfter = 10 * time.Minute
 )
 
+// betweenLooks is goneAfter. Only development may sync more often than that, and
+// then it does not wait longer than for the next sync.
+func (s *Service) betweenLooks() time.Duration { return min(goneAfter, s.syncInterval) }
+
 // SyncResult is what one sync changed.
 type SyncResult struct {
 	Added   int `json:"added"`
@@ -41,7 +45,9 @@ type syncClaim struct {
 }
 
 const claimSeriesSQL = `UPDATE series SET sync_claim = gen_random_uuid(), sync_claim_until = $2
-	 WHERE id = (%s) RETURNING id::text, sync_claim::text, youtube_playlist_id`
+	 WHERE id = (%s) RETURNING id::text, sync_claim::text, COALESCE(youtube_playlist_id, '')`
+
+const freeSeriesSQL = `UPDATE series SET sync_claim = NULL, sync_claim_until = NULL WHERE id = $1::uuid AND sync_claim = $2::uuid`
 
 // SyncDue syncs the series that has waited longest, and tells whether there was
 // one. The error is for the log: a failure is stored with its series.
@@ -149,6 +155,30 @@ func videoSet(ctx context.Context, db querier, query, seriesID string) (map[stri
 	return set, nil
 }
 
+// claimedSeries is the locked row of a series that was read.
+type claimedSeries struct {
+	// synced is false when an admin turned the sync off or deleted the series in
+	// the meantime.
+	synced, fromEnd bool
+	status          string
+}
+
+// lockClaimed locks the series, and refuses when somebody took the claim over:
+// this reading took too long, and a newer one may be stored already.
+func lockClaimed(ctx context.Context, tx pgx.Tx, claim syncClaim) (claimedSeries, error) {
+	var series claimedSeries
+	err := tx.QueryRow(ctx, `SELECT sync_enabled AND deleted_at IS NULL, sync_from_end, status
+		FROM series WHERE id = $1::uuid AND sync_claim = $2::uuid FOR UPDATE`, claim.seriesID, claim.claim).Scan(
+		&series.synced, &series.fromEnd, &series.status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return series, ErrSyncRunning
+	}
+	if err != nil {
+		return series, fmt.Errorf("locking the synced series: %w", err)
+	}
+	return series, nil
+}
+
 // storeReading writes the difference between a complete reading and the site,
 // in one transaction (research R5).
 func (s *Service) storeReading(ctx context.Context, actor Actor, claim syncClaim, places []playlistVideo) (SyncResult, error) {
@@ -156,52 +186,25 @@ func (s *Service) storeReading(ctx context.Context, actor Actor, claim syncClaim
 	err := s.write(ctx, func(tx pgx.Tx) error {
 		result = SyncResult{}
 		now := s.now()
-		var synced, fromEnd bool
-		var status string
-		err := tx.QueryRow(ctx, `SELECT sync_enabled AND deleted_at IS NULL, sync_from_end, status
-			FROM series WHERE id = $1::uuid AND sync_claim = $2::uuid FOR UPDATE`, claim.seriesID, claim.claim).Scan(&synced, &fromEnd, &status)
-		if errors.Is(err, pgx.ErrNoRows) {
-			// This reading took too long, and a newer one may be stored already.
-			return ErrSyncRunning
-		}
+		series, err := lockClaimed(ctx, tx, claim)
 		if err != nil {
-			return fmt.Errorf("locking the synced series: %w", err)
-		}
-		if !synced {
-			// An admin turned the sync off or deleted the series in the meantime.
-			_, err := tx.Exec(ctx, `UPDATE series SET sync_claim = NULL, sync_claim_until = NULL WHERE id = $1::uuid`, claim.seriesID)
 			return err
 		}
+		if !series.synced {
+			_, err := tx.Exec(ctx, freeSeriesSQL, claim.seriesID, claim.claim)
+			return err
+		}
+		var firstMiss bool
+		if result, firstMiss, err = s.storePlaylist(ctx, tx, claim.seriesID, series, places, now); err != nil {
+			return err
+		}
+		followed, err := s.followVideos(ctx, tx, youTubeSync, claim.seriesID, false, now)
+		if err != nil {
+			return err
+		}
+		result.Hidden, result.Updated = followed.hidden, followed.marked
 
-		here, added, err := s.compare(ctx, tx, claim.seriesID, places)
-		if err != nil {
-			return err
-		}
-		for _, place := range here {
-			if place.leftOut != "" {
-				result.LeftOut++
-			}
-		}
-		if len(added) > 0 {
-			first, err := one(ctx, tx, pgx.RowTo[int],
-				`SELECT COALESCE(max(number), 0) + 1 FROM items WHERE series_id = $1::uuid AND deleted_at IS NULL`, claim.seriesID)
-			if err != nil {
-				return err
-			}
-			if _, err := s.addLessons(ctx, tx, youTubeSync, claim.seriesID, first, lessonsOf(added, fromEnd), now); err != nil {
-				return err
-			}
-			result.Added = len(added)
-		}
-		if err := storePlaces(ctx, tx, claim.seriesID, here, true, now); err != nil {
-			return err
-		}
-		firstMiss, err := storeAbsence(ctx, tx, claim.seriesID, here, now)
-		if err != nil {
-			return err
-		}
-
-		next := s.syncEvery(status)
+		next := s.syncEvery(series.status)
 		if firstMiss {
 			// The second look decides, so it does not wait six hours.
 			next = s.syncInterval
@@ -222,6 +225,38 @@ func (s *Service) storeReading(ctx context.Context, actor Actor, claim syncClaim
 		return SyncResult{}, err
 	}
 	return result, nil
+}
+
+// storePlaylist writes what the playlist has now: new lessons, the videos that
+// make none, and which ones are missing. It is true when one is missing for the
+// first time.
+func (s *Service) storePlaylist(ctx context.Context, tx pgx.Tx, seriesID string, series claimedSeries, places []playlistVideo, now time.Time) (SyncResult, bool, error) {
+	var result SyncResult
+	here, added, err := s.compare(ctx, tx, seriesID, places)
+	if err != nil {
+		return result, false, err
+	}
+	for _, place := range here {
+		if place.leftOut != "" {
+			result.LeftOut++
+		}
+	}
+	if len(added) > 0 {
+		first, err := one(ctx, tx, pgx.RowTo[int],
+			`SELECT COALESCE(max(number), 0) + 1 FROM items WHERE series_id = $1::uuid AND deleted_at IS NULL`, seriesID)
+		if err != nil {
+			return result, false, err
+		}
+		if _, err := s.addLessons(ctx, tx, youTubeSync, seriesID, first, lessonsOf(added, series.fromEnd), now); err != nil {
+			return result, false, err
+		}
+		result.Added = len(added)
+	}
+	if err := storePlaces(ctx, tx, seriesID, here, true, now); err != nil {
+		return result, false, err
+	}
+	firstMiss, err := s.storeAbsence(ctx, tx, seriesID, here, now)
+	return result, firstMiss, err
 }
 
 // compare gives the videos that are in the playlist, each once and with its
@@ -258,7 +293,10 @@ func (s *Service) compare(ctx context.Context, tx pgx.Tx, seriesID string, place
 // storeAbsence notes which videos a complete reading did not have, and forgets
 // those that never were lessons. It is true when a video is missing for the
 // first time.
-func storeAbsence(ctx context.Context, tx pgx.Tx, seriesID string, here []playlistVideo, now time.Time) (bool, error) {
+//
+// A video that the playlist shows again is looked at soon by the daily check,
+// which may have found it private: both have to agree before it is back.
+func (s *Service) storeAbsence(ctx context.Context, tx pgx.Tx, seriesID string, here []playlistVideo, now time.Time) (bool, error) {
 	ids := make([]string, 0, len(here))
 	for _, place := range here {
 		ids = append(ids, place.entry.VideoID)
@@ -270,9 +308,13 @@ func storeAbsence(ctx context.Context, tx pgx.Tx, seriesID string, here []playli
 	missing, err := collect(ctx, tx, pgx.RowTo[bool], `
 		UPDATE series_videos SET missing_since = COALESCE(missing_since, $3), gone = gone OR COALESCE(missing_since <= $4, false)
 		 WHERE series_id = $1::uuid AND handled AND NOT chosen_by_admin AND youtube_video_id <> ALL($2) RETURNING NOT gone
-	`, seriesID, ids, now, now.Add(-goneAfter))
+	`, seriesID, ids, now, now.Add(-s.betweenLooks()))
 	if err != nil {
 		return false, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE youtube_videos SET check_next_at = $2
+		WHERE youtube_video_id = ANY($1) AND missing_since IS NOT NULL AND check_next_at > $2`, ids, now); err != nil {
+		return false, fmt.Errorf("looking at videos that are back: %w", err)
 	}
 	for _, first := range missing {
 		if first {

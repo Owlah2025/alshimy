@@ -71,7 +71,8 @@ reason   private | deleted | unlisted | not_embeddable | processing | live | rep
 | 409 | `PLAYLIST_ALREADY_IMPORTED`, with `series_id` | also when a series is restored whose playlist was imported again |
 | 409 | `SYNC_RUNNING` | someone or the worker is syncing this series |
 | 409 | `MISSING_CHANGED`, with `count` | more lessons than the admin confirmed |
-| 409 | `EDIT_CONFLICT`, `NO_PLAYABLE_MEDIA` | as in 002 |
+| 409 | `EDIT_CONFLICT` | as in 002 |
+| 422 | `NO_PLAYABLE_MEDIA` | as in 002; `audio_only` for a lesson without sound |
 | 503 | `YOUTUBE_NOT_CONNECTED`, `YOUTUBE_LIMIT_REACHED`, `YOUTUBE_UNAVAILABLE` | contracts/youtube.md |
 
 ### Changed answers of 002

@@ -311,7 +311,8 @@ const (
 	StateHidden    State = "hidden"
 )
 
-// HiddenManual is the reason an admin's own hide records (BR-C11).
+// HiddenManual is the reason an admin's own hide records (BR-C11). The other one
+// is HiddenRemoved.
 const HiddenManual = "manual"
 
 // checkTransition holds data-model.md: draft → published, published ↔ hidden,

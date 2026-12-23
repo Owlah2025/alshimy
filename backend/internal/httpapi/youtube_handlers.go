@@ -25,10 +25,19 @@ type youTubeLinkBody struct {
 	URL string `json:"url" binding:"required,max=2048"`
 }
 
-// mountYouTubeRoutes mounts what an admin asks of YouTube (spec 004). Both
+type confirmMissingBody struct {
+	// Expected is how many lessons the admin saw in the question.
+	Expected int `json:"expected" binding:"required,min=1"`
+}
+
+type videoReviewBody struct {
+	Decision content.VideoDecision `json:"decision" binding:"required"`
+}
+
+// mountYouTubeRoutes mounts what an admin asks of YouTube (spec 004). All
 // groups are behind the CONTENT_MANAGEMENT boundary, and one limit counts all
 // these questions together.
-func mountYouTubeRoutes(group, series *gin.RouterGroup, foundation *ContentFoundation) {
+func mountYouTubeRoutes(group, series, items *gin.RouterGroup, foundation *ContentFoundation) {
 	service := foundation.service
 	limited := limitedByAdmin(foundation.limiter, ratelimit.AdminYouTubePolicy())
 	group.Use(limited, answerInTime())
@@ -46,6 +55,15 @@ func mountYouTubeRoutes(group, series *gin.RouterGroup, foundation *ContentFound
 		result, err := service.SyncSeries(c.Request.Context(), contentActor(c), c.Param("id"))
 		answer(c, http.StatusOK, result, err)
 	})
+	series.POST("/:id/confirm-missing", limited, answerInTime(), body[confirmMissingBody](), func(c *gin.Context) {
+		hidden, err := service.ConfirmMissing(c.Request.Context(), contentActor(c), c.Param("id"), bound[confirmMissingBody](c).Expected)
+		answer(c, http.StatusOK, gin.H{"hidden": hidden}, err)
+	})
+	// This one asks YouTube nothing, so it has no limit of its own.
+	items.POST("/:id/video-review", body[videoReviewBody](), withVersion(func(c *gin.Context, version int) {
+		item, err := service.ReviewVideo(c.Request.Context(), contentActor(c), c.Param("id"), version, bound[videoReviewBody](c).Decision)
+		answer(c, http.StatusOK, item, err)
+	}))
 }
 
 // limitedByAdmin counts for the signed-in admin, so it runs behind the boundary.
@@ -69,12 +87,16 @@ func answerInTime() gin.HandlerFunc {
 func writeYouTubeProblem(c *gin.Context, err error) bool {
 	var imported *content.PlaylistImportedError
 	var long *content.PlaylistTooLongError
+	var missing *content.MissingChangedError
 	switch {
 	case errors.As(err, &imported):
 		writeProblem(c, problem.PlaylistAlreadyImported(imported.SeriesID))
 		return true
 	case errors.As(err, &long):
 		writeProblem(c, problem.PlaylistTooLong(long.Count))
+		return true
+	case errors.As(err, &missing):
+		writeProblem(c, problem.MissingChanged(missing.Count))
 		return true
 	case errors.Is(err, content.ErrPlaylistEmpty):
 		writeProblem(c, problem.PlaylistEmpty())

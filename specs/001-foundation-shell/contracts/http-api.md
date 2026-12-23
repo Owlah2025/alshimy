@@ -98,11 +98,13 @@ POST /api/v1/admin/series/:id/restore
 POST /api/v1/admin/series/:id/lessons
 POST /api/v1/admin/series/:id/lessons/swap
 POST /api/v1/admin/series/:id/sync
+POST /api/v1/admin/series/:id/confirm-missing
 GET /api/v1/admin/items
 POST /api/v1/admin/items
 GET /api/v1/admin/items/:id
 PATCH /api/v1/admin/items/:id
 POST /api/v1/admin/items/:id/state
+POST /api/v1/admin/items/:id/video-review
 DELETE /api/v1/admin/items/:id
 POST /api/v1/admin/items/:id/restore
 POST /api/v1/admin/items/:id/attachments

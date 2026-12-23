@@ -17,8 +17,9 @@ const (
 	videosPerCheck = 50
 	// checkRetry is when a video is due again whose check failed or was stopped.
 	checkRetry = 10 * time.Minute
-	// secondLook is when a video that was not found is asked for again.
-	secondLook = time.Hour
+	// secondLook is when a video that was not found is asked for again, as often
+	// as goneAfter fits into it.
+	secondLook = 6 * goneAfter
 	// factsKept is how long YouTube allows keeping what was read, without
 	// reading it again (FR-036).
 	factsKept = 30 * 24 * time.Hour
@@ -31,6 +32,9 @@ const (
 func (s *Service) CheckVideos(ctx context.Context) (int, error) {
 	now := s.now()
 	if err := s.tidyVideos(ctx, now); err != nil {
+		return 0, err
+	}
+	if err := s.recountHeld(ctx, now); err != nil {
 		return 0, err
 	}
 	if !s.youtube.Connected() {
@@ -102,11 +106,28 @@ func (s *Service) postponeCheck(ctx context.Context, ids []string, now time.Time
 
 func (s *Service) storeCheck(ctx context.Context, ids []string, found map[string]youtube.Video, now time.Time) error {
 	return s.write(ctx, func(tx pgx.Tx) error {
-		// Lessons before videos, as the sync does.
+		// First the series, then their lessons, then the videos, as the sync does.
+		series, err := collect(ctx, tx, pgx.RowTo[string], `
+			SELECT id::text FROM series WHERE deleted_at IS NULL AND id IN (
+				SELECT series_id FROM items WHERE youtube_video_id = ANY($1) AND deleted_at IS NULL) ORDER BY id FOR UPDATE`, ids)
+		if err != nil {
+			return err
+		}
 		if err := s.followTexts(ctx, tx, found); err != nil {
 			return err
 		}
-		return storeFacts(ctx, tx, ids, found, now)
+		if err := followEmbedding(ctx, tx, found); err != nil {
+			return err
+		}
+		if err := s.storeFacts(ctx, tx, ids, found, now); err != nil {
+			return err
+		}
+		for _, id := range series {
+			if _, err := s.followVideos(ctx, tx, youTubeSync, id, false, now); err != nil {
+				return err
+			}
+		}
+		return s.followLectures(ctx, tx, ids)
 	})
 }
 
@@ -152,8 +173,9 @@ func (s *Service) followTexts(ctx context.Context, tx pgx.Tx, found map[string]y
 
 // storeFacts writes what a complete answer says about each video that was asked
 // for. One that is not in it may not be watched any more; it is gone when a
-// second look does not find it either.
-func storeFacts(ctx context.Context, tx pgx.Tx, ids []string, found map[string]youtube.Video, now time.Time) error {
+// second look does not find it either. The first miss brings the other videos of
+// the same series forward, so that the second look knows how many are missing.
+func (s *Service) storeFacts(ctx context.Context, tx pgx.Tx, ids []string, found map[string]youtube.Video, now time.Time) error {
 	ids = slices.Sorted(slices.Values(ids))
 	here, lengths, embeddable := make([]bool, len(ids)), make([]int, len(ids)), make([]bool, len(ids))
 	for index, id := range ids {
@@ -173,7 +195,8 @@ func storeFacts(ctx context.Context, tx pgx.Tx, ids []string, found map[string]y
 	`, ids, here, lengths, embeddable, now, now.Add(videoCheckEvery)); err != nil {
 		return fmt.Errorf("storing what YouTube says about the videos: %w", err)
 	}
-	if _, err := tx.Exec(ctx, `
+	betweenLooks := s.betweenLooks()
+	missed, err := collect(ctx, tx, pgx.RowTo[string], `
 		UPDATE youtube_videos v
 		   SET missing_since = COALESCE(v.missing_since, $3), gone = second.look,
 		       duration_sec = CASE WHEN second.look THEN NULL ELSE v.duration_sec END,
@@ -182,9 +205,18 @@ func storeFacts(ctx context.Context, tx pgx.Tx, ids []string, found map[string]y
 		  FROM (SELECT a.id, o.gone OR COALESCE(o.missing_since <= $4, false) AS look
 		          FROM unnest($1::text[], $2::bool[]) AS a (id, here) JOIN youtube_videos o ON o.youtube_video_id = a.id
 		         WHERE NOT a.here) AS second
-		 WHERE v.youtube_video_id = second.id
-	`, ids, here, now, now.Add(-goneAfter), now.Add(secondLook), now.Add(videoCheckEvery)); err != nil {
-		return fmt.Errorf("storing which videos are missing: %w", err)
+		 WHERE v.youtube_video_id = second.id RETURNING CASE WHEN v.gone THEN '' ELSE v.youtube_video_id END
+	`, ids, here, now, now.Add(-betweenLooks), now.Add(6*betweenLooks), now.Add(videoCheckEvery))
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE youtube_videos SET check_next_at = $2
+		 WHERE check_next_at > $2 AND missing_since IS NULL AND (checked_at IS NULL OR checked_at <= $3) AND youtube_video_id IN (
+			SELECT other.youtube_video_id FROM items missing JOIN items other ON other.series_id = missing.series_id AND other.deleted_at IS NULL
+			 WHERE missing.youtube_video_id = ANY($1) AND missing.deleted_at IS NULL)
+	`, missed, now, now.Add(-6*betweenLooks)); err != nil {
+		return fmt.Errorf("looking at the rest of the series: %w", err)
 	}
 	return nil
 }

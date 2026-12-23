@@ -373,6 +373,15 @@ func SyncRunning() Problem {
 		"This series is being compared with its playlist right now. Try again shortly.")
 }
 
+// MissingChanged refuses to hide more lessons than the admin confirmed.
+func MissingChanged(count int) Problem {
+	p := New(http.StatusConflict, "missing-changed",
+		"More videos are missing now",
+		"More lessons would be hidden than were confirmed.")
+	p.Count = count
+	return p
+}
+
 // LiveAlreadyOn refuses a second manual stream (BR-L3).
 func LiveAlreadyOn(current any) Problem {
 	p := New(http.StatusConflict, "live-already-on",

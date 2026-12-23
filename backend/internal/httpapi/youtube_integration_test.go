@@ -304,6 +304,81 @@ func TestSyncOverHTTP(t *testing.T) {
 	h.want(http.MethodPost, "/series", `{"title":"سلسلة تجريبية","category_id":"`+h.category+`","sync_enabled":true}`, http.StatusUnprocessableEntity, "#/sync_enabled")
 }
 
+// US5: the question above the lessons, and the decision about one of them.
+func TestMissingVideosOverHTTP(t *testing.T) {
+	h := newYouTubeHTTP(t, "test-key")
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := h.pool.Exec(context.Background(), query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var imported struct {
+		Series struct {
+			ID      string `json:"id"`
+			Missing any    `json:"missing"`
+			Lessons []struct {
+				ID        string `json:"id"`
+				YouTubeID string `json:"youtube_video_id"`
+				Version   int    `json:"version"`
+			} `json:"lessons"`
+		} `json:"series"`
+	}
+	response := h.want(http.MethodPost, imports, h.importBody(youtubetest.MainPlaylist), http.StatusCreated, `"missing":null`)
+	if err := json.Unmarshal(response.Body.Bytes(), &imported); err != nil {
+		t.Fatal(err)
+	}
+	private := "private"
+	for _, lesson := range imported.Series.Lessons[:20] {
+		if err := h.fake.Do(youtubetest.Command{Do: "set", Video: lesson.YouTubeID, Privacy: &private}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	series := "/series/" + imported.Series.ID
+	h.want(http.MethodPost, series+"/sync", "", http.StatusOK, `"hidden":0`)
+	exec(`UPDATE series_videos SET missing_since = missing_since - interval '1 hour'`)
+	h.want(http.MethodPost, series+"/sync", "", http.StatusOK, `"hidden":0`)
+	h.want(http.MethodGet, series, "", http.StatusOK, `"missing":{"held_since":"`)
+	h.want(http.MethodGet, "/series", "", http.StatusOK, `"missing_held":true`)
+
+	confirm := series + "/confirm-missing"
+	h.want(http.MethodPost, confirm, `{}`, http.StatusUnprocessableEntity, "#/expected")
+	h.want(http.MethodPost, confirm, `{"expected":0}`, http.StatusUnprocessableEntity, "#/expected")
+	h.want(http.MethodPost, "/series/00000000-0000-0000-0000-000000000000/confirm-missing", `{"expected":1}`, http.StatusNotFound, "NOT_FOUND")
+	changed := h.want(http.MethodPost, confirm, `{"expected":19}`, http.StatusConflict, "MISSING_CHANGED")
+	if !strings.Contains(changed.Body.String(), `"count":20`) {
+		t.Errorf("the new number is not in %s", changed.Body)
+	}
+	exec(`UPDATE series SET sync_claim = gen_random_uuid(), sync_claim_until = now() + interval '1 minute'`)
+	h.want(http.MethodPost, confirm, `{"expected":20}`, http.StatusConflict, "SYNC_RUNNING")
+	exec(`UPDATE series SET sync_claim_until = now() - interval '1 second'`)
+	h.want(http.MethodPost, confirm, `{"expected":20}`, http.StatusOK, `{"hidden":20}`)
+	h.want(http.MethodGet, series, "", http.StatusOK, `"missing":null`)
+	h.want(http.MethodGet, "/series", "", http.StatusOK, `"needs_review":20,"missing_held":false`)
+
+	lesson := imported.Series.Lessons[0]
+	review := "/items/" + lesson.ID + "/video-review"
+	h.want(http.MethodGet, "/items/"+lesson.ID, "", http.StatusOK, `"review_reason":"video_gone"`)
+	h.want(http.MethodPost, review, `{"decision":"publish"}`, http.StatusUnprocessableEntity, "If-Match")
+	for _, test := range []struct {
+		decision, want string
+		version        int
+		status         int
+	}{
+		{"delete", "#/decision", lesson.Version + 1, http.StatusUnprocessableEntity},
+		{"publish", "EDIT_CONFLICT", lesson.Version, http.StatusConflict},
+		{"audio_only", "NO_PLAYABLE_MEDIA", lesson.Version + 1, http.StatusUnprocessableEntity},
+		{"keep_hidden", `"hidden_reason":"manual"`, lesson.Version + 1, http.StatusOK},
+		{"publish", `"state":"published"`, lesson.Version + 2, http.StatusOK},
+	} {
+		response := h.callWith(http.MethodPost, review, `{"decision":"`+test.decision+`"}`, test.version)
+		if response.Code != test.status || !strings.Contains(response.Body.String(), test.want) {
+			t.Errorf("%s: %d %s", test.decision, response.Code, response.Body)
+		}
+	}
+	h.want(http.MethodGet, "/series", "", http.StatusOK, `"needs_review":19`)
+}
+
 func TestSyncsAndPreviewsShareOneLimit(t *testing.T) {
 	h := newYouTubeHTTP(t, "test-key")
 	unknown := "/series/00000000-0000-0000-0000-000000000000/sync"

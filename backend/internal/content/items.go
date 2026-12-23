@@ -317,6 +317,9 @@ func (s *Service) createItem(ctx context.Context, actor Actor, item Item, input 
 				return fmt.Errorf("storing the audio: %w", err)
 			}
 		}
+		if err := choseVideo(ctx, tx, item); err != nil {
+			return err
+		}
 		metadata := map[string]any{"title": item.Title}
 		if item.SeriesID != nil {
 			metadata["series_id"], metadata["number"] = *item.SeriesID, *item.Number
@@ -404,6 +407,11 @@ func (s *Service) UpdateItem(ctx context.Context, actor Actor, id string, versio
 			!after.FollowsYouTube, after.ReviewReason, after.videoGone); err != nil {
 			return fmt.Errorf("updating item: %w", err)
 		}
+		if value(after.YouTubeVideoID) != value(before.YouTubeVideoID) {
+			if err := choseVideo(ctx, tx, after); err != nil {
+				return err
+			}
+		}
 		diff := changes{}
 		diff.add("title", before.Title, after.Title)
 		diff.add("slug", value(before.Slug), value(after.Slug))
@@ -478,6 +486,10 @@ func (s *Service) SwapLessons(ctx context.Context, actor Actor, seriesID string,
 		return Series{}, &FieldError{"b", CodeInvalid}
 	}
 	err := s.write(ctx, func(tx pgx.Tx) error {
+		// Whoever locks several lessons of a series holds the series first.
+		if err := lockSeriesOfItem(ctx, tx, a.ID); err != nil {
+			return err
+		}
 		// Lock in id order, so two swaps of the same pair cannot deadlock.
 		first, second := a, b
 		if second.ID < first.ID {
