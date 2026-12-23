@@ -14,7 +14,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/alshimy/backend/internal/auth"
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/health"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
@@ -192,7 +191,7 @@ func TestD7ProductionMediaRoutesRequireCapabilitiesBeforeHandlers(t *testing.T) 
 	for _, route := range []string{
 		"POST /api/v1/admin/uploads",
 		"POST /api/v1/admin/uploads/:id/multipart/completions",
-		"GET " + auth.AskedByItself,
+		"GET /api/v1/admin/uploads/:id",
 		"POST /api/v1/admin/uploads/:id/retry",
 		"POST /api/v1/admin/uploads/:id/retry-enhancements",
 	} {
