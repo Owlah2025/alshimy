@@ -34,6 +34,12 @@ var (
 	ErrSeriesDeleted = errors.New("the lesson's series is deleted")
 )
 
+// PlaylistImportedError refuses a second live series for one playlist (BR-Y1).
+// SeriesID is the series that has it, when it is known.
+type PlaylistImportedError struct{ SeriesID string }
+
+func (*PlaylistImportedError) Error() string { return "the playlist is already a series" }
+
 // InUseError refuses deleting a علم or type something still uses (FR-001,
 // FR-002). Deleted content counts while it can still be restored.
 type InUseError struct{ Count int }
@@ -80,9 +86,24 @@ func (o *Optional[T]) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, &o.Value)
 }
 
-// Actor is the admin a change is recorded under. The HTTP boundary has already
-// proved the role.
-type Actor struct{ AccountID, CorrelationID string }
+// Actor is who a change is recorded under. The HTTP boundary has already proved
+// the role of an admin. A change the site makes itself names its loop in System
+// and has no account.
+type Actor struct {
+	AccountID, CorrelationID string
+	System                   string
+}
+
+// youTubeSync is the site keeping lessons in step with YouTube (spec 004).
+var youTubeSync = Actor{System: "youtube-sync"}
+
+// account is NULL for the site itself.
+func (a Actor) account() *string {
+	if a.System != "" {
+		return nil
+	}
+	return &a.AccountID
+}
 
 // Service applies the content rules. Every write runs in one transaction with
 // its audit event (BR-G6).
@@ -130,15 +151,20 @@ func refusal(err error) error {
 		return &FieldError{"item_type_id", CodeUnknown}
 	case "items_publish_needs_media":
 		return ErrNoPlayableMedia
+	case "series_playlist_live":
+		return &PlaylistImportedError{}
 	}
 	return err
 }
 
 func (s *Service) audit(ctx context.Context, tx pgx.Tx, actor Actor, action, targetType, targetID string, revision int, metadata map[string]any) error {
 	event := admin.AuditEvent{
-		ActorAccountID: &actor.AccountID, ActorRole: "ADMIN", ActorDescriptor: actor.AccountID,
+		ActorAccountID: actor.account(), ActorRole: "ADMIN", ActorDescriptor: actor.AccountID,
 		Action: action, Module: admin.AuditModuleContent, TargetType: targetType, TargetID: targetID,
 		Reason: "Changed in the admin area", Metadata: metadata,
+	}
+	if actor.System != "" {
+		event.ActorRole, event.ActorDescriptor, event.Reason = "SYSTEM", actor.System, "Follows YouTube"
 	}
 	if revision > 0 {
 		event.TargetRevision = &revision

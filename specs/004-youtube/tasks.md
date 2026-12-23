@@ -47,13 +47,13 @@ them into decisions. Part A may be built on them. Nothing goes online before his
 
 ## Phase 2: Foundational (blocking)
 
-- [ ] T006 [P] Integration tests for the migration in `backend/internal/db/`: up and down; existing lessons have `locally_edited = true` and keep `version` and `updated_at`; every rule of data-model.md refuses what it should; `public_items` has the same columns in the same order and returns the sound's length before the video's
-- [ ] T007 `backend/internal/db/migrations/0004_youtube.{up,down}.sql` and `schema.go` per data-model.md
+- [x] T006 [P] Integration tests for the migration in `backend/internal/db/`: up and down; existing lessons have `locally_edited = true` and keep `version` and `updated_at`; every rule of data-model.md refuses what it should; `public_items` has the same columns in the same order and returns the sound's length before the video's
+- [x] T007 `backend/internal/db/migrations/0004_youtube.{up,down}.sql` and `schema.go` per data-model.md
 - [x] T008 [P] `backend/internal/youtube/youtubetest/` and `backend/cmd/youtube-fixture/` per contracts/youtube.md, with tests of its own for pages, hidden entries, omitted ids and each failure; in the proof stage of `backend/Dockerfile` only; refuses production (research R3)
 - [x] T009 [P] Unit tests for `backend/internal/youtube/`: the four calls and their `fields`; each line of "Failures"; one second try after a network error or 5xx and none after 4xx; an answer over 4 MB; ISO lengths (`PT1H2M3S`, `P0D`, `P1DT2S`, nonsense); **no error, `%v` or log line contains the key or the address** (FR-037, SC-009)
 - [x] T010 `backend/internal/youtube/{client,types,duration}.go`; one line in `scripts/expose-guard.sh` with its reason
-- [ ] T011 `backend/internal/youtube/budget.go` with integration tests: a unit is counted before the call; the three limits of research R10; the day changes at midnight in California, also on the two days when its clock changes; two programs count together; `quota` from YouTube stops the syncs of that day (FR-035)
-- [ ] T012 In `backend/internal/content/` with tests: writes by the system (`SYSTEM`, `youtube-sync`, no account); `locally_edited` as in data-model.md's table; every change of state or video by an admin clears `review_reason`, another video or none also `video_gone`, and no other edit writes that column; the constraint names of the new unique index in `refusal`. A test for the trap in data-model.md: a lesson without sound keeps `duration_sec` null after an edit (FR-014, FR-039)
+- [x] T011 `backend/internal/youtube/budget.go` with integration tests: a unit is counted before the call; the three limits of research R10; the day changes at midnight in California, also on the two days when its clock changes; two programs count together; `quota` from YouTube stops the syncs of that day (FR-035)
+- [x] T012 In `backend/internal/content/` with tests: writes by the system (`SYSTEM`, `youtube-sync`, no account); `locally_edited` as in data-model.md's table; every change of state or video by an admin clears `review_reason`, another video or none also `video_gone`, and no other edit writes that column; the constraint names of the new unique index in `refusal`. A test for the trap in data-model.md: a lesson without sound keeps `duration_sec` null after an edit (FR-014, FR-039)
 
 **Checkpoint**: everything runs as before, with no key.
 
