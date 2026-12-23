@@ -343,6 +343,10 @@ pictures come in three commits: the footer, the menu, the new screens. They are 
 `/admin/import`, which show the new button. Those were taken on the builder's machine, where the twelve old ones came out
 byte-identical with CI's; nothing but the button differs, and CI's Screenshots compares them again.
 
+One accepted picture would have changed by itself the next day: `home-promo` counts the days since lessons with fixed dates, by the
+server's clock. `open-page.ts` now writes the two lines as they were accepted, as it does for the list of sessions. The pictures of
+that data set were compared with the site's day set to 2027-01-02, and all 32 were the same.
+
 ## Quickstart, part A (T055)
 
 Walked through on 2026-12-23 in a browser, on a production build with the fake YouTube, a sync every 10 seconds and a live check

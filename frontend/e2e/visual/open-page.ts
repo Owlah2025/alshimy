@@ -116,6 +116,33 @@ async function holdOwnSessionsStill(page: Page): Promise<void> {
   });
 }
 
+/** What the front page of the data set `youtube` said of these series on the day its pictures were accepted. */
+const LAST_LESSONS = [
+  ["شرح متن أبي شجاع", "منذ أسبوع"],
+  ["سلسلة تجريبية من يوتيوب", "7 يناير"],
+] as const;
+
+/**
+ * The lessons of that data set have fixed days, because the admin pictures show them. The front page counts from them to today by
+ * the server's clock, which is not fixed, so each day it would be another picture. It keeps the words it was accepted with.
+ */
+async function holdLastLessonsStill(page: Page): Promise<void> {
+  for (const [title, day] of LAST_LESSONS) {
+    const row = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+    const written = await row.evaluate((element, words) => {
+      // One line for a phone and one for a desktop; the page has both and shows one.
+      const lines = Array.from(element.querySelectorAll("span")).filter(
+        (line) => line.childElementCount === 0 && /آخر درس ./.test(line.textContent ?? ""),
+      );
+      lines.forEach((line) => {
+        line.textContent = (line.textContent ?? "").replace(/آخر درس .*$/, `آخر درس ${words}`);
+      });
+      return lines.length;
+    }, day);
+    expect(written, title).toBe(2);
+  }
+}
+
 export async function openForPicture(context: BrowserContext, { route, status = 200 }: Picture): Promise<Page> {
   if (route === MAINTENANCE) {
     const page = await context.newPage();
@@ -234,6 +261,7 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await answerAndAsk(page, "**/api/v1/live", { live: route.endsWith("-card") ? TELEGRAM_STREAM : youTubeStream() });
     await expect(page.getByTestId("live-badge")).toBeVisible();
   }
+  if (route === "/#promo") await holdLastLessonsStill(page);
   if (path === "/admin/live") {
     await answerAndAsk(page, "**/api/v1/admin/live", liveScreen(route.endsWith("#on")));
     await expect(page.getByTestId("live-usage")).toContainText("1,820");
