@@ -210,3 +210,6 @@ Written by the plan (D7) and not yet seen by Ahmed on a screen.
 | The runbook's lines for new passwords of PostgreSQL and Redis and new certificates (`redis`, `redis-ca`, `release-check`, `edge-ca`) | tried on the rehearsal's server; the site answered after each |
 | `a11y.spec.ts` and `human-check.spec.ts`, Chromium, production build | 49 passed |
 | **The whole rehearsal, all 21 parts in one run from an empty server**, 2026-12-23, this machine | pass, 22 minutes. A to B in 23 s, a visitor waited 2.7 s at most; the version before a broken one was back after 94 s; 26 s of maintenance page for a change of the database; 33,206 lines of logs without a secret |
+| The trial of `deploy.yml` with a temporary `push` trigger, on `6159294` | pass: both images pushed as `trial-6159294…`, the rehearsal with these images in 6 minutes, `production` and `rollback` skipped. The registry refused the very first push with "denied" and took the next one unchanged; the cause is not known. The two `trial-…` images may be deleted |
+| The job Rehearsal of `ci.yml`, all 21 parts, on GitHub's machine | pass, 26 minutes |
+| Lighthouse through Caddy on the rehearsal's server, mobile, performance / accessibility | `/` 94 / 100, `/series` 94 / 100, `/auth/login` 92 / 100. This site has almost no content, so only the servers in front are compared: CI has 90 for `/` |

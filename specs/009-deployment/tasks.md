@@ -125,8 +125,8 @@ decisions. Part A may be built on them, because each is one setting or one list.
 - [x] T038 [US4] `deploy/scripts/release.sh` per contracts/operations.md: the lock and its inheritance, same schema, checks from the commit's own `deploy/checks.tsv` through the release certificate, automatic return, `restart` with `env-good`, history, cleaning (FR-023, FR-025)
 - [x] T039 [US4] The way with a database change or another image of `postgres` or `redis`: maintenance page, `backup.sh --for-release`, the return with `restore.sh --for-release` after **any** failure from step 5 on, the stopped release that comes first, `opened`, the undo by hand (FR-026, FR-027)
 - [x] T040 [US4] `deploy/scripts/gate` with `deploy/test/gate_test.sh`: a list of 20 bad inputs, all exit 2; as the user `deploy`: no write in `/srv/alshimy`, no read of `env/`, no Docker, no other `sudo`; the connection cut during a release: it ends by itself (FR-024)
-- [ ] T041 [US4] `.github/workflows/deploy.yml` per contracts/operations.md. GitHub starts its real triggers only from the default branch, so here it is tried with a temporary `push` trigger for the build branch; a run with `github.event_name == 'push'` ends before `production`: images as `trial-<commit>`, the rehearsal with them. The trigger goes in the last commit of the pull request; until then the guard of T002 is red on purpose, and the `[BUILDER]` comment says so. The real triggers are T058
-- [ ] T042 [US4] The job Rehearsal in `ci.yml`: on changes of `deploy/`, a Dockerfile, `internal/config`, `deploy.yml`, and on `main`; its time in `review-notes.md`
+- [x] T041 [US4] `.github/workflows/deploy.yml` per contracts/operations.md. GitHub starts its real triggers only from the default branch, so here it is tried with a temporary `push` trigger for the build branch; a run with `github.event_name == 'push'` ends before `production`: images as `trial-<commit>`, the rehearsal with them. The trigger goes in the last commit of the pull request; until then the guard of T002 is red on purpose, and the `[BUILDER]` comment says so. The real triggers are T058
+- [x] T042 [US4] The job Rehearsal in `ci.yml`: on changes of `deploy/`, a Dockerfile, `internal/config`, `deploy.yml`, and on `main`; its time in `review-notes.md`
 
 ---
 
@@ -150,7 +150,7 @@ decisions. Part A may be built on them, because each is one setting or one list.
 ## Phase 11: Finish of part A
 
 - [x] T050 `deploy/RUNBOOK.md`: one page for each case of FR-041, for someone tired at night, every command complete, "what you should see" after each
-- [ ] T051 [P] axe and keyboard on the four forms, the card and the maintenance page; Lighthouse through Caddy is not lower than CI's numbers
+- [x] T051 [P] axe and keyboard on the four forms, the card and the maintenance page; Lighthouse through Caddy is not lower than CI's numbers
 - [x] T052 [P] Security pass over the difference to `main`: the skill's list, and by hand: who can start a release, what a stolen deploy key, app key or backup key can do. Results in `review-notes.md`
 - [x] T053 Read `owner-checklist.md` against today's official pages; new prices with the new date
 - [ ] T054 quickstart A1–A5 from the start on a clean machine; results and times in `review-notes.md`
