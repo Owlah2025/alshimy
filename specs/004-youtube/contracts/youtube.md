@@ -60,11 +60,13 @@ It answers the four calls above with the real shapes, counts units, accepts any 
 | `do` | Effect |
 |---|---|
 | `reset` | the start set below |
+| `clear` | nothing but the channel |
+| `create_playlist`, `set_playlist`, `delete_playlist` | a playlist with a title, a channel, and `private` or not |
 | `add`, `remove`, `move` | a video in a playlist, at a place |
 | `set` | fields of a video: title, description, privacy, embeddable, upload status, length, publication time |
 | `delete` | the video is gone everywhere, its entry stays in the playlist without a publication time |
 | `start_live`, `end_live`, `schedule_live`, `premiere` | a stream on the channel, with a number of viewers |
-| `fail` | the next `calls` calls, or all until `reset`, with `as`: `quota`, `rate`, `500`, `timeout`, `half` (the second page fails), `empty` |
+| `fail` | the next `calls` calls, or all until `reset` or `work`, with `as`: `quota`, `rate`, `500`, `timeout`, `half` (the second page fails), `empty` |
 
 `GET /_control` returns the calls it got, without the key, and the units.
 

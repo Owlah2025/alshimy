@@ -17,6 +17,7 @@ FROM build AS proof-build
 
 RUN CGO_ENABLED=0 go test -c -trimpath -o /out/alshimy-e2e-seed ./cmd/e2e-seed \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-storage-fixture ./cmd/storage-fixture \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-youtube-fixture ./cmd/youtube-fixture \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-bootstrap-admin ./cmd/bootstrap-admin
 
 FROM alpine:3.22.5 AS runtime-base
@@ -39,6 +40,7 @@ LABEL org.opencontainers.image.revision=$ALSHIMY_REVISION
 
 COPY --from=proof-build /out/alshimy-e2e-seed /usr/local/bin/alshimy-e2e-seed
 COPY --from=proof-build /out/alshimy-storage-fixture /usr/local/bin/alshimy-storage-fixture
+COPY --from=proof-build /out/alshimy-youtube-fixture /usr/local/bin/alshimy-youtube-fixture
 # The Administrator bootstrap lives only in this explicitly selected proof
 # target, never in the default runtime image. The disposable stack keeps
 # PostgreSQL off the host, so the command has to run inside the Compose network. It reads its
