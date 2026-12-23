@@ -1,8 +1,10 @@
+import fs from "node:fs";
+import { join } from "node:path";
 import { expect, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 import { LISTENED } from "../public/pages";
 import { ADMIN } from "../session/principals";
 import { ADMIN_PAGE_PACE_MS, issueSession, signInWithSeededSession } from "../session/sign-in";
-import { opensMenu, type Picture } from "./pages";
+import { MAINTENANCE, opensMenu, type Picture } from "./pages";
 
 /**
  * Shared by the review pictures (screenshots.spec.ts) and the layout baselines (baselines.spec.ts),
@@ -23,6 +25,8 @@ const FILES = ["أبي شجاع 01.mp3", "أبي شجاع ٠٤.mp3", "abi-shuja-
 function pathOf(route: string): string {
   return route.replace(/#.*$/, "") || "/";
 }
+
+export const MAINTENANCE_FILE = join(__dirname, "..", "..", "..", "deploy", "caddy", MAINTENANCE);
 
 /** `home-390-light.png`: the name a picture has in this project. */
 export function pictureName(picture: Picture, testInfo: TestInfo): string {
@@ -52,6 +56,11 @@ async function holdOwnSessionsStill(page: Page): Promise<void> {
 }
 
 export async function openForPicture(context: BrowserContext, { route, status = 200 }: Picture): Promise<Page> {
+  if (route === MAINTENANCE) {
+    const page = await context.newPage();
+    await page.setContent(fs.readFileSync(MAINTENANCE_FILE, "utf-8"));
+    return page;
+  }
   const path = pathOf(route);
   if (path.startsWith("/admin")) await new Promise((resolve) => setTimeout(resolve, ADMIN_PAGE_PACE_MS));
   // «الأجهزة المفتوح عليها حسابك» needs another device to show.
@@ -65,6 +74,8 @@ export async function openForPicture(context: BrowserContext, { route, status = 
   if (route.endsWith("#listened")) {
     await page.addInitScript((entries) => entries.forEach(([key, value]) => window.localStorage.setItem(key, value)), LISTENED);
   }
+
+  if (route.endsWith("#asked")) await page.addInitScript(() => (window.humanCheckPlan = { asks: true }));
 
   const response = await page.goto(path, { waitUntil: "networkidle" });
   expect(response?.status(), route).toBe(status);
@@ -85,6 +96,7 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     );
     await page.mouse.move(195, 720);
   }
+  if (route.endsWith("#asked")) await expect(page.getByTestId("human-check").getByRole("button")).toBeVisible();
   if (route.endsWith("#audio")) {
     await page.getByRole("tab", { name: "صوت فقط" }).click();
     await expect(page.getByRole("button", { name: "تشغيل", exact: true })).toBeVisible();

@@ -14,7 +14,8 @@ import type { SeedSet } from "../seed-set";
  * A route ending in `#menu` is that page with the menu open, which exists below 1024 px only; `#audio` and
  * `#share` are a lesson with «صوت فقط» chosen and with the share menu open, `#listened` is a page on a device that heard two
  * lessons and stopped in the third, `#ended` is a lesson that was played to its end, and `#cancelled` is the schedule's form
- * of the cancelled lesson. `#own-sessions` is المديرين scrolled to the list of the admin's own sessions (009, D9).
+ * of the cancelled lesson. `#own-sessions` is المديرين scrolled to the list of the admin's own sessions (009, D9),
+ * and `#asked` is the sign-in form while the human check asks the visitor to press its box (009, D6).
  */
 export type Picture = {
   route: string;
@@ -28,6 +29,9 @@ export type Picture = {
 const accepted = (name: string, route: string): Picture => ({ route, name, accepted: true });
 const review = (name: string, route: string): Picture => ({ route, name, accepted: false });
 
+/** Caddy shows this file while the site is closed for a release (009, D8). No address of the site leads to it. */
+export const MAINTENANCE = "maintenance.html";
+
 const series = `/admin/series/${SEEDED_SERIES_ID}`;
 const nawawi = `/series/${NAWAWI.slug}`;
 
@@ -37,6 +41,8 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
   // not-found.
   base: [
     accepted("auth-login", "/auth/login"),
+    review("human-check-box", "/auth/login#asked"),
+    review("maintenance", MAINTENANCE),
     accepted("admin", "/admin"),
     accepted("admin-menu", "/admin#menu"),
     accepted("admin-series", "/admin/series"),

@@ -154,6 +154,36 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+// The sign-in form is above, with an account.
+for (const [path, field] of [
+  ["/auth/signup", "#password"],
+  ["/auth/verify-email/request", "#verification-email"],
+  ["/auth/reset", "#recovery-email"],
+]) {
+  test(`${path} with the box: no accessibility fault, and the keyboard is enough`, async ({ page }) => {
+    await page.addInitScript(() => (window.humanCheckPlan = { asks: true }));
+    await page.goto(path);
+    const question = page.getByTestId("human-check").getByRole("button");
+    await page.locator(field).focus();
+    await expect(question).toBeVisible();
+    for (const theme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: theme });
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      expect(results.violations.map((violation) => violation.id), theme).toEqual([]);
+    }
+    const reaches = async (target: ReturnType<Page["locator"]>) => {
+      for (let press = 0; press < 5; press += 1) {
+        await page.keyboard.press("Tab");
+        if (await target.evaluate((element) => element === document.activeElement)) return;
+      }
+      throw new Error("The keyboard does not reach it in five steps.");
+    };
+    await reaches(question);
+    await page.keyboard.press("Enter");
+    await reaches(page.locator('form button[type="submit"]'));
+  });
+}
+
 test("each form makes a check of its own kind, and «إرسال الرابط مرة أخرى» makes a new one", async ({ page }) => {
   const codes = sentTo(page, "/email-verification-requests");
   await page.goto("/auth/verify-email/request");
