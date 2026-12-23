@@ -37,7 +37,7 @@ export default async function HomePage() {
       <SiteHeader />
       <PageMain
         lead={
-          <HeroSwitch live={home.live} renderedAt={Date.now()}>
+          <HeroSwitch live={home.live} renderedAt={home.live ? Date.now() : null}>
             {home.hero.kind === "series" ? <SeriesHero series={home.hero.series} today={today} /> : <SiteHero site={site} />}
           </HeroSwitch>
         }

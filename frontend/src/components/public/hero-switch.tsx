@@ -16,10 +16,15 @@ const words = strings.public.live;
 const EVERY_MS = 30_000;
 
 /**
- * What this tab knows of the page's age. «رجوع» shows a page as it was rendered, with a clock and a stream that
- * have grown old in the meantime.
+ * What this tab knows, on any page it has shown. «رجوع» shows a page as it was rendered, with a clock and a
+ * stream that have grown old in the meantime.
  */
-const page = { renderedAt: 0, openedAt: 0, askedAt: 0 };
+const known = {
+  /** How far the server's clock is ahead of this device's, once a page or an answer has told it. */
+  aheadMS: null as number | null,
+  /** When this tab last heard who is live. */
+  heardAt: 0,
+};
 
 /**
  * The top of the front page: the live stream while there is one, else what the page was rendered with
@@ -32,8 +37,11 @@ export function HeroSwitch({
   children,
 }: {
   live: LiveStream | null;
-  /** The server's clock, in milliseconds: «بدأ منذ …» is the same on both sides, and right on a device that is not. */
-  renderedAt: number;
+  /**
+   * The server's clock, in milliseconds: «بدأ منذ …» is the same on both sides, and right on a device that is not.
+   * Null without a stream: nothing needs it then, and the page stays the same for everyone (spec 003, FR-039).
+   */
+  renderedAt: number | null;
   children: React.ReactNode;
 }) {
   const { sheikhShortName: sheikh } = useSite();
@@ -41,7 +49,7 @@ export function HeroSwitch({
   const soundRuns = isRunning(player.state);
   const [stream, setStream] = React.useState(live);
   const [started, setStarted] = React.useState<LiveStream | null>(null);
-  const [nowMS, setNowMS] = React.useState(renderedAt);
+  const [nowMS, setNowMS] = React.useState(renderedAt ?? 0);
   const [news, setNews] = React.useState("");
   const area = React.useRef<HTMLDivElement>(null);
   const hadFocus = React.useRef(false);
@@ -52,11 +60,9 @@ export function HeroSwitch({
   }, [soundRuns]);
 
   React.useEffect(() => {
-    if (page.renderedAt !== renderedAt) {
-      const now = Date.now();
-      Object.assign(page, { renderedAt, openedAt: now, askedAt: now });
-    }
-    const tell = () => setNowMS(renderedAt + Date.now() - page.openedAt);
+    if (renderedAt !== null) known.aheadMS ??= renderedAt - Date.now();
+    known.heardAt ||= Date.now();
+    const tell = () => setNowMS(Date.now() + (known.aheadMS ?? 0));
     tell();
     const tick = window.setInterval(tell, EVERY_MS);
     return () => window.clearInterval(tick);
@@ -65,8 +71,10 @@ export function HeroSwitch({
   const shownID = stream?.id;
   React.useEffect(
     () =>
-      pollWhileVisible(EVERY_MS, Math.max(0, page.askedAt + EVERY_MS - Date.now()), readLive, (next) => {
-        page.askedAt = Date.now();
+      pollWhileVisible(EVERY_MS, Math.max(0, known.heardAt + EVERY_MS - Date.now()), readLive, ({ stream: next, serverMS }) => {
+        known.heardAt = Date.now();
+        known.aheadMS ??= serverMS - known.heardAt;
+        setNowMS(known.heardAt + known.aheadMS);
         hadFocus.current = area.current?.contains(document.activeElement) ?? false;
         if (next?.id !== shownID) setNews(next ? words.badge(sheikh) : words.over);
         setStream(next);

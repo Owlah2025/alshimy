@@ -3,12 +3,13 @@ const LIMIT_MS = 10_000;
 
 /**
  * Reads an address of the API from the browser: undefined when nobody answered. No cookie is sent, so the
- * answer cannot depend on who asks.
+ * answer cannot depend on who asks. `serverMS` is the server's clock, to the second.
  */
-export async function readPublic<T>(path: string): Promise<T | undefined> {
+export async function readPublic<T>(path: string): Promise<{ body: T; serverMS: number } | undefined> {
   try {
     const response = await fetch(`/api/v1${path}`, { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(LIMIT_MS) });
-    return response.ok ? ((await response.json()) as T) : undefined;
+    if (!response.ok) return undefined;
+    return { body: (await response.json()) as T, serverMS: Date.parse(response.headers.get("date") ?? "") || Date.now() };
   } catch {
     return undefined;
   }
