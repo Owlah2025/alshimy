@@ -46,7 +46,7 @@ All were fixed in the documents, except O1–O6, which are open.
 | V7 | Coverage | LOW | `PRD.md` §4.1 | It still says 60 seconds | T004 |
 | V8 | Conflict | HIGH | T021 | `UpdateItem` locks the lesson first and the sync the series: they could wait for each other for ever | Series first, then lessons by id; T021 tests it |
 | V9 | Underspecified | MEDIUM | research R7 | A lesson that an admin makes with a video that had left the playlist would have been hidden at the next reading, although the video plays | `chosen_by_admin`; FR-016, T039 |
-| O1 | Open | HIGH | Q1–Q14 | All answers are assumed. Q10 stops going online; the pictures of D1–D12 wait for his eyes | Ahmed; T054, T062 |
+| O1 | Closed 2026-12-23 | HIGH | Q1–Q14 | All answers were assumed, and the pictures of D1–D12 waited for his eyes | Ahmed accepted both; T054, T062 |
 | O2 | Open | HIGH | research R8 | No official page says how soon a stream is in the uploads list | T064 with a real stream before going online; three ways out |
 | O3 | Closed | MEDIUM | research R11 | Facebook's page does not describe the address of its `iframe` | Closed by T003 on 2026-12-23: the same address as in Facebook's own code, and it plays |
 | O4 | Open | MEDIUM | research R8 | That a premiere is told from a stream by its length is our conclusion, not YouTube's text | T064. If wrong, a premiere shows the badge while it runs |

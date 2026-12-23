@@ -157,7 +157,7 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
 - **Password reset** by email code [DECIDED 2026-12-18].
 - Optional: link Telegram from the profile.
 
-### 4.16 Privacy — `/privacy` [PROPOSAL, 004 Q10]
+### 4.16 Privacy — `/privacy` [DECIDED 2026-12-23, 004 Q10]
 - What the site stores and what stays on the visitor's device, that it uses YouTube API Services, links to YouTube's terms and Google's privacy policy, and the address to write to (`EMAIL_REPLY_TO`). YouTube requires it. Linked from the footer of every public page.
 - Facts only, in the site's words and not the sheikh's. A feature that stores something new about people adds its line here.
 

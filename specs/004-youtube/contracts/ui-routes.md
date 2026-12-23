@@ -106,7 +106,7 @@ Reasons in the table: «هيتجاهل: خاص», «هيتجاهل: التضمي
 
 ## Text of the privacy page
 
-Proposed facts, in the site's formal Arabic. **Ahmed reads and approves it before it goes online (Q10).** It speaks for the
+Facts, in the site's formal Arabic. **Ahmed read and accepted it on 2026-12-23 (Q10).** It speaks for the
 site, not for the sheikh. Each line was compared with the code on 2026-12-22 and again on 2026-12-23 (T049), and each later
 feature that stores something about people (006: questions, 007: students' progress, 008: awards) adds its lines.
 

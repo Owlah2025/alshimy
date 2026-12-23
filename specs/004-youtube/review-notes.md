@@ -124,8 +124,8 @@ Each took the simplest way that fits the documents. None changes a `[DECIDED]` r
 54. **An announcement that another one covers says so** in the list, instead of «ظاهر دلوقتي», which would be untrue.
 55. **The announcements of the data set `youtube`** run until 2099: the API compares their days with the real clock.
 
-56. **The text of «الخصوصية» was compared with the code (T049), and four things in it were changed.** It still **waits for Ahmed**
-    (Q10) and stops the release until he has read it:
+56. **The text of «الخصوصية» was compared with the code (T049), and four things in it were changed.** Ahmed accepted
+    it on 2026-12-23 as it is now (Q10):
     - «رمز استعادة كلمة المرور» is «رسالة استعادة كلمة المرور»: PRD §4.15 decides on a code, and the mail of today still has a
       link. This is true of both.
     - «ومواعيد دخولك» is new: the times of signing in are stored (`sessions`, `identity_security_events`).
@@ -162,8 +162,9 @@ Both are in a commit of their own.
 
 ## Product documents (T004, T005)
 
-`BR-Y3`, `BR-Y4` and `BR-L7` stay `[PROPOSAL]`. `BR-Y4` now says what Q1 proposes, with the reason. Ahmed has not answered Q1–Q14
-yet (T062).
+Ahmed answered Q1–Q14 on 2026-12-23 (T062). `BR-Y4` (Q1), the line of `BR-Y3` about where the flags are shown (Q13) and PRD §4.16
+(Q10) say exactly what he was asked, so they are `[DECIDED]` now. The rest of `BR-Y3` and `BR-L7` stay `[PROPOSAL]`: his answers
+to Q6 and Q7 are in spec.md, and he was not asked about their other parts.
 
 ## Interface words
 
@@ -336,7 +337,11 @@ point: 100 are the same, and in the other 60 every changed point lies in one of 
 | «الخصوصية» at the end of the page | every public page whose picture reaches the footer | about, category, lecture, lectures, lesson (audio, desktop), not-found, schedule, search, series of a category |
 | «استيراد من يوتيوب» and «البث والإعلانات» in the menu | the side column on a desktop, the open menu on a phone | all admin pages at 1440 and the account's sessions page; the open menu at 390 |
 
-The new screens have no baseline until Ahmed has said yes. Then come three commits: the footer, the menu, the new screens.
+**Ahmed accepted all of them and the new screens on 2026-12-23**, from the pictures of `95f4cf7`, with one change: the button on the
+import page says «أو ابني سلسلة بنفسك», without «وارفع على R2». The artboard AdminImport still has the longer words. The accepted
+pictures come in three commits: the footer, the menu, the new screens. They are CI's pictures of `95f4cf7`, except the twelve of
+`/admin/import`, which show the new button. Those were taken on the builder's machine, where the twelve old ones came out
+byte-identical with CI's; nothing but the button differs, and CI's Screenshots compares them again.
 
 ## Quickstart, part A (T055)
 

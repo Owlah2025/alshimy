@@ -4,9 +4,8 @@
 
 **Created**: 2026-12-22
 
-**Status**: Draft, waiting for a review. The questions are answered with the planner's recommendations, each marked
-"assumed, Ahmed to confirm" (see [Questions and answers](#questions-and-answers)). One of them stops the feature from going
-online until Ahmed answers: Q10, the wording of the privacy page.
+**Status**: Plan approved, part A built. Ahmed accepted the answers to Q1–Q14 and all screens on 2026-12-23 (see
+[Questions and answers](#questions-and-answers)).
 
 **Input**: User description: "004-youtube: playlist import, sync, live detection, live hero, manual override. Tests use a
 fake YouTube API." (PRD milestone M4)
@@ -27,14 +26,21 @@ What comes later: video uploaded to R2 (005), اسأل الشيخ and the dashbo
 
 ### Session 2026-12-22
 
-Ahmed is asleep while this is written. He allowed ordinary questions to take the recommendation, recorded as "assumed,
-Ahmed to confirm". All of them are in one list, Q1–Q14, under [Questions and answers](#questions-and-answers). None of
-them changes a `[DECIDED]` rule; Q1 changes a `[PROPOSAL]` (`BR-Y4`), and says why. Decided before this session:
+Ahmed was asleep while this was written. He allowed ordinary questions to take the recommendation until he could answer.
+All of them are in one list, Q1–Q14, under [Questions and answers](#questions-and-answers). None of them changes a
+`[DECIDED]` rule; Q1 changes a `[PROPOSAL]` (`BR-Y4`), and says why. Decided before this session:
 
 - Q: Where do promos for the hero belong? → A: 004, with the live screen they share (003, Q3).
 - Q: What about the hours of a series whose lessons are only on YouTube? → A: hidden until every public lesson has a
   duration (003, Q13). 004 brings the durations.
 - Q: May a public page show a placeholder? → A: Never (constitution VI, 2026-12-22).
+
+### Session 2026-12-23
+
+- Q: Q1–Q14? → A: all fourteen as proposed. Q10 with the text of «الخصوصية» as it is in
+  [contracts/ui-routes.md](contracts/ui-routes.md#text-of-the-privacy-page).
+- Q: The new and changed screens, D1–D12? → A: accepted, with one change: the button «أو ابني سلسلة بنفسك وارفع على R2» on the
+  import page says «أو ابني سلسلة بنفسك».
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -425,9 +431,9 @@ D12 changes the end of every accepted public picture. Their baselines are replac
 
 ## Questions and answers
 
-All of these are **assumed, Ahmed to confirm**. The one marked ⛔ stops going online until he answers.
+Ahmed accepted all of these as proposed on 2026-12-23.
 
-| # | Question | Assumed answer | Changes |
+| # | Question | Answer | Changes |
 |---|---|---|---|
 | Q1 | `BR-Y4` proposes that a title changed on YouTube later is not brought over. YouTube's rules say that stored data must be refreshed or deleted after 30 days, and should follow changes | **Follow YouTube until an admin edits the lesson on the site**, then keep the admin's text. Local edits still always win. A hidden lesson whose video is gone keeps its title (`BR-Y3`: never deleted); read strictly, YouTube's rule would have it deleted, but it is the sheikh's own title. The same when the site has no working key for 30 days: the lessons keep their titles, descriptions and dates, although nobody could refresh them | FR-014, FR-036, `BR-Y4` |
 | Q2 | Some channels keep playlists with the newest video first. `BR-Y1` numbers by playlist order | **The order of the playlist, with a switch to count from its end.** Off by default; the preview suggests it when the dates go down | FR-004, D1 |
@@ -438,7 +444,7 @@ All of these are **assumed, Ahmed to confirm**. The one marked ⛔ stops going o
 | Q7 | Announcements have a link but no text for the button in `BR-L7` | **The admin types it**, up to 30 letters. Empty means «التفاصيل» | FR-032, `BR-L7` |
 | Q8 | Facebook plays on the site only when the video is public, and tells us nothing. Player or card? | **The player, with a choice to show a card instead.** The admin sees the same preview before starting | FR-031, D6 |
 | Q9 | The drawn live hero says «مسجد الدفراوي». The site cannot know where he is speaking from | **Leave the place out.** Nothing is claimed that nobody entered | D10 |
-| Q10 ⛔ | YouTube requires a privacy page and a link to its terms. The site has none | **Add «الخصوصية»**, with facts only. The proposed text is in [contracts/ui-routes.md](contracts/ui-routes.md#text-of-the-privacy-page); Ahmed reads it before it goes online | FR-038, D12 |
+| Q10 | YouTube requires a privacy page and a link to its terms. The site has none | **Add «الخصوصية»**, with facts only. The text is in [contracts/ui-routes.md](contracts/ui-routes.md#text-of-the-privacy-page); Ahmed read and accepted it | FR-038, D12 |
 | Q11 | Who owns the Google project that holds the key? | **The project's own email**, as for every other account (009, Q14) | owner-checklist |
 | Q12 | How often are completed series compared? `ARCHITECTURE.md` suggests slowing them down when needed | **Every 6 hours.** It keeps the daily use under half of the allowance from the start | FR-010 |
 | Q13 | `BR-Y3` puts the marks on the dashboard, which does not exist before 006 (009, Q15) | **In السلاسل والدروس for now.** 006 reads the same numbers for its dashboard | FR-017, D4 |

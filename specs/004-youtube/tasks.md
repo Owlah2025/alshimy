@@ -11,14 +11,14 @@ description: "Task list for 004 YouTube and Live"
 
 **Tests**: requested ("Tests use a fake YouTube API"). Tests come before the code they cover.
 
-**Do not start** before 003 and 009 are merged and this plan is reviewed. Q1–Q14 have assumed answers; only Ahmed can turn
-them into decisions. Part A may be built on them. Nothing goes online before his answer to Q10.
+**Do not start** before 003 and 009 are merged and this plan is reviewed. Ahmed accepted the answers to
+Q1–Q14 on 2026-12-23, also the text of «الخصوصية» (Q10).
 
 **The two parts**
 
 | Part | Tasks | Needs |
 |---|---|---|
-| **A. Can be built and tested locally** | T001–T055 | a laptop with Docker, and CI. No account and no key. One exception: T054 waits for Ahmed's eyes |
+| **A. Can be built and tested locally** | T001–T055 | a laptop with Docker, and CI. No account and no key. One exception: T054 needed Ahmed's eyes |
 | **B. Needs Ahmed** | T060–T068 | his Google project, his yes, one test stream. The builder never types or sees a key |
 
 **Rules for the builder**
@@ -158,7 +158,7 @@ them into decisions. Part A may be built on them. Nothing goes online before his
 - [x] T051 Remove `opensIn` from `import` and `live` in `frontend/src/components/layout/navigation.ts`; the crawl of 009 and the access tests know both pages and `/privacy` (FR-041)
 - [x] T052 The whole: a made-up day with 20 series of 200 videos stays under 5,000 units (SC-006); the public end-to-end run with the fake switched off passes (FR-034, SC-007); no public page asks another host (SC-008); the key is searched for in all logs, answers and built files (SC-009); Lighthouse of `/` with a live hero is inside 003's budget
 - [x] T053 `docs/product/DESIGN_SYSTEM.md`: `LiveHero`, `Badge live` and the other new components as built; the notes for 006 (dashboard: what to read for the live pill, "محتاج منك", YouTube's use) in `docs/product/PRD.md` §5.1
-- [ ] T054 **Waits for Ahmed**: all pictures of contracts/ui-routes.md beside the artboards, D1–D12 in one list; after his yes the baselines in a commit of their own, the footer's change apart from the rest
+- [x] T054 **Accepted by Ahmed on 2026-12-23**: all pictures of contracts/ui-routes.md beside the artboards, D1–D12 in one list; after his yes the baselines in a commit of their own, the footer's change apart from the rest
 - [x] T055 quickstart part A from the beginning, results in `review-notes.md`; every FR and SC against the table in the spec
 
 ---
@@ -172,7 +172,7 @@ channel id or a personal address. [owner-checklist.md](owner-checklist.md) is th
 
 - [ ] T060 **A** makes the Google project with the project's own email, switches on "YouTube Data API v3" and makes a key limited to this API. After T063 he limits it to the server's address as well: T061 and T063 run on a laptop, which that limit would refuse. No card: if Google asks for one, stop and say so (Q11)
 - [ ] T061 **B** compares the fake with YouTube: **A** types the key into a local file outside the repository; a small script asks the four calls for a playlist with a hidden video, an unknown and a private playlist, a deleted video. Differences are corrected in the fake and in contracts/youtube.md, with invented titles
-- [ ] T062 **A** answers Q1–Q14, above all Q10: he reads the text of «الخصوصية». **B** writes the answers into spec.md
+- [x] T062 **A** answers Q1–Q14, above all Q10: he reads the text of «الخصوصية». **B** writes the answers into spec.md
 - [ ] T063 **A** chooses two real playlists; **B** imports them on a laptop; **A** looks at order, numbers, titles and what was left out. The laptop's database is deleted afterwards
 
 ## Phase 13: A real stream
