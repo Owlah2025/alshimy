@@ -157,6 +157,10 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
 - **Password reset** by email code [DECIDED 2026-12-18].
 - Optional: link Telegram from the profile.
 
+### 4.16 Privacy — `/privacy` [PROPOSAL, 004 Q10]
+- What the site stores and what stays on the visitor's device, that it uses YouTube API Services, links to YouTube's terms and Google's privacy policy, and the address to write to (`EMAIL_REPLY_TO`). YouTube requires it. Linked from the footer of every public page.
+- Facts only, in the site's words and not the sheikh's. A feature that stores something new about people adds its line here.
+
 ## 5. Admin panel — لوحة التحكم (MVP)
 
 All screens RTL and mobile-friendly. The answering and approval screens (questions, ijazah queue) are **mobile-first**.
@@ -167,6 +171,10 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 - Last 7 days: lesson plays, new accounts, questions answered, exams submitted.
 - Recent activity feed.
 - **Service health:** YouTube sync and daily quota used, emails sent today vs. the plan cap, Telegram bot, R2 storage and estimated cost, media jobs, last backup.
+- **What 004 left ready for it** (`006` builds the dashboard and needs no new table for these):
+  - live status pill: `live` of `GET /live`; when it is null, the promo that `hero` of `GET /home` names;
+  - "محتاج منك": lessons with a `review_reason` (`needs_review` of each series in `GET /admin/series`) and series with `missing_held_at`. Both lead to السلاسل والدروس (`BR-Y3`);
+  - YouTube: `detection` and `usage` of `GET /admin/live`, and series with a `sync_problem`.
 
 ### 5.2 Content
 - **Categories (علوم):** CRUD and ordering.

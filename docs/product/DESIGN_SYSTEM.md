@@ -151,14 +151,18 @@ Reuse Gradex `components/ui/*` and re-skin them through tokens. New components a
 | Component | Variants / notes |
 |---|---|
 | `Button` | `default` (navy), `accent` (gold bg + navy text — **one per view**), `outline`, `ghost`, `destructive`, `onDark` (on navy bands). Shape `rounded-md` (8px), not pill. Sizes as Gradex |
-| `Badge` | `ongoing` (متجدد/جارية: gold-50 + gold-700), `completed` (success-soft + success), `live` (red pill + white dot), `award` (gold outline), `category` (navy-50 + navy-700), `pending` (قيد المراجعة: gold-50) |
+| `Badge` | `ongoing` (متجدد/جارية: gold-50 + gold-700), `completed` (success-soft + success), `live` (red pill + white dot, still), `award` (gold outline), `category` (navy-50 + navy-700), `pending` (قيد المراجعة: gold-50) |
 | `Card`, `Input`, `Textarea`, `Select`, `Tabs`, `Sheet`, `Accordion`, `ConfirmDialog` | As Gradex, re-tokened. `Tabs` gets a **segmented** style (secondary track + white thumb) for فيديو/صوت فقط and خاص/قابل للنشر |
 | **New** `BottomNav` | 4 items: الرئيسية · السلاسل · اسأل الشيخ · بحث; active = navy + 600 weight |
 | **New** `MiniPlayer` | Sticky above `BottomNav` on every public page except the page of the lesson it holds [DECIDED 2026-12-22]; navy bar, gold progress line, gold play button; persists across routes (the public layout) |
 | **New** `AudioPlayer` | Big play, ±15s, speed (1 → 1.25 → 1.5 → 1.75 → 2 → 0.75), seek bar, Media Session API, resume |
 | **New** `LessonRow` | Status dot (done ✓ / current gold ring / number), title, date · duration · media |
 | **New** `SeriesCard` | Pattern cover with Amiri title + status badge; meta row; award label |
-| **New** `LiveHero` | States per `BR-L1`: YouTube embed / Facebook embed / Telegram card / promo |
+| **New** `LiveHero` | The front page's band while there is a stream (`BR-L1`): a 16:9 panel of ours with the badge, and the player of YouTube or Facebook only after the press; or a card with a link (Telegram, others, a video that may not be embedded). Phone: badge, panel, title. Desktop: words beside the panel. Built in 004 |
+| **New** `PromoHero` | The same band with an announcement: picture 16:9 or none, title, one line, one gold button. Without a stream and an announcement the band shows the newest ongoing series (003). Built in 004 |
+| **New** `HeroSwitch` | Asks every 30 s and changes the band on an open page. It says the change once to screen readers, keeps the reader's place, and never takes away a player that was started. Built in 004 |
+| **New** `RadioSegmented`, `SwitchLine` (admin) | The segmented control as a choice in a form, and the switch with its label and one line of help. Built in 004 |
+| **New** `VideoReview`, `MissingVideos` (admin) | The box on a lesson whose video is gone, back or closed for embedding, with its two answers; and the question before many lessons of one series are hidden (`BR-Y3`). Tones of `pending`. Built in 004 |
 | **New** `StatusStepper` | 3-step (تم الاستلام → قيد الإجابة → تمت الإجابة) |
 | **New** `VoiceAnswer` | Play button + waveform + duration; also used in the public Q&A |
 | **New** `AnswerComposer` (admin) | Text + record voice + link lesson (+ timestamp) + visibility segmented + send |
@@ -182,6 +186,7 @@ Reuse Gradex `components/ui/*` and re-skin them through tokens. New components a
 | Account (awards, progress) | حسابي | §4.10 |
 | Schedule | جدول الدروس | §4.11 |
 | About | عن الشيخ | §4.12 |
+| Privacy (no artboard of its own) | عن الشيخ | §4.16 |
 | Admin: questions · ijazah · live (mobile) | لوحة التحكم | §5.3–5.6 |
 | Sign up (triple name, code step) · log in | إنشاء حساب ودخول | §4.15 |
 | Verify award (valid / revoked tweak) | التحقق من الإجازة | §4.14 |

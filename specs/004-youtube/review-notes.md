@@ -126,7 +126,8 @@ Each took the simplest way that fits the documents. None changes a `[DECIDED]` r
 
 56. **The text of «الخصوصية» was compared with the code (T049), and four things in it were changed.** It still **waits for Ahmed**
     (Q10) and stops the release until he has read it:
-    - «رمز استعادة كلمة المرور» is «رابط استعادة كلمة المرور»: that mail has a link, only the first mail has a code.
+    - «رمز استعادة كلمة المرور» is «رسالة استعادة كلمة المرور»: PRD §4.15 decides on a code, and the mail of today still has a
+      link. This is true of both.
     - «ومواعيد دخولك» is new: the times of signing in are stored (`sessions`, `identity_security_events`).
     - «وآخر درس في المشغّل» is new: the small player remembers it on the device.
     - «ولا تُرسل إلينا» is «ولا نحفظها عندنا»: a returning browser asks the site for the lesson that the small player held.
