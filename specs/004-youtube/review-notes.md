@@ -326,6 +326,18 @@ the same, byte for byte, as in a trial of this merge; the checks had run on that
   merged into this one, because this is the first release with a migration after 009, and the rehearsal would fail here without
   its counted versions of the database.
 
+## Accepted screens that change (T054)
+
+Screenshots is red on `95f4cf7` for these and for nothing else. Each changed picture was compared with its accepted one, point by
+point; outside the two places below no accepted page moved.
+
+| What changed | Where | Pages |
+|---|---|---|
+| «الخصوصية» at the end of the page | every public page whose picture reaches the footer | about, category, lecture, lectures, lesson (audio, desktop), not-found, schedule, search, series of a category |
+| «استيراد من يوتيوب» and «البث والإعلانات» in the menu | the side column on a desktop, the open menu on a phone | all admin pages at 1440 and the account's sessions page; the open menu at 390 |
+
+The new screens have no baseline until Ahmed has said yes. Then come three commits: the footer, the menu, the new screens.
+
 ## Quickstart, part A (T055)
 
 Walked through on 2026-12-23 in a browser, on a production build with the fake YouTube, a sync every 10 seconds and a live check
