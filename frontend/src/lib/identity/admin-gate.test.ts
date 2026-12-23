@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { carriesSession, outcomeOfPing } from "./admin-gate";
+import { carriesSession, outcomeOfPing, visitorAddress } from "./admin-gate";
 
 test("only 204 lets the admin area render", () => {
   assert.deepEqual(outcomeOfPing(204), { kind: "allow" });
@@ -25,4 +25,12 @@ test("only the API's session cookie counts as carrying a session", () => {
   assert.equal(carriesSession(["__Host-alshimy_session", "theme"]), true);
   assert.equal(carriesSession([]), false);
   assert.equal(carriesSession(["alshimy_session", "__Host-alshimy_anonymous"]), false);
+});
+
+test("only one forwarded address is passed on", () => {
+  assert.equal(visitorAddress("203.0.113.7"), "203.0.113.7");
+  assert.equal(visitorAddress(" 2001:db8::7 "), "2001:db8::7");
+  for (const refused of [null, "", "203.0.113.7, 198.51.100.2", "203.0.113.7,198.51.100.2", "unknown", "203.0.113.7\r\nX-Evil: 1"]) {
+    assert.equal(visitorAddress(refused), null, String(refused));
+  }
 });

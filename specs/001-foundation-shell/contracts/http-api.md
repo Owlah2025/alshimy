@@ -47,6 +47,12 @@ Notes from the rebuild:
 - Spec 002 moved the `/media/...` endpoints under `/admin/uploads/...` (T012) and adds its own
   routes here (`specs/002-content-admin/contracts/http-api.md`).
 
+- Spec 009 puts a check that the visitor is a person before four of these routes: `POST /sessions`,
+  `/student-registrations`, `/email-verification-requests` and `/password-reset-requests`. They need the header
+  `X-Human-Check`, and answer `403 HUMAN_CHECK_FAILED` or `503 HUMAN_CHECK_UNAVAILABLE` without a good one.
+  `GET /session/bootstrap` also returns `human_check.site_key`. The order of the checks and the reasons for every
+  route without this one are in `specs/009-deployment/contracts/http-api.md`; a router test compares both lists.
+
 <!-- routes:begin -->
 ```
 GET /healthz
@@ -56,6 +62,8 @@ POST /api/v1/sessions
 GET /api/v1/session
 POST /api/v1/session-renewals
 DELETE /api/v1/session
+GET /api/v1/sessions
+DELETE /api/v1/sessions
 POST /api/v1/password-changes
 POST /api/v1/student-registrations
 POST /api/v1/email-verification-requests

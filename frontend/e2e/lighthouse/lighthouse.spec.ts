@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { chromium, expect, test } from "@playwright/test";
+import { chromium } from "@playwright/test";
+import { expect, test } from "../test";
 import { frontendOrigin } from "../../src/lib/api/e2e-ports";
 import { lessonHref, seriesHref } from "../../src/lib/public-links";
 import { signedInAdmin } from "../public/admin-api";
@@ -12,12 +13,13 @@ import { CHANNEL, youTube } from "../youtube";
 
 /**
  * Lighthouse mobile scores for `/`, without and with a live lesson, a series, a lesson with a video and a sound, and
- * `/admin`: below 85 for performance or 95 for accessibility the check fails (spec 002, FR-024; spec 003, SC-006). Run against a
+ * the admin page that `/admin` leads to: below 85 for performance or 95 for accessibility the check fails (spec 002, FR-024;
+ * spec 003, SC-006). Run against a
  * production build with the public data:
  *
  *   ALSHIMY_E2E_SEED=public ALSHIMY_E2E_FRONTEND_MODE=production npx playwright test --project lighthouse
  *
- * Lighthouse is fetched by `npx` when this runs; it is not a dependency of the project. `/admin` is
+ * Lighthouse is fetched by `npx` when this runs; it is not a dependency of the project. The admin page is
  * measured signed in as the seeded admin, with the session cookie sent as a request header. The
  * scores are written to `ALSHIMY_LIGHTHOUSE_DIR` (default `test-results/lighthouse`) and printed
  * before they are judged, so a failing run can still be read.
@@ -52,6 +54,8 @@ function audit(name: string, route: string, headers: Record<string, string> | nu
     timeout: 240_000,
   });
   const result = JSON.parse(fs.readFileSync(report, "utf-8"));
+  // The scores of another page, such as the sign-in page after a redirect, say nothing about this one.
+  expect(decodeURI(new URL(result.finalDisplayedUrl).pathname), `the page that was measured for ${name}`).toBe(decodeURI(route));
   return {
     route: decodeURI(route),
     performance: Math.round(result.categories.performance.score * 100),
@@ -74,14 +78,15 @@ async function whileLive(measure: () => Scores): Promise<Scores> {
   }
 }
 
-test("Lighthouse mobile scores for /, a series, a lesson and /admin", async () => {
+test("Lighthouse mobile scores for /, a series, a lesson and /admin/series", async () => {
   test.setTimeout(1_200_000);
   const session = issueSession(ADMIN);
   const scores = [
     audit("home", "/"),
     audit("series", seriesHref(NAWAWI.slug)),
     audit("lesson", lessonHref(NAWAWI.slug, 3)),
-    audit("admin", "/admin", { Cookie: `${session.cookie_name}=${session.cookie_value}` }),
+    // `/admin` only leads here until 006, and Chrome does not send this header again after a redirect.
+    audit("admin", "/admin/series", { Cookie: `${session.cookie_name}=${session.cookie_value}` }),
     await whileLive(() => audit("home-live", "/")),
   ];
   fs.writeFileSync(path.join(outputDirectory, "scores.json"), JSON.stringify(scores, null, 2));

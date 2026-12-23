@@ -14,7 +14,9 @@ import type { SeedSet } from "../seed-set";
  * A route ending in `#menu` is that page with the menu open, which exists below 1024 px only; `#audio` and
  * `#share` are a lesson with «صوت فقط» chosen and with the share menu open, `#listened` is a page on a device that heard two
  * lessons and stopped in the third, `#ended` is a lesson that was played to its end, and `#cancelled` is the schedule's form
- * of the cancelled lesson. `/admin/import#preview` is the import with a playlist read, and `#done` after it. `#youtube` is
+ * of the cancelled lesson. `#own-sessions` is المديرين scrolled to the list of the admin's own sessions (009, D9),
+ * and `#asked` is the sign-in form while the human check asks the visitor to press its box (009, D6).
+ * `/admin/import#preview` is the import with a playlist read, and `#done` after it. `#youtube` is
  * a series with its block «يوتيوب» in view, `#missing` one with the list of its missing videos open, and `#link`
  * a lesson with a link in it that the site cannot play. `/#live` is the front page with a stream from YouTube, `/#live-card` with one from
  * Telegram, and `/admin/live#idle` and `#on` the live screen without and with a stream by hand, `#promo` with the
@@ -32,6 +34,9 @@ export type Picture = {
 const accepted = (name: string, route: string): Picture => ({ route, name, accepted: true });
 const review = (name: string, route: string): Picture => ({ route, name, accepted: false });
 
+/** Caddy shows this file while the site is closed for a release (009, D8). No address of the site leads to it. */
+export const MAINTENANCE = "maintenance.html";
+
 const series = `/admin/series/${SEEDED_SERIES_ID}`;
 const nawawi = `/series/${NAWAWI.slug}`;
 
@@ -39,9 +44,12 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
   // Ahmed accepted the layouts of 001 on 2026-12-19, the content admin of 002 on 2026-12-21, and the public site and the tabs
   // of the settings on 2026-12-22. On 2026-12-23 he accepted the lessons, the lectures, the small player and the changed عام and
   // not-found.
+  // On the same day he accepted the check's box, the maintenance page, the list of the admin's sessions, and the menus without
+  // the sections that are not built (009), which are on almost every picture.
   base: [
     accepted("auth-login", "/auth/login"),
-    accepted("admin", "/admin"),
+    accepted("human-check-box", "/auth/login#asked"),
+    accepted("maintenance", MAINTENANCE),
     accepted("admin-menu", "/admin#menu"),
     accepted("admin-series", "/admin/series"),
     accepted("admin-series-tab-items", "/admin/series?tab=items"),
@@ -53,8 +61,8 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("admin-items-one", `/admin/items/${SEEDED_ITEM_ID}`),
     accepted("admin-settings", "/admin/settings"),
     accepted("admin-settings-tab-admins", "/admin/settings?tab=admins"),
+    accepted("own-sessions", "/admin/settings?tab=admins#own-sessions"),
     accepted("admin-settings-tab-channels", "/admin/settings?tab=channels"),
-    accepted("admin-settings-tab-questions", "/admin/settings?tab=questions"),
     review("admin-import", "/admin/import"),
     review("admin-import-preview", "/admin/import#preview"),
     review("admin-import-done", "/admin/import#done"),

@@ -100,10 +100,10 @@ func ProtectedLearningProgressSourcePolicy() Policy {
 	}
 }
 
-// DevelopmentAdmissionPolicy is a deterministic conservative fixture, not a
-// production capacity claim. Production policy values remain an explicit
-// deployment approval.
-func DevelopmentAdmissionPolicy(endpoint string) Policy {
+// AdmissionPolicy limits sign-up, the requests for a code and for a password
+// reset, and the use of a code. The numbers fit one small site and are the same
+// everywhere (spec 009, research R6, Q16).
+func AdmissionPolicy(endpoint string) Policy {
 	return Policy{
 		ID:       endpoint + "-v1",
 		Category: "PUBLIC_IDENTITY",
@@ -171,8 +171,31 @@ const (
 	ProductionSessionBootstrapRequestsPerMinute int64 = 600
 	ProductionLoginIdentifierAttemptsPerMinute  int64 = 6
 	ProductionLoginAnonymousAttemptsPerMinute   int64 = 10
+	ProductionLoginSourceAttemptsPerMinute      int64 = 30
 	ProductionLoginSharedAttemptsPerMinute      int64 = 600
+
+	HumanChecksPerSourcePerMinute  int64 = 30
+	HumanChecksPerBrowserPerMinute int64 = 10
 )
+
+// HumanCheckPolicy limits how often one address and one browser can make the
+// API ask Turnstile (spec 009, FR-015). It comes before the limits of the
+// route: those count tries for one account, and a program that never passes the
+// check must not be able to use them up. Without Redis the numbers hold in each
+// process.
+func HumanCheckPolicy() Policy {
+	return Policy{
+		ID:       "human-check-v1",
+		Category: "PUBLIC_IDENTITY",
+		Endpoint: "human-check",
+		Window:   time.Minute,
+		Rules: []Rule{
+			{Dimension: DimensionSourceAddr, Limit: HumanChecksPerSourcePerMinute, LocalLimit: HumanChecksPerSourcePerMinute},
+			{Dimension: DimensionAnonymous, Limit: HumanChecksPerBrowserPerMinute, LocalLimit: HumanChecksPerBrowserPerMinute},
+		},
+		LocalMaxKeys: 8192,
+	}
+}
 
 // ProductionAnonymousBootstrapPolicy admits the cheap browser bootstrap that
 // must precede login. It performs no database lookup or password verification,
@@ -193,10 +216,7 @@ func ProductionAnonymousBootstrapPolicy() Policy {
 	}
 }
 
-// DevelopmentSessionPolicy is a conservative fixture for authenticated
-// session traffic. The identifier input is already a one-way digest of the
-// presented opaque authority and is HMAC-keyed again by the limiter.
-// DevelopmentPasswordResetCompletionPolicy bounds the unauthenticated reset
+// PasswordResetCompletionPolicy bounds the unauthenticated reset
 // completion endpoint far more tightly than the generic admission policy.
 //
 // Completion is the only anonymous route that can reach Argon2id, so it is the
@@ -209,7 +229,7 @@ func ProductionAnonymousBootstrapPolicy() Policy {
 //
 // A service-side preflight rejects unknown tokens before any hashing, so these
 // limits are the second line rather than the only one.
-func DevelopmentPasswordResetCompletionPolicy() Policy {
+func PasswordResetCompletionPolicy() Policy {
 	return Policy{
 		ID:       "password-resets-v1",
 		Category: "PUBLIC_IDENTITY_CREDENTIAL",
@@ -226,7 +246,10 @@ func DevelopmentPasswordResetCompletionPolicy() Policy {
 	}
 }
 
-func DevelopmentSessionPolicy(endpoint string) Policy {
+// SessionPolicy limits the traffic of signed-in accounts. The identifier input
+// is already a one-way digest of the presented opaque authority and is
+// HMAC-keyed again by the limiter. The numbers are the same everywhere.
+func SessionPolicy(endpoint string) Policy {
 	return Policy{
 		ID:       endpoint + "-v1",
 		Category: "AUTHENTICATED_SESSION",
@@ -261,20 +284,22 @@ func DevelopmentLoginPolicy() Policy {
 	}
 }
 
-// ProductionLoginPolicy keeps per-identifier and per-browser brute-force
-// controls while allowing the approved 500 distinct first attempts from one
-// campus NAT. Redis is authoritative because the shared ceiling protects the
-// expensive password-verification boundary across API processes.
+// ProductionLoginPolicy bounds the tries for one email address, from one browser
+// and from one address. The ceiling for everyone together is far above them, so
+// that nobody can close sign-in for the others. Redis is authoritative because
+// that ceiling protects the expensive password verification across processes.
+//
+// v2 let one address try 600 times a minute, for the campuses of another site.
 func ProductionLoginPolicy() Policy {
 	return Policy{
-		ID:       "sessions-v2",
+		ID:       "sessions-v3",
 		Category: "PUBLIC_AUTHENTICATION",
 		Endpoint: "sessions",
 		Window:   time.Minute,
 		Rules: []Rule{
 			{Dimension: DimensionEndpoint, Limit: ProductionLoginSharedAttemptsPerMinute, LocalLimit: ProductionLoginSharedAttemptsPerMinute},
 			{Dimension: DimensionIdentifier, Limit: ProductionLoginIdentifierAttemptsPerMinute, LocalLimit: ProductionLoginIdentifierAttemptsPerMinute},
-			{Dimension: DimensionSourceAddr, Limit: ProductionLoginSharedAttemptsPerMinute, LocalLimit: ProductionLoginSharedAttemptsPerMinute},
+			{Dimension: DimensionSourceAddr, Limit: ProductionLoginSourceAttemptsPerMinute, LocalLimit: ProductionLoginSourceAttemptsPerMinute},
 			{Dimension: DimensionAnonymous, Limit: ProductionLoginAnonymousAttemptsPerMinute, LocalLimit: ProductionLoginAnonymousAttemptsPerMinute},
 			{Dimension: DimensionGlobal, Limit: ProductionLoginSharedAttemptsPerMinute, LocalLimit: ProductionLoginSharedAttemptsPerMinute},
 		},

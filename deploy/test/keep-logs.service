@@ -1,0 +1,11 @@
+[Unit]
+Description=Keeps the logs of the rehearsal's containers
+After=docker.service
+
+[Service]
+ExecStart=/root/source/deploy/test/keep-logs.sh
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target

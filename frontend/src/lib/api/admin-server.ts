@@ -1,7 +1,8 @@
 import "server-only";
 
 import { notFound } from "next/navigation";
-import { adminRead } from "@/lib/identity/require-admin";
+import { adminRead, gatedRead } from "@/lib/identity/require-admin";
+import type { OwnSession } from "./identity";
 
 /**
  * Reads one admin resource while the page renders. A visitor the API refuses is sent away; a record
@@ -13,4 +14,10 @@ export async function adminGet<T>(path: string, query: Record<string, string | u
   const response = await adminRead(`${path}${search.size > 0 ? `?${search}` : ""}`);
   if (response.status === 404) notFound();
   return (await response.json()) as T;
+}
+
+/** Where the signed-in admin's own account is open (`specs/009-deployment/contracts/http-api.md`). */
+export async function ownSessions(): Promise<OwnSession[]> {
+  const response = await gatedRead("/sessions");
+  return ((await response.json()) as { data: OwnSession[] }).data;
 }

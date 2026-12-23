@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
+	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
@@ -14,6 +16,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/db"
+	"github.com/Owlah2025/alshimy/backend/internal/edgecache"
 	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
@@ -25,9 +28,16 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	checkOnly := flag.Bool("check-config", false, "check the settings, name what is wrong, and stop")
+	flag.Parse()
 
 	cfg, err := config.Load()
 	if err != nil {
+		if *checkOnly {
+			// The error names settings and never their values.
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		bootstrapLogger := logging.New(os.Stderr, "alshimy-worker", "unknown", logging.LevelFromString("info"))
 		exitWorker(bootstrapLogger, "config_load", logging.ErrorClassOf(err))
 		return
@@ -35,6 +45,10 @@ func main() {
 	logger := logging.New(os.Stdout, "alshimy-worker", string(cfg.Environment()), logging.LevelFromString(cfg.LogLevel()))
 	if cfg.ServiceRole() != config.RoleWorker {
 		exitWorker(logger, "service_role_validation", "invalid_service_role")
+		return
+	}
+	if *checkOnly {
+		fmt.Println("configuration ok")
 		return
 	}
 	logger.WorkerLifecycle(logging.WorkerStarting)
@@ -174,6 +188,11 @@ func main() {
 		exitWorker(logger, "content_service_build", logging.ErrorClassOf(err))
 		return
 	}
+	retiredFiles, err := buildRetiredFileStore(cfg, storageClient)
+	if err != nil {
+		exitWorker(logger, "edge_cache_build", logging.ErrorClassOf(err))
+		return
+	}
 	server := redisConnection.NewServer(queue.ServerOptions{
 		Logger: workerQueueLogger{logger: logger},
 		ErrorHandler: asynq.ErrorHandlerFunc(func(ctx context.Context, task *asynq.Task, err error) {
@@ -215,7 +234,7 @@ func main() {
 	thumbnailCleanupDone := make(chan struct{})
 	go func() { defer close(thumbnailCleanupDone); runThumbnailCleanup(ctx, pool, storageClient, logger) }()
 	contentPurgeDone := make(chan struct{})
-	go func() { defer close(contentPurgeDone); runContentPurge(ctx, contentService, storageClient, logger) }()
+	go func() { defer close(contentPurgeDone); runContentPurge(ctx, contentService, retiredFiles, logger) }()
 	youTubeFailures := newYouTubeFailures(logger)
 	youTubeSyncDone := make(chan struct{})
 	go func() { defer close(youTubeSyncDone); runYouTubeSync(ctx, contentService, youTubeFailures) }()
@@ -423,6 +442,19 @@ func runMultipartCleanup(ctx context.Context, pool *pgxpool.Pool, store media.Ob
 		case <-ticker.C:
 		}
 	}
+}
+
+// buildRetiredFileStore is where the purge deletes files: the storage alone in
+// development, and with Cloudflare in front, its stored copies too (spec 009).
+func buildRetiredFileStore(cfg *config.Config, files edgecache.Files) (media.RetiredFileStore, error) {
+	if cfg.EdgePurge().Mode() == config.EdgePurgeNone {
+		return files, nil
+	}
+	edge, err := edgecache.NewCloudflare(cfg.EdgePurge(), cfg.PublicOrigin())
+	if err != nil {
+		return nil, err
+	}
+	return edgecache.NewStore(files, edge), nil
 }
 
 // runContentPurge removes content deleted more than 30 days ago, with its files

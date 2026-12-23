@@ -275,6 +275,37 @@ contracts/ui-routes.md lists are not repeated here:
 
 **«الخصوصية»** (T049, D12): the text is in contracts/ui-routes.md; the link at the end of every public page says «الخصوصية».
 
+## Main with 009 under this branch: the conflicts
+
+`main` at `27434b2` was merged into this branch on 2026-12-23, as a merge commit: nothing was pushed over. Twelve files had a
+conflict. In each the rule was: main's text stays, and 004's lines are added to it.
+
+| File | Conflict | Solved |
+|---|---|---|
+| `backend/internal/config/config.go` | both added a name to the list of secrets that are read | all three stay: `HUMAN_CHECK_SECRET_KEY`, `CLOUDFLARE_PURGE_TOKEN`, `YOUTUBE_API_KEY`. Every check of 009 in `validate` is there; YouTube's own check comes after them |
+| `scripts/expose-guard.sh` | both added a file that may read a secret | all three stay with their reasons: `humancheck.go`, `edgecache.go`, `youtube/client.go`. The guard's checks are main's |
+| `frontend/e2e/admin-access.spec.ts` | 004 had a list of built sections, 009 replaced it with better tests | 009's tests, 004's list is gone. «استيراد من يوتيوب» and «البث والإعلانات» moved from "not built, answers like an unknown address" to the sections that refuse a signed-out visitor and a student |
+| `backend/Dockerfile` | 009 moved `alshimy-bootstrap-admin` into the image that ships, 004 added the fake YouTube to the image for tests | both: the bootstrap is where 009 put it, the fake is only in the image for tests |
+| `backend/cmd/worker/main.go` | 009 gave the purge of files its clearing of Cloudflare's copies, 004 added three loops beside it | 009's purge as it is, then the three loops |
+| `frontend/e2e/lighthouse/lighthouse.spec.ts` | 009 measures `/admin/series` instead of `/admin`, 004 added the front page with a stream | 009's page and its check of the address, with 004's measurement added. The limits are unchanged |
+| `frontend/e2e/visual/pages.ts` | both added pictures and explained them | all pictures and both explanations, without the tab «الأسئلة», which 009 took away |
+| `frontend/src/app/admin/import/page.tsx`, `frontend/src/app/admin/live/page.tsx` | 009 deleted the "coming soon" page, 004 had built the real one | the real page |
+| `frontend/src/app/admin/settings/page.tsx` | 009 added the admin's sessions and the open tabs, 004 the state of the channel | both |
+| `frontend/src/components/layout/site-footer.tsx` | 009 moved the footer's links into `navigation.ts`, 004 added «الخصوصية» to the old list | 009's way; the link is an entry of `footerItems` |
+| `docs/product/OPERATIONS_COSTS.md` | three lines of the checklist | 009's lines for Cloudflare and the server, 004's for the YouTube key |
+
+Three things had to change although Git saw no conflict:
+
+- `navigation.ts` and its test: `import` and `live` lose `opensIn`, or the menu would hide them and the test would demand it.
+- `GET /admin/live`, which an open screen asks every 15 seconds, must not keep an admin's session open. It is in a commit of its
+  own right after the merge.
+- 009's list of allowed frames had YouTube and not Facebook; T050 adds it.
+
+**Nothing of 009 is lost.** Every line that `main` got since 003 was looked for in the merged tree, in all 515 files that `main`
+had changed. Seven lines are not there, and each was replaced on purpose: one line of the Dockerfile that goes on now, the list of
+unbuilt sections without the two, one line of a comment, and the four lines about the two menu entries and the footer. The code is
+the same, byte for byte, as in a trial of this merge; the checks had run on that trial with T050's commits on top.
+
 ## To do when 009 is under this branch
 
 - **`GET /admin/live` must not keep a session open.** An open live screen asks every 15 seconds by itself. 009 moves the end of

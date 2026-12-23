@@ -100,6 +100,7 @@ type RequestEvent struct {
 	ResponseSize                int
 	SafeErrorCode               string
 	LimiterOutcome              string
+	HumanCheckOutcome           string
 	AdmissionFailureStage       AdmissionFailureStage
 	PasswordVerificationQueued  bool
 	PasswordVerificationOutcome string
@@ -123,6 +124,7 @@ const (
 	AdmissionFailureStructure       AdmissionFailureStage = "STRUCTURE"
 	AdmissionFailureBrowserSecurity AdmissionFailureStage = "BROWSER_SECURITY"
 	AdmissionFailureRateDecision    AdmissionFailureStage = "RATE_DECISION"
+	AdmissionFailureHumanCheck      AdmissionFailureStage = "HUMAN_CHECK"
 	AdmissionFailureDomain          AdmissionFailureStage = "DOMAIN"
 )
 
@@ -131,6 +133,7 @@ func (s AdmissionFailureStage) valid() bool {
 	case AdmissionFailureStructure,
 		AdmissionFailureBrowserSecurity,
 		AdmissionFailureRateDecision,
+		AdmissionFailureHumanCheck,
 		AdmissionFailureDomain:
 		return true
 	default:
@@ -158,6 +161,9 @@ func (l *Logger) RequestCompleted(ev RequestEvent) {
 	}
 	if ev.LimiterOutcome != "" {
 		attrs = append(attrs, slog.String("limiter_outcome", Sanitize(ev.LimiterOutcome)))
+	}
+	if ev.HumanCheckOutcome != "" {
+		attrs = append(attrs, slog.String("human_check", Sanitize(ev.HumanCheckOutcome)))
 	}
 	if ev.AdmissionFailureStage.valid() {
 		attrs = append(attrs,

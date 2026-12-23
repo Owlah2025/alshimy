@@ -1,7 +1,10 @@
+import fs from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./test";
 import { ADMIN, SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "./session/principals";
 import { ADMIN_PAGE_PACE_MS, signInWithSeededSession } from "./session/sign-in";
+import { MAINTENANCE_FILE } from "./visual/open-page";
 
 /**
  * US1 — accessibility (SC-005): axe at WCAG 2.2 AA on the shell's pages in both themes, the skip
@@ -14,7 +17,6 @@ const DESKTOP = { width: 1440, height: 900 };
 
 /** The admin area, and the pages spec 002 added to it, with the seeded content. */
 const ADMIN_PAGES = [
-  "/admin",
   "/admin/series",
   "/admin/series?tab=items",
   "/admin/series?tab=taxonomy",
@@ -28,7 +30,6 @@ const ADMIN_PAGES = [
   "/admin/settings",
   "/admin/settings?tab=admins",
   "/admin/settings?tab=channels",
-  "/admin/settings?tab=questions",
   "/admin/settings?tab=schedule",
 ];
 
@@ -41,6 +42,15 @@ async function expectNoViolations(page: Page, label: string) {
 for (const scheme of ["light", "dark"] as const) {
   test.describe(`${scheme} theme`, () => {
     test.use({ colorScheme: scheme });
+
+    // Caddy's own page while the site is closed for a release (spec 009, D8).
+    test("the maintenance page has no WCAG 2.2 AA violations on a phone and a desktop", async ({ page }) => {
+      for (const viewport of [PHONE, DESKTOP]) {
+        await page.setViewportSize(viewport);
+        await page.setContent(fs.readFileSync(MAINTENANCE_FILE, "utf-8"));
+        await expectNoViolations(page, `maintenance at ${viewport.width}px, ${scheme}`);
+      }
+    });
 
     for (const path of ["/", "/series", "/auth/login"]) {
       test(`${path} has no WCAG 2.2 AA violations on a phone and a desktop`, async ({ page }) => {

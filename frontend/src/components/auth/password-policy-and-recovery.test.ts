@@ -199,7 +199,7 @@ test("only a resolved server acceptance can show the accepted screen", () => {
     source.indexOf("async function submit"),
     source.indexOf("async function resend"),
   );
-  const awaitIndex = submitBody.indexOf("await requestPasswordReset");
+  const awaitIndex = submitBody.indexOf("await humanCheck.send((token) => requestPasswordReset(requested, token))");
   const setIndex = submitBody.indexOf("setAcceptedEmail(requested)");
   assert.ok(awaitIndex >= 0 && setIndex > awaitIndex, "the screen accepts before the server does");
 

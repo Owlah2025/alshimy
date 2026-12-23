@@ -305,15 +305,15 @@ func TestSourceAddressNormalizesIPv4AndIPv6AsRequired(t *testing.T) {
 	}
 }
 
-func TestProductionSessionPoliciesAdmitApprovedSameNATEnvelope(t *testing.T) {
+func TestProductionSessionPoliciesCountAddressesAndNotNetworks(t *testing.T) {
 	bootstrap := ProductionAnonymousBootstrapPolicy()
 	login := ProductionLoginPolicy()
 	for name, policy := range map[string]Policy{"bootstrap": bootstrap, "login": login} {
 		if err := policy.Validate(); err != nil {
 			t.Fatalf("%s policy: %v", name, err)
 		}
-		if sourceRule, ok := policyRule(policy, DimensionSourceAddr); !ok || sourceRule.Limit < 500 {
-			t.Fatalf("%s source rule = %+v, present=%v; want at least 500/minute", name, sourceRule, ok)
+		if _, ok := policyRule(policy, DimensionSourceAddr); !ok {
+			t.Fatalf("%s policy does not count one address", name)
 		}
 		if _, hasNetwork := policyRule(policy, DimensionNetwork); hasNetwork {
 			t.Fatalf("%s policy retained the shared /24 network dimension", name)
@@ -322,36 +322,42 @@ func TestProductionSessionPoliciesAdmitApprovedSameNATEnvelope(t *testing.T) {
 	if !login.FailClosed {
 		t.Fatal("production login must fail closed when distributed admission is unavailable")
 	}
-	if rule, _ := policyRule(login, DimensionIdentifier); rule.Limit != 6 {
-		t.Fatalf("identifier limit = %d, want 6/minute", rule.Limit)
-	}
-	if rule, _ := policyRule(login, DimensionAnonymous); rule.Limit != 10 {
-		t.Fatalf("anonymous limit = %d, want 10/minute", rule.Limit)
-	}
-	if rule, _ := policyRule(login, DimensionGlobal); rule.Limit != 600 {
-		t.Fatalf("shared limit = %d, want 600/minute", rule.Limit)
-	}
 }
 
-func TestProductionLoginAdmissionAllowsFiveHundredDistinctBrowsersFromOneIPv4(t *testing.T) {
+// One address may try 30 times a minute, with as many names and browsers as it
+// likes (spec 009, Q16). Its neighbour is not refused for it.
+func TestProductionLoginBoundsOneAddress(t *testing.T) {
 	limiter, err := New(&scriptedStore{allowed: true}, []byte(strings.Repeat("p", 32)), time.Second)
 	if err != nil {
 		t.Fatalf("constructing limiter: %v", err)
 	}
 	policy := ProductionLoginPolicy()
-	for student := 0; student < 500; student++ {
+	try := func(attempt int, address string) bool {
+		t.Helper()
 		_, local, ok := limiter.entries(policy, Input{
-			Identifier:  fmt.Sprintf("student-%d@example.test", student),
-			AnonymousID: fmt.Sprintf("browser-%d", student),
-			ClientIP:    "192.0.2.44",
+			Identifier:  fmt.Sprintf("visitor-%d@example.test", attempt),
+			AnonymousID: fmt.Sprintf("browser-%d", attempt),
+			ClientIP:    address,
 		})
 		if !ok {
-			t.Fatalf("student %d entries were not derived", student)
+			t.Fatalf("attempt %d entries were not derived", attempt)
 		}
 		allowed, available := limiter.local.decide(local, policy.LocalMaxKeys)
-		if !allowed || !available {
-			t.Fatalf("student %d was rejected at admission", student+1)
+		if !available {
+			t.Fatalf("attempt %d could not be decided", attempt)
 		}
+		return allowed
+	}
+	for attempt := 1; attempt <= 30; attempt++ {
+		if !try(attempt, "192.0.2.44") {
+			t.Fatalf("attempt %d of 30 was refused", attempt)
+		}
+	}
+	if try(31, "192.0.2.44") {
+		t.Fatal("attempt 31 from one address was admitted")
+	}
+	if !try(32, "192.0.2.45") {
+		t.Fatal("another address was refused")
 	}
 }
 

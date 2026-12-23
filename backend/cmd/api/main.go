@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"flag"
 	"fmt"
 	"log"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/db"
 	"github.com/Owlah2025/alshimy/backend/internal/health"
 	"github.com/Owlah2025/alshimy/backend/internal/httpapi"
+	"github.com/Owlah2025/alshimy/backend/internal/humancheck"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/live"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
@@ -37,6 +39,8 @@ import (
 
 func main() {
 	ctx := context.Background()
+	checkOnly := flag.Bool("check-config", false, "check the settings, name what is wrong, and stop")
+	flag.Parse()
 
 	cfg, err := config.Load()
 	if err != nil {
@@ -44,6 +48,10 @@ func main() {
 	}
 	if cfg.ServiceRole() != config.RoleAPI {
 		log.Fatalf("SERVICE_ROLE=%s cannot run the API process; expected %s", cfg.ServiceRole(), config.RoleAPI)
+	}
+	if *checkOnly {
+		fmt.Println("configuration ok")
+		return
 	}
 	if cfg.Environment() != config.EnvDevelopment {
 		gin.SetMode(gin.ReleaseMode)
@@ -268,10 +276,41 @@ func main() {
 	log.Println("alshimy API stopped")
 }
 
+// buildHumanCheck composes the one check that stands before every form that
+// anyone can send.
+func buildHumanCheck(
+	cfg *config.Config,
+	redisConnection *queue.Connection,
+) (*httpapi.HumanCheck, *redis.Client, error) {
+	checker, err := humancheck.New(cfg.HumanCheck(), cfg.PublicOrigin())
+	if err != nil {
+		return nil, nil, fmt.Errorf("building human check: %w", err)
+	}
+	redisClient := redisConnection.NewRedisClient()
+	limiter, err := ratelimit.New(
+		ratelimit.NewRedisStore(redisClient),
+		[]byte(cfg.Admission().LimiterHMACKey().Expose()),
+		cfg.Admission().RateLimitTimeout(),
+	)
+	if err != nil {
+		_ = redisClient.Close()
+		return nil, nil, err
+	}
+	check, err := httpapi.NewHumanCheck(httpapi.HumanCheckOptions{
+		Checker: checker, SiteKey: cfg.HumanCheck().SiteKey(), Limiter: limiter,
+	})
+	if err != nil {
+		_ = redisClient.Close()
+		return nil, nil, err
+	}
+	return check, redisClient, nil
+}
+
 func buildSessionFoundation(
 	cfg *config.Config,
 	pool *pgxpool.Pool,
 	redisConnection *queue.Connection,
+	humanCheck *httpapi.HumanCheck,
 ) (*httpapi.SessionFoundation, *identity.SessionRepository, *redis.Client, error) {
 	loginAdmission := cfg.LoginAdmission()
 	passwordGate, err := identity.NewPasswordVerificationGate(identity.PasswordVerificationGateOptions{
@@ -311,10 +350,12 @@ func buildSessionFoundation(
 
 	endpointPolicies := sessionPolicies(cfg.Environment())
 	for endpoint, policy := range map[string]ratelimit.Policy{
-		"session-resolution": ratelimit.DevelopmentSessionPolicy("session-resolution"),
-		"session-renewals":   ratelimit.DevelopmentSessionPolicy("session-renewals"),
-		"session-logout":     ratelimit.DevelopmentSessionPolicy("session-logout"),
-		"password-changes":   ratelimit.DevelopmentSessionPolicy("password-changes"),
+		"session-resolution": ratelimit.SessionPolicy("session-resolution"),
+		"session-renewals":   ratelimit.SessionPolicy("session-renewals"),
+		"session-logout":     ratelimit.SessionPolicy("session-logout"),
+		"password-changes":   ratelimit.SessionPolicy("password-changes"),
+		"session-list":       ratelimit.SessionPolicy("session-list"),
+		"session-end-all":    ratelimit.SessionPolicy("session-end-all"),
 	} {
 		endpointPolicies[endpoint] = policy
 	}
@@ -325,6 +366,7 @@ func buildSessionFoundation(
 		AnonymousSessionTTL: admission.AnonymousSessionTTL(),
 		Repository:          repository,
 		Compromised:         compromisedSource,
+		HumanCheck:          humanCheck,
 		Limiter:             limiter,
 		EndpointPolicies:    endpointPolicies,
 		LoginRequestTimeout: loginAdmission.RequestTimeout(),
@@ -396,6 +438,7 @@ func buildAdmissionFoundation(
 	pool *pgxpool.Pool,
 	redisConnection *queue.Connection,
 	sessions *identity.SessionRepository,
+	humanCheck *httpapi.HumanCheck,
 ) (*httpapi.AdmissionFoundation, *httpapi.RecoveryFoundation, *redis.Client, error) {
 	admission := cfg.Admission()
 	// Email verification now authenticates the Student it verifies, so public
@@ -441,11 +484,11 @@ func buildAdmissionFoundation(
 	}
 	endpointPolicies := make(map[string]ratelimit.Policy, len(endpoints)+2)
 	for _, endpoint := range endpoints {
-		endpointPolicies[endpoint] = ratelimit.DevelopmentAdmissionPolicy(endpoint)
+		endpointPolicies[endpoint] = ratelimit.AdmissionPolicy(endpoint)
 	}
 	// Completion gets its own stricter policy rather than the generic
 	// admission one: it is the only anonymous route that reaches Argon2id.
-	endpointPolicies["password-resets"] = ratelimit.DevelopmentPasswordResetCompletionPolicy()
+	endpointPolicies["password-resets"] = ratelimit.PasswordResetCompletionPolicy()
 	endpointPolicies["session-bootstrap"] = sessionPolicies(cfg.Environment())["session-bootstrap"]
 
 	service, err := identity.NewAdmissionService(identity.AdmissionServiceOptions{
@@ -483,6 +526,7 @@ func buildAdmissionFoundation(
 		CSRFKey:             []byte(admission.AnonymousCSRFKey().Expose()),
 		AnonymousSessionTTL: admission.AnonymousSessionTTL(),
 		Service:             service,
+		HumanCheck:          humanCheck,
 		Limiter:             limiter,
 		EndpointPolicies:    endpointPolicies,
 	})
@@ -509,6 +553,7 @@ func buildRecoveryOnlyFoundation(
 	cfg *config.Config,
 	pool *pgxpool.Pool,
 	redisConnection *queue.Connection,
+	humanCheck *httpapi.HumanCheck,
 ) (*httpapi.AdmissionFoundation, *httpapi.RecoveryFoundation, *redis.Client, error) {
 	admission := cfg.Admission()
 	compromisedSource, err := buildCompromisedPasswordSource(cfg)
@@ -533,8 +578,8 @@ func buildRecoveryOnlyFoundation(
 		return nil, nil, nil, err
 	}
 	endpointPolicies := map[string]ratelimit.Policy{
-		"password-reset-requests": ratelimit.DevelopmentAdmissionPolicy("password-reset-requests"),
-		"password-resets":         ratelimit.DevelopmentPasswordResetCompletionPolicy(),
+		"password-reset-requests": ratelimit.AdmissionPolicy("password-reset-requests"),
+		"password-resets":         ratelimit.PasswordResetCompletionPolicy(),
 		"session-bootstrap":       sessionPolicies(cfg.Environment())["session-bootstrap"],
 	}
 	foundation, err := httpapi.NewAnonymousBoundaryFoundation(httpapi.AnonymousBoundaryOptions{
@@ -542,6 +587,7 @@ func buildRecoveryOnlyFoundation(
 		CookieSigningKey:    []byte(admission.AnonymousCookieSigningKey().Expose()),
 		CSRFKey:             []byte(admission.AnonymousCSRFKey().Expose()),
 		AnonymousSessionTTL: admission.AnonymousSessionTTL(),
+		HumanCheck:          humanCheck,
 		Limiter:             limiter,
 		EndpointPolicies:    endpointPolicies,
 	})
@@ -589,6 +635,7 @@ type ProductionFoundations struct {
 	SessionRepository *identity.SessionRepository
 	SessionRedis      *redis.Client
 	AdmissionRedis    *redis.Client
+	HumanCheckRedis   *redis.Client
 }
 
 func (f *ProductionFoundations) Close() {
@@ -598,6 +645,9 @@ func (f *ProductionFoundations) Close() {
 	if f.AdmissionRedis != nil {
 		_ = f.AdmissionRedis.Close()
 	}
+	if f.HumanCheckRedis != nil {
+		_ = f.HumanCheckRedis.Close()
+	}
 }
 
 func buildProductionFoundations(
@@ -606,9 +656,14 @@ func buildProductionFoundations(
 	redisConnection *queue.Connection,
 ) (*ProductionFoundations, error) {
 	pf := &ProductionFoundations{}
+	humanCheck, humanCheckRedis, err := buildHumanCheck(cfg, redisConnection)
+	if err != nil {
+		return nil, err
+	}
+	pf.HumanCheckRedis = humanCheckRedis
 
 	if cfg.Sessions().Enabled() {
-		sessionFoundation, sessionRepo, sessionRedis, err := buildSessionFoundation(cfg, pool, redisConnection)
+		sessionFoundation, sessionRepo, sessionRedis, err := buildSessionFoundation(cfg, pool, redisConnection, humanCheck)
 		if err != nil {
 			pf.Close()
 			return nil, err
@@ -622,11 +677,10 @@ func buildProductionFoundations(
 	var admissionFoundation *httpapi.AdmissionFoundation
 	var recoveryFoundation *httpapi.RecoveryFoundation
 	var limiterClient *redis.Client
-	var err error
 	if cfg.Admission().Enabled() {
-		admissionFoundation, recoveryFoundation, limiterClient, err = buildAdmissionFoundation(cfg, pool, redisConnection, pf.SessionRepository)
+		admissionFoundation, recoveryFoundation, limiterClient, err = buildAdmissionFoundation(cfg, pool, redisConnection, pf.SessionRepository, humanCheck)
 	} else {
-		admissionFoundation, recoveryFoundation, limiterClient, err = buildRecoveryOnlyFoundation(cfg, pool, redisConnection)
+		admissionFoundation, recoveryFoundation, limiterClient, err = buildRecoveryOnlyFoundation(cfg, pool, redisConnection, humanCheck)
 	}
 	if err != nil {
 		pf.Close()

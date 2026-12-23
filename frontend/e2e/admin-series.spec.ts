@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 import { addLesson, createSeries, lessonPanel, lessonRow, saveLesson, uploadInto } from "./admin-content";
 import { ADMIN } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";

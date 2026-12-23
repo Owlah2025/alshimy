@@ -2,12 +2,14 @@
 
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useHumanCheck, WithHumanCheck } from "@/components/auth/human-check";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { requestEmailVerification } from "@/lib/api/identity";
 import { ProblemError } from "@/lib/api/problem";
+import { humanCheckMessage } from "@/lib/identity/human-check";
 import { asciiEmail, validEmail } from "@/lib/identity/validation";
 import { strings } from "@/lib/strings";
 import { withReturnTo } from "@/lib/identity/return-to";
@@ -24,6 +26,7 @@ export function VerificationRequestForm() {
   const [accepted, setAccepted] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const emailRef = React.useRef<HTMLInputElement>(null);
+  const humanCheck = useHumanCheck("verify");
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -36,7 +39,7 @@ export function VerificationRequestForm() {
     }
     setSubmitting(true);
     try {
-      const accepted = await requestEmailVerification(email);
+      const accepted = await humanCheck.send((token) => requestEmailVerification(email, token));
       setEmail("");
       setAccepted(true);
       // The response carries a challenge whether or not the address was
@@ -52,7 +55,10 @@ export function VerificationRequestForm() {
         )}`,
       );
     } catch (caught) {
-      if (caught instanceof ProblemError && caught.problem.code === "RATE_LIMITED") {
+      const checkFailed = humanCheckMessage(caught);
+      if (checkFailed) {
+        setError(checkFailed);
+      } else if (caught instanceof ProblemError && caught.problem.code === "RATE_LIMITED") {
         setError(strings.auth.verify.limited);
       } else if (
         caught instanceof ProblemError &&
@@ -96,9 +102,11 @@ export function VerificationRequestForm() {
           onChange={(event) => setEmail(event.target.value)}
         />
       </Field>
-      <Button type="submit" className="w-full" size="lg" disabled={submitting}>
-        {submitting ? strings.auth.verify.sending : strings.auth.verify.send}
-      </Button>
+      <WithHumanCheck box={humanCheck.box}>
+        <Button type="submit" className="w-full" size="lg" disabled={submitting}>
+          {submitting ? strings.auth.verify.sending : strings.auth.verify.send}
+        </Button>
+      </WithHumanCheck>
     </form>
   );
 }

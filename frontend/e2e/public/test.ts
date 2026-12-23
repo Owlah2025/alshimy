@@ -1,5 +1,5 @@
-import { test as base } from "@playwright/test";
 import { seedSet } from "../seed-set";
+import { test as base } from "../test";
 
 /**
  * The `test` of every spec in this folder. It stops without the public data, and without the production

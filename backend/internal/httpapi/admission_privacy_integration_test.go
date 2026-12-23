@@ -74,6 +74,16 @@ func realAdmissionRouter(
 	rateStore admissionRateStore,
 ) *gin.Engine {
 	t.Helper()
+	return realAdmissionRouterWithCheck(t, pool, rateStore, testHumanCheck(t))
+}
+
+func realAdmissionRouterWithCheck(
+	t *testing.T,
+	pool *pgxpool.Pool,
+	rateStore admissionRateStore,
+	check *HumanCheck,
+) *gin.Engine {
+	t.Helper()
 	compromised, err := identity.NewDeterministicCompromisedSource()
 	if err != nil {
 		t.Fatalf("constructing password source: %v", err)
@@ -142,11 +152,12 @@ func realAdmissionRouter(
 		"email-verification-codes", "email-verification-code-resends",
 		"password-reset-requests", "password-resets",
 	} {
-		endpointPolicies[endpoint] = ratelimit.DevelopmentAdmissionPolicy(endpoint)
+		endpointPolicies[endpoint] = ratelimit.AdmissionPolicy(endpoint)
 	}
 	bootstrapPolicy := ratelimit.DevelopmentAnonymousBootstrapPolicy()
 	endpointPolicies[bootstrapPolicy.Endpoint] = bootstrapPolicy
 	foundation, err := NewAdmissionFoundation(AdmissionFoundationOptions{
+		HumanCheck:   check,
 		PublicOrigin: "https://alshimy.example", CookieSigningKey: bytes.Repeat([]byte("a"), 32),
 		CSRFKey: bytes.Repeat([]byte("b"), 32), AnonymousSessionTTL: time.Hour,
 		Service: service,
@@ -202,11 +213,12 @@ func realRecoveryOnlyRouter(
 		t.Fatalf("constructing limiter: %v", err)
 	}
 	policies := map[string]ratelimit.Policy{
-		"password-reset-requests": ratelimit.DevelopmentAdmissionPolicy("password-reset-requests"),
-		"password-resets":         ratelimit.DevelopmentPasswordResetCompletionPolicy(),
+		"password-reset-requests": ratelimit.AdmissionPolicy("password-reset-requests"),
+		"password-resets":         ratelimit.PasswordResetCompletionPolicy(),
 		"session-bootstrap":       ratelimit.DevelopmentAnonymousBootstrapPolicy(),
 	}
 	boundary, err := NewAnonymousBoundaryFoundation(AnonymousBoundaryOptions{
+		HumanCheck:   testHumanCheck(t),
 		PublicOrigin: "https://alshimy.example", CookieSigningKey: bytes.Repeat([]byte("a"), 32),
 		CSRFKey: bytes.Repeat([]byte("b"), 32), AnonymousSessionTTL: time.Hour,
 		Limiter: limiter, EndpointPolicies: policies,

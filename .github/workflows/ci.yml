@@ -157,6 +157,9 @@ jobs:
           PUBLIC_MEDIA_BASE_URL: https://media.alshimy.example
           PASSWORD_SCREEN_MODE: adapter
           COMPROMISED_PASSWORD_ADAPTER_APPROVED: "true"
+          HUMAN_CHECK_MODE: turnstile
+          HUMAN_CHECK_SITE_KEY: ci-human-check-site-key-for-the-refusal-check
+          HUMAN_CHECK_SECRET_KEY: ci-human-check-secret-key-for-the-refusal-check
           SESSION_CSRF_KEY: ci-session-csrf-key-for-the-refusal-check-only
           ANONYMOUS_COOKIE_SIGNING_KEY: ci-anonymous-cookie-key-for-the-refusal-check
           ANONYMOUS_CSRF_KEY: ci-anonymous-csrf-key-for-the-refusal-check-only
@@ -560,7 +563,7 @@ jobs:
       # Against a production build of the site. Lighthouse is fetched by npx for
       # this job only; it is not a project dependency. The run fails below 85 for
       # performance or 95 for accessibility on any of the pages (FR-024; spec 003, SC-006).
-      - name: Lighthouse mobile on /, a series, a lesson and /admin
+      - name: Lighthouse mobile on /, a series, a lesson and /admin/series
         working-directory: frontend
         env:
           ALSHIMY_E2E_FRONTEND_MODE: production
@@ -610,6 +613,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the backend image
         run: docker build --target runtime -t alshimy-backend:ci backend
+      # The seeder writes test accounts with known passwords and the fixture
+      # answers as a storage: neither may exist where the real site runs.
+      - name: The backend image holds the server's programs and no test program
+        run: |
+          got="$(docker run --rm alshimy-backend:ci sh -c 'cd /usr/local/bin && ls alshimy-* | sort | xargs')"
+          want="alshimy-api alshimy-bootstrap-admin alshimy-email-preflight alshimy-enhancement-drain alshimy-migrate alshimy-worker"
+          if [ "$got" != "$want" ]; then
+            echo "in the image: $got" >&2
+            echo "expected:     $want" >&2
+            exit 1
+          fi
+      - name: Install age
+        run: sudo apt-get update && sudo apt-get install -y age
+      - name: Each program starts with exactly what the server gives it
+        run: ./deploy/test/services_test.sh alshimy-backend:ci
       - name: Build the frontend image
         run: docker build -t alshimy-frontend:ci frontend
       - name: Validate the compose file
@@ -625,10 +643,58 @@ jobs:
       - name: Install ripgrep
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ripgrep
+          sudo apt-get install -y --no-install-recommends ripgrep age
       - name: Product guard
         run: ./scripts/product-guard.sh
       - name: Documentation guard
         run: ./scripts/docs-guard.sh
       - name: Secret exposure guard
         run: ./scripts/expose-guard.sh
+      - name: Deployment guard
+        run: |
+          ./scripts/deploy-guard.sh
+          ./scripts/deploy-guard-test.sh
+      - name: The secrets of the server
+        run: ./deploy/test/make-secrets_test.sh
+
+  rehearsal:
+    name: Rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Does this change touch the server
+        id: touches
+        # On main always; on a branch when something differs from main that the
+        # server runs or reads.
+        run: |
+          git fetch --quiet origin main
+          if [ "$GITHUB_REF" = refs/heads/main ] || ! git diff --quiet origin/main...HEAD -- \
+            deploy backend/Dockerfile frontend/Dockerfile backend/internal/config .github/workflows; then
+            echo "server=yes" >>"$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        if: steps.touches.outputs.server == 'yes'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install from lockfile
+        if: steps.touches.outputs.server == 'yes'
+        working-directory: frontend
+        run: npm ci
+      - name: The whole life of the server
+        if: steps.touches.outputs.server == 'yes'
+        env:
+          REHEARSAL_RESULTS: ${{ runner.temp }}/rehearsal
+        run: ./deploy/test/rehearsal.sh
+      - name: Upload what a failed browser part saw
+        if: failure()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: rehearsal-${{ github.sha }}
+          path: ${{ runner.temp }}/rehearsal
+          if-no-files-found: ignore
+          retention-days: 7

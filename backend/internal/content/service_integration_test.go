@@ -20,6 +20,8 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Owlah2025/alshimy/backend/internal/edgecache"
 )
 
 const (
@@ -659,6 +661,69 @@ func TestPurge(t *testing.T) {
 		t.Fatalf("a second purge did work again: %+v, %v", result, err)
 	}
 	f.must(f.service.DeleteSeries(f.ctx, f.actor, live.ID, 2))
+}
+
+// clearedEdge is Cloudflare's part of a purge.
+type clearedEdge struct {
+	addresses []string
+	fail      error
+}
+
+func (e *clearedEdge) Clear(_ context.Context, address string) error {
+	e.addresses = append(e.addresses, address)
+	return e.fail
+}
+
+func (d *deletedObjects) PublicURL(key string) string { return "https://media.example/" + key }
+
+// 009, FR-032 and FR-034: a deleted file is finished only when its stored copies
+// are cleared too, a failure is repeated by the next run, and hiding clears nothing.
+func TestPurgeClearsTheStoredCopies(t *testing.T) {
+	f := newFixture(t)
+	item := f.lesson(f.series("سلسلة", f.category("فقه")), 1)
+	audio := f.file("AUDIO")
+	_, err := f.service.UpdateItem(f.ctx, f.actor, item.ID, 1, ItemInput{AudioAssetID: Some(audio)})
+	f.must(err)
+	_, err = f.service.SetItemState(f.ctx, f.actor, item.ID, 2, StatePublished)
+	f.must(err)
+	_, err = f.service.SetItemState(f.ctx, f.actor, item.ID, 3, StateHidden)
+	f.must(err)
+	files, edge := &deletedObjects{}, &clearedEdge{fail: errors.New("Cloudflare is down")}
+	store := edgecache.NewStore(files, edge)
+	real := time.Now
+	later := func() time.Time { return real().Add(RestoreWindow + time.Hour) }
+	f.service.now = later
+	if result, err := f.service.Purge(f.ctx, store); err != nil || result.Files != 0 || len(edge.addresses) != 0 {
+		t.Fatalf("hiding cleared %v: %+v, %v", edge.addresses, result, err)
+	}
+
+	f.service.now = real
+	f.must(f.service.DeleteItem(f.ctx, f.actor, item.ID, 4))
+	f.service.now = later
+	finished := func() bool {
+		var done bool
+		f.must(f.pool.QueryRow(f.ctx, `
+			SELECT ma.files_deleted_at IS NOT NULL FROM media_assets ma
+			  JOIN media_asset_versions v ON v.logical_asset_id = ma.id WHERE v.id = $1::uuid`, audio).Scan(&done))
+		return done
+	}
+	if result, err := f.service.Purge(f.ctx, store); err == nil || result.Files != 0 || finished() {
+		t.Fatalf("a purge without Cloudflare = %+v, %v, finished: %v", result, err, finished())
+	}
+	if len(files.public) != 1 || len(files.private) != 0 {
+		t.Fatalf("deleted %v and %v before the copies were cleared", files.public, files.private)
+	}
+	edge.fail = nil
+	if result, err := f.service.Purge(f.ctx, store); err != nil || result.Files != 1 || !finished() {
+		t.Fatalf("the next purge = %+v, %v, finished: %v", result, err, finished())
+	}
+	want := "https://media.example/" + files.public[0]
+	if len(edge.addresses) != 2 || edge.addresses[0] != want || edge.addresses[1] != want {
+		t.Fatalf("cleared %v, want %s in both runs", edge.addresses, want)
+	}
+	if result, err := f.service.Purge(f.ctx, store); err != nil || result.Files != 0 || len(edge.addresses) != 2 {
+		t.Fatalf("a finished file was cleared again: %+v, %v", result, err)
+	}
 }
 
 // FR-015: a finished file nobody saved is removed too, 30 days after upload.

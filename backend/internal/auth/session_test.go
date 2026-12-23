@@ -57,6 +57,44 @@ func TestSessionAuthenticatorPreservesUserIDSeam(t *testing.T) {
 	}
 }
 
+// Work moves the end of a session; a page that asks by itself, and a look at the
+// session, do not.
+func TestOnlyWorkIsActivity(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	resolver := &recordingSessionResolver{}
+	authenticator, err := NewSessionAuthenticator(resolver)
+	if err != nil {
+		t.Fatalf("NewSessionAuthenticator: %v", err)
+	}
+	router := gin.New()
+	handler := func(c *gin.Context) { _, _ = authenticator.UserFromRequest(c) }
+	router.GET(AskedByItself, handler)
+	router.POST(AskedByItself+"/retry", handler)
+	router.GET("/api/v1/admin/series", handler)
+	router.GET("/api/v1/session", func(c *gin.Context) {
+		_, _ = authenticator.Authenticate(c.Request, identity.UseReadOnly)
+	})
+	for _, test := range []struct {
+		method, path string
+		want         bool
+	}{
+		{http.MethodGet, "/api/v1/admin/series", true},
+		{http.MethodPost, "/api/v1/admin/uploads/1/retry", true},
+		{http.MethodGet, "/api/v1/admin/uploads/1", false},
+		{http.MethodGet, "/api/v1/session", false},
+	} {
+		request := httptest.NewRequest(test.method, test.path, nil)
+		request.AddCookie(&http.Cookie{
+			Name: SessionCookieName, Value: base64.RawURLEncoding.EncodeToString(make([]byte, 32)),
+		})
+		resolver.gotRequest = identity.SessionResolutionRequest{}
+		router.ServeHTTP(httptest.NewRecorder(), request)
+		if resolver.gotRequest.CredentialDigest == "" || resolver.gotRequest.Activity != test.want {
+			t.Errorf("%s %s: activity = %v, want %v", test.method, test.path, resolver.gotRequest.Activity, test.want)
+		}
+	}
+}
+
 func TestSessionCredentialDigestRejectsAmbiguousOrMalformedCookies(t *testing.T) {
 	valid := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
 	tests := map[string][]*http.Cookie{

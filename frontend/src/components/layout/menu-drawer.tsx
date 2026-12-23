@@ -6,7 +6,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useTheme } from "next-themes";
 import { ChevronLeft, Lock, Menu, Moon, UserRound, X } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
-import { menuItems } from "@/components/layout/navigation";
+import { accountSection, askSection, isOpen, menuItems, openItems } from "@/components/layout/navigation";
 import { useSite } from "@/components/site-provider";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
@@ -20,7 +20,7 @@ const tileClass = "flex size-9 shrink-0 items-center justify-center rounded-md [
  *
  * Radix traps focus inside it, closes it on Escape and on a tap outside, and returns focus to the
  * menu button. A navy band carries the sheikh's name, the mosque line and the close button; under it
- * the eight sections, the dark-mode switch, the admin entry, and the حسابي and اسأل الشيخ buttons.
+ * the open sections, the dark-mode switch, the admin entry, and the حسابي (007) and اسأل الشيخ (006) buttons.
  * The slide is skipped when the device asks for reduced motion (`globals.css`).
  */
 export function MenuDrawer() {
@@ -65,7 +65,7 @@ export function MenuDrawer() {
           </div>
 
           <nav aria-label={strings.layout.sections} className="flex-1 overflow-y-auto py-2">
-            {menuItems.map((item) => (
+            {openItems(menuItems).map((item) => (
               <Link key={item.id} href={item.href} onClick={close} className={rowClass}>
                 <span className={cn(tileClass, "bg-sh-navy-50 text-sh-navy-700 dark:bg-secondary dark:text-primary")}>
                   <item.icon strokeWidth={1.75} aria-hidden />
@@ -103,23 +103,29 @@ export function MenuDrawer() {
             </Link>
           </nav>
 
-          <div className="flex gap-2.5 border-t border-border px-5 pb-[18px] pt-[14px]">
-            <Link
-              href="/me"
-              onClick={close}
-              className="flex h-[46px] flex-1 items-center justify-center gap-2 rounded-md bg-primary text-[15px] font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            >
-              <UserRound className="size-[18px]" strokeWidth={1.75} aria-hidden />
-              {strings.layout.account}
-            </Link>
-            <Link
-              href="/ask"
-              onClick={close}
-              className="flex h-[46px] flex-1 items-center justify-center rounded-md border border-sh-gold-500 text-[15px] font-semibold text-sh-gold-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:text-sh-gold-300"
-            >
-              {strings.layout.askSheikh}
-            </Link>
-          </div>
+          {isOpen(accountSection) || isOpen(askSection) ? (
+            <div className="flex gap-2.5 border-t border-border px-5 pb-[18px] pt-[14px]">
+              {isOpen(accountSection) ? (
+                <Link
+                  href={accountSection.href}
+                  onClick={close}
+                  className="flex h-[46px] flex-1 items-center justify-center gap-2 rounded-md bg-primary text-[15px] font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  <UserRound className="size-[18px]" strokeWidth={1.75} aria-hidden />
+                  {strings.layout.account}
+                </Link>
+              ) : null}
+              {isOpen(askSection) ? (
+                <Link
+                  href={askSection.href}
+                  onClick={close}
+                  className="flex h-[46px] flex-1 items-center justify-center rounded-md border border-sh-gold-500 text-[15px] font-semibold text-sh-gold-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:text-sh-gold-300"
+                >
+                  {strings.layout.askSheikh}
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -140,6 +140,23 @@ func CSRFValidationFailed() Problem {
 		"The request could not be accepted from this browser context.")
 }
 
+// HumanCheckFailed covers a check that is missing, refused, used, expired, or
+// made on another form or site. The response does not say which: that would tell
+// the writer of a program what to change.
+func HumanCheckFailed() Problem {
+	return New(http.StatusForbidden, "human-check-failed",
+		"Human check failed",
+		"The request could not be accepted. Repeat the check and try again.")
+}
+
+// HumanCheckUnavailable means that nobody could say whether the visitor is a
+// person. The request is refused all the same (spec 009, FR-014).
+func HumanCheckUnavailable() Problem {
+	return New(http.StatusServiceUnavailable, "human-check-unavailable",
+		"Service temporarily unavailable",
+		"This request cannot be accepted right now. Try again shortly.")
+}
+
 // RateLimited is returned only after a configured policy was evaluated and
 // found exhausted. Infrastructure failure uses RateLimitingUnavailable
 // instead; calling both conditions "limited" would fabricate a quota decision.

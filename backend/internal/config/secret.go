@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"regexp"
 	"strings"
 )
 
@@ -40,6 +41,9 @@ func (s Secret) EqualString(candidate string) bool {
 }
 
 func (s Secret) IsEmpty() bool { return s.value == "" }
+
+// matches answers a question about the form of a value without handing it out.
+func (s Secret) matches(pattern *regexp.Regexp) bool { return pattern.MatchString(s.value) }
 
 // String, GoString, MarshalText, and MarshalJSON together cover %s, %v, %q,
 // %#v, encoding/json, and any logger that reaches for an encoding.TextMarshaler.

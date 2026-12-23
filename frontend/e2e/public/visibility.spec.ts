@@ -129,9 +129,8 @@ test("a public page asks for no session, and is the same for everyone", async ({
   await signInWithSeededSession(student, STUDENT);
   const asked: string[] = [];
   page.on("request", (request) => {
-    // `/me` is the student's account, still to come: it alone acts on who is signed in (`usesSession`).
     const from = new URL(page.url()).pathname;
-    if (from !== "/me" && new URL(request.url()).pathname.startsWith("/api/v1/session")) asked.push(from);
+    if (new URL(request.url()).pathname.startsWith("/api/v1/session")) asked.push(from);
   });
   for (const { path: address } of PUBLIC_PAGES) {
     await page.goto(address, { waitUntil: "networkidle" });

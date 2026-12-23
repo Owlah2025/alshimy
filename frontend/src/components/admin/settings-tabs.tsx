@@ -1,14 +1,12 @@
 import * as React from "react";
 import { strings } from "@/lib/strings";
+import { openItems, settingsTabs, type SettingsTab } from "@/components/layout/navigation";
 import { AdminTabs } from "./admin-tabs";
 import { PageHeader } from "./page-header";
 
 const copy = strings.settings;
 
-export const settingsTabs = ["general", "admins", "channels", "questions", "schedule"] as const;
-export type SettingsTab = (typeof settingsTabs)[number];
-
-/** The head of the AdminSettings artboard, the same over every tab. */
+/** The head of the AdminSettings artboard, the same over every tab. الأسئلة comes with 006. */
 export function SettingsHeader({
   active,
   actions,
@@ -25,10 +23,10 @@ export function SettingsHeader({
         dense
         label={copy.tabsAria}
         onNavigate={onNavigate}
-        tabs={settingsTabs.map((tab) => ({
-          href: tab === "general" ? "/admin/settings" : `/admin/settings?tab=${tab}`,
-          label: copy.tabs[tab],
-          active: tab === active,
+        tabs={openItems<(typeof settingsTabs)[number]>(settingsTabs).map(({ id, href }) => ({
+          href,
+          label: copy.tabs[id],
+          active: id === active,
         }))}
       />
     </>

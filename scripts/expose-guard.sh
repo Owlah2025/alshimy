@@ -61,6 +61,14 @@ ALLOWLIST=(
   # body is parsed for domain name/status/region only, and every failure path
   # returns a fixed message rather than provider text.
   "internal/email/preflight.go"
+  # Turnstile takes its secret key only in the body of the verification request.
+  # It is read once a try, into that body. Every failure path drops the
+  # underlying error, which could quote the request, and returns a fixed word.
+  "internal/humancheck/humancheck.go"
+  # Cloudflare takes the token that clears stored copies only in the
+  # Authorization header. It is read once, into that header. Every failure path
+  # drops the underlying error and returns one fixed sentence.
+  "internal/edgecache/edgecache.go"
   # YouTube takes the API key in the header X-Goog-Api-Key. The client puts it
   # there and nowhere else: not into the address, which Go repeats in its
   # errors, and no error of the client holds a header or an answer.

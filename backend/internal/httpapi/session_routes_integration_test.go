@@ -79,6 +79,7 @@ func realSessionRouterWithFoundation(
 		t.Fatalf("constructing limiter: %v", err)
 	}
 	foundation, err := NewSessionFoundation(SessionFoundationOptions{
+		HumanCheck:          testHumanCheck(t),
 		PublicOrigin:        "https://alshimy.example",
 		CookieSigningKey:    bytes.Repeat([]byte("a"), 32),
 		AnonymousCSRFKey:    bytes.Repeat([]byte("b"), 32),

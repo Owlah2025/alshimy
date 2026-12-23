@@ -380,5 +380,7 @@ non-blocking notes are fixed in a separate pull request from `main`, as Ahmed de
    `max-age=31536000, immutable`, so the CDN and browsers may serve a hidden or deleted file for up to
    a year. The choices are purging its address on Cloudflare when it is hidden or deleted, or a shorter
    time (`ARCHITECTURE.md` §5.4).
+   **Answered by 009** (its Q3, which Ahmed still confirms): browsers keep a file 30 days and Cloudflare a year, and the worker
+   clears Cloudflare's copies when a file is deleted for good. Hiding clears nothing.
 
 No other question is open: the simplest answers taken are the choices and design decisions above.

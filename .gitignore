@@ -42,3 +42,6 @@ backend/test-results/
 
 # Review screenshots (npm run screenshots); attach them to the review instead
 /frontend/screenshots/
+
+# Working files of deploy/test/rehearsal.sh
+/.rehearsal.*/

@@ -24,12 +24,14 @@ func loadRedisSettings(
 		"REDIS_ADDR": "redis.internal:6379", "REDIS_TLS_ENABLED": "true",
 		"S3_ENDPOINT": "https://storage.example", "S3_BUCKET": "alshimy-media",
 		"S3_PUBLIC_BUCKET": "alshimy-public", "PUBLIC_MEDIA_BASE_URL": "https://media.alshimy.example",
+		"HUMAN_CHECK_MODE": "turnstile", "HUMAN_CHECK_SITE_KEY": "0x4AAAAAAAsitekey",
 	}
 	secrets := config.MapSecretResolver{
 		"DATABASE_URL": "postgres://alshimy:pw@db:5432/alshimy", "REDIS_PASSWORD": "redis-password-canary",
 		"S3_ACCESS_KEY": "access", "S3_SECRET_KEY": "secret",
 		"SESSION_CSRF_KEY": strings.Repeat("s", 32), "ANONYMOUS_COOKIE_SIGNING_KEY": strings.Repeat("a", 32),
 		"ANONYMOUS_CSRF_KEY": strings.Repeat("b", 32), "ADMISSION_LIMITER_HMAC_KEY": strings.Repeat("c", 32),
+		"HUMAN_CHECK_SECRET_KEY": "0x4AAAAAAAsecretkey",
 	}
 	if mutate != nil {
 		mutate(settings, secrets)

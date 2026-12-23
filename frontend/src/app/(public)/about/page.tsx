@@ -6,6 +6,7 @@ import { PageMain } from "@/components/public/page-main";
 import { PageSection } from "@/components/public/page-section";
 import { PatternBand } from "@/components/public/pattern-band";
 import type { SiteConfig } from "@/config/site";
+import { askSection, isOpen } from "@/components/layout/navigation";
 import { readAbout } from "@/lib/api/public";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { getSite } from "@/lib/site-settings";
@@ -99,13 +100,16 @@ export default async function AboutPage() {
             </PageSection>
           ) : null}
           {about.mosque ? <MosqueCard mosque={about.mosque} /> : null}
-          <p className="rounded-lg border border-sh-gold-300 bg-sh-gold-50 p-3.5 text-sm leading-[1.8] text-sh-ink-600 dark:border-border dark:bg-card dark:text-foreground">
-            {words.ask.before}
-            <Link href="/ask" className="font-semibold text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              {strings.layout.askSheikh}
-            </Link>
-            {words.ask.after}
-          </p>
+          {/* 006 opens this note with its page. */}
+          {isOpen(askSection) ? (
+            <p className="rounded-lg border border-sh-gold-300 bg-sh-gold-50 p-3.5 text-sm leading-[1.8] text-sh-ink-600 dark:border-border dark:bg-card dark:text-foreground">
+              {words.ask.before}
+              <Link href={askSection.href} className="font-semibold text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                {strings.layout.askSheikh}
+              </Link>
+              {words.ask.after}
+            </p>
+          ) : null}
         </div>
       </PageMain>
     </>

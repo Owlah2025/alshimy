@@ -173,6 +173,8 @@ export default async function globalSetup(config?: { workers?: number }) {
       AUTH_FAKE_MODE: "false",
       STUDENT_REGISTRATION_ENABLED: "true",
       PASSWORD_SCREEN_MODE: "deterministic",
+      HUMAN_CHECK_MODE: "fixture",
+      EDGE_PURGE_MODE: "none",
       SESSION_CSRF_KEY: "0123456789abcdef0123456789abcdef",
       ANONYMOUS_COOKIE_SIGNING_KEY: "1123456789abcdef0123456789abcdef",
       ANONYMOUS_CSRF_KEY: "2123456789abcdef0123456789abcdef",
@@ -218,7 +220,7 @@ export default async function globalSetup(config?: { workers?: number }) {
       "OUTBOX_PROTECTED_PAYLOAD_KEY", "OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION", "REDIS_ADDR",
       "S3_ENDPOINT", "S3_BUCKET", "S3_PUBLIC_BUCKET", "PUBLIC_MEDIA_BASE_URL", "S3_ACCESS_KEY", "S3_SECRET_KEY",
       "S3_USE_PATH_STYLE", "MEDIA_OPERATING_MODE", "MEDIA_SCANNER_MODE", "AUTH_FAKE_MODE",
-      "STUDENT_REGISTRATION_ENABLED", "PASSWORD_SCREEN_MODE",
+      "STUDENT_REGISTRATION_ENABLED", "PASSWORD_SCREEN_MODE", "HUMAN_CHECK_MODE",
       // The seeder's verification query builds the production configuration
       // the same way the API does, and registration refuses to load without
       // the OTP pepper.

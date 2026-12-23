@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AdminHeader, AdminSidebar } from "@/components/layout/admin-sidebar";
+import { KeepSignedIn } from "@/components/admin/keep-signed-in";
 import { requireAdmin } from "@/lib/identity/require-admin";
 import { strings } from "@/lib/strings";
 
@@ -19,8 +20,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   await requireAdmin();
   return (
     <div className="min-h-dvh bg-background lg:flex">
+      <KeepSignedIn />
       <AdminHeader />
-      <div className="hidden flex-[1_1_248px] lg:block">
+      <div className="hidden flex-[1_1_248px] bg-sh-navy-900 lg:block">
         <AdminSidebar />
       </div>
       <main id="main" tabIndex={-1} className="min-w-0 flex-[999_1_560px] px-4 py-8 focus:outline-none sm:px-8 lg:py-10">

@@ -51,7 +51,7 @@ func mountedAdmissionRouterWithObserver(
 		"email-verification-codes", "email-verification-code-resends",
 		"password-reset-requests", "password-resets",
 	} {
-		policy := ratelimit.DevelopmentAdmissionPolicy(endpoint)
+		policy := ratelimit.AdmissionPolicy(endpoint)
 		policy.LocalMaxKeys = localMaxKeys
 		endpointPolicies[endpoint] = policy
 	}
@@ -60,6 +60,7 @@ func mountedAdmissionRouterWithObserver(
 	endpointPolicies[bootstrapPolicy.Endpoint] = bootstrapPolicy
 
 	foundation, err := NewAdmissionFoundation(AdmissionFoundationOptions{
+		HumanCheck:          testHumanCheck(t),
 		PublicOrigin:        "https://alshimy.example",
 		CookieSigningKey:    bytes.Repeat([]byte("a"), 32),
 		CSRFKey:             bytes.Repeat([]byte("b"), 32),

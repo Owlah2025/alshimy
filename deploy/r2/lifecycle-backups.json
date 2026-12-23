@@ -1,0 +1,43 @@
+{
+  "rules": [
+    {
+      "id": "delete-daily",
+      "enabled": true,
+      "conditions": {
+        "prefix": "daily/"
+      },
+      "deleteObjectsTransition": {
+        "condition": {
+          "type": "Age",
+          "maxAge": 1296000
+        }
+      }
+    },
+    {
+      "id": "delete-weekly",
+      "enabled": true,
+      "conditions": {
+        "prefix": "weekly/"
+      },
+      "deleteObjectsTransition": {
+        "condition": {
+          "type": "Age",
+          "maxAge": 4924800
+        }
+      }
+    },
+    {
+      "id": "delete-releases",
+      "enabled": true,
+      "conditions": {
+        "prefix": "releases/"
+      },
+      "deleteObjectsTransition": {
+        "condition": {
+          "type": "Age",
+          "maxAge": 2592000
+        }
+      }
+    }
+  ]
+}

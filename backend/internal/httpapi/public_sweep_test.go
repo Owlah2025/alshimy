@@ -23,6 +23,8 @@ var publicSweepExceptions = map[string]bool{
 	"/readyz":                   true,
 	"/api/v1/session":           true,
 	"/api/v1/session/bootstrap": true,
+	// The caller's own sessions, for admins: the permission sweeps refuse everybody else.
+	"/api/v1/sessions": true,
 }
 
 // sweepRequest is one address to ask. A list always answers; the address of a

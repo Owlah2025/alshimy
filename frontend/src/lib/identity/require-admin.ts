@@ -5,7 +5,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { passwordChangePath, withReturnTo } from "./return-to";
 import { signInPath } from "./surface-access";
-import { carriesSession, outcomeOfPing } from "./admin-gate";
+import { carriesSession, outcomeOfPing, visitorAddress } from "./admin-gate";
 
 /** The request header `src/middleware.ts` sets to the path being rendered. */
 export const pathnameHeader = "x-alshimy-pathname";
@@ -18,8 +18,9 @@ export function apiOrigin(): string {
   return (process.env.ALSHIMY_API_ORIGIN ?? "http://127.0.0.1:8080").replace(/\/$/, "");
 }
 
-/** One GET to the API with the visitor's own cookies. */
+/** One GET to the API with the visitor's own cookies and address. */
 export async function apiRequest(path: string, cookieHeader: string): Promise<Response> {
+  const address = visitorAddress((await headers()).get("x-forwarded-for"));
   return fetch(`${apiOrigin()}/api/v1${path}`, {
     method: "GET",
     cache: "no-store",
@@ -28,6 +29,7 @@ export async function apiRequest(path: string, cookieHeader: string): Promise<Re
       Accept: "application/json, application/problem+json",
       "Accept-Language": "ar",
       ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+      ...(address ? { "X-Forwarded-For": address } : {}),
     },
   });
 }
@@ -94,9 +96,14 @@ export const requireAdmin = cache(async (): Promise<void> => {
  * the read itself, so its own answer is the gate and `/admin/ping` is not asked as well. That
  * question spends a rate budget all admins share, and asking it on every click used it up.
  */
-export async function adminRead(path: string): Promise<Response> {
+export function adminRead(path: string): Promise<Response> {
+  return gatedRead(`/admin${path}`);
+}
+
+/** The same for an address outside `/admin/` that the API opens to admins only. */
+export async function gatedRead(path: string): Promise<Response> {
   const visitor = await currentVisitor();
-  const response = await apiRequest(`/admin${path}`, visitor.cookieHeader);
+  const response = await apiRequest(path, visitor.cookieHeader);
   if (response.ok || response.status === 404) return response;
   return turnAway(response.status, visitor);
 }

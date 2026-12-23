@@ -299,7 +299,7 @@ pictures are produced.
 
 - Deployment, domain and production services are spec 009; this feature runs locally and in CI.
 - Gradex has no Cloudflare Turnstile. Because admins have no 2FA, constitution V requires Turnstile on
-  sign-in and sign-up; spec 007 adds it, and spec 009 MUST NOT deploy without it. This feature keeps
+  sign-in and sign-up; spec 009 adds it (Ahmed, 2026-12-22; it was spec 007) and MUST NOT deploy without it. This feature keeps
   Gradex's sign-in rate limits, session list and sign-out everywhere.
 - No Gradex data is migrated; the database starts empty.
 - Gradex's email verification and password reset already use emailed codes; if either uses a link

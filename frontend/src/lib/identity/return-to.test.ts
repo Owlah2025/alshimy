@@ -69,7 +69,7 @@ test("prefers a safe destination and falls back to the role root", () => {
 });
 
 test("maps every role to its home surface", () => {
-  assert.equal(roleRoot("STUDENT"), "/me");
+  assert.equal(roleRoot("STUDENT"), "/");
   assert.equal(roleRoot("ADMIN"), "/admin");
 });
 
@@ -159,7 +159,7 @@ test("recovery drops a hostile destination and falls back to the student's home"
   const destination = new URL(recoveryStep, "https://alshimy.test").searchParams.get("returnTo");
 
   assert.equal(recoveryStep, "/auth/reset");
-  assert.equal(postAuthenticationDestination("STUDENT", destination, false), "/me");
+  assert.equal(postAuthenticationDestination("STUDENT", destination, false), "/");
 });
 
 test("the password-change screen is never an accepted destination", () => {
@@ -196,7 +196,7 @@ function namesARoleSurface(path: string): boolean {
 }
 
 test("every known role still resolves to its own surface", () => {
-  assert.equal(roleRoot("STUDENT"), "/me");
+  assert.equal(roleRoot("STUDENT"), "/");
   assert.equal(roleRoot("ADMIN"), "/admin");
 });
 

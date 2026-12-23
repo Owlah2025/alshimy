@@ -69,7 +69,9 @@ func newAnonymousSecurity(
 	}, nil
 }
 
-func (s *anonymousSecurity) bootstrapHandler() gin.HandlerFunc {
+// bootstrapHandler gives a browser what every form needs before it is sent: the
+// form protection, and the public key for the human check.
+func (s *anonymousSecurity) bootstrapHandler(check *HumanCheck) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		payload, ok := s.validCookiePayload(c.Request)
 		if !ok {
@@ -91,7 +93,10 @@ func (s *anonymousSecurity) bootstrapHandler() gin.HandlerFunc {
 		}
 
 		c.Header("Cache-Control", "no-store")
-		c.JSON(http.StatusOK, gin.H{"csrf_token": s.csrfToken(payload)})
+		c.JSON(http.StatusOK, gin.H{
+			"csrf_token":  s.csrfToken(payload),
+			"human_check": gin.H{"site_key": check.siteKey},
+		})
 	}
 }
 

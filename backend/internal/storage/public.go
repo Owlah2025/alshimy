@@ -18,10 +18,12 @@ import (
 // bucket, so it cannot publish media.
 var ErrPublicBucketNotConfigured = errors.New("public media bucket is not configured")
 
-// publicCacheControl lets the CDN and browsers keep a published file for a
-// year: every public key is random and written once, so its bytes never change
-// (PRD §7). A replacement is a new key.
-const publicCacheControl = "public, max-age=31536000, immutable"
+// publicCacheControl lets a browser keep a published file for 30 days and
+// Cloudflare for a year. Every public key is random and written once, so its
+// bytes never change (PRD §7); a replacement is a new key. Cloudflare's copies
+// are cleared when the file is deleted (internal/edgecache). Nobody can clear a
+// browser's, so those get the shorter time (spec 009, FR-033).
+const publicCacheControl = "public, max-age=2592000, s-maxage=31536000, immutable"
 
 // CopyToPublic copies the exact stored private object version at sourceKey to
 // publicKey in the public bucket, server-side, and checks the copy's size.
