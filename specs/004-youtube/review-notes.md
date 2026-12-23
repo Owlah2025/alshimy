@@ -179,8 +179,8 @@ The reviewer approved the build on `a739c47` with two notes. Ahmed asked for bot
   as before, up to half of the series.
 - A lesson with an old missing video that an admin publishes again can bring the question although it is the only one. That is the
   safe side.
-- The question is a new part of a screen, over the tabs «سلاسل» and «مواد مفردة». Its picture, `admin-series-unfound`, is no baseline
-  until Ahmed has seen it.
+- The question is a new part of a screen, over the tabs «سلاسل» and «مواد مفردة». Ahmed accepted it with its words on 2026-12-23, from
+  CI's pictures of `4a07c2c`, which are now the baselines `admin-series-unfound`.
 
 **2. `0004` down and then up** (data-model.md, "Down and then up"). The up makes the sync of an imported series due again. That alone
 would have made something worse: the memory of the playlist is gone, so the next sync would have published the lessons again that an
