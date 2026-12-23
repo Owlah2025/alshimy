@@ -204,13 +204,18 @@ Cloudflare والسيرفر، ومفيش بيانات رجعت.
 
    هيسألك عن التاريخ. **كل اللي اتكتب بعد النسخة دي هيضيع.** قبل ما يبدأ بيعمل نسخة من الوضع الحالي لوحده.
 
-3. افتح الموقع تاني:
+3. افتح الموقع تاني. ده نفس الأمر اللي `restore.sh` بيكتبه لك في آخر سطر:
 
    ```bash
-   /srv/alshimy/releases/current/scripts/release.sh restart
+   /srv/alshimy/releases/current/scripts/release.sh "$(basename "$(readlink /srv/alshimy/releases/current)")"
    ```
 
+   متستعملش `restart` هنا: لو النسخة أقدم من شكل قاعدة البيانات الحالي، `restart` هيرفض، والأمر ده بيظبطها الأول.
+
 **تشوف إيه:** `is live`، والدروس اللي كانت ناقصة رجعت.
+
+**لو قال `does not say whether it holds accounts`:** قاعدة البيانات مردتش، فهو ممسحش حاجة. شوف
+[جزء من الموقع واقف](#جزء-من-الموقع-واقف) وجرّب تاني.
 
 ## ترجع الموقع على سيرفر جديد
 
@@ -277,7 +282,7 @@ Cloudflare والسيرفر، ومفيش بيانات رجعت.
    ```
 
    ```bash
-   /srv/alshimy/releases/current/scripts/release.sh restart
+   /srv/alshimy/releases/current/scripts/release.sh "$(basename "$(readlink /srv/alshimy/releases/current)")"
    ```
 
 9. في Cloudflare ← **DNS** غيّر عنوان السيرفر للجديد. في GitHub ← **Settings** ← **Environments** ← `production` غيّر
