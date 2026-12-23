@@ -36,13 +36,10 @@ func LoadEmailPreflightFrom(
 	publicOrigin := p.str("PUBLIC_ORIGIN", "")
 
 	if !environment.Valid() {
-		p.errf(
-			"APP_ENV must be one of development, staging, production; got %q",
-			environment,
-		)
+		p.errf("APP_ENV must be one of development, staging, production")
 	}
 	if !serviceRole.Valid() {
-		p.errf("SERVICE_ROLE must be api or worker; got %q", serviceRole)
+		p.errf("SERVICE_ROLE must be api or worker")
 	}
 
 	resolve := func(name string) Secret {

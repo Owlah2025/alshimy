@@ -22,6 +22,8 @@ func validSettings() map[string]string {
 		"S3_PUBLIC_BUCKET":       "alshimy-public",
 		"PUBLIC_MEDIA_BASE_URL":  "https://media.alshimy.example",
 		"AUTH_FAKE_MODE":         "false",
+		"HUMAN_CHECK_MODE":       "turnstile",
+		"HUMAN_CHECK_SITE_KEY":   "0x4AAAAAAAsitekey",
 	}
 }
 
@@ -36,6 +38,7 @@ func validSecrets() MapSecretResolver {
 		"ANONYMOUS_CSRF_KEY":           strings.Repeat("b", 32),
 		"IDENTITY_OTP_PEPPER":          strings.Repeat("o", 32),
 		"ADMISSION_LIMITER_HMAC_KEY":   strings.Repeat("c", 32),
+		"HUMAN_CHECK_SECRET_KEY":       "0x4AAAAAAAsecretkey",
 	}
 }
 

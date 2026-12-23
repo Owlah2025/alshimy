@@ -225,12 +225,19 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 ### 5.4 Cloudflare
 
 - DNS + proxy for `alshimy.com`. Caddy holds origin TLS (Full/strict).
-- **Turnstile:** server-side verification on `/ask`, signup and reset.
+- **Turnstile:** verified by the API, once for each attempt, on sign-in, sign-up, the request for a verification code and the
+  request for a password reset (009), and on `/ask` (006). When Cloudflare does not answer, these forms refuse; reading and
+  listening go on.
 - **R2 custom domain** `media.alshimy.com` on the public bucket (requires the zone on Cloudflare).
-  - Cache rules for `.m3u8`, `.ts`/`.m4s`, `.mp3`, images.
+  - Cloudflare keeps sound, PDFs and pictures for up to a year without a cache rule, because those copies can be cleared. It
+    does not keep `.m3u8`, `.ts` and `.m4s` by itself, so 005 needs a cache rule.
   - Bucket CORS allows `https://alshimy.com`.
-  - Public copies are stored with `max-age=31536000, immutable`, so the CDN and browsers may serve a file for up to a year after it was hidden or deleted. **To decide before the first deployment:** purge the address on delete and hide, or a shorter time.
+  - Browsers keep a file for 30 days [DECIDED 2026-12-23, 009 Q3], the time in which a deleted lesson can be restored. When a file is
+    deleted for good, the worker also clears Cloudflare's copies, and does not call it finished before Cloudflare confirms.
 - **Private bucket CORS:** the admin's browser uploads straight to it, so it must allow `PUT` from `https://alshimy.com` and expose the `ETag` header (002). Without it no upload works.
+
+- **Buckets:** `alshimy-media` (public), `alshimy-private` (uploads, signatures) and `alshimy-backups`, which only the
+  backup key can open: a key can be limited to a bucket and not to a folder.
 
 ## 6. Media pipeline
 
@@ -287,24 +294,29 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 - Telegram webhook secret.
 - Questions store `ip_hash`, not raw IPs.
 - Audit log on admin actions.
-- **No 2FA for admins** [DECIDED 2026-12-18]. Since every admin has full power, keep: Turnstile and rate limits on login, a minimum password length, a list of active sessions with "sign out everywhere", and the audit log.
+- **No 2FA for admins** [DECIDED 2026-12-18]. Since every admin has full power, keep: Turnstile and rate limits on login, a minimum password length, a list of active sessions with "sign out everywhere", and the audit log. The rate limits, the password rules and the audit log are built since 001; Turnstile and the sessions list come with 009.
 
 ## 10. Backups & ops
 
-- Nightly `pg_dump` → `alshimy-private/backups/`; keep 14 daily + 8 weekly [PROPOSAL]. Monthly restore test.
+- Nightly `pg_dump` → encrypted with `age` → the bucket `alshimy-backups`; keep 14 daily + 8 weekly, and the copies made before
+  a release for 30 days [PROPOSAL]. A restore is tested every week, by itself.
 - R2 objects are the media source of truth (they don't live on the VPS disk).
-- Uptime monitor on `/api/health`.
+- Uptime monitor on `/api/health`, which Caddy maps to the API's `/readyz`. Backups, restore tests and the server's own check
+  send a sign of life; a missing one is reported by email.
 
 ## 11. Deployment
 
 - A **new VPS dedicated to sheikh sites** [DECIDED].
-- One Compose project: `caddy`, `web`, `api`, `worker`, `postgres`, `gotenberg`.
+- One Compose project: `caddy`, `web`, `api`, `worker`, `postgres`, `redis`; `gotenberg` joins with 008.
+- On the server itself: Docker, `age` for the backups and `rclone` for the storage.
 - **Sizing:**
   - ≥ 2 vCPU / 4 GB RAM for audio + YouTube-only content.
   - 4 vCPU / 8 GB recommended if R2 video transcoding and Chromium share the box.
 - **Environments:** production + local dev (staging later).
 - **Object storage outside production** [DECIDED 2026-12-19]: local dev and CI use `pgsty/minio` (a maintained build of MinIO that ships the `mc` client) as an S3 stand-in. Production stays on Cloudflare R2.
-- **CI** (from Gradex): test → build images → deploy over SSH (`compose pull && up -d`).
+- **Release** (009): CI green on `main` → the images go to GitHub's registry → a rehearsal → Ahmed approves on GitHub → SSH with a
+  key that can start one program → `release.sh` on the server, which goes back by itself when a check fails. Written out in
+  `specs/009-deployment/contracts/operations.md`.
 - **Hostnames:**
   - `alshimy.com` → web, with `/api/*` → api.
   - `media.alshimy.com` → R2 public bucket.

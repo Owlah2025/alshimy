@@ -61,6 +61,14 @@ ALLOWLIST=(
   # body is parsed for domain name/status/region only, and every failure path
   # returns a fixed message rather than provider text.
   "internal/email/preflight.go"
+  # Turnstile takes its secret key only in the body of the verification request.
+  # It is read once a try, into that body. Every failure path drops the
+  # underlying error, which could quote the request, and returns a fixed word.
+  "internal/humancheck/humancheck.go"
+  # Cloudflare takes the token that clears stored copies only in the
+  # Authorization header. It is read once, into that header. Every failure path
+  # drops the underlying error and returns one fixed sentence.
+  "internal/edgecache/edgecache.go"
   # The encoded Argon2id hash goes to the database driver. No password plaintext
   # is read here — that happens only in credential.go, which check 4 enforces.
   "internal/identity/bootstrap.go"

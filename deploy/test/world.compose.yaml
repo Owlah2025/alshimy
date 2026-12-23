@@ -1,0 +1,50 @@
+# What is outside the server, made up for the rehearsal: Cloudflare in front of the
+# site, R2, GitHub's registry, the address that clears copies, and the monitor.
+# One Caddy answers for all of them under their names (deploy/test/world.Caddyfile).
+
+name: world
+
+services:
+  gate:
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    volumes:
+      - /srv/world/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/world/certs:/certs:ro
+      - /srv/world/log:/log
+    ports:
+      - "${WORLD_ADDRESS:?}:443:443"
+    networks:
+      world:
+        ipv4_address: 10.88.0.10
+        aliases:
+          - made-up-account.r2.cloudflarestorage.com
+          - media.alshimy.com
+          - purge.alshimy.test
+          - api.pwnedpasswords.com
+
+  storage:
+    image: pgsty/minio@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: made-up-root
+      MINIO_ROOT_PASSWORD: made-up-root-password
+      # As deploy/r2/cors-private.json says it for the real bucket.
+      MINIO_API_CORS_ALLOW_ORIGIN: https://alshimy.com
+    networks: [world]
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  registry:
+    image: registry:2.8.3@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+    networks: [world]
+
+networks:
+  world:
+    name: world
+    ipam:
+      config:
+        - subnet: 10.88.0.0/24
+          ip_range: 10.88.0.128/25

@@ -9,6 +9,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/auth"
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/health"
+	"github.com/Owlah2025/alshimy/backend/internal/humancheck"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 )
@@ -135,13 +136,14 @@ func mountStudentAdmissionRoutesWithBootstrap(
 		v1.GET(
 			"/session/bootstrap",
 			foundation.requireRateDecision("session-bootstrap", nil),
-			foundation.security.bootstrapHandler(),
+			foundation.security.bootstrapHandler(foundation.humanCheck),
 		)
 	}
 	v1.POST(
 		"/student-registrations",
 		strictJSONMiddleware(func() any { return &studentRegistrationRequest{} }, registrationBodyLimit),
 		foundation.security.requireAdmission(),
+		foundation.humanCheck.require(humancheck.ActionSignUp),
 		foundation.requireRateDecision("student-registrations", registrationIdentifier),
 		handlers.registerBoundStudent,
 	)
@@ -149,6 +151,7 @@ func mountStudentAdmissionRoutesWithBootstrap(
 		"/email-verification-requests",
 		strictJSONMiddleware(func() any { return &verificationRequestBody{} }, verificationRequestBodyLimit),
 		foundation.security.requireAdmission(),
+		foundation.humanCheck.require(humancheck.ActionVerify),
 		foundation.requireRateDecision("email-verification-requests", verificationRequestIdentifier),
 		handlers.requestBoundVerification,
 	)
@@ -191,13 +194,14 @@ func mountRecoveryRoutes(
 		v1.GET(
 			"/session/bootstrap",
 			boundary.requireRateDecision("session-bootstrap", nil),
-			boundary.security.bootstrapHandler(),
+			boundary.security.bootstrapHandler(boundary.humanCheck),
 		)
 	}
 	v1.POST(
 		"/password-reset-requests",
 		strictJSONMiddleware(func() any { return &passwordResetRequestBody{} }, passwordResetRequestBodyLimit),
 		boundary.security.requireAdmission(),
+		boundary.humanCheck.require(humancheck.ActionReset),
 		boundary.requireRateDecision("password-reset-requests", passwordResetIdentifier),
 		handlers.requestBoundPasswordReset,
 	)
@@ -302,13 +306,14 @@ func mountSessionRoutes(
 	v1.GET(
 		"/session/bootstrap",
 		foundation.requireSessionRateDecision("session-bootstrap", nil),
-		foundation.security.bootstrapHandler(),
+		foundation.security.bootstrapHandler(foundation.humanCheck),
 	)
 	v1.POST(
 		"/sessions",
 		foundation.loginAdmission(),
 		strictJSONMiddleware(func() any { return &sessionLoginRequest{} }, sessionLoginBodyLimit),
 		foundation.security.requireAdmission(),
+		foundation.humanCheck.require(humancheck.ActionSignIn),
 		foundation.requireSessionRateDecision("sessions", loginRateIdentifier),
 		handlers.login,
 	)
@@ -350,6 +355,29 @@ func mountSessionRoutes(
 		requireAuth(authenticator),
 		requireCapability(principals, logger, identity.CapPasswordChange),
 		handlers.changePassword,
+	)
+
+	// Where the caller's own account is signed in, and ending all of it (spec
+	// 009, US8). For admins only while the admin panel is the one screen that
+	// asks; 007 can open both to students.
+	v1.GET(
+		"/sessions",
+		foundation.requireSessionRateDecision("session-list", sessionRateIdentifier),
+		requireAuth(authenticator),
+		requireCapability(principals, logger, identity.CapAdminOperations),
+		requireRole(identity.RoleAdmin),
+		noStore(),
+		handlers.listOwn,
+	)
+	v1.DELETE(
+		"/sessions",
+		foundation.requireSessionMutationSecurity(),
+		foundation.requireSessionRateDecision("session-end-all", sessionRateIdentifier),
+		foundation.requireMatchingSessionCSRF(),
+		requireAuth(authenticator),
+		requireCapability(principals, logger, identity.CapAdminOperations),
+		requireRole(identity.RoleAdmin),
+		handlers.logoutAll,
 	)
 }
 

@@ -1,23 +1,25 @@
 import type { Metadata } from "next";
 import { AdminsList } from "@/components/admin/admins-list";
+import { OwnSessions } from "@/components/admin/own-sessions";
 import { ScheduleList } from "@/components/admin/schedule-list";
 import { SettingsForm } from "@/components/admin/settings-form";
-import { SettingsHeader, settingsTabs, type SettingsTab } from "@/components/admin/settings-tabs";
-import { ComingSoon } from "@/components/layout/coming-soon";
-import { adminGet } from "@/lib/api/admin-server";
+import { SettingsHeader } from "@/components/admin/settings-tabs";
+import { openItems, settingsTabs, type SettingsTab } from "@/components/layout/navigation";
+import { adminGet, ownSessions } from "@/lib/api/admin-server";
 import type { Series } from "@/lib/api/content";
 import type { ScheduleEntry } from "@/lib/api/schedule";
 import type { AdminEntry, SiteSettings } from "@/lib/api/settings";
+import { formatMoment } from "@/lib/formatters/date";
 import { strings } from "@/lib/strings";
 
 export const metadata: Metadata = { title: strings.settings.title };
 
 type Query = Record<string, string | string[] | undefined>;
 
-/** `/admin/settings`: الإعدادات, five tabs (AdminSettings artboard; `contracts/ui-routes.md` of 002 and 003). */
+/** `/admin/settings`: الإعدادات and its tabs; الأسئلة comes with 006 (AdminSettings artboard; `contracts/ui-routes.md` of 002 and 003). */
 export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
-  const tab: SettingsTab = settingsTabs.find((name) => name === query.tab) ?? "general";
+  const tab: SettingsTab = (openItems<(typeof settingsTabs)[number]>(settingsTabs).find(({ id }) => id === query.tab)?.id ?? "general") as SettingsTab;
   if (tab === "general" || tab === "channels") {
     // Keyed, so each tab starts from what is stored now.
     return <SettingsForm key={tab} tab={tab} initial={await adminGet<SiteSettings>("/site-settings")} />;
@@ -27,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
     <>
       <SettingsHeader active={tab} />
       <div className="mt-[18px] max-w-[760px]">
-        {tab === "admins" ? <AdminsTab /> : <ComingSoon title={strings.settings.tabs.questions} variant="admin" level="h2" />}
+        <AdminsTab />
       </div>
     </>
   );
@@ -42,6 +44,21 @@ async function ScheduleTab() {
 }
 
 async function AdminsTab() {
-  const { data, limit } = await adminGet<{ data: AdminEntry[]; limit: number }>("/admins");
-  return <AdminsList initial={data} limit={limit} />;
+  const [{ data, limit }, sessions] = await Promise.all([
+    adminGet<{ data: AdminEntry[]; limit: number }>("/admins"),
+    ownSessions(),
+  ]);
+  return (
+    <div className="flex flex-col gap-[18px]">
+      <AdminsList initial={data} limit={limit} />
+      <OwnSessions
+        sessions={sessions.map(({ id, current, signed_in_at, last_used_at }) => ({
+          id,
+          current,
+          signedIn: formatMoment(signed_in_at),
+          lastUsed: formatMoment(last_used_at),
+        }))}
+      />
+    </div>
+  );
 }

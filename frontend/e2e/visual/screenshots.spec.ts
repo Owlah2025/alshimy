@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
-import { expect, test, type TestInfo } from "@playwright/test";
+import type { TestInfo } from "@playwright/test";
+import { expect, test } from "../test";
 import { seedSet } from "../seed-set";
 import { openForPicture, pictureName } from "./open-page";
 import { photographedAt, PICTURES, type Picture } from "./pages";

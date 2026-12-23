@@ -1,0 +1,12 @@
+# Looks whether the server is well (specs/009-deployment/contracts/operations.md, "Timers")
+[Unit]
+Description=Looks whether the server is well
+Wants=network-online.target
+After=network-online.target docker.service
+ConditionPathExists=/srv/alshimy/releases/current
+
+[Service]
+Type=oneshot
+ExecStart=/srv/alshimy/releases/current/scripts/host-check.sh
+Nice=10
+TimeoutStartSec=5min

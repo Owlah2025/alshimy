@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../test";
 import { seedSet } from "../seed-set";
 import { openForPicture, pictureName } from "./open-page";
 import { photographedAt, PICTURES } from "./pages";

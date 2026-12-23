@@ -1,0 +1,9 @@
+[Unit]
+Description=Every night at 03:00 in Cairo
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 Africa/Cairo
+Persistent=true
+
+[Install]
+WantedBy=timers.target

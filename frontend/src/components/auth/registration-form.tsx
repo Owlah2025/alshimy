@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { useHumanCheck, WithHumanCheck } from "@/components/auth/human-check";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -16,6 +17,7 @@ import {
   validEmail,
   validPassword,
 } from "@/lib/identity/validation";
+import { humanCheckMessage } from "@/lib/identity/human-check";
 import { withReturnTo } from "@/lib/identity/return-to";
 import {
   challengeParameter,
@@ -44,6 +46,7 @@ export function RegistrationForm() {
   // See the note on the sign-in form: `submitting` is state and does not close
   // the window between two submits dispatched in the same render pass.
   const inFlight = React.useRef(false);
+  const humanCheck = useHumanCheck("signup");
   const refs: FieldRefs = {
     display_name: React.useRef<HTMLInputElement>(null),
     email: React.useRef<HTMLInputElement>(null),
@@ -69,12 +72,17 @@ export function RegistrationForm() {
     inFlight.current = true;
     setSubmitting(true);
     try {
-      const accepted = await registerStudent({
-        display_name: fields.displayName,
-        email: fields.email,
-        password: fields.password,
-        locale: "ar",
-      });
+      const accepted = await humanCheck.send((token) =>
+        registerStudent(
+          {
+            display_name: fields.displayName,
+            email: fields.email,
+            password: fields.password,
+            locale: "ar",
+          },
+          token,
+        ),
+      );
       setFields({ displayName: "", email: "", password: "" });
       // The verification screen is opened knowing which challenge it is about,
       // so it never asks for the email address again. The identifier travels in
@@ -113,7 +121,7 @@ export function RegistrationForm() {
         // louder. Only speak when nothing more precise was said.
         if (Object.keys(backendErrors).length > 0) return;
       }
-      setRequestError(strings.auth.register.failed);
+      setRequestError(humanCheckMessage(error) ?? strings.auth.register.failed);
     } finally {
       inFlight.current = false;
       setSubmitting(false);
@@ -181,9 +189,11 @@ export function RegistrationForm() {
         />
       </Field>
 
-      <Button type="submit" className="w-full" size="lg" disabled={submitting}>
-        {submitting ? strings.auth.register.creating : strings.auth.register.create}
-      </Button>
+      <WithHumanCheck box={humanCheck.box}>
+        <Button type="submit" className="w-full" size="lg" disabled={submitting}>
+          {submitting ? strings.auth.register.creating : strings.auth.register.create}
+        </Button>
+      </WithHumanCheck>
     </form>
   );
 }

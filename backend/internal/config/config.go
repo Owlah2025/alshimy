@@ -388,6 +388,9 @@ type Config struct {
 
 	authFakeMode bool
 
+	humanCheck HumanCheckSettings
+	edgePurge  EdgePurgeSettings
+
 	site           SiteSettings
 	email          EmailSettings
 	admission      AdmissionSettings
@@ -486,6 +489,9 @@ func (c *Config) MediaScannerMode() MediaScannerMode     { return c.mediaScanner
 // to let it be true in production; see validate.
 func (c *Config) AuthFakeMode() bool { return c.authFakeMode }
 
+func (c *Config) HumanCheck() HumanCheckSettings { return c.humanCheck }
+func (c *Config) EdgePurge() EdgePurgeSettings   { return c.edgePurge }
+
 func (c *Config) Site() SiteSettings                     { return c.site }
 func (c *Config) Email() EmailSettings                   { return c.email }
 func (c *Config) Admission() AdmissionSettings           { return c.admission }
@@ -516,7 +522,9 @@ func Load() (*Config, error) {
 // LoadFrom parses settings from lookup, resolves secret references through
 // resolver, validates the result, and only then builds the immutable Config.
 // It reports every problem it finds rather than the first, so an operator
-// fixes one deployment instead of discovering faults one restart at a time.
+// fixes one deployment instead of discovering faults one restart at a time. A
+// problem names the setting and never its value: a secret typed into the wrong
+// line would otherwise end in a log.
 func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 	p := &parser{lookup: lookup}
 	environment := Environment(p.str("APP_ENV", string(EnvDevelopment)))
@@ -629,6 +637,8 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 		{Name: "OUTBOX_PROTECTED_PAYLOAD_KEY"},
 		{Name: "SESSION_CSRF_KEY"},
 		{Name: "IDENTITY_OTP_PEPPER"},
+		{Name: "HUMAN_CHECK_SECRET_KEY"},
+		{Name: "CLOUDFLARE_PURGE_TOKEN"},
 	} {
 		s, err := resolver.Resolve(ref)
 		if err != nil {
@@ -689,6 +699,14 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 		emailOTPPepper:             secrets["IDENTITY_OTP_PEPPER"],
 	}, p)
 
+	// Each program needs one of the two, and is refused without it.
+	switch cfg.serviceRole {
+	case RoleAPI:
+		cfg.humanCheck = humanCheckSettings(p, cfg.environment, secrets["HUMAN_CHECK_SECRET_KEY"])
+	case RoleWorker:
+		cfg.edgePurge = edgePurgeSettings(p, cfg.environment, secrets["CLOUDFLARE_PURGE_TOKEN"])
+	}
+
 	p.rejectRetiredKeys()
 	cfg.validate(p)
 
@@ -736,7 +754,7 @@ func admissionCapability(in admissionCapabilityInput, p *parser) AdmissionSettin
 	}
 
 	if !in.passwordScreenMode.Valid() {
-		p.errf("PASSWORD_SCREEN_MODE must be unavailable, deterministic, or adapter; got %q", in.passwordScreenMode)
+		p.errf("PASSWORD_SCREEN_MODE must be unavailable, deterministic, or adapter")
 	}
 	if in.environment != EnvDevelopment &&
 		in.passwordScreenMode == PasswordScreenDeterministic {
@@ -830,7 +848,7 @@ func emailSettings(in emailSettingsInput, p *parser) EmailSettings {
 
 func validateEnabledEmail(in emailSettingsInput, settings EmailSettings) error {
 	if !in.provider.Valid() {
-		return fmt.Errorf("EMAIL_PROVIDER must be fake, mailpit, or resend; got %q", in.provider)
+		return errors.New("EMAIL_PROVIDER must be fake, mailpit, or resend")
 	}
 	if in.provider == EmailProviderMailpit {
 		if err := validateMailpitSMTPAddress(settings.smtpAddr); err != nil {
@@ -917,7 +935,7 @@ func validateProductionEmail(in emailSettingsInput, settings EmailSettings) erro
 
 func (c *Config) validate(p *parser) {
 	if !c.environment.Valid() {
-		p.errf("APP_ENV must be one of development, staging, production; got %q", c.environment)
+		p.errf("APP_ENV must be one of development, staging, production")
 	}
 	if c.redis.addr == "" {
 		p.errf("REDIS_ADDR is required")
@@ -1012,19 +1030,18 @@ func (c *Config) validate(p *parser) {
 		{"LOGIN_REQUEST_TIMEOUT", c.loginAdmission.requestTimeout},
 	} {
 		if d.v <= 0 {
-			p.errf("%s must be positive, got %s", d.name, d.v)
+			p.errf("%s must be positive", d.name)
 		}
 	}
 	if c.loginAdmission.verificationConcurrency <= 0 {
-		p.errf("LOGIN_PASSWORD_VERIFY_CONCURRENCY must be positive, got %d", c.loginAdmission.verificationConcurrency)
+		p.errf("LOGIN_PASSWORD_VERIFY_CONCURRENCY must be positive")
 	}
 	if c.loginAdmission.verificationQueue <= 0 {
-		p.errf("LOGIN_PASSWORD_VERIFY_QUEUE_CAPACITY must be positive, got %d", c.loginAdmission.verificationQueue)
+		p.errf("LOGIN_PASSWORD_VERIFY_QUEUE_CAPACITY must be positive")
 	}
 	if c.loginAdmission.verificationQueueWait > 0 && c.loginAdmission.requestTimeout > 0 &&
 		c.loginAdmission.verificationQueueWait >= c.loginAdmission.requestTimeout {
-		p.errf("LOGIN_PASSWORD_VERIFY_QUEUE_WAIT (%s) must be less than LOGIN_REQUEST_TIMEOUT (%s)",
-			c.loginAdmission.verificationQueueWait, c.loginAdmission.requestTimeout)
+		p.errf("LOGIN_PASSWORD_VERIFY_QUEUE_WAIT must be less than LOGIN_REQUEST_TIMEOUT")
 	}
 
 	for _, role := range []struct {
@@ -1036,45 +1053,42 @@ func (c *Config) validate(p *parser) {
 	} {
 		if role.window.idleExpiry > 0 && role.window.absoluteExpiry > 0 &&
 			role.window.idleExpiry >= role.window.absoluteExpiry {
-			p.errf("%s_SESSION_IDLE_EXPIRY (%s) must be less than %s_SESSION_ABSOLUTE_EXPIRY (%s)",
-				role.name, role.window.idleExpiry, role.name, role.window.absoluteExpiry)
+			p.errf("%[1]s_SESSION_IDLE_EXPIRY must be less than %[1]s_SESSION_ABSOLUTE_EXPIRY", role.name)
 		}
 	}
 	if c.sessions.highestRiskRecentAuthWindow > c.sessions.generalRecentAuthWindow {
-		p.errf("HIGHEST_RISK_RECENT_AUTH_WINDOW (%s) must not exceed GENERAL_RECENT_AUTH_WINDOW (%s)",
-			c.sessions.highestRiskRecentAuthWindow, c.sessions.generalRecentAuthWindow)
+		p.errf("HIGHEST_RISK_RECENT_AUTH_WINDOW must not exceed GENERAL_RECENT_AUTH_WINDOW")
 	}
 	if c.sessions.generalRecentAuthWindow >= c.sessions.admin.idleExpiry {
-		p.errf("GENERAL_RECENT_AUTH_WINDOW (%s) must be less than ADMIN_SESSION_IDLE_EXPIRY (%s)",
-			c.sessions.generalRecentAuthWindow, c.sessions.admin.idleExpiry)
+		p.errf("GENERAL_RECENT_AUTH_WINDOW must be less than ADMIN_SESSION_IDLE_EXPIRY")
 	}
 
 	if c.maxUploadSizeBytes <= 0 {
-		p.errf("MAX_UPLOAD_SIZE_BYTES must be positive, got %d", c.maxUploadSizeBytes)
+		p.errf("MAX_UPLOAD_SIZE_BYTES must be positive")
 	}
 	if c.mediaTranscodeConcurrency <= 0 {
-		p.errf("MEDIA_TRANSCODE_CONCURRENCY must be positive, got %d", c.mediaTranscodeConcurrency)
+		p.errf("MEDIA_TRANSCODE_CONCURRENCY must be positive")
 	}
 	if !c.mediaOperatingMode.Valid() {
-		p.errf("MEDIA_OPERATING_MODE must be SCANNER, ADMIN_CATALOGUE or TRUSTED_UPLOAD, got %q", c.mediaOperatingMode)
+		p.errf("MEDIA_OPERATING_MODE must be SCANNER, ADMIN_CATALOGUE or TRUSTED_UPLOAD")
 	}
 	if !c.mediaScannerMode.Valid() {
-		p.errf("MEDIA_SCANNER_MODE must be UNAVAILABLE or DEVELOPMENT_NO_OP, got %q", c.mediaScannerMode)
+		p.errf("MEDIA_SCANNER_MODE must be UNAVAILABLE or DEVELOPMENT_NO_OP")
 	}
 	// The no-op scanner inspects nothing, so it is refused anywhere real content
 	// could exist. Only a development environment may build it.
 	if c.mediaScannerMode == MediaScannerModeDevelopmentNoOp && c.environment != EnvDevelopment {
-		p.errf("MEDIA_SCANNER_MODE=DEVELOPMENT_NO_OP is refused when APP_ENV=%s", c.environment)
+		p.errf("MEDIA_SCANNER_MODE=DEVELOPMENT_NO_OP is refused outside development")
 	}
 
 	switch c.logLevel {
 	case "debug", "info", "warn", "error":
 	default:
-		p.errf("LOG_LEVEL must be one of debug, info, warn, error; got %q", c.logLevel)
+		p.errf("LOG_LEVEL must be one of debug, info, warn, error")
 	}
 
 	if !c.serviceRole.Valid() {
-		p.errf("SERVICE_ROLE must be one of api, worker; got %q", c.serviceRole)
+		p.errf("SERVICE_ROLE must be one of api, worker")
 	}
 
 	// Credentialed CORS with a wildcard origin is the other named invalid
@@ -1095,7 +1109,7 @@ func (c *Config) validate(p *parser) {
 	if c.publicOrigin == "" {
 		p.errf("PUBLIC_ORIGIN is required when APP_ENV=production")
 	} else if !strings.HasPrefix(c.publicOrigin, "https://") {
-		p.errf("PUBLIC_ORIGIN must be an https origin in production, got %q", c.publicOrigin)
+		p.errf("PUBLIC_ORIGIN must be an https origin in production")
 	}
 	for _, o := range c.corsAllowedOrigins {
 		if o == "*" {
@@ -1103,7 +1117,7 @@ func (c *Config) validate(p *parser) {
 			continue
 		}
 		if !strings.HasPrefix(o, "https://") {
-			p.errf("CORS origin %q must be https in production", o)
+			p.errf("every origin of CORS_ALLOWED_ORIGINS must be https in production")
 		}
 	}
 	if c.authFakeMode {
@@ -1211,7 +1225,7 @@ func (p *parser) boolean(key string, fallback bool) bool {
 	}
 	b, err := strconv.ParseBool(v)
 	if err != nil {
-		p.errf("%s must be a boolean, got %q", key, v)
+		p.errf("%s must be a boolean", key)
 		return fallback
 	}
 	return b
@@ -1224,7 +1238,7 @@ func (p *parser) integer(key string, fallback int64) int64 {
 	}
 	i, err := strconv.ParseInt(v, 10, 64)
 	if err != nil {
-		p.errf("%s must be an integer, got %q", key, v)
+		p.errf("%s must be an integer", key)
 		return fallback
 	}
 	return i
@@ -1237,7 +1251,7 @@ func (p *parser) duration(key string, fallback time.Duration) time.Duration {
 	}
 	d, err := time.ParseDuration(v)
 	if err != nil {
-		p.errf("%s must be a duration such as \"30s\" or \"15m\", got %q", key, v)
+		p.errf("%s must be a duration such as \"30s\" or \"15m\"", key)
 		return fallback
 	}
 	return d

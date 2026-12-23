@@ -1,0 +1,166 @@
+name: Deploy
+
+# A version of main goes to the server: images, a rehearsal with exactly these
+# images, Ahmed's yes, the release (specs/009-deployment/contracts/operations.md,
+# "deploy.yml"). It is not a part of ci.yml, because a release must never be
+# cancelled half-way.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "release a commit of main, or go back to the version before"
+        type: choice
+        options: [release, rollback]
+        default: release
+      commit:
+        description: "for a release: the 40 characters of a commit of main whose CI is green"
+        type: string
+        default: ""
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  images:
+    name: Images
+    # A pull request, also one of a fork whose branch is called "main", starts nothing.
+    if: >-
+      (github.event_name == 'workflow_run'
+        && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'push'
+        && github.event.workflow_run.head_branch == 'main'
+        && github.event.workflow_run.head_repository.full_name == github.repository)
+      || (github.event_name == 'workflow_dispatch' && inputs.action == 'release' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    outputs:
+      commit: ${{ steps.which.outputs.commit }}
+      tag: ${{ steps.which.outputs.tag }}
+    steps:
+      - name: Which commit
+        id: which
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          FINISHED: ${{ github.event.workflow_run.head_sha }}
+          ASKED: ${{ inputs.commit }}
+        run: |
+          commit="$FINISHED"
+          if [ "$EVENT" = workflow_dispatch ]; then commit="$ASKED"; fi
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "A commit has 40 characters, 0-9 and a-f" >&2; exit 1; }
+          if [ "$EVENT" = workflow_dispatch ]; then
+            green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$commit&branch=main&event=push&status=success" --jq .total_count)"
+            [ "$green" -ge 1 ] || { echo "CI is not green for a push of this commit to main" >&2; exit 1; }
+          fi
+          { echo "commit=$commit"; echo "tag=$commit"; } >>"$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.which.outputs.commit }}
+          persist-credentials: false
+      - name: Build and push
+        env:
+          TOKEN: ${{ github.token }}
+          COMMIT: ${{ steps.which.outputs.commit }}
+          TAG: ${{ steps.which.outputs.tag }}
+        run: |
+          api="ghcr.io/owlah2025/alshimy-api:$TAG"
+          web="ghcr.io/owlah2025/alshimy-web:$TAG"
+          source="org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
+          docker build --target runtime --label "$source" --label "org.opencontainers.image.revision=$COMMIT" --tag "$api" backend
+          docker build --label "$source" --build-arg "ALSHIMY_REVISION=$COMMIT" --tag "$web" frontend
+          printf '%s' "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push --quiet "$api"
+          docker push --quiet "$web"
+          docker logout ghcr.io
+
+  rehearsal:
+    name: Rehearsal
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.images.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install from lockfile
+        working-directory: frontend
+        run: npm ci
+      - name: The site as on the server, with the pushed images
+        env:
+          TOKEN: ${{ github.token }}
+          TAG: ${{ needs.images.outputs.tag }}
+        run: |
+          printf '%s' "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker pull --quiet "ghcr.io/owlah2025/alshimy-api:$TAG"
+          docker pull --quiet "ghcr.io/owlah2025/alshimy-web:$TAG"
+          docker logout ghcr.io
+          deploy/test/rehearsal.sh --api "ghcr.io/owlah2025/alshimy-api:$TAG" --web "ghcr.io/owlah2025/alshimy-web:$TAG" \
+            --part install --part admin --part sign-in --part upload --part crawl --part edge --part logs
+
+  production:
+    name: Production
+    needs: [images, rehearsal]
+    # DEPLOY_READY is set when the server, the environment and its protection are there (T070).
+    if: vars.DEPLOY_READY == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - name: Release
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          SERVER: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+          WORDS: release ${{ needs.images.outputs.commit }}
+        run: &ask |
+          umask 077
+          printf '%s\n' "$KEY" >"$RUNNER_TEMP/key"
+          printf '%s\n' "$KNOWN_HOSTS" >"$RUNNER_TEMP/known"
+          ask() {
+            ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o BatchMode=yes -o ServerAliveInterval=15 \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known" "$SERVER" "$1" </dev/null
+          }
+          code=0
+          ask "$WORDS" || code=$?
+          { echo '```'; ask status || echo "the server does not say its status"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          rm -f "$RUNNER_TEMP/key" "$RUNNER_TEMP/known"
+          exit "$code"
+
+  rollback:
+    name: Rollback
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.action == 'rollback' && github.ref == 'refs/heads/main'
+      && vars.DEPLOY_READY == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions: {}
+    steps:
+      - name: Back to the version before
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          SERVER: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+          WORDS: rollback
+        run: *ask

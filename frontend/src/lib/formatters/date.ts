@@ -5,6 +5,14 @@
  */
 const dateFormatter = new Intl.DateTimeFormat("ar-u-nu-latn", { dateStyle: "medium" });
 
+const momentFormatter = new Intl.DateTimeFormat("ar-u-nu-latn", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Cairo" });
+
+/** A day and the time in Cairo, where the mosque and its admins are. */
+export function formatMoment(value: string): string {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? "—" : momentFormatter.format(parsed);
+}
+
 /** A day. A value the browser cannot read is written as a dash, never as "Invalid Date". */
 export function formatDate(value: string): string {
   const parsed = new Date(value);

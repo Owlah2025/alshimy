@@ -434,17 +434,16 @@ export const strings = {
       removePendingBody: "مش هياخد صلاحية الأدمن، وأي حساب بالإيميل ده يفضل حساب طالب.",
       removed: (email: string) => `اتشال ${email} من المديرين.`,
     },
-  },
-  /**
-   * The placeholder for a page whose feature is not built yet. The wording is not in the prototype;
-   * it is listed as a design decision in `specs/001-foundation-shell/review-notes.md`.
-   */
-  comingSoon: {
-    badge: "قريبًا",
-    body: "نجهّز هذه الصفحة الآن، وستكون متاحة قريبًا.",
-    home: "العودة إلى الرئيسية",
-    adminBody: "هذا القسم من لوحة التحكم قيد البناء، وسيُتاح في مرحلة قادمة.",
-    adminHome: "العودة إلى لوحة التحكم",
+    sessions: {
+      title: "الأجهزة المفتوح عليها حسابك",
+      intro: "كل مرة دخلت فيها ولسه ماخرجتش. لو فيه مرة مش فاكرها، اخرج من كل الأجهزة وغيّر كلمة المرور.",
+      current: "الجهاز ده",
+      signedIn: (moment: string) => `دخلت ${moment}`,
+      lastUsed: (moment: string) => `آخر استخدام ${moment}`,
+      endAll: "خروج من كل الأجهزة",
+      endAllTitle: "تخرج من كل الأجهزة؟",
+      endAllBody: "حسابك هيتقفل على كل الأجهزة، والجهاز ده كمان، وهتسجل دخول من جديد.",
+    },
   },
   /** The page a signed-in account without admin rights sees on `/admin` (a design decision). */
   notAllowed: {
@@ -457,6 +456,12 @@ export const strings = {
     optional: "(اختياري)",
   },
   auth: {
+    // خطوة التأكد إن اللي بيملا النموذج إنسان (009، القرار D7).
+    humanCheck: {
+      failed: "مقدرناش نتأكد إنك مش روبوت. جرّب تاني.",
+      unavailable: "خدمة التأكد مش شغالة دلوقتي. جرّب بعد شوية.",
+      blocked: "خطوة التأكد مافتحتش. اقفل مانع الإعلانات أو جرّب متصفح تاني.",
+    },
     shell: {
       privacy: "تبقى كلمة المرور ورابط التأكيد داخل هذه الرحلة في المتصفح فقط.",
       student: {

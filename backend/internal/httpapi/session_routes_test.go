@@ -84,6 +84,14 @@ func (r *fakeSessionRepository) ChangePassword(
 	return r.changeGrant, r.changeErr
 }
 
+func (r *fakeSessionRepository) ListOwn(context.Context, string) ([]identity.OwnSession, error) {
+	return nil, nil
+}
+
+func (r *fakeSessionRepository) LogoutAll(context.Context, identity.SessionMutation) error {
+	return r.logoutErr
+}
+
 func sessionFixture() (
 	identity.AuthenticatedSession,
 	config.Secret,
@@ -125,6 +133,7 @@ func mountedSessionRouterWithPolicies(
 		t.Fatalf("constructing limiter: %v", err)
 	}
 	foundation, err := NewSessionFoundation(SessionFoundationOptions{
+		HumanCheck:          testHumanCheck(t),
 		PublicOrigin:        "https://alshimy.example",
 		CookieSigningKey:    bytes.Repeat([]byte("a"), 32),
 		AnonymousCSRFKey:    bytes.Repeat([]byte("b"), 32),

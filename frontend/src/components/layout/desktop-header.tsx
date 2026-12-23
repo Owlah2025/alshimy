@@ -5,14 +5,14 @@ import { usePathname } from "next/navigation";
 import { Search, UserRound } from "lucide-react";
 import { StarMark } from "@/components/brand/star-mark";
 import { Container } from "@/components/layout/container";
-import { activeDesktopItem, desktopItems } from "@/components/layout/navigation";
+import { accountSection, activeDesktopItem, askSection, desktopItems, isOpen, openItems } from "@/components/layout/navigation";
 import { useSite } from "@/components/site-provider";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
 /**
- * The header at 1024px and wider (HomeDesktop artboard): the star and the sheikh's full name, six
- * section links with a gold underline on the active one, then search, حسابي and اسأل الشيخ. At least
+ * The header at 1024px and wider (HomeDesktop artboard): the star and the sheikh's full name, the
+ * open sections with a gold underline on the active one, then search, حسابي (007) and اسأل الشيخ (006). At least
  * 72px high; it wraps rather than overflows on a narrow desktop window.
  */
 export function DesktopHeader() {
@@ -29,7 +29,7 @@ export function DesktopHeader() {
           <span className="font-display text-2xl font-bold text-heading">{site.sheikhName}</span>
         </Link>
         <nav aria-label={strings.layout.sections} className="flex flex-wrap gap-1">
-          {desktopItems.map((item) => {
+          {openItems(desktopItems).map((item) => {
             const on = item.id === active;
             return (
               <Link
@@ -55,26 +55,30 @@ export function DesktopHeader() {
           >
             <Search className="size-[22px]" strokeWidth={1.75} aria-hidden />
           </Link>
-          <Link
-            href="/me"
-            className={cn(
-              "flex h-[42px] items-center gap-1.5 rounded-md border border-input px-[14px] font-medium text-foreground",
-              focus,
-            )}
-          >
-            <UserRound className="size-[18px]" strokeWidth={1.75} aria-hidden />
-            {strings.layout.account}
-          </Link>
-          <Link
-            href="/ask"
-            className={cn(
-              "flex h-[42px] items-center rounded-md bg-primary px-4 font-semibold text-primary-foreground",
-              focus,
-              "focus-visible:ring-offset-2",
-            )}
-          >
-            {strings.layout.askSheikh}
-          </Link>
+          {isOpen(accountSection) ? (
+            <Link
+              href={accountSection.href}
+              className={cn(
+                "flex h-[42px] items-center gap-1.5 rounded-md border border-input px-[14px] font-medium text-foreground",
+                focus,
+              )}
+            >
+              <UserRound className="size-[18px]" strokeWidth={1.75} aria-hidden />
+              {strings.layout.account}
+            </Link>
+          ) : null}
+          {isOpen(askSection) ? (
+            <Link
+              href={askSection.href}
+              className={cn(
+                "flex h-[42px] items-center rounded-md bg-primary px-4 font-semibold text-primary-foreground",
+                focus,
+                "focus-visible:ring-offset-2",
+              )}
+            >
+              {strings.layout.askSheikh}
+            </Link>
+          ) : null}
         </div>
       </Container>
     </header>

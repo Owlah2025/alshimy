@@ -92,6 +92,44 @@ func (h *sessionHandlers) logout(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+type ownSessionResponse struct {
+	ID         string    `json:"id"`
+	Current    bool      `json:"current"`
+	SignedInAt time.Time `json:"signed_in_at"`
+	LastUsedAt time.Time `json:"last_used_at"`
+	EndsAt     time.Time `json:"ends_at"`
+}
+
+// listOwn answers where the caller's account is signed in. The account comes
+// from the session, never from the request, so there is no other to ask about.
+func (h *sessionHandlers) listOwn(c *gin.Context) {
+	current := c.MustGet("authenticated_session").(identity.Session)
+	sessions, err := h.repository.ListOwn(c.Request.Context(), current.AccountID)
+	if err != nil {
+		writeSessionError(c, err)
+		return
+	}
+	data := make([]ownSessionResponse, 0, len(sessions))
+	for _, session := range sessions {
+		data = append(data, ownSessionResponse{
+			ID: session.ID, Current: session.ID == current.ID,
+			SignedInAt: session.SignedInAt.UTC(), LastUsedAt: session.LastUsedAt.UTC(), EndsAt: session.EndsAt.UTC(),
+		})
+	}
+	c.JSON(http.StatusOK, gin.H{"data": data})
+}
+
+// logoutAll ends every session of the caller's account, this one too.
+func (h *sessionHandlers) logoutAll(c *gin.Context) {
+	if err := h.repository.LogoutAll(c.Request.Context(), sessionMutationFrom(c)); err != nil {
+		writeSessionError(c, err)
+		return
+	}
+	auth.ClearSessionCookie(c.Writer)
+	c.Header("Cache-Control", "no-store")
+	c.Status(http.StatusNoContent)
+}
+
 // changePassword replaces the caller's own password and returns the rotated
 // session.
 //

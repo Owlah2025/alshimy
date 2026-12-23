@@ -3,25 +3,23 @@
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { useHumanCheck, WithHumanCheck } from "@/components/auth/human-check";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { requestPasswordReset } from "@/lib/api/identity";
 import { ProblemError } from "@/lib/api/problem";
+import { humanCheckMessage } from "@/lib/identity/human-check";
 import { validEmail } from "@/lib/identity/validation";
 import { withReturnTo } from "@/lib/identity/return-to";
 import { strings } from "@/lib/strings";
 
-/**
- * Errors are held as keys so a locale switch re-resolves them; see the note in
- * recovery-reset-form.tsx.
- */
-type RecoverErrorKey = "invalidEmail" | "limited" | "unavailable" | "failed";
-
-function classifyFailure(caught: unknown): RecoverErrorKey {
+function messageOf(caught: unknown): string {
+  const checkFailed = humanCheckMessage(caught);
+  if (checkFailed) return checkFailed;
   if (caught instanceof ProblemError && caught.problem.code === "RATE_LIMITED") {
-    return "limited";
+    return strings.auth.recover.limited;
   }
   if (
     caught instanceof ProblemError &&
@@ -31,9 +29,9 @@ function classifyFailure(caught: unknown): RecoverErrorKey {
       "REGISTRATION_UNAVAILABLE",
     ].includes(caught.problem.code)
   ) {
-    return "unavailable";
+    return strings.auth.recover.unavailable;
   }
-  return "failed";
+  return strings.auth.recover.failed;
 }
 
 /**
@@ -65,7 +63,7 @@ function classifyFailure(caught: unknown): RecoverErrorKey {
 export function RecoveryRequestForm() {
   const searchParams = useSearchParams();
   const [email, setEmail] = React.useState("");
-  const [error, setError] = React.useState<RecoverErrorKey | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
   /**
    * The address the server accepted, or null while none has been.
    *
@@ -79,6 +77,7 @@ export function RecoveryRequestForm() {
   const [submitting, setSubmitting] = React.useState(false);
   const emailRef = React.useRef<HTMLInputElement>(null);
   const acceptedRef = React.useRef<HTMLDivElement>(null);
+  const humanCheck = useHumanCheck("reset");
 
   // Focus moves to the accepted panel when it replaces the form. Without this a
   // keyboard reader is left focused on a control that no longer exists and is
@@ -93,20 +92,20 @@ export function RecoveryRequestForm() {
     event.preventDefault();
     setError(null);
     if (!validEmail(email)) {
-      setError("invalidEmail");
+      setError(strings.auth.recover.invalidEmail);
       emailRef.current?.focus();
       return;
     }
     const requested = email.trim();
     setSubmitting(true);
     try {
-      await requestPasswordReset(requested);
+      await humanCheck.send((token) => requestPasswordReset(requested, token));
       // Only after the server has taken it. A transport failure, a 5xx, or a
       // rate-limit refusal must never reach this line.
       setEmail("");
       setAcceptedEmail(requested);
     } catch (caught) {
-      setError(classifyFailure(caught));
+      setError(messageOf(caught));
     } finally {
       setSubmitting(false);
     }
@@ -118,12 +117,12 @@ export function RecoveryRequestForm() {
     setResent(false);
     setSubmitting(true);
     try {
-      await requestPasswordReset(acceptedEmail);
+      await humanCheck.send((token) => requestPasswordReset(acceptedEmail, token));
       setResent(true);
     } catch (caught) {
       // The accepted state is left standing: the earlier request the server
       // accepted has not been withdrawn by this one failing.
-      setError(classifyFailure(caught));
+      setError(messageOf(caught));
     } finally {
       setSubmitting(false);
     }
@@ -155,21 +154,23 @@ export function RecoveryRequestForm() {
             <p className="mt-2">{strings.auth.recover.acceptedNext}</p>
           </Alert>
         </div>
-        {error ? <Alert tone="error" title={strings.auth.recover[error]} /> : null}
+        {error ? <Alert tone="error" title={error} /> : null}
         {resent && !error ? (
           <Alert tone="info" title={strings.auth.recover.resent} />
         ) : null}
-        <Button
-          type="button"
-          variant="secondary"
-          className="w-full"
-          size="lg"
-          disabled={submitting}
-          onClick={() => void resend()}
-          data-testid="recovery-resend"
-        >
-          {submitting ? strings.auth.recover.resending : strings.auth.recover.resend}
-        </Button>
+        <WithHumanCheck box={humanCheck.box}>
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full"
+            size="lg"
+            disabled={submitting}
+            onClick={() => void resend()}
+            data-testid="recovery-resend"
+          >
+            {submitting ? strings.auth.recover.resending : strings.auth.recover.resend}
+          </Button>
+        </WithHumanCheck>
         {backToSignIn}
       </div>
     );
@@ -177,7 +178,7 @@ export function RecoveryRequestForm() {
 
   return (
     <form className="space-y-5" onSubmit={submit} noValidate data-testid="recovery-request">
-      {error ? <Alert tone="error" title={strings.auth.recover[error]} /> : null}
+      {error ? <Alert tone="error" title={error} /> : null}
       <Field label={strings.auth.recover.email} htmlFor="recovery-email">
         <Input
           id="recovery-email"
@@ -190,15 +191,17 @@ export function RecoveryRequestForm() {
           onChange={(event) => setEmail(event.target.value)}
         />
       </Field>
-      <Button
-        type="submit"
-        className="w-full"
-        size="lg"
-        disabled={submitting}
-        data-testid="recovery-send"
-      >
-        {submitting ? strings.auth.recover.sending : strings.auth.recover.send}
-      </Button>
+      <WithHumanCheck box={humanCheck.box}>
+        <Button
+          type="submit"
+          className="w-full"
+          size="lg"
+          disabled={submitting}
+          data-testid="recovery-send"
+        >
+          {submitting ? strings.auth.recover.sending : strings.auth.recover.send}
+        </Button>
+      </WithHumanCheck>
       {backToSignIn}
     </form>
   );

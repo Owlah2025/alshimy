@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+#
+# host-check.sh — every 15 minutes: looks at everything that a visitor would not
+# see in time, and tells the monitor "fine", or "failed" with one line for each
+# problem (specs/009-deployment/contracts/operations.md). It changes nothing on
+# the site. Ends with 0 when it could look, whatever it found.
+
+set -euo pipefail
+umask 077
+
+# shellcheck source=lib.sh
+. "$(dirname "$0")/lib.sh"
+[ $# -eq 0 ] || stop 2 "takes no arguments"
+
+RESTARTS="$STATE/restarts"
+problems=()
+problem() { problems+=("$1"); }
+seconds_since() { echo $(($(date +%s) - $(date -d "$1" +%s))); }
+
+# disk
+read -r used free < <(df --output=pcent,avail --block-size=G "$ROOT" | tail -n 1 | tr -d '%G')
+if [ "$used" -gt 80 ] || [ "$free" -lt 10 ]; then problem "disk: $used% used, $free GB free"; fi
+
+# service: Docker counts a container's restarts since it was made. The numbers of
+# the last hour are kept here to see how many are new.
+time="$(date +%s)"
+touch "$RESTARTS"
+awk -v from=$((time - 3600)) '$1 >= from' "$RESTARTS" >"$RESTARTS.new"
+for service in postgres redis api worker web caddy; do
+  id="$(container "$service")"
+  if [ -z "$id" ]; then
+    problem "service $service: is not there"
+    continue
+  fi
+  read -r state health count < <(docker inspect --format '{{.State.Status}} {{.State.Health.Status}} {{.RestartCount}}' "$id")
+  before="$(awk -v id="$id" '$2 == id { print $3; exit }' "$RESTARTS.new")"
+  echo "$time $id $count" >>"$RESTARTS.new"
+  if [ "$state" != running ]; then
+    problem "service $service: $state"
+  elif [ "$health" != healthy ]; then
+    # A start, a release or a restart is not a fault yet.
+    age="$(seconds_since "$(docker inspect --format '{{.State.StartedAt}}' "$id")")"
+    if [ "$health" != starting ] || [ "$age" -gt 300 ]; then problem "service $service: $health"; fi
+  elif [ $((count - ${before:-$count})) -gt 3 ]; then
+    problem "service $service: restarted $((count - before)) times in an hour"
+  fi
+done
+mv "$RESTARTS.new" "$RESTARTS"
+
+# backup
+finished="$(jq -r '.finished_at // empty' "$STATE/last-backup.json" 2>/dev/null || true)"
+if [ -z "$finished" ]; then
+  problem "backup: there is none"
+elif [ "$(seconds_since "$finished")" -gt $((26 * 3600)) ]; then
+  problem "backup: the last one is of $finished"
+fi
+
+# waiting NAME QUERY: the queries of data-model.md. A database that does not
+# answer is a "service" already.
+waiting() {
+  local count
+  count="$(sql alshimy "$2" 2>/dev/null)" || return 0
+  [ "$count" = 0 ] || problem "$1: $count"
+}
+waiting email-failed "SELECT count(*) FROM transactional_email_deliveries
+  WHERE status IN ('EXHAUSTED', 'PERMANENT_FAILED') AND terminal_at > now() - interval '1 hour'"
+waiting email-waiting "SELECT count(*) FROM transactional_email_deliveries
+  WHERE status = 'QUEUED' AND next_attempt_at < now() - interval '15 minutes'"
+waiting media-waiting "SELECT count(*) FROM outbox_events e WHERE e.source_module = 'MEDIA_AND_ASSETS'
+  AND e.available_at < now() - interval '15 minutes' AND NOT EXISTS (SELECT 1 FROM media_outbox_dispatches d WHERE d.event_id = e.id)"
+waiting files-not-cleared "SELECT count(*) FROM media_assets
+  WHERE kind IN ('AUDIO', 'DOCUMENT', 'IMAGE') AND files_deleted_at IS NULL AND retired_at < now() - interval '30 days 6 hours'"
+
+# clock: a code that expires, a signed address and a certificate all need it.
+# Without an answer there is nothing to compare with.
+there="$(curl --silent --head --max-time 10 https://www.cloudflare.com/cdn-cgi/trace | tr -d '\r' | sed -n 's/^date: //Ip' | head -n 1)" || there=""
+if [ -n "$there" ]; then
+  off="$(seconds_since "$there")"
+  if [ "${off#-}" -gt 60 ]; then problem "clock: $off seconds off"; fi
+fi
+
+# release-stopped
+if stopped_release; then
+  problem "release-stopped: $(release_get commit) at \"$(release_get step)\""
+elif [ -f "$RELEASE" ] && [ "$(seconds_since "$(release_get started_at)")" -gt 1800 ]; then
+  problem "release-stopped: $(release_get commit) runs for more than 30 minutes"
+elif [ -f "$PAGE" ] && [ $((time - $(stat --format %Y "$PAGE"))) -gt 1800 ]; then
+  problem "release-stopped: the maintenance page is on for more than 30 minutes"
+fi
+
+# certificate
+for name in origin cloudflare release-check redis edge-ca redis-ca; do
+  if ! openssl x509 -in "$ROOT/tls/$name.crt" -noout -checkend $((60 * 86400)) >/dev/null 2>&1; then
+    problem "certificate $name: $(openssl x509 -in "$ROOT/tls/$name.crt" -noout -enddate 2>/dev/null | sed 's/notAfter=/ends on /' || true)"
+  fi
+done
+
+if [ "${#problems[@]}" -eq 0 ]; then
+  step "fine"
+  ping PING_HOST_URL
+else
+  text="$(printf '%s\n' "${problems[@]}")"
+  printf '%s\n' "$text"
+  ping PING_HOST_URL "$text"
+fi

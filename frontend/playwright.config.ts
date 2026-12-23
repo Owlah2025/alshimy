@@ -75,14 +75,22 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: ["**/visual/**", "**/lighthouse/**", "**/public/**"],
+      testIgnore: ["**/visual/**", "**/lighthouse/**", "**/public/**", "**/site-check/site.spec.ts", "**/rehearsal/**"],
     },
     {
       // The public pages, on the public data and the production build: `npm run test:e2e:public`.
       name: "public",
-      testMatch: "**/public/**/*.spec.ts",
+      testMatch: ["**/public/**/*.spec.ts", "**/site-check/site.spec.ts"],
       use: { ...devices["Desktop Chrome"] },
     },
+    // One reading of a deployed site: `npm run site-check`. Without an address there is no such project.
+    // The rehearsal of the server (`deploy/test/rehearsal.sh`) has an address too, signed by an authority it made up.
+    ...(externalDeployment
+      ? [
+          { name: "site-check", testMatch: "**/site-check/site.spec.ts" },
+          { name: "rehearsal", testMatch: "**/rehearsal/**/*.spec.ts", use: { ...devices["Desktop Chrome"], ignoreHTTPSErrors: true } },
+        ]
+      : []),
     ...visualCells.map((cell) => ({
       name: cell.name,
       testMatch: "**/visual/**/*.spec.ts",

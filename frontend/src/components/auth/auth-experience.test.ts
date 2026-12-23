@@ -187,8 +187,8 @@ test("no touched auth or account surface renders a technical identifier", () => 
 test("registration collects only what the registration contract takes", () => {
   const source = readSource(REGISTER);
   const body = source.slice(
-    source.indexOf("await registerStudent({"),
-    source.indexOf("});", source.indexOf("await registerStudent({")),
+    source.indexOf("registerStudent(\n"),
+    source.indexOf("token,", source.indexOf("registerStudent(\n")),
   );
   // Exactly the contract: a name, an email, a password and the account's
   // language. Nothing collected "because other products collect it", and no
