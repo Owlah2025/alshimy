@@ -69,7 +69,8 @@ function AdminLinks({ onChoose }: { onChoose?: () => void }) {
 }
 
 /**
- * The admin sidebar (AdminSidebar artboard), from 1024px up: a navy column. The active section, taken
+ * The admin sidebar (AdminSidebar artboard), from 1024px up: a navy column that stays in view
+ * while the page scrolls. The active section, taken
  * from the path, is navy-700 with white text at weight 600. Count badges arrive with their features,
  * so none is shown here.
  */
@@ -77,7 +78,7 @@ export function AdminSidebar() {
   return (
     <nav
       aria-label={strings.admin.title}
-      className="box-border flex min-h-dvh flex-col gap-1 bg-sh-navy-900 px-3 py-5 text-sh-ivory"
+      className="sticky top-0 box-border flex min-h-dvh flex-col gap-1 bg-sh-navy-900 px-3 py-5 text-sh-ivory"
       data-testid="admin-sidebar"
     >
       <div className="px-2 pb-[18px]">
