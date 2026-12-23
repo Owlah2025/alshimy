@@ -563,7 +563,7 @@ jobs:
       # Against a production build of the site. Lighthouse is fetched by npx for
       # this job only; it is not a project dependency. The run fails below 85 for
       # performance or 95 for accessibility on any of the pages (FR-024; spec 003, SC-006).
-      - name: Lighthouse mobile on /, a series, a lesson and /admin
+      - name: Lighthouse mobile on /, a series, a lesson and /admin/series
         working-directory: frontend
         env:
           ALSHIMY_E2E_FRONTEND_MODE: production

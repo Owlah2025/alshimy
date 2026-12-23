@@ -165,6 +165,8 @@ past the 12 hours of `ADMIN_SESSION_ABSOLUTE_EXPIRY`, in the same statement that
 | `e2e/public/{pages.ts,visibility.spec.ts}` | without the four deleted pages; `/me` is no exception any more to "a public page asks for no session" | FR-008 |
 | `e2e/public/visibility.spec.ts` | the rows of a page's data are compared without their order and numbers | the same change is on 003, choice 61 there |
 | `e2e/a11y.spec.ts` | without `/admin` and the tab الأسئلة | they are no pages any more |
+| `e2e/lighthouse/lighthouse.spec.ts` | `/admin/series` is measured instead of `/admin`, and each measurement must end at the address it asked for | since `/admin` redirects, Chrome dropped the session's header on the way and the check scored **the sign-in page**, 84 to 86. 002's FR-024 names `/admin`; this is the page it leads to. The limits are unchanged, the page has 86 or 87. **Not counted any more:** the redirect itself, about 0.76 s on Lighthouse's slow phone |
+| `e2e/s13-mandatory-password-change.spec.ts` | it waits for `/admin/series` and not for `/admin` | `/admin` is only a stop on the way, and the test passed when it happened to see it |
 | `httpapi/authorization_test.go` | `/sessions` is swept with the admin routes, so the expected number counts protected routes outside `/admin/` too | FR-039; nothing is swept less |
 | `httpapi/human_check_test.go` | the two tables are compared with `POST` routes only, as the contract says | `DELETE /sessions` has the path of a checked `POST` and answers a visitor 401 |
 | `httpapi/public_sweep_test.go` | `/sessions` is an exception of the public sweep | it is no public address; the permission sweeps refuse everybody but an admin |
@@ -207,3 +209,4 @@ Written by the plan (D7) and not yet seen by Ahmed on a screen.
 | The parts `stopped`, `visitor`, `backup`, `restore-test`, `gate` (24 refused requests), `faults` (23 looks), `logs` (22,458 lines) on 2026-12-23 | pass, the last four on a server that had already run the others. Found on the way: `deploy` was also in Ubuntu's group `users`; the setup now takes it out |
 | The runbook's lines for new passwords of PostgreSQL and Redis and new certificates (`redis`, `redis-ca`, `release-check`, `edge-ca`) | tried on the rehearsal's server; the site answered after each |
 | `a11y.spec.ts` and `human-check.spec.ts`, Chromium, production build | 49 passed |
+| **The whole rehearsal, all 21 parts in one run from an empty server**, 2026-12-23, this machine | pass, 22 minutes. A to B in 23 s, a visitor waited 2.7 s at most; the version before a broken one was back after 94 s; 26 s of maintenance page for a change of the database; 33,206 lines of logs without a secret |

@@ -113,7 +113,7 @@ decisions. Part A may be built on them, because each is one setting or one list.
 - [x] T033 [US1] `deploy/caddy/Caddyfile` and `maintenance.html` per contracts/edge.md, using what T003 proved, with the one exception to the maintenance page for the release checks. The page needs no other file and has the site's colours as plain values, the one place where that is allowed, because no stylesheet is reachable then (D8, FR-002–FR-007)
 - [x] T034 [P] [US3] `deploy/r2/cors-private.json`, `lifecycle-backups.json`, `locks-backups.json` and the text that says where each is pasted (FR-019, FR-029)
 - [x] T035 [US1] `deploy/scripts/server-setup.sh` for an empty Ubuntu 24.04: users, SSH with keys only, Docker, firewall for 22 and 443, automatic security updates, clock, 2 GB swap, folders, timers, the user `deploy` with its one `sudo` rule and no other group. Tried in a virtual machine or a system container; running it twice changes nothing
-- [ ] T036 [US1] [US3] `deploy/test/rehearsal.sh` with `deploy/compose.rehearsal.yaml`, parts `install`, `admin`, `upload`, `crawl`, `edge`, `logs` (quickstart A5); `admin` runs `first-admin.sh` (T056). The browser uses Cloudflare's published test keys against the real service
+- [x] T036 [US1] [US3] `deploy/test/rehearsal.sh` with `deploy/compose.rehearsal.yaml`, parts `install`, `admin`, `upload`, `crawl`, `edge`, `logs` (quickstart A5); `admin` runs `first-admin.sh` (T056). The browser uses Cloudflare's published test keys against the real service
 
 **Checkpoint**: the whole site runs on one machine as it will on the server.
 
