@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Item, Series, Term } from "@/lib/api/content";
+import { videoLength } from "@/lib/formatters/count";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 import { FileName } from "./file-name";
@@ -25,6 +26,17 @@ const copy = strings.content.series;
 const quietAction = "border-input bg-card px-4 text-small font-medium text-primary dark:text-foreground";
 
 type Selection = { kind: "series" } | { kind: "new" } | { kind: "lesson"; id: string };
+
+/** The badge of a video, with its length once YouTube has told it. */
+function WithLength({ seconds, children }: { seconds: number | null; children: React.ReactNode }) {
+  if (seconds === null) return children;
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {children}
+      <span>{videoLength(seconds)}</span>
+    </span>
+  );
+}
 
 /** A lesson the server returned after a change takes its place, and the counts follow. */
 function withLessons(series: Series, lessons: Item[]): Series {
@@ -188,9 +200,11 @@ export function SeriesEditor({
                       {lesson.video_source === "none" && !lesson.audio ? (
                         copy.noMedia
                       ) : (
-                        <Badge size="sm" className="px-2" variant={lesson.video_source === "youtube" ? "youtube" : "quiet"}>
-                          {copy.video[lesson.video_source]}
-                        </Badge>
+                        <WithLength seconds={lesson.video_duration_sec}>
+                          <Badge size="sm" className="px-2" variant={lesson.video_source === "youtube" ? "youtube" : "quiet"}>
+                            {copy.video[lesson.video_source]}
+                          </Badge>
+                        </WithLength>
                       )}
                     </Cell>
                     <Cell className="break-words">

@@ -48,6 +48,8 @@ export type Item = {
   description: string;
   recorded_at: string;
   duration_sec: number | null;
+  /** From YouTube, null until the site has asked. */
+  video_duration_sec: number | null;
   video_source: VideoSource;
   youtube_video_id: string | null;
   youtube_url: string | null;

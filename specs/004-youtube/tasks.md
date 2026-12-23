@@ -132,8 +132,8 @@ them into decisions. Part A may be built on them. Nothing goes online before his
 
 ## Phase 8: User Story 7 - Lengths and the check of a link (P2)
 
-- [ ] T043 [US7] Tests, then `POST /admin/youtube/video-checks` and `video_duration_sec`; without a key, over the limit or without an answer the panel shows nothing and saving works (FR-019)
-- [ ] T044 [US7] The line under the link in `frontend/src/components/admin/lesson-panel.tsx`, asked half a second after the last key; lengths in the admin's tables; end-to-end: the hours of a series that is only on YouTube, the length in `VideoObject`; pictures (FR-020, US7 scenarios 1–2)
+- [x] T043 [US7] Tests, then `POST /admin/youtube/video-checks` and `video_duration_sec`; without a key, over the limit or without an answer the panel shows nothing and saving works (FR-019)
+- [x] T044 [US7] The line under the link in `frontend/src/components/admin/lesson-panel.tsx`, asked half a second after the last key; lengths in the admin's tables; end-to-end: the hours of a series that is only on YouTube, the length in `VideoObject`; pictures (FR-020, US7 scenarios 1–2)
 
 ---
 

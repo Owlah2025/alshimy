@@ -2,6 +2,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/common/empty-state";
 import { Badge } from "@/components/ui/badge";
 import type { Item, Series } from "@/lib/api/content";
+import { videoLength } from "@/lib/formatters/count";
 import { formatDate } from "@/lib/formatters/date";
 import { strings } from "@/lib/strings";
 import { StateLabel, WithReview } from "./state-label";
@@ -101,12 +102,13 @@ export function ItemsTable({ items, filtered }: { items: Item[]; filtered: boole
           <Cell>{item.category_name}</Cell>
           <Cell>{formatDate(item.recorded_at)}</Cell>
           <Cell>
-            <span className="flex flex-wrap gap-1">
+            <span className="flex flex-wrap items-center gap-1">
               {item.video_source === "youtube" ? (
                 <Badge size="sm" className="px-2" variant="youtube">
                   {strings.content.series.video.youtube}
                 </Badge>
               ) : null}
+              {item.video_duration_sec !== null ? <span>{videoLength(item.video_duration_sec)}</span> : null}
               {item.audio ? (
                 <Badge size="sm" className="px-2" variant="quiet">
                   {itemCopy.audio}

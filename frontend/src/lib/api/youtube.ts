@@ -51,7 +51,18 @@ export type ImportResult = {
 
 export type SyncResult = { added: number; hidden: number; updated: number; left_out: number };
 
+export type LinkCheck = {
+  youtube_id: string;
+  title: string | null;
+  duration_sec: number | null;
+  playable: boolean;
+  /** YouTube does not tell a private video from one that is not there: both are `deleted`. */
+  reason: Exclude<LeftOut, "repeated" | "unlisted" | "private"> | null;
+};
+
 export const youTubeApi = {
+  /** Whether the site can play the video of a link. */
+  check: (url: string) => adminRequest<LinkCheck>("POST", "/youtube/video-checks", { body: { url } }),
   preview: (url: string) => adminRequest<PlaylistPreview>("POST", "/youtube/playlist-previews", { body: { url } }),
   import: (body: PlaylistImport) => adminRequest<ImportResult>("POST", "/youtube/series-imports", { body }),
   sync: (seriesID: string) => adminRequest<SyncResult>("POST", `/series/${seriesID}/sync`),

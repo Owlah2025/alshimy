@@ -107,6 +107,12 @@ Each took the simplest way that fits the documents. None changes a `[DECIDED]` r
 45. **«زامن دلوقتي» also says how many lessons it hid.** «مفيش جديد» alone would be wrong then.
 46. **The data set `youtube`** has a lesson for each of the three marks and a series with the question over its lessons, for the
     pictures. Its times are fixed, and the worker of the run finds nothing to do in it.
+47. **The check of a link calls an unlisted video playable.** An import leaves such a video out, but here an admin chose it and it
+    plays. A private video and one that is not there look the same to us, so one sentence covers both.
+48. **A link that was saved before is not asked about when the panel opens.** It costs a unit each time, and the daily check knows
+    the answer already.
+49. **The seed marks its made-up videos as looked at.** The fake YouTube does not know them, so the daily check of the test run
+    would call them missing and hide their lessons in the middle of other tests.
 
 ## The two open notes of 003's last review
 
@@ -203,6 +209,16 @@ contracts/ui-routes.md lists are not repeated here:
 | the confirmation | «تخفي 3 دروس؟», «هنسأل يوتيوب تاني الأول. اللي فيديوهاتهم لسه مش موجودة هيختفوا من الموقع، وتقدر تنشرهم بعد كده.» |
 | after it | «اتخفى 3 دروس.» |
 | after «زامن دلوقتي» | «اتخفى 3 دروس عشان الفيديو مش موجود على يوتيوب.» |
+
+**Under a video link** (T044), section `content.lesson`, after a check:
+
+| When | Words |
+|---|---|
+| it plays | «التضمين متاح · بيشتغل بمشغّل يوتيوب» |
+| private or not there | «الفيديو ده خاص أو مش موجود على يوتيوب.» |
+| embedding is off | «صاحب الفيديو قفل تشغيله برّه يوتيوب. الزائر هيلاقي رابط بس.» |
+| still processing | «الفيديو لسه بيتجهّز على يوتيوب.» |
+| a stream that is not over | «ده بث لسه مخلصش.» |
 
 ## To do when 009 is under this branch
 

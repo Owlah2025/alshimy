@@ -15,7 +15,8 @@ import type { SeedSet } from "../seed-set";
  * `#share` are a lesson with «صوت فقط» chosen and with the share menu open, `#listened` is a page on a device that heard two
  * lessons and stopped in the third, `#ended` is a lesson that was played to its end, and `#cancelled` is the schedule's form
  * of the cancelled lesson. `/admin/import#preview` is the import with a playlist read, and `#done` after it. `#youtube` is
- * a series with its block «يوتيوب» in view, and `#missing` one with the list of its missing videos open. `/#live` is the front page with a stream from YouTube, `/#live-card` with one from
+ * a series with its block «يوتيوب» in view, `#missing` one with the list of its missing videos open, and `#link`
+ * a lesson with a link in it that the site cannot play. `/#live` is the front page with a stream from YouTube, `/#live-card` with one from
  * Telegram, and `/admin/live#idle` and `#on` the live screen without and with a stream by hand.
  */
 export type Picture = {
@@ -95,6 +96,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     review("admin-series-youtube", `/admin/series/${IMPORTED_SERIES_ID}#youtube`),
     review("admin-series-needs-review", "/admin/series"),
     review("admin-series-video-gone", `/admin/series/${IMPORTED_SERIES_ID}?lesson=3`),
+    review("admin-series-link-check", `/admin/series/${IMPORTED_SERIES_ID}?lesson=1#link`),
     review("admin-series-missing", `/admin/series/${HELD_SERIES_ID}#missing`),
   ],
 };

@@ -169,6 +169,12 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await block.evaluate((element) => element.scrollIntoView({ block: "center" }));
     await page.mouse.move(0, 0);
   }
+  if (route.endsWith("#link")) {
+    await page.getByLabel("رابط الفيديو").fill("https://youtu.be/testvid0019");
+    await expect(page.getByTestId("link-check")).toContainText("قفل تشغيله");
+    await page.getByLabel("رابط الفيديو").evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await page.mouse.move(0, 0);
+  }
   if (route.endsWith("#missing")) {
     await page.getByTestId("missing-videos").getByText("اعرض الدروس (3 دروس)").click();
     await page.mouse.move(0, 0);

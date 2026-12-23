@@ -4,8 +4,10 @@ import * as React from "react";
 import { Input } from "@/components/ui/input";
 import type { VideoSource } from "@/lib/api/content";
 import { strings } from "@/lib/strings";
+import { cn } from "@/lib/utils";
 import { describe } from "./panel";
 import { RadioSegmented, type RadioOption } from "./radio-segmented";
+import { useLinkCheck } from "./use-link-check";
 
 const copy = strings.content.lesson;
 
@@ -35,6 +37,8 @@ export function SourceSegmented({
   audioOnlyNote: string;
 }) {
   const urlID = `${id}-url`;
+  const check = useLinkCheck(source === "youtube" ? url : "");
+  const note = !check ? copy.youtubeNote : check.reason ? copy.notPlayable[check.reason] : copy.playable;
   return (
     <>
       <RadioSegmented id={id} label={copy.source} options={options} value={source} onChange={onSource} describedBy={`${id}-r2`}>
@@ -48,7 +52,7 @@ export function SourceSegmented({
             {copy.youtubeURL}
           </label>
           <Input
-            {...describe(urlID, error, copy.youtubeNote)}
+            {...describe(urlID, error, note)}
             type="url"
             inputMode="url"
             dir="ltr"
@@ -62,8 +66,13 @@ export function SourceSegmented({
               {error}
             </p>
           ) : (
-            <p id={`${urlID}-hint`} className="text-[13px] text-badge-completed-foreground">
-              {copy.youtubeNote}
+            <p
+              id={`${urlID}-hint`}
+              aria-live="polite"
+              data-testid="link-check"
+              className={cn("text-[13px]", check?.reason ? "font-medium text-badge-ongoing-foreground" : "text-badge-completed-foreground")}
+            >
+              {note}
             </p>
           )}
         </div>
