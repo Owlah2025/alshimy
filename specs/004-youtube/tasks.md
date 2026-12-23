@@ -154,12 +154,12 @@ them into decisions. Part A may be built on them. Nothing goes online before his
 
 ## Phase 11: Finish
 
-- [ ] T050 009's files: `https://www.facebook.com` in the frame list of `deploy/caddy/Caddyfile`; `YOUTUBE_API_KEY` in `deploy/env/providers.env.example` and in `deploy/compose.yaml` for `api` and `worker`, as `${YOUTUBE_API_KEY:-}` and not `:?`, because a site without a key must start; 009's test "Different for each service" with and without it; the two alerts in `deploy/scripts/host-check.sh`, silent without a key; the migration in the rehearsal with the fake; a page of the runbook: "YouTube stopped", "change the key" (FR-041)
-- [ ] T051 Remove `opensIn` from `import` and `live` in `frontend/src/components/layout/navigation.ts`; the crawl of 009 and the access tests know both pages and `/privacy` (FR-041)
-- [ ] T052 The whole: a made-up day with 20 series of 200 videos stays under 5,000 units (SC-006); the public end-to-end run with the fake switched off passes (FR-034, SC-007); no public page asks another host (SC-008); the key is searched for in all logs, answers and built files (SC-009); Lighthouse of `/` with a live hero is inside 003's budget
+- [x] T050 009's files: `https://www.facebook.com` in the frame list of `deploy/caddy/Caddyfile`; `YOUTUBE_API_KEY` in `deploy/env/providers.env.example` and in `deploy/compose.yaml` for `api` and `worker`, as `${YOUTUBE_API_KEY:-}` and not `:?`, because a site without a key must start; 009's test "Different for each service" with and without it; the two alerts in `deploy/scripts/host-check.sh`, silent without a key; the migration in the rehearsal with the fake; a page of the runbook: "YouTube stopped", "change the key" (FR-041)
+- [x] T051 Remove `opensIn` from `import` and `live` in `frontend/src/components/layout/navigation.ts`; the crawl of 009 and the access tests know both pages and `/privacy` (FR-041)
+- [x] T052 The whole: a made-up day with 20 series of 200 videos stays under 5,000 units (SC-006); the public end-to-end run with the fake switched off passes (FR-034, SC-007); no public page asks another host (SC-008); the key is searched for in all logs, answers and built files (SC-009); Lighthouse of `/` with a live hero is inside 003's budget
 - [x] T053 `docs/product/DESIGN_SYSTEM.md`: `LiveHero`, `Badge live` and the other new components as built; the notes for 006 (dashboard: what to read for the live pill, "محتاج منك", YouTube's use) in `docs/product/PRD.md` §5.1
 - [ ] T054 **Waits for Ahmed**: all pictures of contracts/ui-routes.md beside the artboards, D1–D12 in one list; after his yes the baselines in a commit of their own, the footer's change apart from the rest
-- [ ] T055 quickstart part A from the beginning, results in `review-notes.md`; every FR and SC against the table in the spec
+- [x] T055 quickstart part A from the beginning, results in `review-notes.md`; every FR and SC against the table in the spec
 
 ---
 
@@ -182,7 +182,7 @@ channel id or a personal address. [owner-checklist.md](owner-checklist.md) is th
 
 ## Phase 14: Online
 
-- [ ] T066 The key in `providers.env`, typed by **A**. The line `YOUTUBE_API_KEY=` has to be there before the release, even empty, because `release.sh` asks for every name of the example files; the release with the migration (backup first, 009); «الخصوصية» is online with its contact line; `deploy/scripts/host-check.sh` sees both numbers
+- [ ] T066 The key in `providers.env`, typed by **A**. The line may stay empty until then: `release.sh` does not ask for it (T050); the release with the migration (backup first, 009); «الخصوصية» is online with its contact line; `deploy/scripts/host-check.sh` sees both numbers
 - [ ] T067 On the real site, with times: an import (SC-001), a new video (SC-002), a stream (SC-003), a manual one from **A**'s phone (SC-005), the hours after a day (SC-010)
 - [ ] T068 One week later: units a day, alerts, lessons that need a look, and whether the sync's interval should change
 

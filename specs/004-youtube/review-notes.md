@@ -11,9 +11,9 @@ Compared on 2026-12-23 with `d7dc083`, the commit the plan was written against.
 
 - 003 changed eight small code files since then: tests, a label, a border. A1–A16 of the spec hold, and no document of this
   feature had to change because of them.
-- **A15 does not hold yet**: 009 is built on a branch of its own (PR 5) and not merged. The work starts anyway, as Ahmed's
-  brief for this feature asks: 009 first, then 004, without waiting for a merge. T050 and T051 change files of 009 and stay
-  open until 009 is under this branch.
+- **A15 did not hold at first**: 009 was built on a branch of its own (PR 5) and not merged. The work started anyway, as Ahmed's
+  brief for this feature asks: 009 first, then 004, without waiting for a merge. T050 and T051, which change files of 009, came
+  last, after 009 was under this branch.
 - The next migration number is `0004`. 009 has no migration.
 - The accepted pictures are those of 003. The pictures of 009 come with its rebase.
 
@@ -306,13 +306,42 @@ had changed. Seven lines are not there, and each was replaced on purpose: one li
 unbuilt sections without the two, one line of a comment, and the four lines about the two menu entries and the footer. The code is
 the same, byte for byte, as in a trial of this merge; the checks had run on that trial with T050's commits on top.
 
-## To do when 009 is under this branch
+## 009's files (T050, T051)
 
-- **`GET /admin/live` must not keep a session open.** An open live screen asks every 15 seconds by itself. 009 moves the end of
-  an admin's session with every request except the one named in `auth.AskedByItself`. This route has to join it, with its line in
-  `TestOnlyWorkIsActivity`, in the same push as the rebase.
-- 009's security headers need `frame-src` for `www.youtube-nocookie.com` and `www.facebook.com`, and nothing more (T050).
-- `opensIn` of `import` and `live` leaves the admin menu (contracts/ui-routes.md).
+- **An open live screen does not keep a session open.** It asks `GET /admin/live` every 15 seconds. The route stands beside the
+  upload's in `auth.AskedByItself`, with its line in `TestOnlyWorkIsActivity`; the test of the frozen list says when a name in
+  it is no route any more. Starting or stopping a stream still counts as work.
+- **`release.sh` asked for a value of every name in the example files**, so an empty `YOUTUBE_API_KEY` would have stopped a
+  release. It now leaves out the names that `deploy/compose.yaml` writes with `:-`, which is this one alone. The test "Different
+  for each service" starts API and worker with a key, with an empty one and without the line.
+- **The frame list** has `https://www.facebook.com` and nothing else that is new. The rehearsal plays both players in a browser
+  under the real headers; the players' addresses are answered there, so no test asks the real ones.
+- **The alerts** `youtube-live` and `youtube-sync` read when the last good answer came. Without a key both are silent, and the
+  first also without a channel in the settings. `deploy/test/faults.sh` causes each once, and once more without a key.
+- **The rehearsal has a made-up YouTube** under Google's address, because outside development no other address is allowed. It
+  runs beside the made-up Cloudflare and listens on 127.0.0.1 there, as the fake demands. New part: `youtube`.
+- `opensIn` left the menu entries `import` and `live`; the access tests, the crawl and the accepted pictures know both and
+  `/privacy`.
+- **The reviewer's two notes on 009 about restoring** are in pull request 7, which goes into `main` on its own. Its branch is
+  merged into this one, because this is the first release with a migration after 009, and the rehearsal would fail here without
+  its counted versions of the database.
+
+## Quickstart, part A (T055)
+
+Walked through on 2026-12-23 in a browser, on a production build with the fake YouTube, a sync every 10 seconds and a live check
+every 5. The times are a machine's; a person's hands come on top of SC-001 and SC-005.
+
+| Part | Seen |
+|---|---|
+| A1 | 24 lessons and «2 فيديو اتجاهلوا»; 0.4 s from the link to the public series (SC-001: 60); its line reads «24 درسًا · 17 ساعة» |
+| A2 | a new video is a public lesson after 28.9 s; the title that an admin gave lesson 3 stays |
+| A3 | a page opened after the start shows the stream after 2.4 s, one that was open after 29.9 s; no request to another host before the press; the open page goes back after 30.0 s |
+| A4 | started at 390 px in 0.3 s (SC-005: 30); the next visitor has the card after 0.4 s; the second admin reads what is on and when it stops |
+| A5 | the lesson of a deleted video answers 404 after 47 s, because with such a short sync the time between two looks is short too (choice 40); the series has «محتاج مراجعة (1)». Bringing it back is in `admin-import.spec.ts` |
+| A6 | with YouTube switched off all eight public pages answer 200; `/admin/live` says «مش عارفين» after 300 s and why; the import says «يوتيوب مردش. مفيش حاجة اتغيرت، جرّب تاني.» Without a key the settings, `/admin/live` and the import say that YouTube is not connected |
+
+Every FR and SC was compared with the table in the spec. Each has the tests that the table names, except what only the real site
+can show: SC-010, and the parts of SC-001, SC-002, SC-003 and SC-005 that need the real YouTube and a person's hands (T063 to T067).
 
 ## Seen on the way, not changed here
 
@@ -322,5 +351,3 @@ the same, byte for byte, as in a trial of this merge; the checks had run on that
 - `frontend/e2e/layout.spec.ts:47` (001) taps "outside" the open menu at 390 px, where the menu is as wide as the screen. It
   passes on the development server because the tap comes while the menu is still sliding in, and fails on a production build.
   CI runs it on the development server. The test needs a wider phone for that step; it is not part of 004.
-- The reviewer's two notes on 009 about restoring an older copy and about `has_accounts` (PR 5, 2026-12-23) have to be closed
-  before the release that carries migration `0004`. They belong to T050 and T051, which wait for 009 under this branch.
