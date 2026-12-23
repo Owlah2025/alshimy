@@ -61,6 +61,7 @@ export const PUBLIC_PAGES: PublicPage[] = [
   { file: "category/[slug]/page.tsx", path: "/category/رقائق", title: "رقائق" },
   { file: "schedule/page.tsx", path: "/schedule", title: "جدول الدروس" },
   { file: "about/page.tsx", path: "/about", title: "الشيخ أحمد بن علي الشيمي" },
+  { file: "privacy/page.tsx", path: "/privacy", title: "الخصوصية" },
   { file: "search/page.tsx", path: "/search", title: "البحث" },
   { file: "ask/page.tsx", path: "/ask", title: "اسأل الشيخ" },
   { file: "qa/page.tsx", path: "/qa", title: "سؤال وجواب" },

@@ -147,8 +147,8 @@ them into decisions. Part A may be built on them. Nothing goes online before his
 
 ## Phase 10: User Story 8 - Privacy page (P2)
 
-- [ ] T048 [US8] `contact_email` in `GET /site-settings` from `EMAIL_REPLY_TO`, with a test that it is null when unset
-- [ ] T049 [US8] `frontend/src/app/(public)/privacy/page.tsx` with the text of contracts/ui-routes.md, compared line by line with the code first; the link in both forms of `site-footer.tsx`; the page in the site map; `frontend/e2e/public/privacy.spec.ts`; the text marked in `review-notes.md` as waiting for Ahmed (FR-038, D12, US8)
+- [x] T048 [US8] `contact_email` in `GET /site-settings` from `EMAIL_REPLY_TO`, with a test that it is null when unset
+- [x] T049 [US8] `frontend/src/app/(public)/privacy/page.tsx` with the text of contracts/ui-routes.md, compared line by line with the code first; the link in both forms of `site-footer.tsx`; the page in the site map; `frontend/e2e/public/privacy.spec.ts`; the text marked in `review-notes.md` as waiting for Ahmed (FR-038, D12, US8)
 
 ---
 

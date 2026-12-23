@@ -201,6 +201,8 @@ export default async function globalSetup(config?: { workers?: number }) {
       // Short enough for a spec to wait for. The worker still looks for due series every 30 seconds.
       SYNC_INTERVAL: "10s",
       LIVE_CHECK_INTERVAL: "5s",
+      // The API says it on «الخصوصية», the worker writes it into its mails.
+      EMAIL_REPLY_TO: "contact@alshimy.test",
       PUBLIC_ORIGIN: frontendOrigin(),
       CORS_ALLOWED_ORIGINS: frontendOrigin(),
       CORS_ALLOW_CREDENTIALS: "true",

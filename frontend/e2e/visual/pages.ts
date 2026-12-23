@@ -87,6 +87,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("category", "/category/رقائق"),
     accepted("schedule", "/schedule"),
     accepted("about", "/about"),
+    review("privacy", "/privacy"),
     accepted("admin-settings-tab-schedule", "/admin/settings?tab=schedule"),
     accepted("admin-settings-tab-schedule-form", "/admin/settings?tab=schedule#cancelled"),
     accepted("search", "/search?q=الصلاة"),

@@ -124,6 +124,19 @@ Each took the simplest way that fits the documents. None changes a `[DECIDED]` r
 54. **An announcement that another one covers says so** in the list, instead of «ظاهر دلوقتي», which would be untrue.
 55. **The announcements of the data set `youtube`** run until 2099: the API compares their days with the real clock.
 
+56. **The text of «الخصوصية» was compared with the code (T049), and four things in it were changed.** It still **waits for Ahmed**
+    (Q10) and stops the release until he has read it:
+    - «رمز استعادة كلمة المرور» is «رابط استعادة كلمة المرور»: that mail has a link, only the first mail has a code.
+    - «ومواعيد دخولك» is new: the times of signing in are stored (`sessions`, `identity_security_events`).
+    - «وآخر درس في المشغّل» is new: the small player remembers it on the device.
+    - «ولا تُرسل إلينا» is «ولا نحفظها عندنا»: a returning browser asks the site for the lesson that the small player held.
+
+    The rest is as proposed and true: search and players work without an account; the only cookies are of signing in; the API's
+    log has the kind of page, the answer and the time, and no address of a visitor; no page asks YouTube or Facebook before the
+    press; mail goes through Resend. The line about Cloudflare is true once 009 is online.
+57. **The address on that page is not in `SiteConfig`**, which every page sends to the browser: only «الخصوصية» has it. The API now
+    also refuses to start with an `EMAIL_REPLY_TO` that is no address, although it sends no mail itself.
+
 ## The two open notes of 003's last review
 
 Both are in a commit of their own.
@@ -246,6 +259,8 @@ contracts/ui-routes.md lists are not repeated here:
 | before deleting | «هيتشال نهائي من الموقع ومن القايمة دي.» |
 | after it | «الإعلان اتضاف.», «اتحفظ التعديل.», «الإعلان اتحذف.» |
 | the button on the site without words | «التفاصيل» |
+
+**«الخصوصية»** (T049, D12): the text is in contracts/ui-routes.md; the link at the end of every public page says «الخصوصية».
 
 ## To do when 009 is under this branch
 
