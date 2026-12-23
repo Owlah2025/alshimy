@@ -114,6 +114,7 @@ POST /api/v1/admin/youtube/playlist-previews
 POST /api/v1/admin/youtube/series-imports
 GET /api/v1/site-settings
 GET /api/v1/home
+GET /api/v1/live
 GET /api/v1/categories
 GET /api/v1/categories/:slug
 GET /api/v1/lectures
@@ -135,6 +136,10 @@ POST /api/v1/admin/schedule
 PATCH /api/v1/admin/schedule/:id
 DELETE /api/v1/admin/schedule/:id
 POST /api/v1/admin/schedule/order
+GET /api/v1/admin/live
+POST /api/v1/admin/live/previews
+POST /api/v1/admin/live/manual
+POST /api/v1/admin/live/manual/:id/stop
 GET /api/v1/admin/admins
 POST /api/v1/admin/admins
 DELETE /api/v1/admin/admins/:email

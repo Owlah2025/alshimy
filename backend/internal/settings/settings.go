@@ -52,13 +52,28 @@ type Public struct {
 // no other page downloads it.
 type Settings struct {
 	Public
-	MosqueAddress  *string   `json:"mosque_address"`
-	MosqueMapURL   *string   `json:"mosque_map_url"`
-	SheikhRoleLine *string   `json:"sheikh_role_line"`
-	AboutText      string    `json:"about_text"`
-	Version        int       `json:"version"`
-	UpdatedAt      time.Time `json:"updated_at"`
+	MosqueAddress  *string `json:"mosque_address"`
+	MosqueMapURL   *string `json:"mosque_map_url"`
+	SheikhRoleLine *string `json:"sheikh_role_line"`
+	AboutText      string  `json:"about_text"`
+	// What the live check knows of the channel in youtube_url (spec 004, FR-021).
+	// Both are null until it has looked at a new link. They are not written here.
+	YouTubeChannel        *Channel  `json:"youtube_channel"`
+	YouTubeChannelProblem *string   `json:"youtube_channel_problem"`
+	Version               int       `json:"version"`
+	UpdatedAt             time.Time `json:"updated_at"`
 }
+
+type Channel struct {
+	Title string `json:"title"`
+}
+
+// Why there is no channel. The first two follow from the link alone.
+const (
+	NoLink            = "no_link"
+	LinkNotUnderstood = "link_not_understood"
+	ChannelNotFound   = "channel_not_found"
+)
 
 // Mosque is the public mosque card. A part that no admin has filled is null, and
 // its label or button does not show.
@@ -104,6 +119,17 @@ const (
 	maxLink      = 500
 )
 
+// linkProblem says at once what no question to YouTube is needed for.
+func linkProblem(link *string) string {
+	if link == nil {
+		return NoLink
+	}
+	if _, err := content.ParseChannel(*link); err != nil {
+		return LinkNotUnderstood
+	}
+	return ""
+}
+
 func (s *Service) Get(ctx context.Context) (Settings, error) { return read(ctx, s.db, "") }
 
 type queryer interface {
@@ -112,18 +138,26 @@ type queryer interface {
 
 func read(ctx context.Context, db queryer, lock string) (Settings, error) {
 	var v Settings
+	var channel *string
 	err := db.QueryRow(ctx, `
 		SELECT site_name, sheikh_name, sheikh_short_name, mosque_line, about_text,
 		       youtube_url, facebook_url, telegram_url, telegram_bot_url,
 		       NULLIF(mosque_name, ''), NULLIF(mosque_address, ''), mosque_map_url, NULLIF(sheikh_role_line, ''),
-		       version, updated_at
-		  FROM site_settings WHERE id = 1 `+lock).Scan(
+		       version, updated_at, l.channel_title, l.channel_problem
+		  FROM site_settings g LEFT JOIN youtube_live l ON l.channel_link = g.youtube_url
+		 WHERE g.id = 1 `+lock).Scan(
 		&v.SiteName, &v.SheikhName, &v.SheikhShortName, &v.MosqueLine, &v.AboutText,
 		&v.YouTubeURL, &v.FacebookURL, &v.TelegramURL, &v.TelegramBotURL,
 		&v.MosqueName, &v.MosqueAddress, &v.MosqueMapURL, &v.SheikhRoleLine,
-		&v.Version, &v.UpdatedAt)
+		&v.Version, &v.UpdatedAt, &channel, &v.YouTubeChannelProblem)
 	if err != nil {
 		return Settings{}, fmt.Errorf("reading site settings: %w", err)
+	}
+	if channel != nil {
+		v.YouTubeChannel = &Channel{Title: *channel}
+	}
+	if problem := linkProblem(v.YouTubeURL); problem != "" {
+		v.YouTubeChannel, v.YouTubeChannelProblem = nil, &problem
 	}
 	return v, nil
 }
@@ -136,7 +170,7 @@ func (s *Service) Update(ctx context.Context, actor content.Actor, version int, 
 	}
 	var saved Settings
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		before, err := read(ctx, tx, "FOR UPDATE")
+		before, err := read(ctx, tx, "FOR UPDATE OF g")
 		if err != nil {
 			return err
 		}
@@ -230,7 +264,7 @@ func (in Input) validate() (Settings, error) {
 			continue
 		}
 		value := strings.TrimSpace(*link.value)
-		if !isHTTPSLink(value) {
+		if !IsHTTPSLink(value) {
 			return Settings{}, &content.FieldError{Field: link.field, Code: CodeNotHTTPS}
 		}
 		*link.into = &value
@@ -255,9 +289,9 @@ func (in Input) keepUnsent(stored Settings, next *Settings) {
 	}
 }
 
-// isHTTPSLink accepts an absolute https address of a named host. These links
+// IsHTTPSLink accepts an absolute https address of a named host. These links
 // are printed on every page, so nothing else may get in.
-func isHTTPSLink(value string) bool {
+func IsHTTPSLink(value string) bool {
 	if len(value) > maxLink || strings.ContainsAny(value, " \t\r\n\"<>\\") {
 		return false
 	}

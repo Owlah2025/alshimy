@@ -477,6 +477,12 @@ func (l *Logger) YouTubeFailed(ev YouTubeFailureEvent) {
 	)
 }
 
+// LiveStream says that a stream of the channel was first seen, or seen no more.
+// The video's id is public.
+func (l *Logger) LiveStream(phase, videoID string) {
+	l.slog.Info("live_stream", slog.String("phase", Sanitize(phase)), slog.String("youtube_video_id", Sanitize(videoID)))
+}
+
 // ObserveTransactionalEmail records only safe lifecycle classifications. The
 // delivery package never supplies recipient, content, action URL, or provider
 // error text to this boundary.

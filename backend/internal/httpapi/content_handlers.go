@@ -336,6 +336,7 @@ func writeContentProblem(c *gin.Context, err error) {
 		writeProblem(c, problem.NotAuthorized())
 	case errors.Is(err, content.ErrStateTransition):
 		writeProblem(c, problem.UnsupportedStateTransition())
+	case writeLiveProblem(c, err):
 	case writeYouTubeProblem(c, err):
 	default:
 		writeProblem(c, problem.Internal(requestid.FromContext(c.Request.Context())))

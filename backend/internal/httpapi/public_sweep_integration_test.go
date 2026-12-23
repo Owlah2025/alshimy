@@ -145,6 +145,17 @@ func (s *sweepStore) records() sweepRecords {
 			VALUES ($1::uuid, 2, 'PUBLIC-وقت', $2, $3, $4::date, true, $5)`, s.id(false), entry.title, entry.notice, entry.until, entry.active)
 	}
 
+	// One manual stream is on. One is over, and what the channel showed is ten
+	// minutes old. Who started a stream is secret, and so is its id.
+	s.exec(`INSERT INTO live_overrides (id, platform, url, show_as, title, started_by, ends_at)
+		VALUES ($1::uuid, 'telegram', 'https://t.me/PUBLIC-1', 'card', 'PUBLIC-بث', $2::uuid, now() + interval '1 hour')`, s.id(false), s.account)
+	s.exec(`INSERT INTO live_overrides (id, platform, url, show_as, title, started_by, started_at, ends_at, stopped_at)
+		VALUES ($1::uuid, 'telegram', 'https://t.me/SECRET-1', 'card', 'SECRET-بث', $2::uuid, now() - interval '1 day', now(), now())`, s.id(false), s.account)
+	s.exec(`UPDATE site_settings SET youtube_url = 'https://www.youtube.com/@PUBLIC-1'`)
+	s.exec(`UPDATE youtube_live SET channel_link = 'https://www.youtube.com/@PUBLIC-1', channel_id = 'SECRET-id', channel_title = 'SECRET-قناة',
+			uploads_playlist_id = 'SECRET-list', video_id = $1, title = 'SECRET-بث', started_at = now(), checked_at = now() - interval '10 minutes'`,
+		youtubeID(false, 9000))
+
 	types := map[bool]string{}
 	for _, public := range []bool{true, false} {
 		types[public] = s.id(public)
@@ -216,7 +227,8 @@ func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
 	}
 	unknown = withoutRequestID(t, unknown)
 
-	privateFields := []string{"state", "hidden_reason", "version", "deleted_at", "deleted_by", "created_by", "updated_by"}
+	privateFields := []string{"state", "hidden_reason", "version", "deleted_at", "deleted_by", "created_by", "updated_by",
+		"started_by", "ends_at", "detection", "manual", "checked_at", "problem"}
 	for route, requests := range publicSweepCases {
 		t.Run(route, func(t *testing.T) {
 			asked := requests(records)

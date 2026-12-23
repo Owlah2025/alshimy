@@ -58,6 +58,9 @@ type Problem struct {
 	SeriesID string `json:"series_id,omitempty"`
 	// Count is how many videos PLAYLIST_TOO_LONG counted.
 	Count int `json:"count,omitempty"`
+	// Current is the manual stream that LIVE_ALREADY_ON found on, as the live
+	// screen shows it to every admin.
+	Current any `json:"current,omitempty"`
 }
 
 // New builds a problem whose `type` URI and uppercase `code` are generated
@@ -368,6 +371,15 @@ func SyncRunning() Problem {
 	return New(http.StatusConflict, "sync-running",
 		"The series is being synced",
 		"This series is being compared with its playlist right now. Try again shortly.")
+}
+
+// LiveAlreadyOn refuses a second manual stream (BR-L3).
+func LiveAlreadyOn(current any) Problem {
+	p := New(http.StatusConflict, "live-already-on",
+		"A stream is on already",
+		"Stop the stream that is on before starting another one.")
+	p.Current = current
+	return p
 }
 
 // YouTubeNotConnected reports that the site has no key for YouTube, or one

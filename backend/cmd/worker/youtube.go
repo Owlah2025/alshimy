@@ -10,6 +10,7 @@ import (
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/content"
+	"github.com/Owlah2025/alshimy/backend/internal/live"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/youtube"
 )
@@ -17,22 +18,30 @@ import (
 const (
 	syncTurn   = 30 * time.Second
 	videosTurn = time.Minute
+	// shortestPause is for a live check that is due and that another worker has
+	// taken.
+	shortestPause = time.Second
 	// sameLogEvery keeps a refused key and a day without units from filling the
 	// log: the next tries come to the same.
 	sameLogEvery = time.Hour
 )
 
-// buildYouTubeContent is the content service of the loops that ask YouTube.
-func buildYouTubeContent(pool *pgxpool.Pool, settings config.YouTubeSettings) (*content.Service, error) {
+// buildYouTubeServices are the services of the loops that ask YouTube.
+func buildYouTubeServices(pool *pgxpool.Pool, settings config.YouTubeSettings) (*content.Service, *live.Service, error) {
 	budget, err := youtube.NewBudget(pool)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	client, err := youtube.New(youtube.Options{APIKey: settings.APIKey(), BaseURL: settings.APIBaseURL(), Meter: budget})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return content.NewService(content.Options{DB: pool, YouTube: client, SyncInterval: settings.SyncInterval()})
+	contentService, err := content.NewService(content.Options{DB: pool, YouTube: client, SyncInterval: settings.SyncInterval()})
+	if err != nil {
+		return nil, nil, err
+	}
+	liveService, err := live.NewService(live.Options{DB: pool, YouTube: client, CheckInterval: settings.LiveCheckInterval()})
+	return contentService, liveService, err
 }
 
 // youTubeFailures writes the failures of all loops that ask YouTube.
@@ -93,6 +102,29 @@ func runYouTubeVideos(ctx context.Context, service *content.Service, failures *y
 		_, err := service.CheckVideos(ctx)
 		return err
 	})
+}
+
+// runYouTubeLive looks whether the sheikh is live (research R8). It sleeps until
+// the channel is due and no longer, because every second between two looks is
+// one that visitors wait.
+func runYouTubeLive(ctx context.Context, service *live.Service, failures *youTubeFailures, logger *logging.Logger) {
+	for {
+		check, err := service.Detect(ctx)
+		if err != nil && ctx.Err() == nil {
+			failures.report("youtube_live", err)
+		}
+		if check.Ended != "" {
+			logger.LiveStream("ENDED", check.Ended)
+		}
+		if check.Started != "" {
+			logger.LiveStream("STARTED", check.Started)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(max(time.Until(check.Next), shortestPause)):
+		}
+	}
 }
 
 func runYouTubeLoop(ctx context.Context, every time.Duration, operation string, failures *youTubeFailures, turn func(context.Context) error) {

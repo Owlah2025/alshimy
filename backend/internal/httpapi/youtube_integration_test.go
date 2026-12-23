@@ -21,6 +21,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/live"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 	"github.com/Owlah2025/alshimy/backend/internal/youtube"
@@ -33,6 +34,7 @@ type youTubeHTTP struct {
 	*testing.T
 	pool     *pgxpool.Pool
 	fake     *youtubetest.Server
+	live     *live.Service
 	router   *gin.Engine
 	cookie   *http.Cookie
 	csrf     string
@@ -85,11 +87,23 @@ func newYouTubeHTTP(t *testing.T, key string) *youTubeHTTP {
 	if err != nil {
 		t.Fatal(err)
 	}
+	h.live, err = live.NewService(live.Options{DB: h.pool, YouTube: client})
+	if err != nil {
+		t.Fatal(err)
+	}
+	liveFoundation, err := NewLiveFoundation(h.live)
+	if err != nil {
+		t.Fatal(err)
+	}
 	router, sessions := realSessionRouterWithFoundation(t, h.pool, testCompromisedSource(t))
-	mountContentRoutes(router.Group("/api/v1").Group("/admin"), foundation, adminBoundary{
+	boundary := adminBoundary{
 		sessions: sessions, authenticator: sessions.authenticator, principals: identity.NewDBPrincipalResolver(h.pool),
 		logger: logging.New(io.Discard, "alshimy-api-test", "development", logging.LevelFromString("info")),
-	})
+	}
+	v1 := router.Group("/api/v1")
+	mountContentRoutes(v1.Group("/admin"), foundation, boundary)
+	mountLiveRoutes(v1.Group("/admin"), liveFoundation, boundary)
+	mountPublicLive(v1, h.live)
 	h.router = router
 	login := postSessionLogin(t, router, "admin@example.com", httpSessionPassword)
 	if login.status != http.StatusCreated {

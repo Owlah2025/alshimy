@@ -19,6 +19,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/health"
 	"github.com/Owlah2025/alshimy/backend/internal/httpapi"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/live"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
@@ -145,7 +146,15 @@ func main() {
 	if err != nil {
 		log.Fatalf("building public store: %v", err)
 	}
-	publicFoundation, err := httpapi.NewPublicFoundation(publicStore, scheduleService, settingsService, limiter)
+	liveService, err := live.NewService(live.Options{DB: pool, YouTube: youTubeClient, CheckInterval: cfg.YouTube().LiveCheckInterval()})
+	if err != nil {
+		log.Fatalf("building live service: %v", err)
+	}
+	liveFoundation, err := httpapi.NewLiveFoundation(liveService)
+	if err != nil {
+		log.Fatalf("building live foundation: %v", err)
+	}
+	publicFoundation, err := httpapi.NewPublicFoundation(publicStore, scheduleService, settingsService, liveService, limiter)
 	if err != nil {
 		log.Fatalf("building public foundation: %v", err)
 	}
@@ -154,6 +163,7 @@ func main() {
 		httpapi.WithContentFoundation(contentFoundation),
 		httpapi.WithSettingsFoundation(settingsFoundation),
 		httpapi.WithScheduleFoundation(scheduleFoundation),
+		httpapi.WithLiveFoundation(liveFoundation),
 		httpapi.WithPublicFoundation(publicFoundation),
 	)
 

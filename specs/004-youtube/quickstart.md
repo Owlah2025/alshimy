@@ -56,7 +56,7 @@ too (`set`), wait: the admin's title stays.
 Open `/` in two windows, one of them on another tab in front. Start a stream:
 
 ```bash
-curl -s -X POST http://127.0.0.1:8099/_control -d '{"do":"start_live","title":"بث تجريبي","viewers":312}'
+curl -s -X POST http://127.0.0.1:8099/_control -d '{"do":"start_live","video":"testlive001","title":"بث تجريبي","viewers":312}'
 ```
 
 A new page shows it after the interval, the open one at most half a minute later. The network list of the browser has no request to
