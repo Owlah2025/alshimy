@@ -51,7 +51,7 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
 - **Hero** with states defined in `BR-L1`:
   - **Live:** the embedded player with the badge **"الشيخ الشيمي مباشر الآن"**. YouTube or Facebook is embedded; Telegram or another platform shows a card with a button.
   - **Otherwise:** the active promo (image, title, subtitle, CTA), e.g. a new series explaining a book.
-  - The hero re-checks live status every 60 s, so an open page switches to live without a reload.
+  - The hero re-checks live status every 30 s, so that `BR-L2` holds, so an open page switches to live without a reload.
 - **Ongoing series** (السلاسل الجارية): cards with the "متجدد" badge and last-updated date.
 - **Latest lessons** (آخر الدروس): the 5 most recent items across series and standalone, by lesson date [DECIDED 2026-12-22].
 - **This week's lessons** (دروس هذا الأسبوع), from the schedule.
@@ -171,9 +171,10 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 ### 5.2 Content
 - **Categories (علوم):** CRUD and ordering.
 - **Series:** CRUD with two creation paths.
-  - **Import from YouTube:** paste the playlist URL → preview (thumbnail, title, date, duration, embeddable?) → set علم, numbering (playlist order, editable), award type → import.
+  - **Import from YouTube:** paste the playlist URL → preview (title, date, duration, embeddable?) → set علم, numbering (playlist order, or from its end), award type → import. Numbers of single lessons are edited after the import.
     - **Auto-sync on** by default (`BR-Y2`).
     - The import report lists skipped videos (private / not embeddable).
+    - Lessons whose video is gone are marked here until the dashboard of `006` shows them (`BR-Y3`).
   - **Build manually:** create the series, then add lessons one by one.
 - **Lesson editor:**
   - number, title, date, description
@@ -187,7 +188,7 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 ### 5.3 Live and hero
 - **Live panel:** shows the auto-detected YouTube live if any.
 - **Manual override:** platform (YouTube / Facebook / Telegram / other) + URL + optional title → **"ابدأ البث"** / **"أوقف البث"** (`BR-L3`).
-- **Promos:** CRUD (image, title, subtitle, CTA, active window).
+- **Promos:** CRUD (image, title, subtitle, CTA with its button text, active window).
 
 ### 5.4 Questions inbox (mobile-first)
 - **Tabs:** جديد / قيد الإجابة / تمت الإجابة / مغلق. Search; filter by علم.

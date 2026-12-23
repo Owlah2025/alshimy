@@ -53,7 +53,10 @@
   - Admins can edit or hide them afterwards.
   - Sync interval: every 30 minutes [PROPOSAL].
 - **BR-Y3** [PROPOSAL] If a video leaves the playlist or becomes private or deleted, its lesson is **hidden, never deleted** (`hidden_reason = removed_from_youtube`) and flagged on the dashboard. If the video returns, an admin can unhide the lesson.
-- **BR-Y4** [PROPOSAL] Metadata (title, description, date, duration) is copied at import or first sync. Later edits on YouTube are **not** pulled; local edits always win.
+  - Until the dashboard exists (`006`), the flags are shown in السلاسل والدروس, on the series and on the lesson [PROPOSAL, 004 Q13].
+- **BR-Y4** [PROPOSAL] Metadata (title, description, date) follows YouTube **until an admin edits it on the site**; from then on the admin's text stays. Local edits always win. The length of a video always follows YouTube (004 Q1).
+  - Reason: YouTube's developer policies ask that stored data be refreshed or deleted after 30 days. An earlier version of this proposal copied the metadata once and never pulled a later edit.
+  - A lesson hidden by `BR-Y3` keeps its title.
 - **BR-Y5** [DECIDED] Sync never changes series status. **"مكتملة" is set manually** by an admin. Sync never renumbers or reorders existing lessons.
 - **BR-Y6** [PROPOSAL] Admins may add manual lessons (R2 upload or a single YouTube URL) to a synced series. Sync numbering continues from the current maximum number.
 - **BR-Y7** [PROPOSAL] Sync can be turned off per series. Turning it off keeps all existing lessons.
@@ -77,7 +80,7 @@
   - **Telegram / other** → a card ("الشيخ الشيمي مباشر الآن على تليجرام") with an open button.
 - **BR-L5** [DECIDED] The live badge reads **"{sheikh_display_name} مباشر الآن"**, default "الشيخ الشيمي مباشر الآن".
 - **BR-L6** [PROPOSAL] A finished live recording is not added to any series automatically, unless it lands in a synced playlist (then `BR-Y2` applies).
-- **BR-L7** [PROPOSAL] Promo fields: image, title, subtitle, CTA URL, active from/to. Only one is shown at a time.
+- **BR-L7** [PROPOSAL] Promo fields: image, title, subtitle, CTA URL, button text (empty means "التفاصيل"), active from/to. Only one is shown at a time.
 
 ## A — Accounts and identity
 

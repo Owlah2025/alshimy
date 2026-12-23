@@ -13,7 +13,7 @@
 | **VPS** (new, sheikh sites only) | caddy, web, api, worker, postgres, gotenberg | See §2 | CPU for video transcoding |
 | **Cloudflare R2** | Public media (HLS, MP3, PDFs, images) + private (uploads, originals, signature, awards, backups) | Storage **$0.015 / GB-month** after **10 GB free**; Class A $4.50 / M (1 M free); Class B $0.36 / M (10 M free); **egress free** | Class B grows with HLS viewing (see §3) |
 | **Cloudflare** DNS, proxy, cache, Turnstile, Email Routing | DNS, CDN, anti-spam, forward `info@` to a personal inbox | Free tier | — |
-| **YouTube Data API v3** | Live detection, playlist import + sync | Free; **10,000 units/day** default | Budget ≈ 4,000/day (`ARCHITECTURE.md §5.1`) |
+| **YouTube Data API v3** | Live detection, playlist import + sync | Free; **10,000 units/day** default | Budget ≈ 4,600/day with 20 series (`ARCHITECTURE.md §5.1`) |
 | **Telegram Bot API** | Answer delivery, notifications | Free | A bot can only message users who pressed Start |
 | **Resend** (email) | Signup/reset codes, answer emails | **Free: 3,000 / month, max 100 / day**; Pro $20 / month for 50,000 | 100/day cap → answers queue to the next day |
 | ffmpeg, Gotenberg, PostgreSQL | Transcoding, PDF, DB | Open source, $0 | — |
@@ -57,7 +57,7 @@ Recommendation [PROPOSAL]: one **project account** (e.g., a dedicated Gmail for 
 - [ ] Domain `alshimy.com`: register on **Cloudflare** (available)
 - [ ] Cloudflare account: DNS zone, R2 buckets (`alshimy-media` public + custom domain `media.alshimy.com`; `alshimy-private`), Turnstile site key, Email Routing
 - [ ] VPS provider account + SSH keys + firewall (80/443 only; SSH restricted)
-- [ ] Google Cloud project → **YouTube Data API v3** key (restricted to that API and to the server IP); the sheikh's **YouTube channel ID**; lives set to allow embedding
+- [ ] Google Cloud project → **YouTube Data API v3** key (restricted to that API and to the server IP); the link of the sheikh's channel in the site settings (`/@name` or `/channel/…`; nobody has to look up its ID); lives set to allow embedding
 - [ ] Telegram: create the bot via **@BotFather** (choose a username, e.g. an available `@AlShimy…Bot`), set the webhook, keep the token secret
 - [ ] Resend account + verify `alshimy.com` (SPF, DKIM, DMARC records)
 - [ ] GitHub: new repo forked from Gradex
