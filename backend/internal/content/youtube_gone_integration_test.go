@@ -482,10 +482,15 @@ func TestAdminConfirmsMissingVideos(t *testing.T) {
 	t.Run("no answer", func(t *testing.T) {
 		f := newSyncFixture(t, youtubetest.MainPlaylist, nil)
 		id, _ := f.held(4, 3)
-		for as, outcome := range map[string]youtube.Outcome{"500": youtube.Unavailable, "quota": youtube.Quota} {
-			f.fakeDo(youtubetest.Command{Do: "fail", As: as})
-			if _, err := f.service.ConfirmMissing(f.ctx, f.actor, id, 3); youtube.OutcomeOf(err) != outcome {
-				t.Errorf("%s: %v", as, err)
+		// In this order: after "quota" the rest of the day is refused here, and the
+		// fake is not asked again.
+		for _, failure := range []struct {
+			as      string
+			outcome youtube.Outcome
+		}{{"500", youtube.Unavailable}, {"quota", youtube.Quota}} {
+			f.fakeDo(youtubetest.Command{Do: "fail", As: failure.as})
+			if _, err := f.service.ConfirmMissing(f.ctx, f.actor, id, 3); youtube.OutcomeOf(err) != failure.outcome {
+				t.Errorf("%s: %v", failure.as, err)
 			}
 		}
 		f.wantHeld("no answer", id, 3)
