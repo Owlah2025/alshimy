@@ -712,8 +712,9 @@ func TestTurningTheSyncOffAndOn(t *testing.T) {
 		t.Fatalf("not synced at once: %v", err)
 	}
 	f.wantNew(before, "25 testnew0001 published", "26 testnew0002 published")
-	if n := f.count(`SELECT count(*) FROM audit_events WHERE action = 'SERIES_UPDATED' AND metadata::text LIKE '%sync_enabled%'`); n != 2 {
-		t.Errorf("%d events tell about the switch, want 2", n)
+	if changed, other := f.count(`SELECT count(*) FROM audit_events WHERE action = 'SERIES_SYNC_CHANGED'`),
+		f.count(`SELECT count(*) FROM audit_events WHERE action = 'SERIES_UPDATED'`); changed != 2 || other != 0 {
+		t.Errorf("%d events tell about the switch and %d about something else, want 2 and 0", changed, other)
 	}
 }
 

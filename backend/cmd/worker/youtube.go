@@ -15,10 +15,11 @@ import (
 )
 
 const (
-	syncTurn = 30 * time.Second
-	// refusedKeyLogEvery keeps a key that YouTube refuses from filling the log:
-	// nothing changes until somebody puts in another one.
-	refusedKeyLogEvery = time.Hour
+	syncTurn   = 30 * time.Second
+	videosTurn = time.Minute
+	// sameLogEvery keeps a refused key and a day without units from filling the
+	// log: the next tries come to the same.
+	sameLogEvery = time.Hour
 )
 
 // buildYouTubeContent is the content service of the loops that ask YouTube.
@@ -39,12 +40,12 @@ type youTubeFailures struct {
 	logger *logging.Logger
 	now    func() time.Time
 
-	mu           sync.Mutex
-	refusedKeyAt time.Time
+	mu     sync.Mutex
+	logged map[youtube.Outcome]time.Time
 }
 
 func newYouTubeFailures(logger *logging.Logger) *youTubeFailures {
-	return &youTubeFailures{logger: logger, now: time.Now}
+	return &youTubeFailures{logger: logger, now: time.Now, logged: map[youtube.Outcome]time.Time{}}
 }
 
 func (f *youTubeFailures) report(operation string, err error) {
@@ -53,7 +54,7 @@ func (f *youTubeFailures) report(operation string, err error) {
 		f.logger.WorkerFailed(logging.WorkerFailureEvent{Operation: operation, ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1})
 		return
 	}
-	if failure.Outcome == youtube.KeyRefused && !f.firstInAWhile() {
+	if !f.isNews(failure.Outcome) {
 		return
 	}
 	f.logger.YouTubeFailed(logging.YouTubeFailureEvent{
@@ -62,14 +63,17 @@ func (f *youTubeFailures) report(operation string, err error) {
 	})
 }
 
-func (f *youTubeFailures) firstInAWhile() bool {
+func (f *youTubeFailures) isNews(outcome youtube.Outcome) bool {
+	if outcome != youtube.KeyRefused && outcome != youtube.Quota {
+		return true
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	now := f.now()
-	if !f.refusedKeyAt.IsZero() && now.Sub(f.refusedKeyAt) < refusedKeyLogEvery {
+	if last, known := f.logged[outcome]; known && now.Sub(last) < sameLogEvery {
 		return false
 	}
-	f.refusedKeyAt = now
+	f.logged[outcome] = now
 	return true
 }
 
@@ -78,6 +82,15 @@ func (f *youTubeFailures) firstInAWhile() bool {
 func runYouTubeSync(ctx context.Context, service *content.Service, failures *youTubeFailures) {
 	runYouTubeLoop(ctx, syncTurn, "youtube_sync", failures, func(ctx context.Context) error {
 		_, err := service.SyncDue(ctx)
+		return err
+	})
+}
+
+// runYouTubeVideos looks at 50 videos at each turn that nobody has looked at for
+// a day (research R7).
+func runYouTubeVideos(ctx context.Context, service *content.Service, failures *youTubeFailures) {
+	runYouTubeLoop(ctx, videosTurn, "youtube_videos", failures, func(ctx context.Context) error {
+		_, err := service.CheckVideos(ctx)
 		return err
 	})
 }

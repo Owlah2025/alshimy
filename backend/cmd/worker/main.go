@@ -219,6 +219,8 @@ func main() {
 	youTubeFailures := newYouTubeFailures(logger)
 	youTubeSyncDone := make(chan struct{})
 	go func() { defer close(youTubeSyncDone); runYouTubeSync(ctx, contentService, youTubeFailures) }()
+	youTubeVideosDone := make(chan struct{})
+	go func() { defer close(youTubeVideosDone); runYouTubeVideos(ctx, contentService, youTubeFailures) }()
 	dispatcherDone := make(chan struct{})
 	go func() {
 		defer close(dispatcherDone)
@@ -266,6 +268,7 @@ func main() {
 	<-thumbnailCleanupDone
 	<-contentPurgeDone
 	<-youTubeSyncDone
+	<-youTubeVideosDone
 	logger.WorkerLifecycle(logging.WorkerStopped)
 }
 

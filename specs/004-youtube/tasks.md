@@ -83,9 +83,9 @@ them into decisions. Part A may be built on them. Nothing goes online before his
 - [x] T021 [US2] `backend/internal/content/youtube_sync.go` per research R5, without hiding (that is T040); when the video of a lesson changes, `UpdateItem` locks the series' row **before** the lesson (`lockItem`), and the sync locks series, then lessons by id; a test runs both against each other, and the sync against `SwapLessons`, 100 times without a deadlock
 - [x] T022 [US2] The loop `youtube_sync` in `backend/cmd/worker/main.go`; a test with two workers that sync ten series once each; a worker that is stopped in the middle leaves a claim that ends
 - [x] T023 [US2] `POST /admin/series/:id/sync`, the field `youtube` and the two new fields of `PATCH /admin/series/:id`; `sync_problem` in the list (FR-010, FR-015)
-- [ ] T024 [US2] `frontend/src/components/admin/series-youtube.tsx` in the series editor, D3; the badge «متزامنة مع يوتيوب» follows the switch
-- [ ] T025 [US2] `backend/internal/content/youtube_videos.go` with tests first, and its loop `youtube_videos`: rows for videos in use, 50 at a time, lengths, embedding, removal of unused rows; titles, descriptions and dates that follow YouTube until an admin edits; an admin with an open form gets `EDIT_CONFLICT` and loses nothing; all lengths go after 30 days without an answer (FR-014, FR-018, FR-036)
-- [ ] T026 [US2] In `frontend/e2e/admin-import.spec.ts`: a video is added in the fake, and the lesson is on the public page without a press; «زامن دلوقتي»; the switch (US2 scenarios 1–6)
+- [x] T024 [US2] `frontend/src/components/admin/series-youtube.tsx` in the series editor, D3; the badge «متزامنة مع يوتيوب» follows the switch
+- [x] T025 [US2] `backend/internal/content/youtube_videos.go` with tests first, and its loop `youtube_videos`: rows for videos in use, 50 at a time, lengths, embedding, removal of unused rows; titles, descriptions and dates that follow YouTube until an admin edits; an admin with an open form gets `EDIT_CONFLICT` and loses nothing; all lengths go after 30 days without an answer (FR-014, FR-018, FR-036)
+- [x] T026 [US2] In `frontend/e2e/admin-import.spec.ts`: a video is added in the fake, and the lesson is on the public page without a press; «زامن دلوقتي»; the switch (US2 scenarios 1–6)
 
 **Checkpoint**: the constitution's journey "YouTube import and sync" is tested.
 

@@ -198,6 +198,8 @@ export default async function globalSetup(config?: { workers?: number }) {
       // Whatever the shell holds, a run talks to its own YouTube and never sends a real key.
       YOUTUBE_API_KEY: "e2e-fixture",
       YOUTUBE_API_BASE_URL: youTubeOrigin(),
+      // Short enough for a spec to wait for. The worker still looks every 30 seconds.
+      SYNC_INTERVAL: "10s",
       PUBLIC_ORIGIN: frontendOrigin(),
       CORS_ALLOWED_ORIGINS: frontendOrigin(),
       CORS_ALLOW_CREDENTIALS: "true",

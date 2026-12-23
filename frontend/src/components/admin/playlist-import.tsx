@@ -6,7 +6,6 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { fieldMessages } from "@/lib/admin/messages";
 import type { Series, Term } from "@/lib/api/content";
 import { youTubeApi, type ImportResult, type PlaylistImport as ImportBody, type PlaylistPreview } from "@/lib/api/youtube";
@@ -17,6 +16,7 @@ import { Notice, type NoticeValue } from "./notice";
 import { describe, Panel } from "./panel";
 import { PlaylistVideos } from "./playlist-preview";
 import { RadioSegmented, type RadioOption } from "./radio-segmented";
+import { SwitchLine } from "./switch-line";
 import { useAction } from "./use-action";
 
 const copy = strings.playlist;
@@ -217,42 +217,6 @@ function Settings({
         </Button>
       </form>
     </Panel>
-  );
-}
-
-/** A setting that is on or off, with the line that says what it does (AdminImport artboard). */
-export function SwitchLine({
-  label,
-  hint,
-  checked,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  hint: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (on: boolean) => void;
-}) {
-  const id = React.useId();
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-[10px] bg-background p-3">
-      <span className="flex min-w-0 flex-col">
-        <span id={`${id}-label`} className="text-small font-semibold">
-          {label}
-        </span>
-        <span id={`${id}-hint`} className="text-xs leading-[1.6] text-muted-foreground">
-          {hint}
-        </span>
-      </span>
-      <Switch
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onChange}
-        aria-labelledby={`${id}-label`}
-        aria-describedby={`${id}-hint`}
-      />
-    </div>
   );
 }
 

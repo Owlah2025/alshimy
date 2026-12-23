@@ -5,7 +5,8 @@ import { signInWithSeededSession } from "./session/sign-in";
 import { CHANNEL, MAIN_PLAYLIST, NEWEST_FIRST_PLAYLIST, OTHER_PLAYLIST, playlistLink, youTube } from "./youtube";
 
 /**
- * US1 of spec 004 — a playlist becomes a series (T019; quickstart A1). YouTube is the run's own fake: no test ever talks to the
+ * US1 and US2 of spec 004 — a playlist becomes a series, and new videos become lessons by themselves (T019, T026; quickstart
+ * A1, A2). YouTube is the run's own fake: no test ever talks to the
  * real one.
  */
 
@@ -119,6 +120,92 @@ test("an admin imports a playlist, and its series is on the site in the playlist
     await expect(page.getByRole("heading", { level: 1, name: "سلسلة تجريبية" })).toBeVisible();
     await expect(page.getByTestId("lessons-table").getByRole("row")).toHaveCount(25);
   });
+});
+
+test("a new video becomes a lesson by itself, and an admin can ask for it or turn it off", async ({ context }) => {
+  // The worker takes one series every 30 seconds, and the series of the test above is one too.
+  test.setTimeout(300_000);
+  const playlist = "PLtestsync0001";
+  const slug = "سلسلة-تجريبية-تتزامن";
+  const add = (video: string, title: string) => youTube({ do: "add", playlist, video, title, duration_sec: 1200 });
+  await youTube({ do: "create_playlist", playlist, title: "سلسلة تجريبية تتزامن" });
+  await add("testsync001", "درس تجريبي أول");
+  await add("testsync002", "درس تجريبي تاني");
+  const page = await signInWithSeededSession(context, ADMIN);
+  await page.setViewportSize(DESKTOP);
+  await page.goto("/admin/import");
+  await preview(page, playlist);
+  const settings = page.getByTestId("playlist-settings");
+  await settings.getByLabel("العلم").selectOption({ label: "فقه" });
+  await settings.getByRole("button", { name: "استورد درسين" }).click();
+  await page.getByTestId("playlist-done").getByRole("link", { name: "افتح محرر السلسلة" }).click();
+  const lessons = page.getByTestId("lessons-table").getByRole("row");
+  await expect(lessons).toHaveCount(3);
+
+  const visitor = await context.browser()!.newContext({ viewport: DESKTOP });
+  const site = await visitor.newPage();
+  await test.step("a video that is added to the playlist is on the site without a press", async () => {
+    await add("testsync003", "درس تجريبي تالت");
+    await expect(async () => {
+      await site.goto(`/series/${encodeURIComponent(slug)}/3`);
+      await expect(site.getByRole("heading", { level: 1 })).toContainText("درس تجريبي تالت", { timeout: 2_000 });
+    }).toPass({ timeout: 150_000, intervals: [5_000] });
+  });
+
+  const block = page.getByTestId("series-youtube");
+  await test.step("«زامن دلوقتي» shows at once what is new", async () => {
+    await page.reload();
+    await expect(lessons).toHaveCount(4);
+    await page.getByRole("button", { name: "بيانات السلسلة" }).click();
+    await expect(block.getByRole("link", { name: "افتح القائمة على يوتيوب" })).toHaveAttribute("href", playlistLink(playlist));
+    await expect(block.getByTestId("last-sync")).toHaveText(/^آخر مزامنة: /);
+    // The worker may be at this series at the same moment, and then the admin presses again.
+    const press = async (words: RegExp) => {
+      await expect(async () => {
+        await block.getByRole("button", { name: "زامن دلوقتي" }).click();
+        await expect(block.getByTestId("notice")).toHaveText(words, { timeout: 5_000 });
+      }).toPass({ timeout: 20_000, intervals: [1_000] });
+    };
+    await press(/^مفيش جديد\.$/);
+    await add("testsync004", "درس تجريبي لسه بيتجهّز");
+    await youTube({ do: "set", video: "testsync004", upload_status: "uploaded" });
+    await press(/^مفيش جديد\.$/);
+    await block.getByText("فيديوهات من غير دروس (1)").click();
+    await expect(block.getByRole("listitem")).toHaveText(["درس تجريبي لسه بيتجهّزلسه بيتجهّز على يوتيوب"]);
+    await expectAccessible(page, "the block of an imported series");
+  });
+
+  await test.step("with the sync off a new video changes nothing, and the lessons stay", async () => {
+    const sync = block.getByRole("switch", { name: "مزامنة أوتوماتيك" });
+    await sync.click();
+    await expect(sync).not.toBeChecked();
+    await expect(page.getByText("من يوتيوب · المزامنة مقفولة")).toBeVisible();
+    await expect(block.getByRole("button", { name: "زامن دلوقتي" })).toHaveCount(0);
+    await youTube({ do: "set", video: "testsync004", upload_status: "processed" });
+    await add("testsync005", "درس تجريبي خامس");
+    await expect(lessons).toHaveCount(4);
+
+    // On again: the worker does not wait for the next half hour.
+    await sync.click();
+    await expect(page.getByText("متزامنة مع يوتيوب")).toBeVisible();
+    await expect(async () => {
+      await page.reload();
+      await expect(lessons).toHaveCount(6, { timeout: 2_000 });
+    }).toPass({ timeout: 150_000, intervals: [5_000] });
+    await expect(lessons.nth(4)).toContainText("درس تجريبي لسه بيتجهّز");
+  });
+
+  await test.step("a playlist that is gone is said, and no lesson goes with it", async () => {
+    await youTube({ do: "delete_playlist", playlist });
+    await page.getByRole("button", { name: "بيانات السلسلة" }).click();
+    await block.getByRole("button", { name: "زامن دلوقتي" }).click();
+    await expect(block.getByTestId("sync-problem")).toHaveText("القائمة بقت خاصة أو اتمسحت من يوتيوب. الدروس زي ما هي، ومفيش جديد هينزل.");
+    await expect(lessons).toHaveCount(6);
+    // Nothing after this test waits for this series.
+    await block.getByRole("switch", { name: "مزامنة أوتوماتيك" }).click();
+    await expect(block.getByTestId("sync-problem")).toHaveCount(0);
+  });
+  await visitor.close();
 });
 
 test("the preview warns about the order and about another channel", async ({ context }) => {

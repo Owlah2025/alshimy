@@ -1,5 +1,5 @@
 import { NAWAWI, QASWA } from "../public/pages";
-import { SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "../session/principals";
+import { IMPORTED_SERIES_ID, SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "../session/principals";
 import type { SeedSet } from "../seed-set";
 
 /**
@@ -14,7 +14,8 @@ import type { SeedSet } from "../seed-set";
  * A route ending in `#menu` is that page with the menu open, which exists below 1024 px only; `#audio` and
  * `#share` are a lesson with «صوت فقط» chosen and with the share menu open, `#listened` is a page on a device that heard two
  * lessons and stopped in the third, `#ended` is a lesson that was played to its end, and `#cancelled` is the schedule's form
- * of the cancelled lesson. `/admin/import#preview` is the import with a playlist read, and `#done` after it.
+ * of the cancelled lesson. `/admin/import#preview` is the import with a playlist read, and `#done` after it. `#youtube` is
+ * a series with its block «يوتيوب» in view.
  */
 export type Picture = {
   route: string;
@@ -85,6 +86,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("search-none", "/search?q=زلزال"),
     { ...accepted("not-found", "/not-a-page"), status: 404 },
   ],
+  youtube: [review("admin-series-youtube", `/admin/series/${IMPORTED_SERIES_ID}#youtube`)],
 };
 
 export function opensMenu(route: string): boolean {

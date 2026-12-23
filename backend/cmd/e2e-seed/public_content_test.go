@@ -28,19 +28,20 @@ import (
 const (
 	seedEnvironmentVariable = "ALSHIMY_E2E_SEED"
 	publicSeed              = "public"
+	youTubeSeed             = "youtube"
 )
 
 // contentSet names the data set of this run, and refuses a value it does not
 // know instead of seeding the wrong one.
 func contentSet(value string) (string, error) {
-	if value == "" || value == publicSeed {
+	if value == "" || value == publicSeed || value == youTubeSeed {
 		return value, nil
 	}
-	return "", fmt.Errorf("%s=%q is not a data set; leave it empty or use %q", seedEnvironmentVariable, value, publicSeed)
+	return "", fmt.Errorf("%s=%q is not a data set; leave it empty or use %q or %q", seedEnvironmentVariable, value, publicSeed, youTubeSeed)
 }
 
 func TestContentSet(t *testing.T) {
-	for value, known := range map[string]bool{"": true, "public": true, "Public": false, " public": false, "base": false} {
+	for value, known := range map[string]bool{"": true, "public": true, "youtube": true, "Public": false, " public": false, "base": false} {
 		if got, err := contentSet(value); (err == nil) != known || (known && got != value) {
 			t.Errorf("contentSet(%q) = %q, %v", value, got, err)
 		}

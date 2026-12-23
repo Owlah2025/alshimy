@@ -292,6 +292,11 @@ func seedFixtures(ctx context.Context, pool *pgxpool.Pool, set string) error {
 	if err := seed(ctx, tx); err != nil {
 		return fmt.Errorf("seeding content: %w", err)
 	}
+	if set == youTubeSeed {
+		if err := seedYouTube(ctx, tx); err != nil {
+			return fmt.Errorf("seeding content: %w", err)
+		}
+	}
 	return tx.Commit(ctx)
 }
 

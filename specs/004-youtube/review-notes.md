@@ -52,7 +52,16 @@ Each took the simplest way that fits the documents. None changes a `[DECIDED]` r
 16. **A sync that was stopped** (the worker shuts down, the admin leaves the page) writes no problem. Its claim ends after two
     minutes, and until then «زامن دلوقتي» answers `SYNC_RUNNING`.
 17. **A failure of YouTube is one log line** `youtube_failure`: a warning when a later try can repair it, an error when somebody
-    has to act. A refused key is written once an hour for all loops together.
+    has to act. A refused key, and a day without units left, are written once an hour for all loops together.
+18. **Without a key a due series gets the problem `key_refused`**, so its editor says why nothing arrives. No call is made. The
+    daily check rests without a key, and deletes what has become older than 30 days (FR-036).
+19. **The block «يوتيوب» stands above the form of the series**, not under it, where it would be a page further down. It has its
+    own requests, so turning the sync does not save the form, and keeps what was typed there.
+20. **After «زامن دلوقتي» the page takes the lessons and the block from the server, and keeps the version it had read.** If
+    another admin changed the series in the meantime, saving the form is still an `EDIT_CONFLICT`.
+21. **A third data set for the pictures**, `ALSHIMY_E2E_SEED=youtube`: the base data and an imported series with fixed times.
+    An imported series in the base data would have changed pictures that Ahmed has accepted.
+22. **The daily check marks a video as gone in its own table now**; hiding its lessons comes with T040.
 
 ## The two open notes of 003's last review
 
@@ -82,3 +91,27 @@ For Ahmed to read. Words of the artboards and of `contracts/ui-routes.md` are no
 | in the list | «من غير عنوان», «قناة تانية», «موجود كمان في «{name}»» |
 | while it imports | «بيتستورد…» |
 | more than 20 questions in a minute | «طلبات كتير ورا بعض. استنى دقيقة وجرّب تاني.» |
+
+**The block «يوتيوب» in the series editor** (T024), section `seriesYouTube`:
+
+| Where | Words |
+|---|---|
+| link | «افتح القائمة على يوتيوب» |
+| under the switch, for a completed series | «كل 6 ساعات عشان السلسلة مكتملة: أي فيديو جديد في الـplaylist ينزل درس جديد» |
+| before the first sync | «لسه متزامنتش من ساعة الاستيراد.» |
+| while it runs | «بيتزامن…» |
+| someone else is at it | «السلسلة بتتزامن دلوقتي. استنى دقيقة وجرّب تاني.» |
+| the playlist is gone | «القائمة بقت خاصة أو اتمسحت من يوتيوب. الدروس زي ما هي، ومفيش جديد هينزل.» |
+| the day's limit | «وصلنا للحد اليومي ليوتيوب. المزامنة هتكمل لوحدها بكرة.» |
+| no answer | «يوتيوب مردش آخر مرة. هنجرّب تاني لوحدنا.» |
+| no working key | «يوتيوب مش متوصل بالموقع، فالمزامنة واقفة.» |
+| more than 1,000 | «القائمة عدّت 1000 فيديو، فالمزامنة واقفة.» |
+| badge, imported and not synced | «من يوتيوب · المزامنة مقفولة» |
+
+## Seen on the way, not changed here
+
+- `frontend/e2e/layout.spec.ts:47` (001) taps "outside" the open menu at 390 px, where the menu is as wide as the screen. It
+  passes on the development server because the tap comes while the menu is still sliding in, and fails on a production build.
+  CI runs it on the development server. The test needs a wider phone for that step; it is not part of 004.
+- The reviewer's two notes on 009 about restoring an older copy and about `has_accounts` (PR 5, 2026-12-23) have to be closed
+  before the release that carries migration `0004`. They belong to T050 and T051, which wait for 009 under this branch.

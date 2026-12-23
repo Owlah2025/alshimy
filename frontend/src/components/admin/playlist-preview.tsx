@@ -112,7 +112,7 @@ function VideoRow({ video, number, date }: { video: PreviewVideo; number: number
       <Cell className="hidden sm:table-cell">{length ?? none}</Cell>
       <Cell>
         <Badge size="sm" variant={video.left_out ? "pending" : "completed"} className="whitespace-normal">
-          {video.left_out ? copy.leftOut[video.left_out] : copy.willImport}
+          {video.left_out ? copy.leftOut(copy.reasons[video.left_out]) : copy.willImport}
         </Badge>
       </Cell>
     </tr>

@@ -14,7 +14,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/youtube"
 )
 
-func TestARefusedKeyIsLoggedOnceAnHour(t *testing.T) {
+func TestTheSameTroubleIsLoggedOnceAnHour(t *testing.T) {
 	var log bytes.Buffer
 	clock := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	failures := newYouTubeFailures(logging.New(&log, "alshimy-worker", "test", slog.LevelInfo))
@@ -33,15 +33,19 @@ func TestARefusedKeyIsLoggedOnceAnHour(t *testing.T) {
 	// Other failures are always written.
 	failures.report("youtube_sync", &youtube.Error{Call: "videos", Outcome: youtube.Unavailable, Status: 500})
 	failures.report("youtube_sync", errors.New("a private detail"))
+	for range 3 {
+		failures.report("youtube_videos", &youtube.Error{Call: "videos", Outcome: youtube.Quota})
+	}
 	lines := strings.Split(strings.TrimSpace(log.String()), "\n")
-	if len(lines) != 4 {
-		t.Fatalf("%d lines, want 4:\n%s", len(lines), &log)
+	if len(lines) != 5 {
+		t.Fatalf("%d lines, want 5:\n%s", len(lines), &log)
 	}
 	for index, wants := range [][]string{
 		{`"level":"ERROR"`, `"operation":"youtube_sync"`, `"call":"playlists"`, `"outcome":"key_refused"`, `"http_status":400`},
 		{`"level":"ERROR"`, `"operation":"youtube_live"`},
 		{`"level":"WARN"`, `"call":"videos"`, `"outcome":"unavailable"`, `"http_status":500`},
 		{`"level":"ERROR"`, `"msg":"worker_failure"`},
+		{`"level":"WARN"`, `"outcome":"quota"`},
 	} {
 		for _, want := range wants {
 			if !strings.Contains(lines[index], want) {

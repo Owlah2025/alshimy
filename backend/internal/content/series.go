@@ -268,9 +268,15 @@ func (s *Service) UpdateSeries(ctx context.Context, actor Actor, id string, vers
 		if err := s.changeSync(ctx, tx, before, after); err != nil {
 			return err
 		}
+		sync := changes{}
+		sync.add("sync_enabled", before.SyncEnabled, after.SyncEnabled)
+		sync.add("sync_from_end", before.syncFromEnd, after.syncFromEnd)
+		if len(sync) > 0 {
+			if err := s.audit(ctx, tx, actor, "SERIES_SYNC_CHANGED", "SERIES", id, version+1, map[string]any{"changes": sync}); err != nil {
+				return err
+			}
+		}
 		diff := changes{}
-		diff.add("sync_enabled", before.SyncEnabled, after.SyncEnabled)
-		diff.add("sync_from_end", before.syncFromEnd, after.syncFromEnd)
 		diff.add("title", before.Title, after.Title)
 		diff.add("slug", before.Slug, after.Slug)
 		diff.text("description", before.Description, after.Description)
@@ -279,6 +285,9 @@ func (s *Service) UpdateSeries(ctx context.Context, actor Actor, id string, vers
 		diff.add("award_type", before.AwardType, after.AwardType)
 		diff.add("cover_asset_id", value(before.coverID), value(cover.id))
 		diff.add("matn_asset_id", value(before.matnID), value(matn.id))
+		if len(sync) > 0 && len(diff) == 0 {
+			return nil
+		}
 		return s.audit(ctx, tx, actor, "SERIES_UPDATED", "SERIES", id, version+1, map[string]any{"changes": diff})
 	})
 	if err != nil {

@@ -15,6 +15,7 @@ import { LessonPanel } from "./lesson-panel";
 import { useLeaveGuard } from "./leave-guard";
 import { PageHeader } from "./page-header";
 import { SeriesForm } from "./series-form";
+import { SeriesYouTube } from "./series-youtube";
 import { StateLabel } from "./state-label";
 import { AdminTable, Cell, RowHead, rowActionClass } from "./table";
 
@@ -76,6 +77,9 @@ export function SeriesEditor({
   };
   const select = (next: Selection) => guard.leave(() => open(next));
 
+  // A change to the series answers without its lessons, which it did not touch.
+  const keepLessons = (saved: Series) => setSeries((current) => withLessons(saved, current.lessons ?? []));
+
   const selected = selection.kind === "lesson" ? (lessons.find((lesson) => lesson.id === selection.id) ?? null) : null;
   const panelClass = "flex-[1_1_340px]";
 
@@ -121,7 +125,7 @@ export function SeriesEditor({
           </Badge>
         ) : null}
         <Badge size="sm" variant="category">
-          {series.sync_enabled ? copy.synced : copy.manual}
+          {series.sync_enabled ? copy.synced : series.youtube ? copy.syncOff : copy.manual}
         </Badge>
         {series.state !== "published" ? (
           <Badge size="sm" variant="quiet">
@@ -185,17 +189,31 @@ export function SeriesEditor({
         </div>
 
         {selection.kind === "series" ? (
-          <SeriesForm
-            key={panelKey}
-            series={series}
-            categories={categories}
-            // A change to the series answers without its lessons, which it did not touch.
-            onSaved={(saved) => setSeries((current) => withLessons(saved, current.lessons ?? []))}
-            onDeleted={() => router.push("/admin/series")}
-            onDirty={guard.setDirty}
-            headingRef={heading}
-            className={panelClass}
-          />
+          <div className={cn("flex min-w-0 flex-col gap-5", panelClass)}>
+            {series.youtube ? (
+              <SeriesYouTube
+                series={series}
+                youTube={series.youtube}
+                onSaved={keepLessons}
+                // The version stays the one this page has read, so another admin's edit in the
+                // meantime is still a conflict for the form below.
+                onSynced={(fresh) =>
+                  setSeries((current) =>
+                    withLessons({ ...current, youtube: fresh.youtube, sync_problem: fresh.sync_problem }, fresh.lessons ?? []),
+                  )
+                }
+              />
+            ) : null}
+            <SeriesForm
+              key={panelKey}
+              series={series}
+              categories={categories}
+              onSaved={keepLessons}
+              onDeleted={() => router.push("/admin/series")}
+              onDirty={guard.setDirty}
+              headingRef={heading}
+            />
+          </div>
         ) : (
           <LessonPanel
             key={panelKey}

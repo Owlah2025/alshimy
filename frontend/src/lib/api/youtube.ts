@@ -49,7 +49,10 @@ export type ImportResult = {
   without_description: number[];
 };
 
+export type SyncResult = { added: number; hidden: number; updated: number; left_out: number };
+
 export const youTubeApi = {
   preview: (url: string) => adminRequest<PlaylistPreview>("POST", "/youtube/playlist-previews", { body: { url } }),
   import: (body: PlaylistImport) => adminRequest<ImportResult>("POST", "/youtube/series-imports", { body }),
+  sync: (seriesID: string) => adminRequest<SyncResult>("POST", `/series/${seriesID}/sync`),
 };

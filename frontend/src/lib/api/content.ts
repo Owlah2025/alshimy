@@ -1,4 +1,5 @@
 import { adminRequest } from "./admin";
+import type { LeftOut } from "./youtube";
 
 /** The content admin's records and requests (`specs/002-content-admin/contracts/http-api.md`). */
 
@@ -81,6 +82,7 @@ export type Series = {
   award_type: "none" | "certificate" | "ijazah";
   state: PublishState;
   sync_enabled: boolean;
+  sync_problem: SyncProblem | null;
   version: number;
   lesson_count: number;
   published_lesson_count: number;
@@ -88,6 +90,21 @@ export type Series = {
   cover: StoredFile | null;
   matn: StoredFile | null;
   lessons?: Item[];
+  /** Only when one series is read; null for a series that was not imported. */
+  youtube: SeriesYouTube | null;
+};
+
+/** Why the last sync failed (`specs/004-youtube/data-model.md`). */
+export type SyncProblem = "playlist_gone" | "quota" | "unavailable" | "key_refused" | "too_long";
+
+export type SeriesYouTube = {
+  playlist_url: string;
+  sync_enabled: boolean;
+  from_end: boolean;
+  last_synced_at: string | null;
+  next_sync_at: string | null;
+  problem: SyncProblem | null;
+  left_out: { youtube_id: string; title: string | null; reason: Exclude<LeftOut, "repeated"> }[];
 };
 
 export type SeriesInput = Partial<{
@@ -99,6 +116,7 @@ export type SeriesInput = Partial<{
   award_type: Series["award_type"];
   cover_asset_id: string | null;
   matn_asset_id: string | null;
+  sync_enabled: boolean;
 }>;
 
 export type TrashEntry = {

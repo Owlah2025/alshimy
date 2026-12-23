@@ -101,6 +101,13 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await page.getByRole("button", { name: "استورد 24 درس" }).click();
     await expect(page.getByTestId("playlist-done")).toBeFocused();
   }
+  if (route.endsWith("#youtube")) {
+    await page.getByRole("button", { name: "بيانات السلسلة" }).click();
+    const block = page.getByTestId("series-youtube");
+    await block.getByText("فيديوهات من غير دروس (2)").click();
+    await block.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    await page.mouse.move(0, 0);
+  }
   if (route.endsWith(FILES_SUFFIX)) {
     const files = FILES.map((name) => ({ name, mimeType: "audio/mpeg", buffer: Buffer.alloc(1_500_000) }));
     await page.getByTestId("drop-zone").locator('input[type="file"]').setInputFiles(files);
