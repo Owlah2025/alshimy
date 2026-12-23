@@ -22,8 +22,10 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/publicsite"
 	"github.com/Owlah2025/alshimy/backend/internal/queue"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/schedule"
 	"github.com/Owlah2025/alshimy/backend/internal/settings"
 	"github.com/Owlah2025/alshimy/backend/internal/storage"
 	"github.com/gin-gonic/gin"
@@ -108,10 +110,38 @@ func main() {
 	if err != nil {
 		log.Fatalf("building settings foundation: %v", err)
 	}
+	scheduleService, err := schedule.NewService(pool)
+	if err != nil {
+		log.Fatalf("building schedule service: %v", err)
+	}
+	scheduleFoundation, err := httpapi.NewScheduleFoundation(scheduleService)
+	if err != nil {
+		log.Fatalf("building schedule foundation: %v", err)
+	}
+	publicStore, err := publicsite.NewStore(pool, storageClient.PublicURL)
+	if err != nil {
+		log.Fatalf("building public store: %v", err)
+	}
+	searchRedis := redisConnection.NewRedisClient()
+	defer searchRedis.Close()
+	searchLimiter, err := ratelimit.New(
+		ratelimit.NewRedisStore(searchRedis),
+		[]byte(cfg.Admission().LimiterHMACKey().Expose()),
+		cfg.Admission().RateLimitTimeout(),
+	)
+	if err != nil {
+		log.Fatalf("building search limiter: %v", err)
+	}
+	publicFoundation, err := httpapi.NewPublicFoundation(publicStore, scheduleService, settingsService, searchLimiter)
+	if err != nil {
+		log.Fatalf("building public foundation: %v", err)
+	}
 	routerOptions = append(routerOptions,
 		httpapi.WithMediaFoundation(mediaFoundation),
 		httpapi.WithContentFoundation(contentFoundation),
 		httpapi.WithSettingsFoundation(settingsFoundation),
+		httpapi.WithScheduleFoundation(scheduleFoundation),
+		httpapi.WithPublicFoundation(publicFoundation),
 	)
 
 	var authenticator auth.Authenticator

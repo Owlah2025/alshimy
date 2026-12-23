@@ -356,6 +356,23 @@ func PublicPreviewPolicy() Policy {
 	}
 }
 
+// PublicSearchPolicy limits search per visitor's address (spec 003, FR-027,
+// research R7). A mobile network puts many people behind one address, so it is
+// generous: twenty searches at once, then one a second. Search goes on without
+// Redis, under the same numbers in every process.
+func PublicSearchPolicy() Policy {
+	return Policy{
+		ID:       "public-search-v1",
+		Category: "PUBLIC_SITE",
+		Endpoint: "search",
+		Window:   time.Minute,
+		Rules: []Rule{
+			{Dimension: DimensionSourceAddr, Limit: 60, LocalLimit: 60, Burst: 20},
+		},
+		LocalMaxKeys: 8192,
+	}
+}
+
 // ProtectedLearningProgressPolicy limits one Student's writes for one stable
 // Lesson. The key is assembled only from authenticated server state, never
 // from a request body.

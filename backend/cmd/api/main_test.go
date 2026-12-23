@@ -288,9 +288,9 @@ func TestProductionRouterWiringAndMutationSecurity(t *testing.T) {
 	}
 }
 
-func TestRequiredSchemaVersionIsTheContentSchema(t *testing.T) {
-	if got := requiredSchemaVersion(nil); got != db.ContentSchemaVersion || got > db.MaxSchemaVersion {
-		t.Fatalf("required schema = %d, want 0002_content (%d)", got, db.ContentSchemaVersion)
+func TestRequiredSchemaVersionIsThePublicSiteSchema(t *testing.T) {
+	if got := requiredSchemaVersion(nil); got != db.PublicSiteSchemaVersion || got > db.MaxSchemaVersion {
+		t.Fatalf("required schema = %d, want 0003_public_site (%d)", got, db.PublicSiteSchemaVersion)
 	}
 }
 

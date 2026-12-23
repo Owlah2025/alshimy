@@ -18,8 +18,8 @@ function text(value: string | undefined, fallback: string): string {
   return trimmed ? trimmed : fallback;
 }
 
-/** An optional link: `null` (hidden) when unset or blank. */
-function link(value: string | undefined): string | null {
+/** An optional value: `null` (hidden) when unset or blank. */
+function optional(value: string | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
 }
@@ -42,6 +42,8 @@ export type SiteConfig = {
   sheikhShortName: string;
   /** Menu and footer. */
   mosqueLine: string;
+  /** Under a lesson; `null` (left out) until an admin fills it. */
+  mosqueName: string | null;
   /** Footer and the about page; a `null` link is hidden. */
   channels: SiteChannels;
 };
@@ -52,11 +54,12 @@ export const siteConfig: SiteConfig = {
   sheikhName: text(process.env.SITE_SHEIKH_NAME, "الشيخ أحمد بن علي الشيمي"),
   sheikhShortName: text(process.env.SITE_SHEIKH_SHORT_NAME, "الشيخ الشيمي"),
   mosqueLine: text(process.env.SITE_MOSQUE_LINE, "دروس ومحاضرات مسجد الدفراوي"),
+  mosqueName: null,
   channels: {
-    youtube: link(process.env.SITE_YOUTUBE_URL),
-    facebook: link(process.env.SITE_FACEBOOK_URL),
-    telegram: link(process.env.SITE_TELEGRAM_URL),
-    telegramBot: link(process.env.SITE_TELEGRAM_BOT_URL),
+    youtube: optional(process.env.SITE_YOUTUBE_URL),
+    facebook: optional(process.env.SITE_FACEBOOK_URL),
+    telegram: optional(process.env.SITE_TELEGRAM_URL),
+    telegramBot: optional(process.env.SITE_TELEGRAM_BOT_URL),
   },
 };
 
@@ -66,6 +69,7 @@ export type PublicSettings = {
   sheikh_name: string;
   sheikh_short_name: string;
   mosque_line: string;
+  mosque_name: string | null;
   youtube_url: string | null;
   facebook_url: string | null;
   telegram_url: string | null;
@@ -80,11 +84,12 @@ export function siteFromSettings(settings: PublicSettings): SiteConfig {
     sheikhName: text(settings.sheikh_name, siteConfig.sheikhName),
     sheikhShortName: text(settings.sheikh_short_name, siteConfig.sheikhShortName),
     mosqueLine: text(settings.mosque_line, siteConfig.mosqueLine),
+    mosqueName: optional(settings.mosque_name ?? undefined),
     channels: {
-      youtube: link(settings.youtube_url ?? undefined),
-      facebook: link(settings.facebook_url ?? undefined),
-      telegram: link(settings.telegram_url ?? undefined),
-      telegramBot: link(settings.telegram_bot_url ?? undefined),
+      youtube: optional(settings.youtube_url ?? undefined),
+      facebook: optional(settings.facebook_url ?? undefined),
+      telegram: optional(settings.telegram_url ?? undefined),
+      telegramBot: optional(settings.telegram_bot_url ?? undefined),
     },
   };
 }

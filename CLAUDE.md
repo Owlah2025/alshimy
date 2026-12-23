@@ -22,7 +22,8 @@ The website of Sheikh Ahmed bin Ali Al-Shimi, built from the Gradex codebase. Se
 - UI changes ship with screenshots at 390×844 and 1440×900, light and dark, next to the matching
   `design/screens/*.png`.
 - Never write or generate the sheikh's words (answers, biography, ijazah or lesson text). Use the
-  bracketed placeholders from the prototype.
+  bracketed placeholders from the prototype in design and tests only; on the published site, leave out a section
+  whose content is missing.
 - Never relax a security, authorization, rate-limit or validation assertion to get a green run.
 - Never commit secrets, `.env` files, credentials, production configuration or real user data.
 - Arabic only, RTL, design tokens only (no raw hex in components).

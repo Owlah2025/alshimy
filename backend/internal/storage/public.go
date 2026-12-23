@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -26,7 +28,10 @@ const publicCacheControl = "public, max-age=31536000, immutable"
 // The source identity is honoured exactly as for reads: a version id selects
 // that version and a strong ETag must still match, so a replaced source is
 // never published silently (spec 002, T007).
-func (c *Client) CopyToPublic(ctx context.Context, sourceKey, sourceVersion, publicKey, contentType string, sizeBytes int64) error {
+//
+// filename is the name the admin's file came with. An MP3 is saved under it when
+// a visitor downloads the public copy (spec 003, FR-023).
+func (c *Client) CopyToPublic(ctx context.Context, sourceKey, sourceVersion, publicKey, contentType string, sizeBytes int64, filename string) error {
 	if c.publicBucket == "" {
 		return ErrPublicBucketNotConfigured
 	}
@@ -48,11 +53,16 @@ func (c *Client) CopyToPublic(ctx context.Context, sourceKey, sourceVersion, pub
 	case objectIdentityETag:
 		ifMatch = aws.String(identity.value)
 	}
+	var disposition *string
+	if contentType == "audio/mpeg" {
+		disposition = aws.String(audioDisposition(filename))
+	}
 	if _, err := c.s3.CopyObject(ctx, &s3.CopyObjectInput{
 		Bucket: aws.String(c.publicBucket), Key: aws.String(publicKey),
 		CopySource: aws.String(source), CopySourceIfMatch: ifMatch,
 		ContentType: aws.String(contentType), CacheControl: aws.String(publicCacheControl),
-		MetadataDirective: types.MetadataDirectiveReplace,
+		ContentDisposition: disposition,
+		MetadataDirective:  types.MetadataDirectiveReplace,
 	}); err != nil {
 		return copySourceError(sourceKey, publicKey, err)
 	}
@@ -64,6 +74,30 @@ func (c *Client) CopyToPublic(ctx context.Context, sourceKey, sourceVersion, pub
 		return fmt.Errorf("public copy %q has %d bytes, want %d", publicKey, aws.ToInt64(out.ContentLength), sizeBytes)
 	}
 	return nil
+}
+
+// audioDisposition is the header that makes a browser save a public MP3. The
+// file is on another domain than the page, where the page's own download link
+// would only open it; the audio player ignores the header (research R10).
+func audioDisposition(filename string) string {
+	const extension, maxRunes = ".mp3", 150
+	name := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) || r == utf8.RuneError || strings.ContainsRune(`/\"'`, r) {
+			return -1
+		}
+		return r
+	}, filename)
+	if stem := len(name) - len(extension); stem >= 0 && strings.EqualFold(name[stem:], extension) {
+		name = name[:stem]
+	}
+	if runes := []rune(name); len(runes) > maxRunes {
+		name = string(runes[:maxRunes])
+	}
+	if name = strings.Trim(name, " ."); name == "" {
+		name = "lesson"
+	}
+	// QueryEscape, because PathEscape leaves signs that end the name ("=", ":").
+	return `attachment; filename="lesson.mp3"; filename*=UTF-8''` + strings.ReplaceAll(url.QueryEscape(name+extension), "+", "%20")
 }
 
 // DeletePublicObject removes one published object, for the purge of content

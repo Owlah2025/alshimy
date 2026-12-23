@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 /**
  * alshimy Tailwind config (`docs/product/DESIGN_SYSTEM.md` §2–§4).
@@ -56,6 +57,8 @@ const config: Config = {
         },
         // Brand ramp — DESIGN_SYSTEM.md §2.1.
         sh: {
+          // The ground of a video before it plays (Main, Lesson artboards).
+          "navy-950": "#0B1626",
           "navy-900": "#13263D",
           "navy-700": "#1F3B5C",
           "navy-50": "#EEF2F7",
@@ -132,7 +135,11 @@ const config: Config = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    // What does nothing without JavaScript is not shown without it (spec 003, FR-033).
+    plugin(({ addVariant }) => addVariant("no-js", "@media (scripting: none)")),
+  ],
 };
 
 export default config;

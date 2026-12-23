@@ -134,8 +134,24 @@
 
   html {
     scroll-behavior: smooth;
-    /* Below 1024px a 56px bar stays on top; a focused field is not hidden under it. */
-    scroll-padding-top: 3.5rem;
+    /* Below 1024px a 56px bar stays on top and a 64px one at the bottom; a focused field is not
+       hidden under them. */
+    scroll-padding-block: 3.5rem 4rem;
+  }
+
+  /* The small player stands above the bottom navigation, and alone from 1024px. */
+  html:has([data-bar="player"]) {
+    scroll-padding-bottom: 8rem;
+  }
+
+  /* The bar of the library has a row of tabs under it. */
+  html:has([data-bar="tabs"]) {
+    scroll-padding-top: 6.5rem;
+  }
+
+  /* The bar of the search has the field and its hint. */
+  html:has([data-bar="search"]) {
+    scroll-padding-top: 9.5rem;
   }
 
   body {
@@ -176,6 +192,60 @@
   }
 }
 
+@layer components {
+  /**
+   * The bar of the audio player (Lesson, LessonDesktop and HomeDesktop artboards): an 8px track, gold up
+   * to the thumb and on-navy-border after it, and a white thumb. `--seek` is the place, from 0 to 1. The
+   * input is 44px high for the finger and takes the 8px of its track in the layout.
+   */
+  .seek-bar {
+    --thumb: 16px;
+    --filled: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--seek, 0));
+    --bar: linear-gradient(
+      to left,
+      theme("colors.sh.gold-500") var(--filled),
+      hsl(var(--on-navy-border)) var(--filled)
+    );
+    @apply -my-[18px] block h-11 w-full cursor-pointer appearance-none rounded-pill bg-transparent focus-visible:outline-none disabled:cursor-default;
+  }
+  .seek-bar::-webkit-slider-runnable-track {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--bar);
+  }
+  .seek-bar::-moz-range-track {
+    height: 8px;
+    border-radius: 999px;
+    background: var(--bar);
+  }
+  .seek-bar::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--thumb);
+    height: var(--thumb);
+    margin-top: calc((8px - var(--thumb)) / 2);
+    border-radius: 50%;
+    background: white;
+  }
+  .seek-bar::-moz-range-thumb {
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 0;
+    border-radius: 50%;
+    background: white;
+  }
+  .seek-bar:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px theme("colors.sh.gold-300");
+  }
+  .seek-bar:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 3px theme("colors.sh.gold-300");
+  }
+  @media (min-width: 1024px) {
+    .seek-bar {
+      --thumb: 18px;
+    }
+  }
+}
+
 @layer utilities {
   /**
    * The Islamic pattern (§5): an 8-point star tiled 56×56, gold at 14% on navy-900. Only on the
@@ -186,6 +256,11 @@
     @apply bg-sh-navy-900;
     background-image: url("/pattern-gold-soft.svg");
     background-size: 56px 56px;
+  }
+
+  /* A row of chips that scrolls sideways without a bar (Series artboard). */
+  .scrollbar-none {
+    scrollbar-width: none;
   }
 
   /* An LTR island inside the RTL page: email addresses, codes, URLs. */

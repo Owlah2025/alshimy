@@ -28,6 +28,7 @@ const ADMIN_PAGES = [
   "/admin/settings?tab=admins",
   "/admin/settings?tab=channels",
   "/admin/settings?tab=questions",
+  "/admin/settings?tab=schedule",
 ];
 
 async function expectNoViolations(page: Page, label: string) {

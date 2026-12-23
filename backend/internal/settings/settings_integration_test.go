@@ -4,10 +4,13 @@ package settings
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -207,6 +210,126 @@ func TestSiteSettings(t *testing.T) {
 		if _, err := f.service.Update(f.ctx, f.actor, saved.Version, in); !errors.As(err, &field) || field.Field != refused.field || field.Code != refused.code {
 			t.Errorf("%s: %v, want %s on %s", name, err, refused.code, refused.field)
 		}
+	}
+}
+
+// The mosque's details and the line under the sheikh's name are an admin's to
+// write: they start empty, an empty one is null, and it may always be emptied
+// again (FR-031, FR-040).
+func TestMosqueAndRoleLine(t *testing.T) {
+	f := newFixture(t)
+	start, err := f.service.Get(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if start.MosqueName != nil || start.MosqueAddress != nil || start.MosqueMapURL != nil || start.SheikhRoleLine != nil {
+		t.Fatalf("a new site already has mosque details: %+v", start)
+	}
+	if start.Mosque() != nil {
+		t.Fatalf("a mosque without any detail is %+v, want null", start.Mosque())
+	}
+
+	save := func(from Settings, change func(*Input)) Settings {
+		t.Helper()
+		in := inputOf(from)
+		change(&in)
+		saved, err := f.service.Update(f.ctx, f.actor, from.Version, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return saved
+	}
+
+	saved := save(start, func(in *Input) {
+		in.MosqueName, in.MosqueAddress = text(" مسجد الاختبار "), text("شارع الاختبار")
+		in.MosqueMapURL, in.SheikhRoleLine = text(" https://maps.example.com/x "), text("سطر الاختبار")
+	})
+	mosque := saved.Mosque()
+	if mosque == nil || *mosque.Name != "مسجد الاختبار" || *mosque.Address != "شارع الاختبار" ||
+		*mosque.MapURL != "https://maps.example.com/x" || *saved.SheikhRoleLine != "سطر الاختبار" {
+		t.Fatalf("saved %+v, mosque %+v", saved, mosque)
+	}
+	f.audited("SETTINGS_UPDATED", 1)
+	var logged string
+	if err := f.pool.QueryRow(f.ctx, `SELECT string_agg(field, ',' ORDER BY field) FROM audit_events, jsonb_object_keys(metadata) AS field
+		WHERE action = 'SETTINGS_UPDATED'`).Scan(&logged); err != nil || logged != "mosque_address,mosque_map_url,mosque_name,sheikh_role_line" {
+		t.Fatalf("the audit event names %q (%v)", logged, err)
+	}
+
+	// The form of 002 does not send them until 003 gives it the fields.
+	kept := save(saved, func(in *Input) { in.MosqueLine = text("سطر آخر") })
+	if kept.Mosque() == nil || *kept.Mosque().Name != "مسجد الاختبار" || *kept.Mosque().MapURL != "https://maps.example.com/x" || *kept.SheikhRoleLine != "سطر الاختبار" {
+		t.Fatalf("a save without the four fields lost them: %+v", kept)
+	}
+
+	// Each may be empty on its own, and what is left still shows.
+	partly := save(kept, func(in *Input) { in.MosqueAddress, in.MosqueMapURL = text(""), text("  ") })
+	if mosque := partly.Mosque(); mosque == nil || mosque.Name == nil || mosque.Address != nil || mosque.MapURL != nil {
+		t.Fatalf("a mosque with a name only is %+v", mosque)
+	}
+	emptied := save(partly, func(in *Input) { in.MosqueName, in.SheikhRoleLine = text(" "), text("") })
+	if emptied.MosqueName != nil || emptied.SheikhRoleLine != nil || emptied.Mosque() != nil {
+		t.Fatalf("emptied %+v", emptied)
+	}
+
+	for name, refused := range map[string]struct {
+		change func(*Input)
+		field  string
+		code   string
+	}{
+		"http map":     {func(in *Input) { in.MosqueMapURL = text("http://maps.example.com/x") }, "mosque_map_url", CodeNotHTTPS},
+		"script map":   {func(in *Input) { in.MosqueMapURL = text("javascript:alert(1)") }, "mosque_map_url", CodeNotHTTPS},
+		"long name":    {func(in *Input) { in.MosqueName = text(strings.Repeat("م", 201)) }, "mosque_name", content.CodeTooLong},
+		"long address": {func(in *Input) { in.MosqueAddress = text(strings.Repeat("م", 301)) }, "mosque_address", content.CodeTooLong},
+		"long role":    {func(in *Input) { in.SheikhRoleLine = text(strings.Repeat("م", 201)) }, "sheikh_role_line", content.CodeTooLong},
+	} {
+		in := inputOf(emptied)
+		refused.change(&in)
+		var field *content.FieldError
+		if _, err := f.service.Update(f.ctx, f.actor, emptied.Version, in); !errors.As(err, &field) || field.Field != refused.field || field.Code != refused.code {
+			t.Errorf("%s: %v, want %s on %s", name, err, refused.code, refused.field)
+		}
+	}
+}
+
+// What any visitor may read has the mosque's name and nothing of the biography,
+// the address or the role line, which only their own pages carry.
+func TestPublicSettingsFields(t *testing.T) {
+	f := newFixture(t)
+	start, err := f.service.Get(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields := func(v Public) map[string]any {
+		t.Helper()
+		encoded, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var decoded map[string]any
+		if err := json.Unmarshal(encoded, &decoded); err != nil {
+			t.Fatal(err)
+		}
+		return decoded
+	}
+	before := fields(start.Public)
+	if value, present := before["mosque_name"]; !present || value != nil {
+		t.Errorf("an empty mosque name is %v (present %t), want null", value, present)
+	}
+
+	in := inputOf(start)
+	in.MosqueName, in.MosqueAddress, in.SheikhRoleLine, in.AboutText = text("مسجد الاختبار"), text("شارع الاختبار"), text("سطر الاختبار"), text("ترجمة الاختبار")
+	saved, err := f.service.Update(f.ctx, f.actor, start.Version, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after := fields(saved.Public)
+	if after["mosque_name"] != "مسجد الاختبار" {
+		t.Errorf("mosque_name = %v", after["mosque_name"])
+	}
+	want := []string{"facebook_url", "mosque_line", "mosque_name", "sheikh_name", "sheikh_short_name", "site_name", "telegram_bot_url", "telegram_url", "youtube_url"}
+	if got := slices.Sorted(maps.Keys(after)); !slices.Equal(got, want) {
+		t.Errorf("public fields = %v, want %v", got, want)
 	}
 }
 

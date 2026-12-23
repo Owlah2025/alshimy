@@ -1,27 +1,17 @@
 <!--
 Sync Impact Report
-- Version change: (Gradex constitution, moved to docs/history/gradex-constitution.md) → 1.0.0
-  This is the first constitution of alshimy.com. It replaces the inherited Gradex one rather than
-  amending it.
-- Principles (all new for this project):
-  I. The Product Docs Are Authoritative
-  II. The Prototype Is the Visual Contract (NON-NEGOTIABLE)
-  III. Reuse Gradex, Remove What Is Not Needed, Invent Nothing
-  IV. Arabic-Only, RTL, Accessible, Mobile-First
-  V. Server-Enforced Rules, Security and Privacy
-  VI. Religious Content Integrity (NON-NEGOTIABLE)
-  VII. Business-Rule Traceability and Tests
-  VIII. Simple Now, Reusable for the Next Sheikh
-- Added sections: Technology and Operations Constraints; Development Workflow and Review;
-  Governance.
-- Removed sections: every Gradex principle (access grants, entitlements, bilingual UI, instructor
-  portal, payments) — none of them apply to this product.
-- Templates:
-  ✅ .specify/templates/plan-template.md — Constitution Check lists the gates for I–VIII
-  ✅ .specify/templates/spec-template.md — adds "Design References" and "Business Rules" sections
-  ✅ .specify/templates/tasks-template.md — adds the visual check and doc-sync tasks to Polish
-  ✅ CLAUDE.md, AGENTS.md, README.md — rewritten for alshimy.com
-  ✅ .claude/skills/speckit-* — generic; no agent-specific names to change
+- Version change: 1.0.0 → 1.1.0 (MINOR: guidance added to principle VI). Approved by Ahmed on
+  2026-12-22 (specs/003-public-site/plan.md, "Approved wording for principle VI").
+- Modified principles: VI. Religious Content Integrity (NON-NEGOTIABLE): the point "Published site"
+  is added. The title and the ban on writing the sheikh's words are unchanged.
+- Added sections: none.
+- Removed sections: none.
+- Templates and guidance:
+  ✅ CLAUDE.md — the rule about the bracketed placeholders
+  ✅ docs/product/DESIGN_SYSTEM.md — §9 rule 5
+  ✅ .specify/templates/plan-template.md — the gate for principle VI
+  ✅ .specify/templates/spec-template.md, tasks-template.md, README.md, AGENTS.md — checked; nothing
+     in them depends on the added point
 - Deferred: none.
 -->
 
@@ -127,6 +117,9 @@ a browser console.
   certificate wording or announcements. That content comes only from an admin.
 - Code, seeds, emails, templates and the UI use clearly marked placeholders such as
   `[نص الإجازة كما يكتبه الشيخ]` wherever such content is not yet supplied.
+- **Published site**: a public page never shows a placeholder. A section whose content is not yet supplied is left out,
+  with its heading, until an admin enters the content. Placeholders stay for design, tests and test data. Leaving a
+  section out never allows anyone to write its content instead of the sheikh.
 - Quran and hadith text appears only as entered by an admin. The product has no AI-generated
   religious content: no automatic summaries, answers, translations or transcripts.
 - Sample data that mirrors the prototype MAY appear in test fixtures. It MUST NOT be seeded into
@@ -204,4 +197,4 @@ Ahmed approves every amendment before it is merged.
 before research and again after design. Every review checks the slice against Principles I–VIII.
 An exception needs a row in the plan's Complexity Tracking table and Ahmed's approval.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-18
+**Version**: 1.1.0 | **Ratified**: 2026-12-18 | **Last Amended**: 2026-12-22

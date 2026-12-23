@@ -1,0 +1,296 @@
+//go:build integration
+
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"reflect"
+	"sort"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
+)
+
+// sweepStates are the four states a record can be in. Only published is public.
+var sweepStates = []string{"published", "draft", "hidden", "deleted"}
+
+// sweepStore writes records whose every text, address name and upload name has
+// a marker, PUBLIC- or SECRET-, and remembers the ids of the secret ones.
+type sweepStore struct {
+	*testing.T
+	pool    *pgxpool.Pool
+	account string
+	secrets []string
+}
+
+func (s *sweepStore) exec(sql string, args ...any) {
+	s.Helper()
+	if _, err := s.pool.Exec(context.Background(), sql, args...); err != nil {
+		s.Fatalf("storing a record: %v\n%s", err, sql)
+	}
+}
+
+func (s *sweepStore) id(public bool) string {
+	id := uuid.NewString()
+	if !public {
+		s.secrets = append(s.secrets, id)
+	}
+	return id
+}
+
+func marked(public bool, text string) string {
+	if public {
+		return "PUBLIC-" + text
+	}
+	return "SECRET-" + text
+}
+
+func (s *sweepStore) file(kind, contentType, suffix, name string, public bool) string {
+	s.Helper()
+	asset, version := s.id(public), s.id(public)
+	s.exec(`INSERT INTO media_assets (id, kind, owner_account_id, visibility) VALUES ($1::uuid, $2::media_asset_kind, $3::uuid, 'PUBLIC')`,
+		asset, kind, s.account)
+	s.exec(`INSERT INTO media_asset_versions (id, logical_asset_id, kind, state, storage_object_key, storage_object_version,
+			content_type, size_bytes, duration_sec, public_key, original_filename)
+		VALUES ($1::uuid, $2::uuid, $3::media_asset_kind, 'READY', $4, $5, $6, 1000, 60, $7, $8)`,
+		version, asset, kind, marked(public, "source/"+version), marked(public, version), contentType,
+		"media/"+asset+"/"+version+"."+suffix, marked(public, name)+"."+suffix)
+	return version
+}
+
+// state turns one of the four states into the columns that hold it.
+func (s *sweepStore) state(table, id, state string) {
+	s.Helper()
+	switch state {
+	case "published":
+		s.exec(`UPDATE `+table+` SET state = 'published', published_at = now() WHERE id = $1::uuid`, id)
+	case "hidden":
+		s.exec(`UPDATE `+table+` SET state = 'hidden', hidden_reason = 'manual', published_at = now() WHERE id = $1::uuid`, id)
+	case "deleted":
+		s.exec(`UPDATE `+table+` SET state = 'published', published_at = now(), deleted_at = now(), deleted_by = $2::uuid WHERE id = $1::uuid`, id, s.account)
+	}
+}
+
+// youtubeID is a valid id of eleven characters with the marker in it.
+func youtubeID(public bool, number int) string {
+	return fmt.Sprintf("%s%04d", marked(public, ""), number)
+}
+
+func (s *sweepStore) records() sweepRecords {
+	s.Helper()
+	var records sweepRecords
+	category := uuid.NewString()
+	s.exec(`INSERT INTO categories (id, name, slug, sort_order) VALUES ($1::uuid, 'PUBLIC-علم', 'PUBLIC-علم', 100)`, category)
+	secretCategory := s.id(false)
+	s.exec(`INSERT INTO categories (id, name, slug, sort_order) VALUES ($1::uuid, 'SECRET-علم', 'SECRET-علم', 101)`, secretCategory)
+
+	video := 0
+	for _, seriesState := range sweepStates {
+		public := seriesState == "published"
+		id := s.id(public)
+		series := sweepSeries{slug: marked(public, "سلسلة-"+seriesState), marker: marked(public, "سلسلة "+seriesState), public: public}
+		cover := s.file("IMAGE", "image/png", "png", "cover "+seriesState, public)
+		matn := s.file("DOCUMENT", "application/pdf", "pdf", "matn "+seriesState, public)
+		in := category
+		if !public {
+			in = secretCategory
+		}
+		s.exec(`INSERT INTO series (id, title, slug, description, category_id, cover_asset_id, matn_asset_id, created_by, updated_by)
+			VALUES ($1::uuid, $2, $3, $4, $5::uuid, $6::uuid, $7::uuid, $8::uuid, $8::uuid)`,
+			id, series.marker, series.slug, marked(public, "وصف"), in, cover, matn, s.account)
+		s.state("series", id, seriesState)
+		records.series = append(records.series, series)
+		// The time of a lesson at the mosque is public, and what it says of a secret
+		// series is nothing.
+		s.exec(`INSERT INTO schedule_entries (weekday, time_text, title, series_id, created_by, updated_by)
+			VALUES (1, 'PUBLIC-وقت', $1, $2::uuid, $3::uuid, $3::uuid)`, "PUBLIC-موعد "+seriesState, id, s.account)
+
+		// The public lesson has a secret one before it and two after it.
+		for index, lessonState := range []string{"draft", "published", "hidden", "deleted"} {
+			video++
+			public := public && lessonState == "published"
+			lesson := sweepLesson{series: series, number: index + 1, public: public, marker: marked(public, "درس "+seriesState+" "+lessonState)}
+			lessonID := s.id(public)
+			lesson.id = lessonID
+			audio := s.file("AUDIO", "audio/mpeg", "mp3", lesson.marker, public)
+			s.exec(`INSERT INTO items (id, series_id, number, title, description, recorded_at, duration_sec, video_source, youtube_video_id,
+					audio_asset_id, created_by, updated_by)
+				VALUES ($1::uuid, $2::uuid, $3, $4, $5, '2026-12-01', 60, 'youtube', $6, $7::uuid, $8::uuid, $8::uuid)`,
+				lessonID, id, lesson.number, lesson.marker, marked(public, "شرح"), youtubeID(public, video), audio, s.account)
+			s.exec(`INSERT INTO item_attachments (id, item_id, asset_id, title) VALUES ($1::uuid, $2::uuid, $3::uuid, $4)`,
+				s.id(public), lessonID, s.file("DOCUMENT", "application/pdf", "pdf", lesson.marker, public), marked(public, "مرفق"))
+			s.state("items", lessonID, lessonState)
+			records.lessons = append(records.lessons, lesson)
+		}
+	}
+
+	for _, entry := range []struct {
+		title, notice, until string
+		active               bool
+	}{
+		{"PUBLIC-موعد بتنبيه", "PUBLIC-تنبيه", "2999-12-31", true},
+		{"PUBLIC-موعد بتنبيه انتهى", "SECRET-تنبيه", "2020-01-01", true},
+		{"SECRET-موعد متوقف", "SECRET-تنبيه", "2999-12-31", false},
+	} {
+		s.exec(`INSERT INTO schedule_entries (id, weekday, time_text, title, notice, notice_until, cancelled, active)
+			VALUES ($1::uuid, 2, 'PUBLIC-وقت', $2, $3, $4::date, true, $5)`, s.id(false), entry.title, entry.notice, entry.until, entry.active)
+	}
+
+	types := map[bool]string{}
+	for _, public := range []bool{true, false} {
+		types[public] = s.id(public)
+		s.exec(`INSERT INTO item_types (id, name, slug) VALUES ($1::uuid, $2, $2)`, types[public], marked(public, "نوع"))
+	}
+	for _, state := range sweepStates {
+		video++
+		public := state == "published"
+		single := sweepSingle{id: s.id(public), slug: marked(public, "مفردة-"+state), marker: marked(public, "مفردة "+state), public: public}
+		in := category
+		if !public {
+			in = secretCategory
+		}
+		s.exec(`INSERT INTO items (id, item_type_id, category_id, slug, title, description, recorded_at, duration_sec, video_source, youtube_video_id,
+				audio_asset_id, created_by, updated_by)
+			VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, '2026-12-01', 60, 'youtube', $7, $8::uuid, $9::uuid, $9::uuid)`,
+			single.id, types[public], in, single.slug, single.marker, marked(public, "شرح"), youtubeID(public, video),
+			s.file("AUDIO", "audio/mpeg", "mp3", single.marker, public), s.account)
+		s.exec(`INSERT INTO item_attachments (id, item_id, asset_id, title) VALUES ($1::uuid, $2::uuid, $3::uuid, $4)`,
+			s.id(public), single.id, s.file("DOCUMENT", "application/pdf", "pdf", single.marker, public), marked(public, "مرفق"))
+		s.state("items", single.id, state)
+		records.singles = append(records.singles, single)
+	}
+	return records
+}
+
+// withoutRequestID is a problem answer without the id of its own request, which
+// it says twice and which is the only thing that may differ.
+func withoutRequestID(t *testing.T, body string) string {
+	t.Helper()
+	var answer struct {
+		RequestID string `json:"request_id"`
+	}
+	if err := json.Unmarshal([]byte(body), &answer); err != nil || answer.RequestID == "" {
+		t.Fatalf("not a problem with a request id: %v\n%s", err, body)
+	}
+	return strings.ReplaceAll(body, answer.RequestID, "")
+}
+
+// FR-001, FR-002, FR-003, FR-006, SC-002: every readable address, asked through
+// the production router about records in every state, shows the public ones, says
+// nothing of the others, and answers their addresses like an unknown one.
+func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
+	pool := freshHTTPAdmissionPool(t)
+	insertHTTPSessionAccount(t, pool, "author@example.com", identity.StatusActive, true)
+	store := &sweepStore{T: t, pool: pool}
+	if err := pool.QueryRow(context.Background(), `SELECT id::text FROM accounts`).Scan(&store.account); err != nil {
+		t.Fatal(err)
+	}
+	// Who wrote a record is as secret as the hidden records.
+	store.secrets = append(store.secrets, store.account)
+	records := store.records()
+	r, _ := productionRouter(t, pool, fixedPrincipals{}, identity.Session{}, nil)
+
+	get := func(path string) (int, string) {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodGet, path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Search is limited by the visitor's address, and answers nobody without one.
+		req.RemoteAddr = "192.0.2.1:1234"
+		rec := do(r, req)
+		return rec.Code, rec.Body.String()
+	}
+	status, unknown := get(seriesPath("لا-يوجد"))
+	if status != http.StatusNotFound {
+		t.Fatalf("an unknown address answers %d: %s", status, unknown)
+	}
+	unknown = withoutRequestID(t, unknown)
+
+	privateFields := []string{"state", "hidden_reason", "version", "deleted_at", "deleted_by", "created_by", "updated_by"}
+	for route, requests := range publicSweepCases {
+		t.Run(route, func(t *testing.T) {
+			asked := requests(records)
+			shown := 0
+			for _, request := range asked {
+				status, body := get(request.path)
+				if strings.Contains(body, "SECRET-") {
+					t.Errorf("%s shows a secret text: %s", request.path, body)
+				}
+				for _, id := range store.secrets {
+					if strings.Contains(body, id) {
+						t.Errorf("%s shows the id or the file of a secret record (%s): %s", request.path, id, body)
+					}
+				}
+				for _, field := range privateFields {
+					if strings.Contains(body, `"`+field+`"`) {
+						t.Errorf("%s has a field %q: %s", request.path, field, body)
+					}
+				}
+				if request.secret {
+					if status != http.StatusNotFound {
+						t.Errorf("%s belongs to a secret record and answers %d: %s", request.path, status, body)
+					} else if got := withoutRequestID(t, body); got != unknown {
+						t.Errorf("%s differs from an unknown address:\n%s\n%s", request.path, got, unknown)
+					}
+					continue
+				}
+				shown++
+				if status != http.StatusOK || request.says == "" || !strings.Contains(body, request.says) {
+					t.Errorf("%s answers %d without %q: %s", request.path, status, request.says, body)
+				}
+			}
+			if shown == 0 {
+				t.Error("no request of this case reaches a public record; it proves nothing")
+			}
+		})
+	}
+
+	// The site map holds addresses alone, so a secret lesson of a public series would show neither a
+	// marked text nor an id in it. It is compared as a whole.
+	t.Run("the site map has the public pages and no other", func(t *testing.T) {
+		_, body := get("/api/v1/sitemap")
+		var answer struct {
+			Data []struct {
+				Path string `json:"path"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal([]byte(body), &answer); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, page := range answer.Data {
+			got = append(got, page.Path)
+		}
+		want := []string{"/category/" + url.PathEscape("PUBLIC-علم")}
+		for _, series := range records.series {
+			if series.public {
+				want = append(want, "/series/"+url.PathEscape(series.slug))
+			}
+		}
+		for _, lesson := range records.lessons {
+			if lesson.public {
+				want = append(want, "/series/"+url.PathEscape(lesson.series.slug)+"/"+strconv.Itoa(lesson.number))
+			}
+		}
+		for _, single := range records.singles {
+			if single.public {
+				want = append(want, "/lectures/"+url.PathEscape(single.slug))
+			}
+		}
+		sort.Strings(got)
+		sort.Strings(want)
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("site map = %q\nwant %q", got, want)
+		}
+	})
+}

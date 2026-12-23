@@ -5,10 +5,10 @@ import { PageHeader } from "./page-header";
 
 const copy = strings.settings;
 
-export const settingsTabs = ["general", "admins", "channels", "questions"] as const;
+export const settingsTabs = ["general", "admins", "channels", "questions", "schedule"] as const;
 export type SettingsTab = (typeof settingsTabs)[number];
 
-/** The head of the AdminSettings artboard, the same over its four tabs. */
+/** The head of the AdminSettings artboard, the same over every tab. */
 export function SettingsHeader({
   active,
   actions,
@@ -22,6 +22,7 @@ export function SettingsHeader({
     <>
       <PageHeader title={copy.title} subtitle={copy.subtitle} actions={actions} />
       <AdminTabs
+        dense
         label={copy.tabsAria}
         onNavigate={onNavigate}
         tabs={settingsTabs.map((tab) => ({

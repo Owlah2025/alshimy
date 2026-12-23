@@ -116,6 +116,10 @@ func TestMain(m *testing.M) {
 	if err := validateSeedSafety(allowReset, adminDSN, targetDSN, appDSN); err != nil {
 		log.Fatalf("E2E database safety validation failed: %v", err)
 	}
+	set, err := contentSet(os.Getenv(seedEnvironmentVariable))
+	if err != nil {
+		log.Fatalf("choosing the data set: %v", err)
+	}
 
 	// Read-only, and the credential state only. The mandatory password-change
 	// journey must reach ACTIVE by driving the real browser flow, so the tool can
@@ -235,7 +239,7 @@ func TestMain(m *testing.M) {
 		log.Fatalf("connecting to seeded db: %v", err)
 	}
 	defer pool.Close()
-	if err := seedFixtures(ctx, pool); err != nil {
+	if err := seedFixtures(ctx, pool, set); err != nil {
 		log.Fatalf("seeding fixtures: %v", err)
 	}
 	log.Printf("e2e database %s seeding completed successfully", targetDB)
@@ -243,8 +247,8 @@ func TestMain(m *testing.M) {
 }
 
 // seedFixtures creates the seeded accounts, all with the throwaway fixture
-// password, in one transaction.
-func seedFixtures(ctx context.Context, pool *pgxpool.Pool) error {
+// password, and the content of one data set, in one transaction.
+func seedFixtures(ctx context.Context, pool *pgxpool.Pool, set string) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -281,7 +285,11 @@ func seedFixtures(ctx context.Context, pool *pgxpool.Pool) error {
 		SELECT normalized_email, 'active', id, id, now() FROM accounts WHERE role = 'ADMIN'`); err != nil {
 		return fmt.Errorf("insert admins list: %w", err)
 	}
-	if err := seedContent(ctx, tx); err != nil {
+	seed := seedContent
+	if set == publicSeed {
+		seed = seedPublicContent
+	}
+	if err := seed(ctx, tx); err != nil {
 		return fmt.Errorf("seeding content: %w", err)
 	}
 	return tx.Commit(ctx)

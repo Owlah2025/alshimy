@@ -24,13 +24,17 @@ const (
 	// series, items and attachments, site settings, the admins list, and the
 	// media kinds, public copy and duration the content admin uses.
 	ContentSchemaVersion = 2
+	// PublicSiteSchemaVersion is 0003_public_site (spec 003): the two views
+	// that define what is public, the search columns, the weekly schedule and
+	// four site settings.
+	PublicSiteSchemaVersion = 3
 
 	MinSchemaVersion = BaselineSchemaVersion
 	// APIRequiredSchemaVersion is the readiness floor for the API and worker.
-	// Migration tooling and readiness share this authority. The content admin
-	// and the settings it reads need 0002.
-	APIRequiredSchemaVersion = ContentSchemaVersion
-	MaxSchemaVersion         = ContentSchemaVersion
+	// Migration tooling and readiness share this authority. The public site
+	// reads the views and settings of 0003.
+	APIRequiredSchemaVersion = PublicSiteSchemaVersion
+	MaxSchemaVersion         = PublicSiteSchemaVersion
 )
 
 // BaselineTables is the exact table list of 0001_baseline (data-model.md),
@@ -75,9 +79,16 @@ var ContentTables = []string{
 	"site_settings",
 }
 
+// PublicSiteTables are the tables 0003_public_site adds, sorted by name. Its
+// views are not tables and are not listed.
+var PublicSiteTables = []string{
+	"schedule_entries",
+}
+
 // AllTables is every table at MaxSchemaVersion, sorted by name.
 func AllTables() []string {
 	tables := append(append([]string(nil), BaselineTables...), ContentTables...)
+	tables = append(tables, PublicSiteTables...)
 	sort.Strings(tables)
 	return tables
 }

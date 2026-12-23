@@ -1,0 +1,51 @@
+/**
+ * A number with its noun, in the Arabic number groups: «درس واحد», «درسان», «3 دروس», «24 درسًا»,
+ * «100 درس» (spec 003, research R14). Digits are Western (`DESIGN_SYSTEM.md` §1).
+ */
+const plural = new Intl.PluralRules("ar");
+
+type Noun = {
+  /** The whole phrase for 0, 1 and 2, which are written without a digit. */
+  zero: string;
+  one: string;
+  two: string;
+  /** The word after 3–10, after 11–99, and after 100, 101, 102 and the like. */
+  few: string;
+  many: string;
+  other: string;
+};
+
+const nouns = {
+  lesson: { zero: "لا دروس", one: "درس واحد", two: "درسان", few: "دروس", many: "درسًا", other: "درس" },
+  series: { zero: "لا سلاسل", one: "سلسلة واحدة", two: "سلسلتان", few: "سلاسل", many: "سلسلة", other: "سلسلة" },
+  hour: { zero: "أقل من ساعة", one: "ساعة واحدة", two: "ساعتان", few: "ساعات", many: "ساعة", other: "ساعة" },
+  minute: { zero: "أقل من دقيقة", one: "دقيقة واحدة", two: "دقيقتان", few: "دقائق", many: "دقيقة", other: "دقيقة" },
+  sermon: { zero: "لا مواعظ", one: "موعظة واحدة", two: "موعظتان", few: "مواعظ", many: "موعظة", other: "موعظة" },
+  result: { zero: "لا نتائج", one: "نتيجة واحدة", two: "نتيجتان", few: "نتائج", many: "نتيجة", other: "نتيجة" },
+} satisfies Record<string, Noun>;
+
+export type CountedNoun = keyof typeof nouns;
+
+export function countOf(count: number, noun: CountedNoun): string {
+  const words: Noun = nouns[noun];
+  if (count === 0) return words.zero;
+  if (count === 1) return words.one;
+  if (count === 2) return words.two;
+  const group = plural.select(count);
+  return `${count} ${group === "few" ? words.few : group === "many" ? words.many : words.other}`;
+}
+
+/** The length of one lesson: 2535 seconds → «42 دقيقة». */
+export function lessonLength(seconds: number): string {
+  return countOf(Math.round(seconds / 60), "minute");
+}
+
+/** The length of a lesson in a list: «38 د». */
+export function shortLength(seconds: number): string {
+  return `${Math.max(1, Math.round(seconds / 60))} د`;
+}
+
+/** The length of a whole series: «31 ساعة», or its minutes while it is under one hour. */
+export function totalLength(seconds: number): string {
+  return seconds < 3600 ? lessonLength(seconds) : countOf(Math.round(seconds / 3600), "hour");
+}

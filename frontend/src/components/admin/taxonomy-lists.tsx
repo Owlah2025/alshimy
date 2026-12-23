@@ -9,12 +9,10 @@ import { adminMessage, fieldMessages } from "@/lib/admin/messages";
 import { contentApi, type Term, type Vocabulary } from "@/lib/api/content";
 import { strings } from "@/lib/strings";
 import { Notice } from "./notice";
-import { Panel } from "./panel";
+import { iconButtonClass, Panel } from "./panel";
 import { useAction } from "./use-action";
 
 const copy = strings.content.taxonomy;
-const iconButton =
-  "inline-flex size-11 shrink-0 items-center justify-center rounded-md text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 [&_svg]:size-[18px]";
 
 /** علوم beside the types of standalone items (BR-C1, BR-C2): two lists that work the same way. */
 export function TaxonomyLists({ categories, itemTypes }: { categories: Term[]; itemTypes: Term[] }) {
@@ -87,10 +85,10 @@ function TermList({ kind, initial }: { kind: Vocabulary; initial: Term[] }) {
                         if (event.key === "Escape") setEditing(null);
                       }}
                     />
-                    <button type="submit" className={iconButton} disabled={action.busy} aria-label={strings.content.save}>
+                    <button type="submit" className={iconButtonClass} disabled={action.busy} aria-label={strings.content.save}>
                       <Check aria-hidden />
                     </button>
-                    <button type="button" className={iconButton} aria-label={strings.content.cancel} onClick={() => setEditing(null)}>
+                    <button type="button" className={iconButtonClass} aria-label={strings.content.cancel} onClick={() => setEditing(null)}>
                       <X aria-hidden />
                     </button>
                   </form>
@@ -101,18 +99,18 @@ function TermList({ kind, initial }: { kind: Vocabulary; initial: Term[] }) {
                       <span className="block text-xs text-muted-foreground">{usage}</span>
                     </span>
                     <span className="flex">
-                      <button type="button" className={iconButton} disabled={index === 0 || action.busy} aria-label={copy.moveUp(term.name)} onClick={() => move(index, -1)}>
+                      <button type="button" className={iconButtonClass} disabled={index === 0 || action.busy} aria-label={copy.moveUp(term.name)} onClick={() => move(index, -1)}>
                         <ArrowUp aria-hidden />
                       </button>
-                      <button type="button" className={iconButton} disabled={index === terms.length - 1 || action.busy} aria-label={copy.moveDown(term.name)} onClick={() => move(index, 1)}>
+                      <button type="button" className={iconButtonClass} disabled={index === terms.length - 1 || action.busy} aria-label={copy.moveDown(term.name)} onClick={() => move(index, 1)}>
                         <ArrowDown aria-hidden />
                       </button>
-                      <button type="button" className={iconButton} aria-label={copy.rename(term.name)} onClick={() => setEditing({ id: term.id, name: term.name })}>
+                      <button type="button" className={iconButtonClass} aria-label={copy.rename(term.name)} onClick={() => setEditing({ id: term.id, name: term.name })}>
                         <Pencil aria-hidden />
                       </button>
                       <button
                         type="button"
-                        className={`${iconButton} text-destructive`}
+                        className={`${iconButtonClass} text-destructive`}
                         disabled={action.busy}
                         aria-label={copy.delete(term.name)}
                         onClick={() => {

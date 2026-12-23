@@ -309,18 +309,27 @@ jobs:
         env:
           ALSHIMY_PLAYWRIGHT_HTML_DIR: ${{ runner.temp }}/playwright-report
         run: npx playwright test --project chromium
-      - name: Upload the report on failure
+      # The public pages, on the public data and the production build (spec 003, research R15).
+      - name: Playwright, public pages
+        if: success() || failure()
+        working-directory: frontend
+        env:
+          ALSHIMY_PLAYWRIGHT_HTML_DIR: ${{ runner.temp }}/playwright-report-public
+        run: npm run test:e2e:public
+      - name: Upload the reports on failure
         if: failure()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: playwright-report-${{ github.sha }}
-          path: ${{ runner.temp }}/playwright-report
+          path: |
+            ${{ runner.temp }}/playwright-report
+            ${{ runner.temp }}/playwright-report-public
           retention-days: 14
 
   visual:
     name: Screenshots
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     # Write access for this job only, so it can commit the review pictures to the pull request's
     # branch (last step). The token is handed to that step alone; checkout keeps no credential, so
     # the code the job builds and runs never sees it.
@@ -382,7 +391,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
-      # SC-006: the same pages, taken twice, must give the same bytes.
+      # The public data set stores real files.
+      - uses: ./.github/actions/minio
+      # SC-006: the same pages, taken twice, must give the same bytes. The pages of both data sets
+      # come from frontend/e2e/visual/pages.ts, and the run itself fails when one is missing.
       # Against a production build, so the pictures show the shipped site and not the
       # development server's on-screen indicator. APP_ENV=development keeps /styleguide, which
       # a production build hides, available to this job only; the Lighthouse job still checks
@@ -393,25 +405,17 @@ jobs:
           ALSHIMY_E2E_FRONTEND_MODE: production
           APP_ENV: development
         run: |
-          series=/admin/series/5e000000-0000-0000-0000-000000000001
-          item=/admin/items/17e00000-0000-0000-0000-000000000001
-          paths="/ /#menu /series /admin /admin/settings /styleguide /auth/login /admin#menu"
-          paths="$paths /admin/series /admin/series?tab=items /admin/series?tab=taxonomy /admin/series?tab=trash"
-          paths="$paths /admin/series/new $series?lesson=4 $series/bulk-audio#files $item"
-          paths="$paths /admin/settings?tab=admins /admin/settings?tab=channels /admin/settings?tab=questions"
-          ALSHIMY_SCREENSHOT_DIR="$RUNNER_TEMP/shots-1" npm run screenshots -- $paths
-          ALSHIMY_SCREENSHOT_DIR="$RUNNER_TEMP/shots-2" npm run screenshots -- $paths
+          for run in 1 2; do
+            for set in "" public; do
+              ALSHIMY_E2E_SEED="$set" ALSHIMY_SCREENSHOT_DIR="$RUNNER_TEMP/shots-$run" npm run screenshots
+            done
+          done
+      # The whole length of the long pages (the folder full) is for reading, not for comparing.
       - name: Compare the two runs
         run: |
-          (cd "$RUNNER_TEMP/shots-1" && find . -name '*.png' -type f | sort | xargs sha256sum) > "$RUNNER_TEMP/first.sha256"
-          (cd "$RUNNER_TEMP/shots-2" && find . -name '*.png' -type f | sort | xargs sha256sum) > "$RUNNER_TEMP/second.sha256"
-          count="$(wc -l < "$RUNNER_TEMP/first.sha256")"
-          echo "$count pictures per run"
-          # 17 pages x 4 cells, plus the two open menus at 390 px light and dark.
-          if [ "$count" -ne 72 ]; then
-            echo "expected 72 pictures (17 pages x 4 cells + 2 open menus x 2), got $count" >&2
-            exit 1
-          fi
+          (cd "$RUNNER_TEMP/shots-1" && find . -name '*.png' -type f -not -path '*/full/*' | sort | xargs sha256sum) > "$RUNNER_TEMP/first.sha256"
+          (cd "$RUNNER_TEMP/shots-2" && find . -name '*.png' -type f -not -path '*/full/*' | sort | xargs sha256sum) > "$RUNNER_TEMP/second.sha256"
+          echo "$(wc -l < "$RUNNER_TEMP/first.sha256") pictures per run"
           if ! diff "$RUNNER_TEMP/first.sha256" "$RUNNER_TEMP/second.sha256"; then
             echo "Two runs of the same pages gave different pictures." >&2
             exit 1
@@ -476,16 +480,21 @@ jobs:
         env:
           ALSHIMY_E2E_FRONTEND_MODE: production
           APP_ENV: development
-        run: >-
-          npx playwright test e2e/visual/baselines.spec.ts
-          --project visual-390-light --project visual-390-dark
-          --project visual-1440-light --project visual-1440-dark
+        run: |
+          status=0
+          for set in "" public; do
+            ALSHIMY_E2E_SEED="$set" ALSHIMY_PLAYWRIGHT_OUTPUT_DIR="$RUNNER_TEMP/baseline-diff/${set:-base}" \
+              npx playwright test e2e/visual/baselines.spec.ts \
+              --project visual-390-light --project visual-390-dark \
+              --project visual-1440-light --project visual-1440-dark || status=1
+          done
+          exit "$status"
       - name: Upload the baseline differences
         if: failure()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: baseline-diff-${{ github.sha }}
-          path: frontend/test-results
+          path: ${{ runner.temp }}/baseline-diff
           retention-days: 30
 
   lighthouse:
@@ -546,13 +555,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
+      # The public data set stores real files.
+      - uses: ./.github/actions/minio
       # Against a production build of the site. Lighthouse is fetched by npx for
       # this job only; it is not a project dependency. The run fails below 85 for
-      # performance or 95 for accessibility on either page (FR-024).
-      - name: Lighthouse mobile on / and /admin
+      # performance or 95 for accessibility on any of the pages (FR-024; spec 003, SC-006).
+      - name: Lighthouse mobile on /, a series, a lesson and /admin
         working-directory: frontend
         env:
           ALSHIMY_E2E_FRONTEND_MODE: production
+          ALSHIMY_E2E_SEED: public
           ALSHIMY_LIGHTHOUSE_DIR: ${{ runner.temp }}/lighthouse
         run: npx playwright test --project lighthouse
       - name: Summarize the scores
@@ -569,7 +581,7 @@ jobs:
             cat "$RUNNER_TEMP/lighthouse/scores.json"
             # The metrics and the largest savings, so the numbers can be read
             # from the log without downloading the reports.
-            for report in "$RUNNER_TEMP"/lighthouse/home.json "$RUNNER_TEMP"/lighthouse/admin.json; do
+            for report in "$RUNNER_TEMP"/lighthouse/{home,series,lesson,admin}.json; do
               [ -f "$report" ] || continue
               echo "== $(basename "$report")"
               jq -r '.audits | to_entries[]

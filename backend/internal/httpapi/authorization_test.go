@@ -23,7 +23,9 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/publicsite"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/schedule"
 	"github.com/Owlah2025/alshimy/backend/internal/settings"
 )
 
@@ -62,6 +64,23 @@ func authzRouterWithSession(t *testing.T, principals identity.PrincipalResolver,
 // admin role check and the media pipeline.
 func authzRouterWithSessionAndAuthenticator(
 	t *testing.T,
+	principals identity.PrincipalResolver,
+	session identity.Session,
+	authenticator auth.Authenticator,
+) (*gin.Engine, *syncBuffer) {
+	t.Helper()
+	// No handler of these tests reaches the database: this address refuses.
+	pool, err := pgxpool.New(context.Background(), "postgres://alshimy:alshimy@127.0.0.1:1/alshimy?sslmode=disable")
+	if err != nil {
+		t.Fatalf("constructing lazy media pool: %v", err)
+	}
+	t.Cleanup(pool.Close)
+	return productionRouter(t, pool, principals, session, authenticator)
+}
+
+func productionRouter(
+	t *testing.T,
+	pool *pgxpool.Pool,
 	principals identity.PrincipalResolver,
 	session identity.Session,
 	authenticator auth.Authenticator,
@@ -145,11 +164,6 @@ func authzRouterWithSessionAndAuthenticator(
 		t.Fatalf("constructing recovery foundation: %v", err)
 	}
 
-	pool, err := pgxpool.New(context.Background(), "postgres://alshimy:alshimy@127.0.0.1:1/alshimy?sslmode=disable")
-	if err != nil {
-		t.Fatalf("constructing lazy media pool: %v", err)
-	}
-	t.Cleanup(pool.Close)
 	writer, err := outbox.NewWriter("authz-test", bytes.Repeat([]byte{0x42}, 32))
 	if err != nil {
 		t.Fatalf("constructing outbox writer: %v", err)
@@ -192,6 +206,24 @@ func authzRouterWithSessionAndAuthenticator(
 		t.Fatalf("creating settings foundation: %v", err)
 	}
 
+	scheduleService, err := schedule.NewService(pool)
+	if err != nil {
+		t.Fatalf("creating schedule service: %v", err)
+	}
+	scheduleFoundation, err := NewScheduleFoundation(scheduleService)
+	if err != nil {
+		t.Fatalf("creating schedule foundation: %v", err)
+	}
+
+	publicStore, err := publicsite.NewStore(pool, func(key string) string { return "https://media.example/" + key })
+	if err != nil {
+		t.Fatalf("creating public store: %v", err)
+	}
+	publicFoundation, err := NewPublicFoundation(publicStore, scheduleService, settingsService, limiter)
+	if err != nil {
+		t.Fatalf("creating public foundation: %v", err)
+	}
+
 	var routeAuthenticator auth.Authenticator = sessionFoundation.authenticator
 	if authenticator != nil {
 		routeAuthenticator = authenticator
@@ -203,6 +235,8 @@ func authzRouterWithSessionAndAuthenticator(
 		WithMediaFoundation(mediaFoundation),
 		WithContentFoundation(contentFoundation),
 		WithSettingsFoundation(settingsFoundation),
+		WithScheduleFoundation(scheduleFoundation),
+		WithPublicFoundation(publicFoundation),
 	)
 	if err != nil {
 		t.Fatalf("router: %v", err)
@@ -269,6 +303,24 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 
 	// What the header, menu and footer print on every public page (spec 002).
 	"GET /api/v1/site-settings": {Method: http.MethodGet, Path: "/api/v1/site-settings", Class: ClassAnonymous},
+
+	// The public pages (spec 003). What they may answer is swept separately, in
+	// public_sweep_test.go.
+	"GET /api/v1/home":                         {Method: http.MethodGet, Path: "/api/v1/home", Class: ClassAnonymous},
+	"GET /api/v1/categories":                   {Method: http.MethodGet, Path: "/api/v1/categories", Class: ClassAnonymous},
+	"GET /api/v1/categories/:slug":             {Method: http.MethodGet, Path: "/api/v1/categories/:slug", Class: ClassAnonymous},
+	"GET /api/v1/lectures":                     {Method: http.MethodGet, Path: "/api/v1/lectures", Class: ClassAnonymous},
+	"GET /api/v1/lectures/:slug":               {Method: http.MethodGet, Path: "/api/v1/lectures/:slug", Class: ClassAnonymous},
+	"GET /api/v1/series":                       {Method: http.MethodGet, Path: "/api/v1/series", Class: ClassAnonymous},
+	"GET /api/v1/series/:slug":                 {Method: http.MethodGet, Path: "/api/v1/series/:slug", Class: ClassAnonymous},
+	"GET /api/v1/series/:slug/lessons":         {Method: http.MethodGet, Path: "/api/v1/series/:slug/lessons", Class: ClassAnonymous},
+	"GET /api/v1/series/:slug/index":           {Method: http.MethodGet, Path: "/api/v1/series/:slug/index", Class: ClassAnonymous},
+	"GET /api/v1/series/:slug/lessons/:number": {Method: http.MethodGet, Path: "/api/v1/series/:slug/lessons/:number", Class: ClassAnonymous},
+	"GET /api/v1/schedule":                     {Method: http.MethodGet, Path: "/api/v1/schedule", Class: ClassAnonymous},
+	"GET /api/v1/about":                        {Method: http.MethodGet, Path: "/api/v1/about", Class: ClassAnonymous},
+	"GET /api/v1/sitemap":                      {Method: http.MethodGet, Path: "/api/v1/sitemap", Class: ClassAnonymous},
+	"GET /api/v1/search":                       {Method: http.MethodGet, Path: "/api/v1/search", Class: ClassAnonymous},
+	"GET /api/v1/items/:id/playback":           {Method: http.MethodGet, Path: "/api/v1/items/:id/playback", Class: ClassAnonymous},
 
 	"GET /api/v1/session":           {Method: http.MethodGet, Path: "/api/v1/session", Class: ClassAuthenticatedSessionLifecycle},
 	"POST /api/v1/session-renewals": {Method: http.MethodPost, Path: "/api/v1/session-renewals", Class: ClassAuthenticatedSessionLifecycle},

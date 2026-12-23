@@ -154,7 +154,7 @@ Reuse Gradex `components/ui/*` and re-skin them through tokens. New components a
 | `Badge` | `ongoing` (متجدد/جارية: gold-50 + gold-700), `completed` (success-soft + success), `live` (red pill + white dot), `award` (gold outline), `category` (navy-50 + navy-700), `pending` (قيد المراجعة: gold-50) |
 | `Card`, `Input`, `Textarea`, `Select`, `Tabs`, `Sheet`, `Accordion`, `ConfirmDialog` | As Gradex, re-tokened. `Tabs` gets a **segmented** style (secondary track + white thumb) for فيديو/صوت فقط and خاص/قابل للنشر |
 | **New** `BottomNav` | 4 items: الرئيسية · السلاسل · اسأل الشيخ · بحث; active = navy + 600 weight |
-| **New** `MiniPlayer` | Sticky above `BottomNav` on every page except the lesson page; navy bar, gold progress line, gold play button; persists across routes (root layout) |
+| **New** `MiniPlayer` | Sticky above `BottomNav` on every public page except the page of the lesson it holds [DECIDED 2026-12-22]; navy bar, gold progress line, gold play button; persists across routes (the public layout) |
 | **New** `AudioPlayer` | Big play, ±15s, speed (1 → 1.25 → 1.5 → 1.75 → 2 → 0.75), seek bar, Media Session API, resume |
 | **New** `LessonRow` | Status dot (done ✓ / current gold ring / number), title, date · duration · media |
 | **New** `SeriesCard` | Pattern cover with Amiri title + status badge; meta row; award label |
@@ -218,4 +218,5 @@ Every MVP screen in the PRD now has an artboard. Admin desktop screens not drawn
 2. Gold as text on light surfaces is `#7A5E33` only; `#B8935A` is for fills and borders.
 3. The pattern lives only on navy bands (see §5).
 4. All screens are mobile-first; desktop uses the 1200px container and the same tokens.
-5. Placeholder copy for religious content (answers, biography) stays as `[…]` until the sheikh provides text — never invented.
+5. Placeholder copy for religious content (answers, biography) stays as `[…]` in design and tests until the sheikh
+   provides text — never invented. On the published site, an empty section is hidden.

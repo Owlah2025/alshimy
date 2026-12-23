@@ -1,0 +1,94 @@
+import { NAWAWI, QASWA } from "../public/pages";
+import { SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "../session/principals";
+import type { SeedSet } from "../seed-set";
+
+/**
+ * Every page that CI photographs, by data set, and which of them Ahmed has accepted. The pictures
+ * (screenshots.spec.ts), the comparison with the baselines (baselines.spec.ts) and the number of
+ * pictures CI expects all come from this list, so a new screen is added here and nowhere else.
+ *
+ * `accepted: true` means that the page has its pictures in `baselines/` and that any changed pixel
+ * fails the check. To accept a page, copy the pictures of CI's Screenshots job into `baselines/` and
+ * set it to true, in a commit of its own, once Ahmed has accepted them (constitution II).
+ *
+ * A route ending in `#menu` is that page with the menu open, which exists below 1024 px only; `#audio` and
+ * `#share` are a lesson with «صوت فقط» chosen and with the share menu open, `#listened` is a page on a device that heard two
+ * lessons and stopped in the third, `#ended` is a lesson that was played to its end, and `#cancelled` is the schedule's form
+ * of the cancelled lesson.
+ */
+export type Picture = {
+  route: string;
+  /** The file name before `-390-light.png`. */
+  name: string;
+  accepted: boolean;
+  /** The answer the page must have, when it is not 200. */
+  status?: number;
+};
+
+const accepted = (name: string, route: string): Picture => ({ route, name, accepted: true });
+const review = (name: string, route: string): Picture => ({ route, name, accepted: false });
+
+const series = `/admin/series/${SEEDED_SERIES_ID}`;
+const nawawi = `/series/${NAWAWI.slug}`;
+
+export const PICTURES: Record<SeedSet, Picture[]> = {
+  // Ahmed accepted the layouts of 001 on 2026-12-19, the content admin of 002 on 2026-12-21, and the public site and the tabs
+  // of the settings on 2026-12-22. On 2026-12-23 he accepted the lessons, the lectures, the small player and the changed عام and
+  // not-found.
+  base: [
+    accepted("auth-login", "/auth/login"),
+    accepted("admin", "/admin"),
+    accepted("admin-menu", "/admin#menu"),
+    accepted("admin-series", "/admin/series"),
+    accepted("admin-series-tab-items", "/admin/series?tab=items"),
+    accepted("admin-series-tab-taxonomy", "/admin/series?tab=taxonomy"),
+    accepted("admin-series-tab-trash", "/admin/series?tab=trash"),
+    accepted("admin-series-new", "/admin/series/new"),
+    accepted("admin-series-one-lesson-4", `${series}?lesson=4`),
+    accepted("admin-series-one-bulk-audio", `${series}/bulk-audio#files`),
+    accepted("admin-items-one", `/admin/items/${SEEDED_ITEM_ID}`),
+    accepted("admin-settings", "/admin/settings"),
+    accepted("admin-settings-tab-admins", "/admin/settings?tab=admins"),
+    accepted("admin-settings-tab-channels", "/admin/settings?tab=channels"),
+    accepted("admin-settings-tab-questions", "/admin/settings?tab=questions"),
+    // The base data has no schedule and no mosque details.
+    accepted("schedule-empty", "/schedule"),
+    accepted("about-empty", "/about"),
+    accepted("admin-settings-tab-schedule-empty", "/admin/settings?tab=schedule"),
+    // A development page, never a baseline.
+    review("styleguide", "/styleguide"),
+  ],
+  public: [
+    accepted("home", "/"),
+    accepted("home-menu", "/#menu"),
+    accepted("series", "/series"),
+    accepted("series-category", "/series?category=فقه"),
+    accepted("series-detail", nawawi),
+    accepted("lesson-video", `${nawawi}/3`),
+    accepted("lesson-audio", `${nawawi}/3#audio`),
+    accepted("lesson-share", `${nawawi}/3#share`),
+    accepted("lesson-resume", `${nawawi}/3#listened`),
+    accepted("lesson-ended", `${nawawi}/3#ended`),
+    accepted("series-detail-marks", `${nawawi}#listened`),
+    accepted("mini-player", `/series#listened`),
+    accepted("lectures", "/lectures"),
+    accepted("lecture", `/lectures/${QASWA.slug}`),
+    accepted("category", "/category/رقائق"),
+    accepted("schedule", "/schedule"),
+    accepted("about", "/about"),
+    accepted("admin-settings-tab-schedule", "/admin/settings?tab=schedule"),
+    accepted("admin-settings-tab-schedule-form", "/admin/settings?tab=schedule#cancelled"),
+    accepted("search", "/search?q=الصلاة"),
+    accepted("search-none", "/search?q=زلزال"),
+    { ...accepted("not-found", "/not-a-page"), status: 404 },
+  ],
+};
+
+export function opensMenu(route: string): boolean {
+  return route.endsWith("#menu");
+}
+
+/** Whether a picture exists at this width. */
+export function photographedAt(picture: Picture, width: number): boolean {
+  return width < 1024 || !opensMenu(picture.route);
+}

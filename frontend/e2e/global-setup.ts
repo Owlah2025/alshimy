@@ -15,6 +15,7 @@ import {
   RUN_STATE_FILE_PATH,
   RunState,
 } from "../src/lib/api/e2e-infrastructure";
+import { SEED_SET_ENV, seedSet } from "./seed-set";
 import { apiOrigin, assertPortIsFree, frontendOrigin, runPort, API_PORT_ENV, FRONTEND_PORT_ENV } from "../src/lib/api/e2e-ports";
 
 const backendDir = path.resolve(__dirname, "../../backend");
@@ -60,6 +61,7 @@ function assertSingleWorker(config: { workers?: number }): void {
 
 export default async function globalSetup(config?: { workers?: number }) {
   assertSingleWorker(config ?? {});
+  console.log(`[E2E Setup] Data set: ${seedSet()}`);
 
   const runId = (Date.now().toString(36) + Math.random().toString(36).substring(2, 10)).toLowerCase().replace(/[^a-z0-9]/g, "").substring(0, 16);
   const dbName = `alshimy_playwright_e2e_${runId}`;
@@ -94,6 +96,19 @@ export default async function globalSetup(config?: { workers?: number }) {
     console.log("[E2E Setup] Compiling E2E seeder binary to external output path...");
     execSync(`go test -c -o ${SEED_BINARY_PATH} ./cmd/e2e-seed`, { cwd: backendDir, stdio: "inherit" });
 
+    // The development MinIO, for the seeder, the API and the worker alike: an upload in a spec is a
+    // real one, from the browser's PUT to the published copy, and the public data set stores files.
+    const storageOrigin = process.env.ALSHIMY_E2E_S3_ENDPOINT || "http://127.0.0.1:9000";
+    const storageEnv = {
+      S3_ENDPOINT: storageOrigin,
+      S3_BUCKET: "alshimy-video",
+      S3_PUBLIC_BUCKET: "alshimy-public",
+      PUBLIC_MEDIA_BASE_URL: `${storageOrigin}/alshimy-public`,
+      S3_ACCESS_KEY: "alshimyminio",
+      S3_SECRET_KEY: "alshimyminio",
+      S3_USE_PATH_STYLE: "true",
+    };
+
     const adminDSN = "postgres://alshimy:alshimy@localhost:5432/postgres?sslmode=disable";
     const targetDSN = `postgres://alshimy:alshimy@localhost:5432/${dbName}?sslmode=disable`;
 
@@ -107,6 +122,8 @@ export default async function globalSetup(config?: { workers?: number }) {
       stdio: "inherit",
       env: {
         ...process.env,
+        ...storageEnv,
+        [SEED_SET_ENV]: process.env[SEED_SET_ENV] ?? "",
         ALSHIMY_E2E_ADMIN_DB_URL: adminDSN,
         ALSHIMY_E2E_TARGET_DB_NAME: dbName,
         ALSHIMY_E2E_TARGET_DB_URL: targetDSN,
@@ -123,15 +140,7 @@ export default async function globalSetup(config?: { workers?: number }) {
       APP_ENV: "development",
       SERVICE_ROLE: "api",
       REDIS_ADDR: "localhost:6379",
-      // The development MinIO, for the API and the worker alike: an upload in a spec is a real one,
-      // from the browser's PUT to the published copy.
-      S3_ENDPOINT: process.env.ALSHIMY_E2E_S3_ENDPOINT || "http://127.0.0.1:9000",
-      S3_BUCKET: "alshimy-video",
-      S3_PUBLIC_BUCKET: "alshimy-public",
-      PUBLIC_MEDIA_BASE_URL: `${process.env.ALSHIMY_E2E_S3_ENDPOINT || "http://127.0.0.1:9000"}/alshimy-public`,
-      S3_ACCESS_KEY: "alshimyminio",
-      S3_SECRET_KEY: "alshimyminio",
-      S3_USE_PATH_STYLE: "true",
+      ...storageEnv,
       MEDIA_OPERATING_MODE: "SCANNER",
       MEDIA_SCANNER_MODE: "DEVELOPMENT_NO_OP",
       AUTH_FAKE_MODE: "false",

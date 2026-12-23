@@ -48,7 +48,6 @@ export async function generateMetadata(): Promise<Metadata> {
     applicationName: site.name,
     authors: [{ name: site.sheikhName }],
     creator: site.name,
-    alternates: { canonical: "/" },
     openGraph: {
       type: "website",
       locale: "ar_AR",

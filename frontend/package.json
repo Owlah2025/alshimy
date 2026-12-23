@@ -12,6 +12,7 @@
     "test": "rm -rf ../.frontend-test-build && tsc -p tsconfig.test.json && ALSHIMY_E2E_TMP_DIR=/tmp NODE_PATH=./node_modules node --test $(find ../.frontend-test-build -type f -name '*.test.js' -print | sort)",
     "test:e2e": "playwright test",
     "test:e2e:development": "playwright test",
+    "test:e2e:public": "ALSHIMY_E2E_SEED=public ALSHIMY_E2E_FRONTEND_MODE=production playwright test --project=public",
     "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {

@@ -1,29 +1,21 @@
-import Link from "next/link";
-import { Compass } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import type { Metadata } from "next";
+import { NotFoundContent } from "@/components/public/not-found-content";
+import { PublicFrame } from "@/components/public/public-frame";
 import { strings } from "@/lib/strings";
 
-/** The page for an address that does not exist. */
+export const metadata: Metadata = { title: strings.notFound.title };
+
+/** On request, as the public pages: made at build time, it would show the settings of a site that has none yet. */
+export const dynamic = "force-dynamic";
+
+/**
+ * For an address that no page has. Next.js has one such page for the whole site, so a wrong address
+ * under `/admin` shows it too (D16 of spec 003).
+ */
 export default function NotFound() {
   return (
-    <main id="main" className="flex min-h-dvh items-center justify-center bg-background px-4 py-16">
-      <div
-        className="flex w-full max-w-xl flex-col items-center rounded-lg border border-dashed border-border bg-card px-6 py-14 text-center"
-        data-testid="not-found"
-      >
-        <div className="mb-4 flex size-12 items-center justify-center rounded-md bg-sh-navy-50 text-sh-navy-700 dark:bg-secondary dark:text-primary [&_svg]:size-6">
-          <Compass strokeWidth={1.75} aria-hidden="true" />
-        </div>
-        <h1 className="font-display text-[32px] font-bold leading-[1.35] text-foreground">
-          {strings.notFound.title}
-        </h1>
-        <p className="mt-2 max-w-md text-sm leading-[1.7] text-muted-foreground">{strings.notFound.body}</p>
-        <div className="mt-6">
-          <Button asChild>
-            <Link href="/">{strings.notFound.home}</Link>
-          </Button>
-        </div>
-      </div>
-    </main>
+    <PublicFrame>
+      <NotFoundContent />
+    </PublicFrame>
   );
 }

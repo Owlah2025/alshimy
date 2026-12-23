@@ -25,6 +25,7 @@ test("the stored settings replace the defaults, and a removed link stays hidden"
     sheikh_name: "شيخ آخر",
     sheikh_short_name: "  ",
     mosque_line: "مسجد آخر",
+    mosque_name: null,
     youtube_url: "https://www.youtube.com/@example",
     facebook_url: null,
     telegram_url: null,
@@ -34,6 +35,7 @@ test("the stored settings replace the defaults, and a removed link stays hidden"
   assert.equal(site.sheikhName, "شيخ آخر");
   assert.equal(site.sheikhShortName, siteConfig.sheikhShortName);
   assert.equal(site.mosqueLine, "مسجد آخر");
+  assert.equal(site.mosqueName, null);
   assert.equal(site.url, siteConfig.url);
   assert.deepEqual(site.channels, { youtube: "https://www.youtube.com/@example", facebook: null, telegram: null, telegramBot: null });
 });

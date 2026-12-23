@@ -230,7 +230,7 @@ func TestPublicURL(t *testing.T) {
 
 func TestPublicCopyRefusesWithoutAPublicBucket(t *testing.T) {
 	var client Client
-	if err := client.CopyToPublic(context.Background(), "quarantine/x", "etag:\"a\"", "media/a/b.mp3", "audio/mpeg", 10); !errors.Is(err, ErrPublicBucketNotConfigured) {
+	if err := client.CopyToPublic(context.Background(), "quarantine/x", "etag:\"a\"", "media/a/b.mp3", "audio/mpeg", 10, "a.mp3"); !errors.Is(err, ErrPublicBucketNotConfigured) {
 		t.Fatalf("err = %v", err)
 	}
 	if err := client.DeletePublicObject(context.Background(), "media/a/b.mp3"); !errors.Is(err, ErrPublicBucketNotConfigured) {

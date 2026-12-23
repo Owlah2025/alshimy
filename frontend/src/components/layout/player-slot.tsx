@@ -1,25 +1,19 @@
 import * as React from "react";
-import { cn } from "@/lib/utils";
 
 /**
- * The place the sticky mini audio player takes (MiniPlayer artboard): a 64px navy bar with a 3px
- * progress line on its top edge. Spec 003 builds the player; here it is only the container, and it
- * stays hidden while nothing plays, so it takes no space and is read by no screen reader.
- *
- * Below 1024px it sits directly above the bottom navigation; on desktop it is the bottom player bar.
+ * The bar of the small audio player (MiniPlayer artboard): 64px of navy above the bottom navigation, and
+ * from 1024px the bar at the bottom of the page (HomeDesktop artboard), as wide as the page's content.
+ * It exists only while the player shows something, so it takes no space and no screen reader reads it.
  */
-export function PlayerSlot({ children }: { children?: React.ReactNode }) {
-  const playing = React.Children.count(children) > 0;
+export function PlayerSlot({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div
+    <section
+      aria-label={label}
+      data-bar="player"
       data-testid="player-slot"
-      hidden={!playing}
-      className={cn(
-        "fixed inset-x-0 bottom-16 z-30 h-16 border-t-[3px] border-sh-gold-500 bg-sh-navy-900 text-sh-ivory lg:bottom-0",
-        !playing && "hidden",
-      )}
+      className="relative bg-sh-navy-900 text-sh-ivory lg:border-t-[3px] lg:border-on-navy-border"
     >
-      {children}
-    </div>
+      <div className="flex min-h-16 items-center gap-2.5 px-3 py-1 lg:mx-auto lg:min-h-[68px] lg:max-w-container lg:gap-3.5 lg:px-6">{children}</div>
+    </section>
   );
 }
