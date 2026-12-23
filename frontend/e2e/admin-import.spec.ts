@@ -1,10 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { lessonPanel, lessonRow, saveLesson, uploadInto } from "./admin-content";
 import { signedInAdmin } from "./public/admin-api";
 import { ADMIN } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";
 import { CHANNEL, MAIN_PLAYLIST, NEWEST_FIRST_PLAYLIST, OTHER_PLAYLIST, playlistLink, youTube } from "./youtube";
+import { expect, test } from "./test";
 
 /**
  * US1, US2 and US5 of spec 004 — a playlist becomes a series, new videos become lessons by themselves, and lessons whose

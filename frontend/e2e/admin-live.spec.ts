@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { frontendOrigin } from "../src/lib/api/e2e-ports";
 import type { Promo } from "../src/lib/api/promos";
 import { uploadInto } from "./admin-content";
@@ -7,6 +7,7 @@ import { signedInAdmin } from "./public/admin-api";
 import { ADMIN } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";
 import { CHANNEL, youTube } from "./youtube";
+import { expect, test } from "./test";
 
 /**
  * US3, US4 and US6 of spec 004 — the live screen on a phone: what YouTube is found to show, a stream from Facebook or
