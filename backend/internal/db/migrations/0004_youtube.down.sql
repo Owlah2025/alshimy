@@ -35,8 +35,9 @@ DROP TABLE IF EXISTS public.youtube_live;
 DROP TABLE IF EXISTS public.youtube_videos;
 DROP TABLE IF EXISTS public.series_videos;
 
+DROP INDEX IF EXISTS public.items_hidden_by_check;
 DROP INDEX IF EXISTS public.items_youtube_video;
-ALTER TABLE public.items DROP COLUMN review_reason, DROP COLUMN video_gone;
+ALTER TABLE public.items DROP COLUMN review_reason, DROP COLUMN video_gone, DROP COLUMN hidden_by_check_at;
 -- Before 0004 nothing wrote this column, so every row had false.
 UPDATE public.items SET locally_edited = false;
 

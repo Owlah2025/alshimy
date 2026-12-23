@@ -383,6 +383,54 @@ func TestMissingVideosOverHTTP(t *testing.T) {
 	h.want(http.MethodGet, "/series", "", http.StatusOK, `"needs_review":19`)
 }
 
+// FR-018: the question about the whole site.
+func TestConfirmUnfoundOverHTTP(t *testing.T) {
+	h := newYouTubeHTTP(t, "test-key")
+	exec := func(statement string) {
+		t.Helper()
+		if _, err := h.pool.Exec(context.Background(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const missing, confirm = "/youtube/missing", "/youtube/confirm-missing"
+	h.want(http.MethodGet, missing, "", http.StatusOK, `{"limit":3,"lessons":[]}`)
+	h.want(http.MethodPost, confirm, `{"expected":1}`, http.StatusOK, `{"hidden":0}`)
+
+	// Videos that the fake does not have, in lectures.
+	exec(`INSERT INTO items (item_type_id, category_id, title, slug, recorded_at, video_source, youtube_video_id, state, published_at)
+		SELECT (SELECT id FROM item_types ORDER BY sort_order LIMIT 1), '` + h.category + `', 'محاضرة تجريبية ' || n, 'محاضرة-' || n, '2026-01-01',
+		       'youtube', 'testnone00' || n, 'published', now() FROM generate_series(1, 5) AS n`)
+	exec(`INSERT INTO youtube_videos (youtube_video_id, missing_since, gone)
+		SELECT 'testnone00' || n, now() - interval '2 hours', true FROM generate_series(1, 3) AS n`)
+	h.want(http.MethodGet, missing, "", http.StatusOK, `{"limit":3,"lessons":[]}`)
+	exec(`INSERT INTO youtube_videos (youtube_video_id, missing_since, gone)
+		SELECT 'testnone00' || n, now() - interval '2 hours', true FROM generate_series(4, 5) AS n`)
+	h.want(http.MethodGet, missing, "", http.StatusOK, `"series_title":null,"number":null,"title":"محاضرة تجريبية 5"}]}`)
+
+	h.want(http.MethodPost, confirm, `{}`, http.StatusUnprocessableEntity, "#/expected")
+	h.want(http.MethodPost, confirm, `{"expected":0}`, http.StatusUnprocessableEntity, "#/expected")
+	changed := h.want(http.MethodPost, confirm, `{"expected":4}`, http.StatusConflict, "MISSING_CHANGED")
+	if !strings.Contains(changed.Body.String(), `"count":5`) {
+		t.Errorf("the new number is not in %s", changed.Body)
+	}
+	if err := h.fake.Do(youtubetest.Command{Do: "fail", As: "500"}); err != nil {
+		t.Fatal(err)
+	}
+	h.want(http.MethodPost, confirm, `{"expected":5}`, http.StatusServiceUnavailable, "YOUTUBE_UNAVAILABLE")
+	if err := h.fake.Do(youtubetest.Command{Do: "work"}); err != nil {
+		t.Fatal(err)
+	}
+	h.want(http.MethodPost, confirm, `{"expected":5}`, http.StatusOK, `{"hidden":5}`)
+	h.want(http.MethodGet, missing, "", http.StatusOK, `{"limit":3,"lessons":[]}`)
+
+	// It is counted with the other questions to YouTube.
+	for range 14 {
+		h.want(http.MethodPost, previews, `{"url":"https://example.org"}`, http.StatusUnprocessableEntity, "")
+	}
+	h.want(http.MethodPost, confirm, `{"expected":5}`, http.StatusTooManyRequests, "RATE_LIMITED")
+	h.want(http.MethodGet, missing, "", http.StatusOK, "")
+}
+
 // US7: the line under a link in the lesson panel.
 func TestLinkCheckOverHTTP(t *testing.T) {
 	h := newYouTubeHTTP(t, "test-key")

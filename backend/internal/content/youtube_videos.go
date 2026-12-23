@@ -28,7 +28,7 @@ const (
 // CheckVideos looks at the videos of lessons and lectures that have waited
 // longest: their lengths, whether they still play, and the texts that follow
 // them (research R6, R7). It returns how many it asked for. Without a key it
-// only forgets what has become too old.
+// only forgets what has become too old, and counts again.
 func (s *Service) CheckVideos(ctx context.Context) (int, error) {
 	now := s.now()
 	if err := s.tidyVideos(ctx, now); err != nil {
@@ -37,8 +37,16 @@ func (s *Service) CheckVideos(ctx context.Context) (int, error) {
 	if err := s.recountHeld(ctx, now); err != nil {
 		return 0, err
 	}
+	asked, err := s.checkDue(ctx, now)
+	if err != nil || len(asked) == 0 {
+		return len(asked), err
+	}
+	return len(asked), s.hideUnfound(ctx, asked, now)
+}
+
+func (s *Service) checkDue(ctx context.Context, now time.Time) (asked []string, err error) {
 	if !s.youtube.Connected() {
-		return 0, nil
+		return nil, nil
 	}
 	// Moving the time on is the claim: a second worker finds other videos, and
 	// one that is stopped leaves videos that are due again soon.
@@ -48,13 +56,13 @@ func (s *Service) CheckVideos(ctx context.Context) (int, error) {
 			 ORDER BY check_next_at, youtube_video_id LIMIT $3 FOR UPDATE SKIP LOCKED)
 		RETURNING youtube_video_id`, now, now.Add(checkRetry), videosPerCheck)
 	if err != nil || len(ids) == 0 {
-		return 0, err
+		return nil, err
 	}
 	found, err := s.youtube.For(youtube.UseSync).Videos(ctx, ids)
 	if err != nil {
-		return len(ids), s.postponeCheck(ctx, ids, now, err)
+		return ids, s.postponeCheck(ctx, ids, now, err)
 	}
-	return len(ids), s.storeCheck(ctx, ids, found, now)
+	return ids, s.storeCheck(ctx, ids, found, now)
 }
 
 // LinkCheck tells an admin whether the video of a link can be played on the site
@@ -163,7 +171,7 @@ func (s *Service) storeCheck(ctx context.Context, ids []string, found map[string
 				return err
 			}
 		}
-		return s.followLectures(ctx, tx, ids)
+		return s.followLectures(ctx, tx, ids, now)
 	})
 }
 

@@ -41,11 +41,15 @@ ALTER TABLE public.items
     ADD COLUMN review_reason text,
     -- This lesson was hidden or marked because its video is gone.
     ADD COLUMN video_gone boolean DEFAULT false NOT NULL,
+    -- When the daily check last hid this lesson by itself: one run of it may
+    -- hide only a few.
+    ADD COLUMN hidden_by_check_at timestamp with time zone,
     ADD CONSTRAINT items_review_reason_known CHECK (
         review_reason IS NULL OR review_reason IN ('video_gone', 'video_back', 'not_embeddable')
     ),
     ADD CONSTRAINT items_video_gone_needs_video CHECK (NOT video_gone OR youtube_video_id IS NOT NULL);
 CREATE INDEX items_youtube_video ON public.items (youtube_video_id) WHERE youtube_video_id IS NOT NULL;
+CREATE INDEX items_hidden_by_check ON public.items (hidden_by_check_at) WHERE hidden_by_check_at IS NOT NULL;
 
 -- Every lesson that exists was typed by an admin, so its title and description
 -- never follow YouTube.
