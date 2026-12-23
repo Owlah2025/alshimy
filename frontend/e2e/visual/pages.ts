@@ -33,7 +33,8 @@ const nawawi = `/series/${NAWAWI.slug}`;
 
 export const PICTURES: Record<SeedSet, Picture[]> = {
   // Ahmed accepted the layouts of 001 on 2026-12-19, the content admin of 002 on 2026-12-21, and the public site and the tabs
-  // of the settings on 2026-12-22.
+  // of the settings on 2026-12-22. On 2026-12-23 he accepted the lessons, the lectures, the small player and the changed عام and
+  // not-found.
   base: [
     accepted("auth-login", "/auth/login"),
     accepted("admin", "/admin"),
@@ -63,15 +64,15 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("series", "/series"),
     accepted("series-category", "/series?category=فقه"),
     accepted("series-detail", nawawi),
-    review("lesson-video", `${nawawi}/3`),
-    review("lesson-audio", `${nawawi}/3#audio`),
-    review("lesson-share", `${nawawi}/3#share`),
-    review("lesson-resume", `${nawawi}/3#listened`),
-    review("lesson-ended", `${nawawi}/3#ended`),
-    review("series-detail-marks", `${nawawi}#listened`),
-    review("mini-player", `/series#listened`),
-    review("lectures", "/lectures"),
-    review("lecture", `/lectures/${QASWA.slug}`),
+    accepted("lesson-video", `${nawawi}/3`),
+    accepted("lesson-audio", `${nawawi}/3#audio`),
+    accepted("lesson-share", `${nawawi}/3#share`),
+    accepted("lesson-resume", `${nawawi}/3#listened`),
+    accepted("lesson-ended", `${nawawi}/3#ended`),
+    accepted("series-detail-marks", `${nawawi}#listened`),
+    accepted("mini-player", `/series#listened`),
+    accepted("lectures", "/lectures"),
+    accepted("lecture", `/lectures/${QASWA.slug}`),
     accepted("category", "/category/رقائق"),
     accepted("schedule", "/schedule"),
     accepted("about", "/about"),
