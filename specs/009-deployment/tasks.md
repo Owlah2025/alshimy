@@ -132,18 +132,18 @@ decisions. Part A may be built on them, because each is one setting or one list.
 
 ## Phase 9: User Story 5 - Backups (P1)
 
-- [ ] T043 [US5] The rehearsal's parts `backup` and `restore-test`, before the scripts
+- [x] T043 [US5] The rehearsal's parts `backup` and `restore-test`, before the scripts
 - [x] T044 [US5] `deploy/scripts/backup.sh` (FR-028)
 - [x] T045 [US5] `deploy/scripts/restore.sh`: into a new database that changes names with the old one only when its numbers are right; also for an empty server; and `--for-release`, which refuses in each of these cases: no release is running, the page is off, the API runs, the site was `opened`, no name under the word. `--replace` by hand deletes `release.json` (FR-026, FR-031)
-- [ ] T046 [US5] `deploy/scripts/restore-test.sh`; the timers of backup and test (FR-030)
+- [x] T046 [US5] `deploy/scripts/restore-test.sh`; the timers of backup and test (FR-030)
 
 ---
 
 ## Phase 10: User Story 7 - Watching (P2)
 
-- [ ] T047 [US7] `deploy/test/faults.sh`: each line of "host-check.sh" caused once, and only that name reported; for `certificate` each of the six, made with 30 days left
-- [ ] T048 [US7] `deploy/scripts/host-check.sh` and its timer (FR-035, FR-036)
-- [ ] T049 [P] [US7] `/api/health` in the rehearsal: with PostgreSQL stopped 503 and "failed" for that part, and no text of an error (FR-037)
+- [x] T047 [US7] `deploy/test/faults.sh`: each line of "host-check.sh" caused once, and only that name reported; for `certificate` each of the six, made with 30 days left
+- [x] T048 [US7] `deploy/scripts/host-check.sh` and its timer (FR-035, FR-036)
+- [x] T049 [P] [US7] `/api/health` in the rehearsal: with PostgreSQL stopped 503 and "failed" for that part, and no text of an error (FR-037)
 
 ---
 

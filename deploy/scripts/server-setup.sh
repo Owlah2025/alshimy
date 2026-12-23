@@ -144,6 +144,11 @@ if ! id deploy >/dev/null 2>&1; then
   adduser --quiet --disabled-password --gecos "" deploy
   step "made the user deploy"
 fi
+# Ubuntu puts a new user into the group "users" too.
+if [ "$(id -nG deploy)" != deploy ]; then
+  usermod --groups "" deploy
+  step "deploy is in no other group"
+fi
 # Its files belong to root, so that it cannot write itself another line.
 folder /home/deploy 755 0:0
 folder /home/deploy/.ssh 755 0:0

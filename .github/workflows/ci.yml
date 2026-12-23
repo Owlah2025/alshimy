@@ -624,6 +624,8 @@ jobs:
             echo "expected:     $want" >&2
             exit 1
           fi
+      - name: Install age
+        run: sudo apt-get update && sudo apt-get install -y age
       - name: Each program starts with exactly what the server gives it
         run: ./deploy/test/services_test.sh alshimy-backend:ci
       - name: Build the frontend image

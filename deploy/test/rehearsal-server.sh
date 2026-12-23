@@ -203,6 +203,8 @@ case "${1:-}" in
     install -m 644 "$SOURCE/deploy/test/keep-logs.service" /etc/systemd/system/keep-logs.service
     systemctl daemon-reload
     systemctl enable --quiet --now keep-logs
+    sleep 3
+    systemctl is-active --quiet keep-logs || fail "the logs are not kept"
 
     newest="$(docker run --rm rehearsal/next alshimy-migrate max-version)"
     next="$(printf '%04d' "$newest")"

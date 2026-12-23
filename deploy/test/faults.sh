@@ -31,13 +31,16 @@ only() {
 pretend() { printf '#!/bin/bash\n%s\n' "$2" >"$FAKE/$1" && chmod 755 "$FAKE/$1"; }
 honest() { rm -f "$FAKE/$1"; }
 
+# The disk of the machine that rehearses is not the server's.
+enough='printf "Use%% Avail\n50%% 40G\n"'
+pretend df "$enough"
 only fine
 
 pretend df 'printf "Use%% Avail\n81%% 40G\n"'
 only disk
 pretend df 'printf "Use%% Avail\n50%% 9G\n"'
 only disk
-honest df
+pretend df "$enough"
 
 for service in worker web; do
   docker stop "$(container "$service")" >/dev/null
@@ -65,11 +68,11 @@ cp -p "$FAKE/last-backup.json" "$STATE/last-backup.json"
 # While the worker is held it cannot take these rows away. Its health is asked
 # every few seconds only, so for this short time it still counts as well.
 row() {
-  docker pause "$(container worker)" >/dev/null
+  docker kill --signal STOP "$(container worker)" >/dev/null
   sql alshimy "SET session_replication_role = replica; $2"
   only "$1"
   sql alshimy "SET session_replication_role = replica; $3"
-  docker unpause "$(container worker)" >/dev/null
+  docker kill --signal CONT "$(container worker)" >/dev/null
 }
 event=00000000-0000-4000-8000-000000000001
 mail="INSERT INTO transactional_email_deliveries (event_id, template_contract, locale, provider, status, terminal_at, next_attempt_at) VALUES ('$event', 'rehearsal', 'ar', 'resend'"
@@ -78,7 +81,7 @@ row email-waiting "$mail, 'QUEUED', NULL, now() - interval '16 minutes')" "DELET
 row media-waiting "INSERT INTO outbox_events (id, event_type, schema_version, source_module, aggregate_type, aggregate_id, aggregate_revision, safe_payload, occurred_at, available_at, correlation_id)
   VALUES ('$event', 'media.rehearsal', 1, 'MEDIA_AND_ASSETS', 'MEDIA', '$event', 1, '{}', now() - interval '16 minutes', now() - interval '16 minutes', 'rehearsal')" \
   "DELETE FROM outbox_events WHERE id = '$event'"
-row files-not-cleared "INSERT INTO media_assets (id, kind, owner_account_id, visibility, retired_at) VALUES ('$event', 'AUDIO', '$event', 'PRIVATE', now() - interval '31 days')" \
+row files-not-cleared "INSERT INTO media_assets (id, kind, owner_account_id, visibility, retired_at) VALUES ('$event', 'AUDIO', '$event', 'PUBLIC', now() - interval '31 days')" \
   "DELETE FROM media_assets WHERE id = '$event'"
 
 pretend curl "case \"\$*\" in *cdn-cgi/trace*) echo \"Date: \$(date -u -R -d '5 minutes ago')\" ;; *) exec $(command -v curl) \"\$@\" ;; esac"
@@ -101,9 +104,8 @@ for name in origin cloudflare release-check redis edge-ca redis-ca; do
 done
 
 # The words reach the monitor.
-PATH="$FAKE:$PATH" "$CHECK" >/dev/null
-grep -q 'ping.alshimy.test.*"/host/fail"' /srv/world/log/world.log || fail "the monitor was not told"
 only fine
+grep -q 'ping.alshimy.test.*"/host/fail"' /srv/world/log/world.log || fail "the monitor was not told"
 # T049: what the outside monitor reads.
 docker stop "$(container postgres)" >/dev/null
 answer="$(curl -s --max-time 25 --write-out ' %{http_code}' --resolve alshimy.com:443:127.0.0.1 --cacert "$ROOT/tls/origin.crt" --cert "$ROOT/tls/cloudflare.crt" --key "$ROOT/tls/cloudflare.key" https://alshimy.com/api/health)"

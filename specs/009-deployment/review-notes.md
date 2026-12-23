@@ -204,3 +204,6 @@ Written by the plan (D7) and not yet seen by Ahmed on a screen.
 | Services of the images with exactly what the server gives them (`services_test.sh`), `make-secrets_test.sh` | pass |
 | The rehearsal's parts, on 2026-12-23 on this machine: `install`, `admin`, `sign-in`, `upload`, `crawl`, `edge`, `release`, `broken`, `rollback`, `gate`, `settings`, `data-image`, `migrate`, `migrate-broken`, `migrate-fails` | pass. From A to B in 41 s, and a visitor waited 2.9 s at most. After a broken version the old one answered again after 94 s |
 | The prices of `owner-checklist.md` on 2026-12-23 | the same as the day before, except costgoat.com, which did not answer. Contabo's page also says that a monthly contract has a set-up fee and a longer one has none; the list says so now |
+| The parts `stopped`, `visitor`, `backup`, `restore-test`, `gate` (24 refused requests), `faults` (23 looks), `logs` (22,458 lines) on 2026-12-23 | pass, the last four on a server that had already run the others. Found on the way: `deploy` was also in Ubuntu's group `users`; the setup now takes it out |
+| The runbook's lines for new passwords of PostgreSQL and Redis and new certificates (`redis`, `redis-ca`, `release-check`, `edge-ca`) | tried on the rehearsal's server; the site answered after each |
+| `a11y.spec.ts` and `human-check.spec.ts`, Chromium, production build | 49 passed |

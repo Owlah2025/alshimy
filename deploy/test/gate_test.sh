@@ -9,7 +9,8 @@ set -euo pipefail
 KEY="$1" KNOWN="$2" STRANGER="$3"
 ROOT=/srv/alshimy
 fail() { echo "gate_test: $1" >&2; exit 1; }
-github() { ssh -q -o BatchMode=yes -o StrictHostKeyChecking=no -i "$KEY" deploy@127.0.0.1 "$@"; }
+# github WORDS [SSH-OPTIONS…]
+github() { ssh -q -o BatchMode=yes -o StrictHostKeyChecking=no -i "$KEY" "${@:2}" -- deploy@127.0.0.1 "$1"; }
 picture() { { docker ps --quiet | sort; ls -la "$ROOT" "$ROOT/releases" "$ROOT/state"; cat "$ROOT/releases/history.jsonl"; } | md5sum; }
 
 before="$(picture)"
@@ -55,13 +56,13 @@ release $KNOWN" >/dev/null 2>&1 </dev/null || code=$?
 [ "$code" -eq 2 ] || fail "two lines end with $code instead of 2"
 
 # No terminal, no tunnel, no file.
-code=0
-github -N -o ExitOnForwardFailure=yes -L 127.0.0.1:5999:127.0.0.1:443 >/dev/null 2>&1 </dev/null &
+github status -N -L 127.0.0.1:5999:127.0.0.1:22 >/dev/null 2>&1 </dev/null &
 tunnel=$!
 sleep 2
-if curl -sk --max-time 3 https://127.0.0.1:5999/ -o /dev/null || [ $? -eq 35 ] || [ $? -eq 56 ]; then code=1; fi
+# At the other end of an open tunnel SSH would say its name.
+heard="$(timeout 5 bash -c 'exec 3<>/dev/tcp/127.0.0.1/5999 && head -c 4 <&3' 2>/dev/null || true)"
 kill "$tunnel" 2>/dev/null || true
-[ "$code" -eq 0 ] || fail "the deploy key opens a tunnel"
+[ "$heard" != SSH- ] || fail "the deploy key opens a tunnel"
 if sftp -q -o BatchMode=yes -o StrictHostKeyChecking=no -i "$KEY" deploy@127.0.0.1 </dev/null >/dev/null 2>&1; then fail "the deploy key moves files"; fi
 
 # And if somebody became the user "deploy" in another way.

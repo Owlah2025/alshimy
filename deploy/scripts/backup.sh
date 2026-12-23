@@ -43,7 +43,7 @@ case "$MODE" in
   nightly)
     at "waiting for the lock"
     lock 3600
-    at "a release stopped half-way, and a copy of this database must not become the newest"
+    AT="a release stopped half-way, and a copy of this database must not become the newest"
     [ ! -f "$RELEASE" ]
     ;;
   --for-release) inside_release || stop 2 "--for-release is for a running release" ;;

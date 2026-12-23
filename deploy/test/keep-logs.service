@@ -1,11 +1,11 @@
-# A container's log goes with the container. For the last part of the rehearsal
-# (no secret in any log) this keeps all of them.
 [Unit]
+Description=Keeps the logs of the rehearsal's containers
 After=docker.service
 
 [Service]
-ExecStart=/bin/bash -c 'docker events --filter event=start --format "{{.ID}}" | while read -r id; do docker logs --follow "$id" >>/srv/world/log/containers.log 2>&1 & done'
+ExecStart=/root/source/deploy/test/keep-logs.sh
 Restart=always
+RestartSec=1
 
 [Install]
 WantedBy=multi-user.target
