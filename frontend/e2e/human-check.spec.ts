@@ -188,7 +188,7 @@ test("each form makes a check of its own kind, and «إرسال الرابط م�
   const codes = sentTo(page, "/email-verification-requests");
   await page.goto("/auth/verify-email/request");
   await page.locator("#verification-email").fill("somebody@example.test");
-  expect(await checksMade(page)).toEqual(["verify"]);
+  await expect.poll(() => checksMade(page)).toEqual(["verify"]);
   await submit(page);
   await expect(page).toHaveURL(/\/auth\/verify-email\?/);
   expect(codes.filter(Boolean)).toHaveLength(1);
@@ -198,7 +198,7 @@ test("each form makes a check of its own kind, and «إرسال الرابط م�
   await page.locator("#display-name").fill("أحمد علي");
   await page.locator("#email").fill("human-check@example.test");
   await page.locator("#password").fill("a long enough passphrase 42");
-  expect(await checksMade(page)).toEqual(["signup"]);
+  await expect.poll(() => checksMade(page)).toEqual(["signup"]);
   await submit(page);
   await expect(page).toHaveURL(/\/auth\/verify-email\?/);
   expect(accounts.filter(Boolean)).toHaveLength(1);
