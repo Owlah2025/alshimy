@@ -389,6 +389,22 @@ func AdminYouTubePolicy() Policy {
 	}
 }
 
+// AdminVideoCheckPolicy limits the check of a link while an admin types it
+// (spec 004, FR-019). It costs one unit, and has a limit of its own so that
+// typing never stops an import.
+func AdminVideoCheckPolicy() Policy {
+	return Policy{
+		ID:       "admin-video-check-v1",
+		Category: "ADMIN",
+		Endpoint: "admin-video-check",
+		Window:   time.Minute,
+		Rules: []Rule{
+			{Dimension: DimensionIdentifier, Limit: 60, LocalLimit: 60},
+		},
+		LocalMaxKeys: 1024,
+	}
+}
+
 // ProtectedLearningProgressPolicy limits one Student's writes for one stable
 // Lesson. The key is assembled only from authenticated server state, never
 // from a request body.

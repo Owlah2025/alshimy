@@ -112,6 +112,7 @@ POST /api/v1/admin/items/:id/attachments/order
 PATCH /api/v1/admin/attachments/:id
 DELETE /api/v1/admin/attachments/:id
 GET /api/v1/admin/trash
+POST /api/v1/admin/youtube/video-checks
 POST /api/v1/admin/youtube/playlist-previews
 POST /api/v1/admin/youtube/series-imports
 GET /api/v1/site-settings

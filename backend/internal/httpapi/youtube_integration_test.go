@@ -379,6 +379,46 @@ func TestMissingVideosOverHTTP(t *testing.T) {
 	h.want(http.MethodGet, "/series", "", http.StatusOK, `"needs_review":19`)
 }
 
+// US7: the line under a link in the lesson panel.
+func TestLinkCheckOverHTTP(t *testing.T) {
+	h := newYouTubeHTTP(t, "test-key")
+	const checks = "/youtube/video-checks"
+	unlisted, uploaded := "unlisted", "uploaded"
+	for _, command := range []youtubetest.Command{
+		{Do: "set", Video: youtubetest.VideoID(2), Privacy: &unlisted},
+		{Do: "set", Video: youtubetest.VideoID(3), UploadStatus: &uploaded},
+		{Do: "delete", Video: youtubetest.VideoID(4)},
+		{Do: "start_live", Video: "testlive001"},
+	} {
+		if err := h.fake.Do(command); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := func(id string) string { return `{"url":"https://youtu.be/` + id + `?si=abc"}` }
+	for name, test := range map[string]struct{ id, want string }{
+		"playable":       {youtubetest.VideoID(1), `{"youtube_id":"testvid0001","title":"درس تجريبي 1","duration_sec":1860,"playable":true,"reason":null}`},
+		"unlisted":       {youtubetest.VideoID(2), `"playable":true,"reason":null`},
+		"processing":     {youtubetest.VideoID(3), `"playable":false,"reason":"processing"`},
+		"deleted":        {youtubetest.VideoID(4), `{"youtube_id":"testvid0004","title":null,"duration_sec":null,"playable":false,"reason":"deleted"}`},
+		"private":        {youtubetest.VideoID(7), `"playable":false,"reason":"deleted"`},
+		"not embeddable": {youtubetest.VideoID(19), `"playable":false,"reason":"not_embeddable"`},
+		"live":           {"testlive001", `"playable":false,"reason":"live"`},
+	} {
+		t.Run(name, func(t *testing.T) { h.want(http.MethodPost, checks, link(test.id), http.StatusOK, test.want) })
+	}
+	h.want(http.MethodPost, checks, `{"url":"https://example.org/watch?v=testvid0001"}`, http.StatusUnprocessableEntity, "NOT_A_YOUTUBE_VIDEO")
+
+	// It is counted apart: typing does not use up what an import needs.
+	for range 52 {
+		h.want(http.MethodPost, checks, `{"url":"x"}`, http.StatusUnprocessableEntity, "#/url")
+	}
+	h.want(http.MethodPost, checks, link(youtubetest.VideoID(1)), http.StatusTooManyRequests, "RATE_LIMITED")
+	h.want(http.MethodPost, previews, `{"url":"https://example.org"}`, http.StatusUnprocessableEntity, "")
+
+	without := newYouTubeHTTP(t, "")
+	without.want(http.MethodPost, checks, link(youtubetest.VideoID(1)), http.StatusServiceUnavailable, "YOUTUBE_NOT_CONNECTED")
+}
+
 func TestSyncsAndPreviewsShareOneLimit(t *testing.T) {
 	h := newYouTubeHTTP(t, "test-key")
 	unknown := "/series/00000000-0000-0000-0000-000000000000/sync"

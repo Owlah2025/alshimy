@@ -57,6 +57,42 @@ func (s *Service) CheckVideos(ctx context.Context) (int, error) {
 	return len(ids), s.storeCheck(ctx, ids, found, now)
 }
 
+// LinkCheck tells an admin whether the video of a link can be played on the site
+// (FR-019).
+type LinkCheck struct {
+	YouTubeID   string  `json:"youtube_id"`
+	Title       *string `json:"title"`
+	DurationSec *int    `json:"duration_sec"`
+	Playable    bool    `json:"playable"`
+	// Reason is one of the reasons a playlist's video is left out for, or null.
+	Reason *string `json:"reason"`
+}
+
+// CheckLink asks about one video and stores nothing. An unlisted video plays, so
+// it is good enough for an admin who chose it.
+func (s *Service) CheckLink(ctx context.Context, link string) (LinkCheck, error) {
+	id, err := ParseYouTubeID(link)
+	if err != nil {
+		return LinkCheck{}, &FieldError{"url", CodeNotYouTube}
+	}
+	found, err := s.youtube.For(youtube.UseAdmin).Videos(ctx, []string{id})
+	if err != nil {
+		return LinkCheck{}, err
+	}
+	video, shown := found[id]
+	check := LinkCheck{YouTubeID: id, Title: titleOf(video)}
+	if video.DurationSec > 0 {
+		check.DurationSec = &video.DurationSec
+	}
+	switch reason := whyNot(youtube.Entry{VideoID: id, Available: true}, video, shown); reason {
+	case "", LeftOutUnlisted:
+		check.Playable = true
+	default:
+		check.Reason = &reason
+	}
+	return check, nil
+}
+
 // tidyVideos gives each video in use a row, removes the rows of the others, and
 // deletes what nobody has read again for 30 days.
 func (s *Service) tidyVideos(ctx context.Context, now time.Time) error {

@@ -36,17 +36,21 @@ type videoReviewBody struct {
 
 // mountYouTubeRoutes mounts what an admin asks of YouTube (spec 004). All
 // groups are behind the CONTENT_MANAGEMENT boundary, and one limit counts all
-// these questions together.
+// these questions together, except the check of one link.
 func mountYouTubeRoutes(group, series, items *gin.RouterGroup, foundation *ContentFoundation) {
 	service := foundation.service
 	limited := limitedByAdmin(foundation.limiter, ratelimit.AdminYouTubePolicy())
-	group.Use(limited, answerInTime())
+	group.Use(answerInTime())
 
-	group.POST("/playlist-previews", body[youTubeLinkBody](), func(c *gin.Context) {
+	group.POST("/video-checks", limitedByAdmin(foundation.limiter, ratelimit.AdminVideoCheckPolicy()), body[youTubeLinkBody](), func(c *gin.Context) {
+		check, err := service.CheckLink(c.Request.Context(), bound[youTubeLinkBody](c).URL)
+		answer(c, http.StatusOK, check, err)
+	})
+	group.POST("/playlist-previews", limited, body[youTubeLinkBody](), func(c *gin.Context) {
 		preview, err := service.PreviewPlaylist(c.Request.Context(), bound[youTubeLinkBody](c).URL)
 		answer(c, http.StatusOK, preview, err)
 	})
-	group.POST("/series-imports", body[content.ImportInput](), func(c *gin.Context) {
+	group.POST("/series-imports", limited, body[content.ImportInput](), func(c *gin.Context) {
 		result, err := service.ImportPlaylist(c.Request.Context(), contentActor(c), *bound[content.ImportInput](c))
 		answer(c, http.StatusCreated, result, err)
 	})
