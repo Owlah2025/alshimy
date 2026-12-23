@@ -1,0 +1,12 @@
+# Opens the newest copy of the database (specs/009-deployment/contracts/operations.md, "Timers")
+[Unit]
+Description=Opens the newest copy of the database
+Wants=network-online.target
+After=network-online.target docker.service
+ConditionPathExists=/srv/alshimy/releases/current
+
+[Service]
+Type=oneshot
+ExecStart=/srv/alshimy/releases/current/scripts/restore-test.sh
+Nice=10
+TimeoutStartSec=2h
