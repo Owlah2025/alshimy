@@ -119,6 +119,12 @@ https://{$SITE_HOST:alshimy.com} {
 			import pass_to api-inside:8080
 		}
 		handle {
+			# Next.js lets a shared cache keep the pages that it made ahead, such as
+			# the sign-in page. No page is kept anywhere (contracts/edge.md).
+			header {
+				Cache-Control "^s-maxage=.*$" no-store
+				defer
+			}
 			import pass_to web:3000
 		}
 	}
