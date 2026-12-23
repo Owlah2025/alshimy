@@ -75,7 +75,16 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await page.addInitScript((entries) => entries.forEach(([key, value]) => window.localStorage.setItem(key, value)), LISTENED);
   }
 
-  if (route.endsWith("#asked")) await page.addInitScript(() => (window.humanCheckPlan = { asks: true }));
+  if (route.endsWith("#asked")) {
+    await page.addInitScript(() => {
+      window.humanCheckPlan = { asks: true };
+      // The box comes after the page and moves what is below it. Painted before and after, the edge of one letter had
+      // another shade in 8 of 60 pictures; so nothing is painted until the box is there.
+      const unpainted = new CSSStyleSheet();
+      unpainted.replaceSync("body { visibility: hidden !important; }");
+      document.adoptedStyleSheets = [unpainted];
+    });
+  }
 
   const response = await page.goto(path, { waitUntil: "networkidle" });
   expect(response?.status(), route).toBe(status);
@@ -96,7 +105,15 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     );
     await page.mouse.move(195, 720);
   }
-  if (route.endsWith("#asked")) await expect(page.getByTestId("human-check").getByRole("button")).toBeVisible();
+  if (route.endsWith("#asked")) {
+    const box = page.getByTestId("human-check").getByRole("button", { includeHidden: true });
+    await box.waitFor({ state: "attached" });
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+      document.adoptedStyleSheets = [];
+    });
+    await expect(box).toBeVisible();
+  }
   if (route.endsWith("#audio")) {
     await page.getByRole("tab", { name: "صوت فقط" }).click();
     await expect(page.getByRole("button", { name: "تشغيل", exact: true })).toBeVisible();
