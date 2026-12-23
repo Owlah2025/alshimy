@@ -76,6 +76,10 @@ func New(options Options) (*Client, error) {
 	return &Client{key: options.APIKey, baseURL: options.BaseURL, meter: options.Meter, http: &client}, nil
 }
 
+// Unconnected is a client without a key. It makes no call: every question gets
+// KeyRefused.
+func Unconnected() *Client { return &Client{} }
+
 // String and GoString stand in for the fields: fmt does not ask a Secret in an
 // unexported field to hide itself, so printing the client would print the key.
 func (c Client) String() string   { return "youtube.Client" }

@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Owlah2025/alshimy/backend/internal/admin"
+	"github.com/Owlah2025/alshimy/backend/internal/youtube"
 )
 
 // RestoreWindow is how long deleted content can be restored before the purge
@@ -48,15 +49,18 @@ func (e *InUseError) Error() string { return fmt.Sprintf("in use by %d records",
 
 // Codes of a refused field. The browser owns the Arabic wording.
 const (
-	CodeRequired     = "REQUIRED"
-	CodeInvalid      = "INVALID_VALUE"
-	CodeTooLong      = "TOO_LONG"
-	CodeSlugTaken    = "SLUG_TAKEN"
-	CodeNumberTaken  = "NUMBER_TAKEN"
-	CodeUnknown      = "UNKNOWN_REFERENCE"
-	CodeNotYouTube   = "NOT_A_YOUTUBE_VIDEO"
-	CodeSourceLater  = "VIDEO_SOURCE_NOT_AVAILABLE"
-	CodeFileNotReady = "FILE_NOT_ATTACHABLE"
+	CodeRequired    = "REQUIRED"
+	CodeInvalid     = "INVALID_VALUE"
+	CodeTooLong     = "TOO_LONG"
+	CodeSlugTaken   = "SLUG_TAKEN"
+	CodeNumberTaken = "NUMBER_TAKEN"
+	CodeUnknown     = "UNKNOWN_REFERENCE"
+	CodeNotYouTube  = "NOT_A_YOUTUBE_VIDEO"
+	CodeNotPlaylist = "NOT_A_PLAYLIST"
+	// CodePersonalPlaylist is a mix or a list only its owner can open.
+	CodePersonalPlaylist = "PERSONAL_PLAYLIST"
+	CodeSourceLater      = "VIDEO_SOURCE_NOT_AVAILABLE"
+	CodeFileNotReady     = "FILE_NOT_ATTACHABLE"
 )
 
 // FieldError is one refused field, named as the client sent it.
@@ -111,13 +115,23 @@ type Service struct {
 	db        *pgxpool.Pool
 	publicURL func(key string) string
 	now       func() time.Time
+	cairo     *time.Location
+	// youtube is never nil. Without a key every question to it is refused.
+	youtube      *youtube.Client
+	syncInterval time.Duration
 }
 
 type Options struct {
 	DB *pgxpool.Pool
 	// PublicURL returns the address a public key is served from, or "".
 	PublicURL func(key string) string
+	// YouTube may be nil for a program that asks it nothing.
+	YouTube *youtube.Client
+	// SyncInterval is how often an ongoing series is compared with its playlist.
+	SyncInterval time.Duration
 }
+
+const defaultSyncInterval = 30 * time.Minute
 
 func NewService(options Options) (*Service, error) {
 	if options.DB == nil {
@@ -126,7 +140,20 @@ func NewService(options Options) (*Service, error) {
 	if options.PublicURL == nil {
 		options.PublicURL = func(string) string { return "" }
 	}
-	return &Service{db: options.DB, publicURL: options.PublicURL, now: time.Now}, nil
+	if options.YouTube == nil {
+		options.YouTube = youtube.Unconnected()
+	}
+	if options.SyncInterval <= 0 {
+		options.SyncInterval = defaultSyncInterval
+	}
+	cairo, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		return nil, fmt.Errorf("content service: loading Cairo's time: %w", err)
+	}
+	return &Service{
+		db: options.DB, publicURL: options.PublicURL, now: time.Now, cairo: cairo,
+		youtube: options.YouTube, syncInterval: options.SyncInterval,
+	}, nil
 }
 
 // write runs one change in a transaction and turns the database's own refusals
