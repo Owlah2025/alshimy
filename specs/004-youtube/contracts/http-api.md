@@ -121,3 +121,4 @@ manual     {id, platform, url, embed_url|null, show_as, title|null, started_by: 
   `embed_url` and `show_as`, and stores nothing. So one function builds the address in both places.
 - `GET /admin/site-settings` gains `youtube_channel: {title}|null` and `youtube_channel_problem|null` for the line under the
   field (D11). They are read, not written.
+- `GET /site-settings` gains `contact_email|null`, the `EMAIL_REPLY_TO` of the environment, for «الخصوصية» (FR-038).

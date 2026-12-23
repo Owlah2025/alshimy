@@ -51,7 +51,7 @@ func TestRemovedAdminsExistingSessionIsRefusedAtOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	foundation, err := NewSettingsFoundation(service)
+	foundation, err := NewSettingsFoundation(service, "contact@example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,5 +121,18 @@ func TestRemovedAdminsExistingSessionIsRefusedAtOnce(t *testing.T) {
 		if _, there := public[field]; there {
 			t.Errorf("the public settings carry %s", field)
 		}
+	}
+	if public["contact_email"] != "contact@example.com" {
+		t.Errorf("contact_email = %v", public["contact_email"])
+	}
+
+	// Without an address in the environment the field is there, and null.
+	silent, err := NewSettingsFoundation(service, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mountPublicSettingsRoute(router.Group("/silent"), silent)
+	if body := call(second, http.MethodGet, "/silent/site-settings", "", http.StatusOK, "sheikh_name"); !strings.Contains(string(body), `"contact_email":null`) {
+		t.Errorf("without an address: %s", body)
 	}
 }

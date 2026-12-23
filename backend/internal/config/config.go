@@ -828,6 +828,10 @@ func emailSettings(in emailSettingsInput, p *parser) EmailSettings {
 		if in.environment.IsProduction() && in.serviceRole == RoleWorker {
 			p.errf("EMAIL_ENABLED must be true for the production worker")
 		}
+		// The API sends no mail, and names this address to visitors.
+		if err := validateReplyTo(settings.replyTo); err != nil {
+			p.errf("%s", err)
+		}
 		return settings
 	}
 	if err := validateEnabledEmail(in, settings); err != nil {
@@ -885,11 +889,15 @@ func validateEmailAddresses(settings EmailSettings) error {
 	if settings.fromName == "" || len(settings.fromName) > 100 || strings.ContainsAny(settings.fromName, "\r\n\x00") {
 		return errors.New("EMAIL_FROM_NAME must be present and safe")
 	}
-	if settings.replyTo != "" {
-		parsed, err := mail.ParseAddress(settings.replyTo)
-		if err != nil || parsed.Address != settings.replyTo {
-			return errors.New("EMAIL_REPLY_TO must be a valid bare address")
-		}
+	return validateReplyTo(settings.replyTo)
+}
+
+func validateReplyTo(address string) error {
+	if address == "" {
+		return nil
+	}
+	if parsed, err := mail.ParseAddress(address); err != nil || parsed.Address != address {
+		return errors.New("EMAIL_REPLY_TO must be a valid bare address")
 	}
 	return nil
 }

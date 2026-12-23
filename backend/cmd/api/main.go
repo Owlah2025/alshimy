@@ -130,7 +130,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("building settings service: %v", err)
 	}
-	settingsFoundation, err := httpapi.NewSettingsFoundation(settingsService)
+	settingsFoundation, err := httpapi.NewSettingsFoundation(settingsService, cfg.Email().ReplyTo())
 	if err != nil {
 		log.Fatalf("building settings foundation: %v", err)
 	}

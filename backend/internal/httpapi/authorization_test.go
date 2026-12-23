@@ -203,7 +203,7 @@ func productionRouter(
 	if err != nil {
 		t.Fatalf("creating settings service: %v", err)
 	}
-	settingsFoundation, err := NewSettingsFoundation(settingsService)
+	settingsFoundation, err := NewSettingsFoundation(settingsService, "")
 	if err != nil {
 		t.Fatalf("creating settings foundation: %v", err)
 	}
