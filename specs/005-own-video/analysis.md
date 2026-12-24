@@ -5,8 +5,8 @@ against constitution v1.1.0, and against the code of `main` at `ea0ae06`. The pl
 one session, so this is not a review; the reviewer checks them again. Four independent readers then tried to refute the plan
 against the code, each from another side. Their findings are marked **R**. Three more read the corrected documents, one of
 them as the builder who has to do the tasks one after the other. Theirs are marked **R2**. Two read once more what had
-changed (**R3**). The reviewer's first round on PR #10 is marked **PR1**; what the planner tried and found while answering
-it, **PR1 +**.
+changed (**R3**). The reviewer's rounds on PR #10 are marked **PR1** and **PR2**; what the planner tried and found while
+answering them, **PR1 +** and **PR2 +**.
 
 The SpecKit shell scripts could not run in this environment (its command list does not allow them), so the folder, the
 templates and the prerequisites were handled by hand, in the same order: specify, clarify, plan, tasks, analyze.
@@ -92,6 +92,12 @@ All were fixed in the documents, except O1–O6, which are open.
 | P4 **PR1** | Underspecified | MEDIUM | FR-010, research R6 | The folder of a try whose worker was killed would have stayed public as long as the film | Deleted when the film is ready, and again by the hourly run; FR-034, T026 |
 | P5 **PR1 +** | Conflict | HIGH | FR-038, ffprobe | With the list of decoders ffprobe gives up on the whole file when one stream is of another kind, also for a line of subtitles or the marks of chapters. Good films of a cutting program would have been refused as "no film", and the reason of P1 could never have been told | Two looks, tried; media-pipeline.md, research R15, T022 |
 | P6 **PR1 +** | Underspecified | MEDIUM | media-pipeline.md, step 8 and the sound | With the stricter length a good film would have been refused when its sound ends 4 seconds after its picture; and the MP3 of a film whose sound begins late is ahead of the film | Each stream is measured against itself; the sound begins at the film's second 0; both tried; T022, T026, T041 |
+| P7 **PR2** | Conflict | HIGH | media-pipeline.md, the second look and step 8 | A film that was cut without encoding it anew has its first picture seconds after its sound. The first second held no picture, so its kind of pixels could not be read, and the length of the picture stream alone was shorter than the list: a good film ended as «الملف مش فيديو سليم» | One packet instead of one second, and ends instead of lengths; both tried with such a film; T022, T026 |
+| P8 **PR2 +** | Underspecified | MEDIUM | media-pipeline.md, "second 0" | Start + length alone would refuse a file whose streams all begin late, because ffmpeg takes the smallest start away | Second 0 is defined, tried with seven films; T022 |
+| P9 **PR2** | Ambiguous | MEDIUM | ui-routes.md, «شيل» in D20 | Built like «شيل» under a ready film it would have taken away what visitors watch and left the silent film | It acts at once on the waiting film only; T048 |
+| P10 **PR2** | Conflict | MEDIUM | FR-019, hiding while a silent film waits | Hiding and publishing again would have put it before visitors without anybody's yes | Only a draft gets it without a question; said to Ahmed; T030 |
+| P11 **PR2** | Inconsistent | LOW | media-pipeline.md, research R15 | "It decodes nothing": the first look does open a decoder for each stream | Said as it is, tried |
+| P12 **PR2** | Underspecified | LOW | the small file of the second look | An MP4 cannot hold ProRes, so a builder who picked it would have refused every ProRes film | A MOV, tried, and a ProRes film that must succeed; T022, T026 |
 | O1 | Open | LOW | scan mode, "catalogue loads" | Not used on this site, and kept. They sit in the rule that decides what may become public. Taking them out is a change of its own | For Ahmed or the reviewer to ask for, later |
 | O2 | Open | MEDIUM | SC-003, SC-004 | Nothing was measured on the server, which does not exist yet, nor with a real lesson | T062 |
 | O3 | Open | MEDIUM | Cloudflare | Whether clearing a folder also clears the copies kept apart for `Origin` is not documented | T063, with a second way in research R11 |

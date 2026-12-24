@@ -233,7 +233,7 @@ when it begins. When the film is ready, the worker moves it into the lesson.
   move for exactly the lessons that need our film most, those whose video disappeared from YouTube.
 - It writes to the audit log as the system, with the name of the admin who uploaded.
 - A lesson that was deleted in the meantime gets nothing. Deleting a lesson removes the film on its way.
-- One kind of film waits for an admin instead: one without any sound, on a published lesson (R9).
+- One kind of film waits for an admin instead: one without any sound, on a lesson that is no draft (R9).
 
 **Not chosen**: publishing `r2` with an unfinished film and hiding it on the public side. Every list, search, count and page
 would need to know about it; one that forgets shows a dead player.
@@ -249,13 +249,13 @@ would need to know about it; one that forgets shows a dead player.
 - A film that has no sound track at all has no `sound_key`. ffmpeg fails when it is asked for sound that does not exist
   (tried), so the program looks first.
 - A film with sound that cannot be read is refused, and never becomes a film without sound: visitors would lose the voice of
-  a lesson without anybody having decided it. The two are told apart in a first look that decodes nothing (tried with Opus,
+  a lesson without anybody having decided it. The two are told apart in a first look that decodes no sound (tried with Opus,
   FLAC, µ-law, an unknown kind, two sound tracks and subtitles; contracts/media-pipeline.md).
 - A new iPhone can store two sound tracks, one of them of a kind that ffmpeg does not know (from memory, not tried with a
   real file). Then the one that can be read is taken. T064 films one.
-- A film without any sound does not go into a published lesson by itself (Ahmed, 2026-12-25): a lesson is the voice first.
-  The question needs no column: "ready, without `sound_key`, still beside a published lesson" is the question, and the move
-  is the answer.
+- A film without any sound does not go into a published lesson by itself (Ahmed, 2026-12-25): a lesson is the voice first. A
+  hidden lesson asks too, or hiding and publishing again would be a yes that nobody said. The question needs no column:
+  "ready, without `sound_key`, still beside a lesson that is no draft" is the question, and the move is the answer.
 - One channel, 64 kbps, 48 kHz, 29 MB an hour (measured: 960,617 bytes for 120 seconds, in under a second). No normalising
   of loudness: it would change how the sheikh sounds, and nobody asked for it.
 - The download name is the lesson's title at the time of preparing. A title that changes later does not change it; the
@@ -400,8 +400,12 @@ Reckoned with 0.9 GB for an hour of ready film (the ceiling of R2, sound include
   decoders (H.264, H.265, MPEG-4, ProRes; AAC, MP3, AC-3, ALAC, PCM), by their exact names; at most 4096 × 2160 pixels in
   either direction; at most 32 streams in the file, of which one picture and one sound are used, chosen by the program; no
   subtitles or data; a length of at most 4 hours; an end to the output that follows from the length; 2 processors' worth of
-  threads. ffprobe gets 60 seconds. Its first look has no list of decoders, so that it can say what is there, and it reads
-  the head of the file only and decodes nothing; the limits of the container are the same.
+  threads. ffprobe gets 60 seconds. Its first look has no list of decoders, so that it can say what is there. It reads the
+  head of the file and decodes no picture and no sound, but it **does open a decoder for each stream**, of whatever kind,
+  which reads the header that the file brings for it (tried: with a list, the same look ends with "Codec (opus) not on
+  whitelist"). A fault in one of these readers is therefore within reach of a hostile file. That is not more than today,
+  where ffprobe runs without any list on every MP3 and film; what stands against it is that no key and no right can be
+  reached from there (next point), and the limits of the container.
 - **An empty environment is not enough**: a program that takes over ffmpeg runs as the same user in the same container and
   can read `/proc/1/environ`, where the worker's keys are. The container's check of its health, a shell every 10 seconds,
   has the same keys. Tried with the image and a program that watches for some seconds: both can be read. **Closed by two

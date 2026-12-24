@@ -14,7 +14,7 @@ What the worker promises, for the tests and for whoever repairs it. Names of sta
 | 5 | Fetch the original into the scratch folder, comparing its SHA-256 with the checked one | storage | 3 tries, each going on from the byte that arrived, of the same stored object |
 | 6 | ffprobe: what is in it, in two looks | | 60 seconds together |
 | 7 | ffmpeg, one run: both levels, sound | | 10 minutes without progress |
-| 8 | Look at the result: every piece that a list names is there and not empty, lists are closed; the length of each list differs from the **picture stream** of the original by at most 2 seconds or 1%, **the smaller of the two counts** (never less than 0.2 seconds, see below). When the file has sound, `sound.mp3` is there, and its length is measured the same way against the end of the **sound stream** it was made from | | a missing piece is `TRANSCODE_FAILED`, a wrong length `VIDEO_FORMAT`: the file was cut or lies; missing sound or sound of a wrong length `VIDEO_SOUND` |
+| 8 | Look at the result: every piece that a list names is there and not empty, lists are closed; the length of each list differs from the **end of the picture stream** of the original by at most 2 seconds or 1%, **the smaller of the two counts** (never less than 0.2 seconds, see below). When the file has sound, `sound.mp3` is there, and its length is measured the same way against the **end of the sound stream** it was made from. Ends are counted from the film's second 0 (below) | | a missing piece is `TRANSCODE_FAILED`, a wrong length `VIDEO_FORMAT`: the file was cut or lies; missing sound or sound of a wrong length `VIDEO_SOUND` |
 | 9 | Store the pieces, four at a time; then the lists of the levels; then the sound; `master.m3u8` last | public storage | 3 tries for a file |
 | 10 | One transaction: evidence, levels, addresses, length, `READY` | database | — |
 | 11 | Delete what earlier tries of this film left: every folder under `media/{version}/hls/` but the one that `public_key` names | public storage, Cloudflare | a failure is logged and changes nothing about the film; the hourly run does it again for every film that became ready in the last 24 hours |
@@ -28,6 +28,14 @@ Steps 4 to 10 together: 12 hours. The job itself, its context and the processor 
 below 20 seconds, so for films of the tests. From 200 seconds on it is always 2 seconds: a film of four hours may lose 2
 seconds and not 2.4 minutes. Each stream is measured against itself, because with the length of the whole file a good film
 would be refused whose sound goes on for 4 seconds after the picture (tried).
+
+**Second 0** of the film is where ffmpeg begins to count: the smallest start of all picture and sound streams in the file,
+also of those that are left out; subtitles and timecodes do not count (tried). The end of a stream is its start + its length
+− second 0; the first look gives all of these numbers. A recording that was cut without encoding it anew shows why the
+length alone is not enough: its sound begins at 0 and lasts 51 seconds, its picture begins at the next key picture, at 7
+seconds, and lasts 44; the list is 51 seconds long (tried). And a file whose streams all begin at 5 seconds gives a list
+without these 5 seconds (tried). A film without sound has nothing before its first picture: there the length of the picture
+stream itself counts (tried).
 
 **Why a try ended** is said by the one who ended it, never guessed from a stopped context: no progress is `VIDEO_STALLED` at
 once; the limit is `PROCESS_TIMEOUT` at once; a removed film ends without a reason and without a new job; a lost claim
@@ -60,10 +68,13 @@ refused, and does not count as a film without sound. Only a file with no sound s
 **one** stream is of another kind, also for a line of subtitles or the marks of chapters that a cutting program writes
 (tried with the image's ffmpeg 6.1.2; the run itself only warns and goes on).
 
-1. All streams with their kind, size, length, channels and rate, from the head of the file: `-nofind_stream_info`, no list
-   of decoders, because it decodes nothing. This look decides every rule of the table.
-2. ffmpeg copies the first second of the two chosen streams into a small file, with the list and without decoding, and
-   ffprobe reads the kind of pixels and the colours there, with the list.
+1. All streams with their kind, size, start, length, channels and rate, from the head of the file: `-nofind_stream_info`, no
+   list of decoders. It decodes no picture and no sound, but it does open a decoder for each stream, which reads the
+   stream's own header (tried; research R15). This look decides every rule of the table.
+2. ffmpeg copies **one packet** of the chosen picture stream into a small **MOV** (`-c copy -frames:v 1`), with the list and
+   without decoding, and ffprobe reads the kind of pixels and the colours there, with the list. One packet and not one
+   second, because in a film whose picture begins late the first second has no picture. A MOV, because an MP4 cannot hold
+   ProRes. Both tried.
 
 ## The run of ffmpeg
 
@@ -84,7 +95,7 @@ sound            before both: aresample=async=1:first_pts=0, so that second 0 of
 sound in both    AAC, 1 channel, 48 kHz, 64k; left out only when the file has no sound stream at all
 MP3              libmp3lame, 1 channel, 48 kHz, 64k; the same
 taken off        all texts of the file, chapters, subtitles, data
-end              the length of the original + 1%
+end              the later end of the two chosen streams + 1%
 ```
 
 The list of decoders knows no wildcards, and MP3 is called `mp3float` in it: `pcm_*` and `mp3` let nothing through (tried
