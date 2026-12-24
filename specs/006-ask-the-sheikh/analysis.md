@@ -1,8 +1,9 @@
 # Analysis: 006 Ask the Sheikh
 
 Run on 2026-12-25 following `/speckit-analyze` over spec.md, plan.md and tasks.md (and the design documents beside them)
-against constitution v1.1.0, and against the code at `1b87782`. The planner wrote and analysed these documents in one session,
-and nobody else has read them yet. **This is not a review**; the reviewer checks them again.
+against constitution v1.1.0, and against the code at `1b87782` (the plan of 005 at `280f796` is merged in since). The
+planner wrote and analysed these documents in one session, and nobody else has read them yet. **This is not a review**; the
+reviewer checks them again.
 
 The SpecKit shell scripts could not run in this environment (its command list does not allow them), so the folder, the
 templates and the prerequisites were handled by hand, in the same order: specify, clarify, plan, tasks, analyze.
@@ -39,6 +40,7 @@ All were fixed in the documents, except O1–O6, which are open.
 | U3 | Underspecified | HIGH | FR-025, Telegram | Nothing recognises a repeated message there | "Begun" and "done" are stored for each part; at most one repeat; delivery.md, T045 |
 | U4 | Underspecified | HIGH | FR-009, the page after sending | A change of page inside the browser keeps the headers of the form and Cloudflare's script beside the private link | A full load; ui-routes.md, T021, T022 |
 | U5 | Underspecified | HIGH | FR-020 | The length of a recording from Chrome is not in the file, a cut one is accepted by ffmpeg, and a muted microphone gives a file that looks right | Size before, length after, loudest place; research R8, T031 |
+| U15 | Underspecified | HIGH | FR-020, 005's list of decoders | It knows no Opus: every recording from Chrome, Firefox and WhatsApp would have been refused | Its own lists, tried; research R8, T031, T033 |
 | U6 | Underspecified | HIGH | FR-004 | A repeated press after the second question of the day, or after the intake was closed, would have been refused although the question was stored | The id is looked up before the rules; research R2, T011 |
 | U7 | Underspecified | MEDIUM | FR-039, search in the panel | Words of a private question would have stood in addresses | In a body; http-api.md, T023 |
 | U8 | Underspecified | MEDIUM | FR-005 | The same for the similar questions | `POST`, form protection, no log; T015 |

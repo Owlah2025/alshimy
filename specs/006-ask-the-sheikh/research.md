@@ -225,7 +225,11 @@ needs a product decision. A recording is one more: uploaded by an admin, checked
 protection, never given out as it came, because both files are made anew. Without the entry the site could take no recording
 at all, since no scanner runs. It is Q17, and ARCHITECTURE §9 gets the kind (T003).
 
-005 gives ffmpeg its protection (no keys, no network, limits); the voice uses the same function.
+005 gives ffmpeg its protection (no keys, no network, limits, a named reader, a list of decoders); the voice uses the same
+function with its own two lists, because those of 005 know no Opus. Readers: `mov`, `matroska`, `ogg`, `mp3`, chosen from
+the first bytes. Decoders: `aac`, `alac`, `opus`, `libopus`, `mp3float`. As in 005, a first look without the list says what
+is in the file, since with the list ffprobe gives up on an MP3 that has a cover picture. **Tried** with Chrome's kind, an
+iPhone's, ALAC, OGG, and an MP3 with a cover: both files are made; OGG with Vorbis is refused.
 
 ## R9. Private and public recordings
 
