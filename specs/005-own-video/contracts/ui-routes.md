@@ -76,7 +76,7 @@ From top to bottom, on phones and on computers:
 | being prepared | bar, «جاري تجهيزه للتشغيل بجودتين · 64% · بعدها هيتعمل منه ملف صوت تلقائي» | «شيل» |
 | ready | «جاهز · 48:12 · بيشتغل بمشغّل الموقع · اتعمل منه ملف صوت تلقائي» | «شغّل الفيديو», «استبدال», «شيل» |
 | ready, no sound in it | «جاهز · 48:12 · الفيديو من غير صوت، فمفيش ملف صوت.» | the same |
-| ready, no sound in it, and the lesson is published (D20) | «الفيديو جاهز، بس مفيهوش صوت خالص. الزائر لسه بيشوف الفيديو القديم.» and «لو ده مش مقصود، راجع الملف وارفعه تاني بالصوت.» | «شغّل الفيديو», «حطّه في الدرس», «ارفع ملف تاني», «شيل» |
+| ready, no sound in it, and the lesson is published or hidden (D20) | «الفيديو جاهز، بس مفيهوش صوت خالص. الزائر لسه بيشوف الفيديو القديم.» and «لو ده مش مقصود، راجع الملف وارفعه تاني بالصوت.» | «شغّل الفيديو», «حطّه في الدرس», «ارفع ملف تاني», «شيل» |
 | failed | «التحويل فشل: {reason}» | «أعد المحاولة» when it can help, «ارفع ملف تاني», «شيل» |
 
 - Under a film on its way, while the lesson shows something else (D13): «الزائر لسه بيشوف فيديو يوتيوب لحد ما ده يجهز.» or
@@ -86,12 +86,15 @@ From top to bottom, on phones and on computers:
 - **«شغّل الفيديو»** under a ready film plays it in the box, whatever the state of the lesson, so that somebody can look at
   it before it is published (Q7). It is the small player of Gradex's review screen, with the browser's own buttons; it
   remembers nothing.
-- **A film without any sound on a published lesson** waits for an answer. «حطّه في الدرس» is that answer: it acts at once
-  and asks nothing more, and the box then says «جاهز» with the words for a film without sound. When the lesson shows
-  YouTube, the second sentence is «الزائر لسه بيشوف فيديو يوتيوب.»; when it has only sound, «الدرس لسه صوت بس.» On a draft
-  and on a hidden lesson nobody is asked, because an admin publishes it: the box says «الفيديو من غير صوت».
+- **A film without any sound on a published or hidden lesson** waits for an answer. «حطّه في الدرس» is that answer: it acts
+  at once and asks nothing more, and the box then says «جاهز» with the words for a film without sound. When the lesson shows
+  YouTube, the second sentence is «الزائر لسه بيشوف فيديو يوتيوب.»; when it has only sound, «الدرس لسه صوت بس.»; on a hidden
+  lesson, «الدرس لسه زي ما هو.» On a draft nobody is asked, because an admin looks at it before it is published for the
+  first time: the box says «الفيديو من غير صوت».
 - **«شيل»** under a ready film chooses «بدون فيديو». It goes out with «حفظ الدرس» and asks first (below), as «شيل» of the
-  sound file does. Under a film on its way it acts at once, after its own window.
+  sound file does. Under a film on its way it acts at once, after its own window. **Under a film without sound that waits
+  for an answer (D20) it does the same**: that film is not the lesson's video yet, so only the waiting film goes, the choice
+  of the source does not change, and the lesson keeps what it shows.
 - A film with less than 480 lines, or one level: «بجودة واحدة» instead of «بجودتين».
 - «حفظ الدرس» works in every state. «استنى لحد ما الملف يخلص» stays for sound and PDFs only.
 - A state that changes while the form is open is announced once, politely, and changes no field. The percentage is not
@@ -129,7 +132,7 @@ as drawn. With a file by hand: as today, and after «شيل» the automatic one 
 | «استبدال» | «تستبدل الفيديو؟» | «الفيديو الحالي هيفضل شغّال لحد ما الجديد يجهز، وبعدها هيتمسح هو وصوته خلال 30 يوم.» | «اختار ملف» |
 | save with «يوتيوب» instead of our film | «ترجّع الدرس ليوتيوب؟» | «الفيديو المرفوع هيتشال من الدرس، ومعاه الصوت المستخرج منه، وهيتمسح بعد 30 يوم. لو احتجته تاني هترفعه من جديد.» With a file by hand, the words about sound are left out | «رجّعه ليوتيوب» |
 | save with «بدون فيديو» | «تشيل الفيديو؟» | the same text | «شيل الفيديو» |
-| «إلغاء الرفع», «شيل» on its way | «تلغي الفيديو ده؟» | «اللي اترفع هيتمسح.» | «إلغاء الفيديو» |
+| «إلغاء الرفع», «شيل» on its way or while it waits for an answer (D20) | «تلغي الفيديو ده؟» | «اللي اترفع هيتمسح.» | «إلغاء الفيديو» |
 | «خروج من كل الأجهزة» in الإعدادات, while something is being sent | as today | one sentence more: «وفيه فيديو لسه بيترفع هيقف. اللي اترفع منه محفوظ أسبوع، وتكمّله لما تدخل تاني.» | as today |
 
 A published lesson that would be left without video and sound: the refusal of today (`BR-C3`), before the window.
