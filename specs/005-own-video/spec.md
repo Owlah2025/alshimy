@@ -146,8 +146,11 @@ The visitor is watching, presses «صوت فقط», locks the phone, and goes on
 3. **Given** a sound file uploaded by hand, before or after the video, **When** the video is ready, **Then** the file by
    hand is the one that visitors hear and download.
 4. **Given** the file by hand is removed, **When** the lesson is saved, **Then** the sound of the video is there again.
-5. **Given** a video without a sound track, **When** it is ready, **Then** the lesson is only a video, the admin reads why,
-   and nothing has failed.
+5. **Given** a video that has no sound track at all, **When** it is ready, **Then** the admin reads that it has no sound. A
+   draft or a hidden lesson gets it; a published lesson keeps what it shows until an admin presses «حطّه في الدرس» (Ahmed,
+   2026-12-25).
+6. **Given** a video that has sound, but none that this site can read, **When** it is looked at, **Then** it is refused with
+   a sentence that names the sound, and the lesson keeps what it shows.
 
 ---
 
@@ -211,7 +214,11 @@ changes it back.
 - **A video smaller than 480 lines**: it gets one level in its own size, is never enlarged, and no quality menu shows.
 - **Longer than 4 hours, larger than 4K, no picture at all, a picture of a kind that ffmpeg is not allowed to read**:
   refused after the upload, each with its own sentence.
-- **Several sound tracks**: the first one that can be read.
+- **Several sound tracks**: the first one that can be read. When there are some and none can be read, the file is refused.
+- **A sound track that holds only silence**: it counts as sound, and nobody is asked. The program knows whether a track can
+  be read, not whether the microphone was on.
+- **A video without sound is ready for a published lesson, and the lesson is hidden before anybody answered**: it goes in,
+  as into every hidden lesson. Published again before that, the question comes back.
 - **The file holds the place where it was filmed**: nothing of it reaches the public files.
 - **A visitor without JavaScript**: hears the sound; a video without sound has a sentence.
 - **A visitor with a very old browser**: a sentence, and the sound.
@@ -236,7 +243,8 @@ changes it back.
 - **FR-005**: An upload MUST go on while the admin moves through the admin panel, and be visible on every admin page.
   Several chosen files are sent one after the other.
 - **FR-006**: Every admin MUST see the state of every video on its way, in the lesson and in the tables: uploading, stopped,
-  being checked, waiting with the number before it, being prepared with a percentage, failed with a reason (`PRD.md` §5.2).
+  being checked, waiting with the number before it, being prepared with a percentage, waiting for an answer (FR-019), failed
+  with a reason (`PRD.md` §5.2).
 - **FR-007**: An admin MUST be able to cancel or remove a video on its way at any point. The storage is cleaned by the next
   hourly run.
 
@@ -265,12 +273,15 @@ changes it back.
 - **FR-017**: A sound file uploaded by hand MUST always be the lesson's sound, whichever came first (`BR-C7`). The sound of
   the video is used when there is none by hand, also when the one by hand is removed later `[PROPOSAL, Q8]`.
 - **FR-018**: The sound of a video MUST be replaced and deleted together with its video.
-- **FR-019**: A video without a sound track MUST become ready without a sound file.
+- **FR-019**: A video that has no sound track at all MUST become ready without a sound file, and the admin MUST read that it
+  has none. It MUST NOT go into a published lesson by itself: the lesson keeps what it shows until an admin says yes (Ahmed,
+  2026-12-25). A video that has sound tracks of which none can be read MUST be refused with a reason that names the sound;
+  it MUST NOT become ready without sound.
 
 **On the lesson**
 
-- **FR-020**: The video of a lesson MUST change only when the new one is ready, in one step, also on a published lesson.
-  Until then the lesson keeps the video it had.
+- **FR-020**: The video of a lesson MUST change only when the new one is ready, in one step, also on a published lesson,
+  there with the exception of FR-019. Until then the lesson keeps the video it had.
 - **FR-021**: A lesson MUST NOT be published when its only medium is on its way or failed (`BR-C3`). A video that became
   ready does not publish a draft or a hidden lesson `[PROPOSAL, Q7]`.
 - **FR-022**: Changing from our video to YouTube or to none MUST ask first and say what happens to the video and its sound.
@@ -300,7 +311,8 @@ changes it back.
 
 - **FR-033**: A video that lost its lesson MUST be deleted with all its files, its sound and its original after 30 days,
   from the storage first and then from Cloudflare's copies. It counts as deleted only after both confirmed.
-- **FR-034**: A video that never became ready and has no lesson any more MUST be deleted by the next hourly run.
+- **FR-034**: A video that never became ready and has no lesson any more MUST be deleted by the next hourly run. When a
+  video becomes ready, what its earlier tries left in the public storage MUST be deleted.
 - **FR-035**: The original file MUST be deleted 30 days after its video became ready `[PROPOSAL, Q2]`. The admin is told on
   the lesson, before and after, that the original is theirs to keep.
 
@@ -309,9 +321,9 @@ changes it back.
 - **FR-036**: Every admin route MUST stand behind the same boundary, origin check, CSRF check and audit log as the routes of
   002. A student gets 403, a signed-out caller 401.
 - **FR-037**: The server MUST decide by the bytes of the file, not by its name or declared type.
-- **FR-038**: ffmpeg and ffprobe MUST run without any secret in their environment, open only the one local file, know only
-  the formats and kinds of video that are accepted, and stop at limits for size of the picture, length, output, memory,
-  processes and time.
+- **FR-038**: ffmpeg and ffprobe MUST run without any secret in their environment, open only the one local file, decode only
+  the formats and kinds of video and sound that are accepted, and stop at limits for size of the picture, length, output,
+  memory, processes and time.
 - **FR-039**: The program in the image MUST be a version of ffmpeg that still gets security updates, and the media tests
   MUST run with that same program.
 - **FR-040**: No text data of the original (place, device, names) MUST be in a public file.
@@ -361,6 +373,7 @@ is different from it or not in it. The pictures of all of them are taken in task
 | D17 | Table of single items | no video states drawn | the same badges as D15 |
 | D18 | Every admin page while something is uploading | nothing | one thin line at the bottom: the file, its bar, «وقّف» or «كمّل», and a link to the lesson |
 | D19 | «الخصوصية» | not in the prototype; its text was accepted on 2026-12-23 | two words more in «ما يبقى على جهازك»: «وجودة الفيديو» |
+| D20 | Lesson form and tables, a ready video without any sound on a published lesson | nothing | «الفيديو جاهز، بس مفيهوش صوت خالص.» with «شغّل الفيديو», «حطّه في الدرس», «ارفع ملف تاني» and «شيل»; in the tables the badge «مرفوع · من غير صوت» in the colour of «محتاج مراجعة» |
 
 ## Questions and answers
 
@@ -374,7 +387,7 @@ is different from it or not in it. The pictures of all of them are taken in task
 | Q4 | Is 4 GB enough? What are the lessons filmed with? | yes. An hour from an iPhone at its usual setting (1080, 30 pictures) is about 3.6 GB | up to 7 GB is possible without changing the pipeline; more disk is used while preparing |
 | Q5 | The words instead of "R2" | «فيديو مرفوع» for the source and the badges, «مشغّل الموقع» for the player | D1, D7, D8, D15 |
 | Q6 | Where are the controls of the video? | under the picture, the same panel as for sound (D2) | over the picture, as on YouTube, is more to build and much more to test on phones, and it covers the picture while it shows |
-| Q7 | Does a draft go online by itself when its video is ready? | no, and a hidden lesson neither, also one that was hidden because its YouTube video disappeared. Someone looks at the video in the lesson form and publishes. On a lesson that is published already the new video does replace the old by itself | — |
+| Q7 | Does a draft go online by itself when its video is ready? | no, and a hidden lesson neither, also one that was hidden because its YouTube video disappeared. Someone looks at the video in the lesson form and publishes. On a lesson that is published already the new video does replace the old by itself, except one without any sound: there an admin is asked first (Ahmed, 2026-12-25) | — |
 | Q8 | The automatic sound file | it is always made, belongs to its video, and comes, changes and goes with it. A file by hand always wins, and when that is removed the automatic one is back | `BR-C7` says today that none is made when there is a file by hand; its words change with your yes. To keep only the sound of a video, download the MP3 and upload it by hand |
 | Q9 | Back to YouTube | the earlier link is filled in; our video is deleted after 30 days | within those days the video cannot be brought back without uploading it again |
 | Q10 | Can visitors download the video? | no; the sound yes (`BR-C6`, `[PROPOSAL]`) | — |
@@ -431,7 +444,7 @@ the disk of the person who filmed it.
 | US1, FR-001–FR-007, SC-001, SC-002 | unit tests of the upload program (T015); integration tests of the routes and the bytes (T011, T012); Playwright against the local storage with cuts (T019) |
 | US2, FR-008–FR-015, SC-009 | integration tests with real ffmpeg, a moved clock and a killed worker (T014, T020, T022, T025, T026, T027); SC-003 and SC-004 on the server (T062), before that on a laptop (T040, T054); a release in the middle on the server (T065) |
 | US3, FR-025–FR-032 | unit tests of the player's rules (T033); Playwright with Chromium, also on slow lines (T040, SC-005); iPhone and Android by hand (T064), SC-005 and SC-007 there |
-| US4, FR-016–FR-019 | integration tests (T041), Playwright (T044), phones by hand (T064) |
+| US4, FR-016–FR-019 | integration tests (T026, T030, T041), Playwright (T044), phones by hand (T064) |
 | US5, FR-020–FR-024 | integration tests, together with the sync of 004 (T030, T045), Playwright (T048), the repository's guard (T052) |
 | US6, FR-033–FR-035, SC-008 | integration tests against the local storage with a moved clock (T010, T049); Cloudflare by hand (T063); after a month (T066) |
 | FR-036, FR-037, FR-040 | permission sweep and byte tests (T011, T012), reading the public files (T026) |
@@ -439,4 +452,4 @@ the disk of the person who filmed it.
 | FR-041, FR-042, FR-043 | the rehearsal of 009 with a film (T053), `faults.sh` (T029, T053); the real rules by hand (T061) |
 | FR-044 | a unit test over all interface words (T017) |
 | FR-045, SC-006, SC-011 | documents (T004, T005, T056), sizes read from the test film (T026) and the real storage (T062, T066) |
-| D1–D19 | pictures beside the artboards (T055), Ahmed |
+| D1–D20 | pictures beside the artboards (T055), Ahmed |

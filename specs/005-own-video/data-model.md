@@ -42,6 +42,12 @@ and only then restores the function, the checks and the columns. `cmd/migrate` r
 | `locally_edited` | true: the lesson does not follow YouTube any more (FR-023) |
 | `state`, `hidden_reason` | unchanged. A lesson that the daily check hid stays hidden until an admin publishes it, like a draft (Q7) |
 
+**A film without any sound track** is `READY` with an empty `sound_key`, and nothing else makes a film ready without sound.
+The move leaves it in `pending_video_asset_id` while the lesson is published. The state of the lesson is read in the same
+transaction, under its lock, so publishing in that moment cannot slip through. An admin's yes (`POST …/acceptance`,
+http-api.md) does the same move at once, with the same lock and the same rules; no column remembers the question or the
+answer. On a lesson that is not published the film goes in like every other.
+
 Neither the move nor `pending_video_asset_id` changes `version`. The move sets `updated_at` of a published lesson, because
 visitors see something new.
 
@@ -63,7 +69,7 @@ visitors see something new.
 | `sound_key` | new, text, null: `media/{uuid}/hls/{24 of 0-9a-f}/sound.mp3`, in the same folder as `public_key` |
 | `sound_size_bytes` | new, bigint, null, > 0. Set exactly when `sound_key` is |
 | `processing_stage` | also `CHECKING` (reading and looking at the original) and `STORING` |
-| `last_failure_category` | also `VIDEO_FORMAT`, `VIDEO_TOO_LONG`, `VIDEO_TOO_BIG`, `VIDEO_NO_PICTURE`, `VIDEO_STALLED`, `ORIGINAL_CHANGED` |
+| `last_failure_category` | also `VIDEO_FORMAT`, `VIDEO_TOO_LONG`, `VIDEO_TOO_BIG`, `VIDEO_NO_PICTURE`, `VIDEO_SOUND`, `VIDEO_STALLED`, `ORIGINAL_CHANGED` |
 
 **The trigger**, everything else as in `0002`:
 
@@ -133,6 +139,7 @@ today and change to the site's (T013).
 | `PROCESSING` | «بيتجهّز», with the percentage |
 | `PROCESS_FAILED` | failed, with the reason, and whether trying again can help |
 | `READY`, not yet in the lesson (at most 5 seconds) | as `PROCESSING` with 100 |
+| `READY` without sound, and the lesson is published | «الفيديو جاهز، بس مفيهوش صوت خالص.», until an admin answers |
 
 `upload_status.go` decides in this order today, for all kinds; only the row with 10 minutes and the one with 7 days are new.
 
@@ -161,6 +168,7 @@ parts or the file that was put together of them.
 | `INVALID_OBJECT`, `ORIGINAL_CHANGED`: the file is not there, or its size or SHA-256 are not those that were announced or checked | `BYTES_DIFFER` | no |
 | `VIDEO_FORMAT` (also a film that ends before its length says), `INVALID_MEDIA` | `FORMAT` | no |
 | `VIDEO_NO_PICTURE`, `VIDEO_TOO_LONG`, `VIDEO_TOO_BIG` | `NO_PICTURE`, `TOO_LONG`, `TOO_BIG` | no |
+| `VIDEO_SOUND`: the file has sound, but none that can be read, or the sound that was made from it is missing or has a wrong length (media-pipeline.md) | `SOUND` | no |
 | `PROCESS_TIMEOUT`: 12 hours were not enough and will not be | `TOO_SLOW` | no |
 | `UPLOAD_EXPIRED` | `UPLOAD_EXPIRED` | no |
 | `CONFLICT` of the check, and any value that is not in this table | `FAILED` | no |
@@ -178,6 +186,8 @@ A failed film stays with its lesson until an admin tries again, chooses another 
 |---|---|---|
 | An upload removed, or left for 7 days | the next clean-up, every 5 minutes, as today | its parts |
 | A film that never became ready and was removed or replaced | the next hourly run (FR-034) | folder `media/{version}/`, Cloudflare's copies, original |
+| What earlier tries of a film left | as soon as the film is ready, and again in the hourly runs of the next day (FR-034) | every folder under `media/{version}/hls/` but the one that `public_key` names |
+| A ready film without sound to which an admin said no: «شيل» or another file | 30 days after `retired_at`, like every ready film | the same as for a replaced film |
 | A ready film that was replaced, changed back to YouTube, or removed | 30 days after `retired_at` (FR-033) | the same |
 | A film of a lesson deleted for good | 30 days after the lesson was deleted. `Purge` hands over `video_asset_id` and `pending_video_asset_id` too, and deletes the files in the same run, as today | the same |
 | The original of a ready film | 30 days after it became ready (FR-035) | the private object only; `original_deleted_at` |
@@ -201,7 +211,7 @@ Existing: `ASSET_ATTACHED`, `LESSON_UPDATED`, `ITEM_UPDATED`. New, with the titl
 |---|---|---|
 | `VIDEO_UPLOAD_STARTED` | admin | the upload names the lesson |
 | `VIDEO_REMOVED` | admin | a film on its way is removed |
-| `VIDEO_READY` | system, `own-video`, with the uploader's id in the details | the film becomes the lesson's video |
+| `VIDEO_READY` | system, `own-video`, with the uploader's id in the details; for a film without sound on a published lesson the admin who said yes | the film becomes the lesson's video |
 «أعد المحاولة» writes `MEDIA_PROCESSING_RETRIED`, as today.
 
 ## Settings

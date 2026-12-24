@@ -76,6 +76,7 @@ From top to bottom, on phones and on computers:
 | being prepared | bar, «جاري تجهيزه للتشغيل بجودتين · 64% · بعدها هيتعمل منه ملف صوت تلقائي» | «شيل» |
 | ready | «جاهز · 48:12 · بيشتغل بمشغّل الموقع · اتعمل منه ملف صوت تلقائي» | «شغّل الفيديو», «استبدال», «شيل» |
 | ready, no sound in it | «جاهز · 48:12 · الفيديو من غير صوت، فمفيش ملف صوت.» | the same |
+| ready, no sound in it, and the lesson is published (D20) | «الفيديو جاهز، بس مفيهوش صوت خالص. الزائر لسه بيشوف الفيديو القديم.» and «لو ده مش مقصود، راجع الملف وارفعه تاني بالصوت.» | «شغّل الفيديو», «حطّه في الدرس», «ارفع ملف تاني», «شيل» |
 | failed | «التحويل فشل: {reason}» | «أعد المحاولة» when it can help, «ارفع ملف تاني», «شيل» |
 
 - Under a film on its way, while the lesson shows something else (D13): «الزائر لسه بيشوف فيديو يوتيوب لحد ما ده يجهز.» or
@@ -85,6 +86,10 @@ From top to bottom, on phones and on computers:
 - **«شغّل الفيديو»** under a ready film plays it in the box, whatever the state of the lesson, so that somebody can look at
   it before it is published (Q7). It is the small player of Gradex's review screen, with the browser's own buttons; it
   remembers nothing.
+- **A film without any sound on a published lesson** waits for an answer. «حطّه في الدرس» is that answer: it acts at once
+  and asks nothing more, and the box then says «جاهز» with the words for a film without sound. When the lesson shows
+  YouTube, the second sentence is «الزائر لسه بيشوف فيديو يوتيوب.»; when it has only sound, «الدرس لسه صوت بس.» On a draft
+  and on a hidden lesson nobody is asked, because an admin publishes it: the box says «الفيديو من غير صوت».
 - **«شيل»** under a ready film chooses «بدون فيديو». It goes out with «حفظ الدرس» and asks first (below), as «شيل» of the
   sound file does. Under a film on its way it acts at once, after its own window.
 - A film with less than 480 lines, or one level: «بجودة واحدة» instead of «بجودتين».
@@ -99,6 +104,7 @@ From top to bottom, on phones and on computers:
 | `NOT_A_VIDEO`, `FORMAT` | «الملف مش فيديو سليم.» | no |
 | `BYTES_DIFFER` | «الملف اللي وصل مش زي اللي اخترته.» | no |
 | `NO_PICTURE` | «الملف ده صوت بس. ارفعه في «ملف الصوت».» | no |
+| `SOUND` | «الفيديو فيه صوت، بس الموقع مقدرش يقراه. صدّره تاني والصوت بصيغة AAC وارفعه.» | no |
 | `TOO_LONG` | «الفيديو أطول من 4 ساعات. قسّمه على درسين.» | no |
 | `TOO_BIG` | «مقاس الصورة أكبر من 4K.» | no |
 | `TOO_SLOW` | «الفيديو أتقل من اللي السيرفر يقدر يجهّزه. صدّره بجودة 1080 وارفعه تاني.» | no |
@@ -136,12 +142,14 @@ A published lesson that would be left without video and sound: the refusal of to
 | being prepared | «مرفوع · 64%» | blue |
 | sending, checked, waiting | «بيترفع», «بنتأكد منه», «مستني دوره» | blue |
 | stopped | «الرفع واقف» | amber, the badge «محتاج مراجعة» of 004 |
+| ready without sound, waits for an answer | «مرفوع · من غير صوت» | amber, the same |
 | failed | «مرفوع · فشل» | red |
 
 - A lesson that still shows YouTube while a film is on its way has both badges: «يوتيوب» and the one of the film.
 - Column «الصوت»: «مستخرج تلقائي من الفيديو», «هيتعمل بعد المعالجة», or the file's name with «(مرفوع)» as today.
 - The tables ask `GET /admin/video-uploads` every 10 seconds while a film of the page is on its way and the page is in
-  front, and otherwise not at all. When a film leaves the answer, the page reads that lesson again and puts it into its row.
+  front, and otherwise not at all. A film that failed or waits for an answer changes only by a press and is no reason to
+  ask. When a film leaves the answer, the page reads that lesson again and puts it into its row.
 - **A panel that is open meanwhile** takes over the film, its state and the sound. The saved source it compares with becomes
   our film. Source and link count as one: when the admin has touched neither, both follow; whoever changed one of them keeps
   «يوتيوب» with their link as an edit, and gets the window of D14. Every other field stays as typed. The panel keeps the

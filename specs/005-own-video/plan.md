@@ -102,7 +102,7 @@ within 3 seconds (SC-005)
 **Constraints**: the worker keeps 2 processors and 2 GB; one film at a time; 24 GB of free disk; a release stops and
 restarts a film; no second copy of media (009, Q13)
 
-**Scale/Scope**: 100 hours at the start and 10 a month (Q1); 4 admins; 2 new routes, 1 removed; no new page; 19 design decisions
+**Scale/Scope**: 100 hours at the start and 10 a month (Q1); 4 admins; 3 new routes, 1 removed; no new page; 20 design decisions
 
 ## Constitution Check
 
@@ -115,7 +115,7 @@ restarts a film; no second copy of media (009, Q13)
   says that Cloudflare needs a cache rule and the public storage a rule for our site; 005 makes both. T004 and T005 update
   the documents.
 - **II. Prototype**: ✅ artboards Lesson, LessonDesktop, AdminContent. What is not drawn follows the sound panel of Lesson
-  and the upload box of 002. D1–D19 are listed for Ahmed; T055.
+  and the upload box of 002. D1–D20 are listed for Ahmed; T055.
 - **III. Reuse, no invention**: ✅ the first part of this plan. More code goes than comes in the worker. No dependency,
   service or container is added.
 - **IV. Arabic RTL and accessibility**: ✅ existing components; keyboard and screen reader for the new controls; axe on every
@@ -139,7 +139,7 @@ scan mode stays although it is not used: see "kept for now".
 
 ```text
 specs/005-own-video/
-├── spec.md               # requirements, D1–D19, questions Q1–Q13, assumptions
+├── spec.md               # requirements, D1–D20, questions Q1–Q13, assumptions
 ├── plan.md               # this file
 ├── research.md           # decisions R1–R19, measurements, costs
 ├── data-model.md         # migration 0005, states, deleting

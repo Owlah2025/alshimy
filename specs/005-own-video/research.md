@@ -181,8 +181,9 @@ media/{version}/hls/{hash}/sound.mp3
   double the writes and the files.
 - The folder has a random part, so nobody can guess it, and it is told to nobody before the film is ready. That is weaker
   than today's rule for MP3s ("nothing is public before it is ready"), and it is said here: files of an unfinished film can
-  be read by someone who knows the address, and nobody does. An interrupted try deletes its folder; what is left over is
-  deleted together with the film, because all tries lie under `media/{version}/`.
+  be read by someone who knows the address, and nobody does. A try that ends deletes its folder; a worker that is killed
+  cannot. So as soon as the film is ready, every folder under `media/{version}/hls/` but its own is deleted, and what a film
+  that never became ready left goes with it, because all tries lie under `media/{version}/`.
 - The headers are those of the other public files: 30 days in browsers, a year at Cloudflare, never changed. So a folder is
   written once. Another film is another folder.
 - `master.m3u8` gets what Apple asks for and Gradex left out: `CODECS`, `AVERAGE-BANDWIDTH`, `FRAME-RATE`, measured
@@ -232,6 +233,7 @@ when it begins. When the film is ready, the worker moves it into the lesson.
   move for exactly the lessons that need our film most, those whose video disappeared from YouTube.
 - It writes to the audit log as the system, with the name of the admin who uploaded.
 - A lesson that was deleted in the meantime gets nothing. Deleting a lesson removes the film on its way.
+- One kind of film waits for an admin instead: one without any sound, on a published lesson (R9).
 
 **Not chosen**: publishing `r2` with an unfinished film and hiding it on the public side. Every list, search, count and page
 would need to know about it; one that forgets shows a dead player.
@@ -244,8 +246,16 @@ would need to know about it; one that forgets shows a dead player.
 - So `BR-C7` holds by itself: `audio_asset_id` is only ever a file uploaded by hand. It wins because it is asked first; when
   it is removed, the film's sound is there again without anyone doing anything.
 - The sound comes, changes and goes with its film (FR-018), with one deletion and one cleared folder.
-- A film without sound has no `sound_key`. ffmpeg fails when it is asked for sound that does not exist (tried), so the
-  program looks first.
+- A film that has no sound track at all has no `sound_key`. ffmpeg fails when it is asked for sound that does not exist
+  (tried), so the program looks first.
+- A film with sound that cannot be read is refused, and never becomes a film without sound: visitors would lose the voice of
+  a lesson without anybody having decided it. The two are told apart in a first look that decodes nothing (tried with Opus,
+  FLAC, µ-law, an unknown kind, two sound tracks and subtitles; contracts/media-pipeline.md).
+- A new iPhone can store two sound tracks, one of them of a kind that ffmpeg does not know (from memory, not tried with a
+  real file). Then the one that can be read is taken. T064 films one.
+- A film without any sound does not go into a published lesson by itself (Ahmed, 2026-12-25): a lesson is the voice first.
+  The question needs no column: "ready, without `sound_key`, still beside a published lesson" is the question, and the move
+  is the answer.
 - One channel, 64 kbps, 48 kHz, 29 MB an hour (measured: 960,617 bytes for 120 seconds, in under a second). No normalising
   of loudness: it would change how the sheikh sounds, and nobody asked for it.
 - The download name is the lesson's title at the time of preparing. A title that changes later does not change it; the
@@ -390,7 +400,8 @@ Reckoned with 0.9 GB for an hour of ready film (the ceiling of R2, sound include
   decoders (H.264, H.265, MPEG-4, ProRes; AAC, MP3, AC-3, ALAC, PCM), by their exact names; at most 4096 × 2160 pixels in
   either direction; at most 32 streams in the file, of which one picture and one sound are used, chosen by the program; no
   subtitles or data; a length of at most 4 hours; an end to the output that follows from the length; 2 processors' worth of
-  threads. ffprobe gets 60 seconds.
+  threads. ffprobe gets 60 seconds. Its first look has no list of decoders, so that it can say what is there, and it reads
+  the head of the file only and decodes nothing; the limits of the container are the same.
 - **An empty environment is not enough**: a program that takes over ffmpeg runs as the same user in the same container and
   can read `/proc/1/environ`, where the worker's keys are. The container's check of its health, a shell every 10 seconds,
   has the same keys. Tried with the image and a program that watches for some seconds: both can be read. **Closed by two

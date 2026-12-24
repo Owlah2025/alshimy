@@ -17,20 +17,23 @@ Under `/admin`, capability `CONTENT_MANAGEMENT`, with the kept rules of 002: ori
 | `GET /admin/uploads/:id` | for a film: `status`, `error`, `retryable`, `filename`, and *progress* below. `ready` only when the film is `READY` |
 | `POST /admin/uploads/:id/retry` | for a film: 202 at once, on the proof of its first check and without a new one; the worker compares the SHA-256 of the stored original while it reads it (data-model.md). 409 when it cannot help. Needs `ADMIN_OPERATIONS`, as today |
 | `DELETE /admin/items/:id/video-upload/:assetID` | new. Removes the film on its way in any state: ends the upload, stops the preparing, empties the lesson's field. 204, also the second time; 409 `EDIT_CONFLICT` when the lesson already waits for another one |
+| `POST /admin/items/:id/video-upload/:assetID/acceptance` | new. Puts a ready film without sound into a published lesson (FR-019). 200 with the *item*, also the second time; 409 `EDIT_CONFLICT` when the lesson waits for another film; 409 `unsupported-state-transition` when this one is not ready |
 | `GET /admin/video-uploads` | new. All films on their way, the oldest first: `[{item_id, series_id\|null, series_title\|null, number\|null, title, upload: *upload*}]`. One request for the tables and an open lesson. The page asks it by itself every 10 seconds, so it goes into `auth.AskedByItself`: it does not keep the session of an abandoned page alive |
 | `POST /admin/uploads/:id/retry-enhancements` | **removed**. 002 kept it "for spec 005"; with one step there are no later levels (research R3) |
 
 ```text
-upload    {asset_id, filename, size_bytes, status, percent|null, before|null, reason|null, retryable, mine, resume|null}
-status    uploading | stopped | checking | waiting | preparing | failed
+upload    {asset_id, filename, size_bytes, status, percent|null, before|null, reason|null, retryable, mine, resume|null, url|null}
+status    uploading | stopped | checking | waiting | preparing | no_sound | failed
 resume    {client_request_id, expires_at}          only for the admin who began it, while the upload is open
 ```
 
 - `percent` only for `preparing`. How much of an upload arrived is known in the browser that sends it.
 - `before` only for `waiting`: how many films are prepared first.
 - `mine` is false for an upload of another admin: they can remove it, not continue it.
-- No address, no storage key and no internal state is in *upload*. Only a film that is ready and in its lesson has an
-  address, in `own_video`.
+- `no_sound`: the film is ready, has no sound at all, and its lesson is published, so an admin is asked. Only then `url` has
+  the address of the film, so that somebody can watch it before saying yes.
+- Otherwise no address, and never a storage key or an internal state, is in *upload*. A film in its lesson has its address
+  in `own_video`.
 
 ## Admin: lessons and items
 
@@ -52,7 +55,7 @@ resume    {client_request_id, expires_at}          only for the admin who began 
 | 409 | `EDIT_CONFLICT`, as for a lesson that somebody else changed | another film took its place |
 | 409 | `unsupported-state-transition`, as today | trying again cannot help, or the original is gone |
 
-**Reasons** in `upload.reason`: `UPLOAD_EXPIRED`, `NOT_A_VIDEO`, `BYTES_DIFFER`, `FORMAT`, `NO_PICTURE`, `TOO_LONG`,
+**Reasons** in `upload.reason`: `UPLOAD_EXPIRED`, `NOT_A_VIDEO`, `BYTES_DIFFER`, `FORMAT`, `NO_PICTURE`, `SOUND`, `TOO_LONG`,
 `TOO_BIG`, `TOO_SLOW`, `INTERRUPTED`, `STORAGE`, `STALLED`, `FAILED`. The words are in [ui-routes.md](ui-routes.md). Which
 stored reason becomes which, and when trying again can help, is in [data-model.md](../data-model.md); the page asks only
 `retryable`.

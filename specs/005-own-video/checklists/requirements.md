@@ -31,7 +31,7 @@
 
 ## Alshimy rules
 
-- [x] Artboards named; every difference listed as a design decision, D1–D19 (constitution II)
+- [x] Artboards named; every difference listed as a design decision, D1–D20 (constitution II)
 - [x] `[DECIDED]` rules unchanged; every `[PROPOSAL]` built or changed is named (constitution I)
 - [x] The plan begins with what happens to each existing part (Ahmed's direction, constitution III)
 - [x] No religious text and no invented value; test titles are marked (constitution VI)
@@ -39,7 +39,7 @@
 - [x] No key, real address, real lesson or personal email in any file; the repository is public (constitution V)
 - [x] Facts about outside services have a date and a source; measurements say what they were made with; what was not tried is said
 - [ ] Ahmed has answered Q1 and Q2 (OQ-3). **Open**, needed before own video goes online (T060)
-- [ ] Ahmed has answered Q3–Q13 and seen D1–D19. **Open**, at the pictures (T055, T060)
+- [ ] Ahmed has answered Q3–Q13 and seen D1–D20. **Open**, at the pictures (T055, T060)
 - [ ] An independent look at the plan. **Open**
 
 ## Notes

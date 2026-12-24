@@ -70,6 +70,10 @@ screen; close the page at a minute and open it again: «هنكمّل من 1:00 �
 Press «صوت فقط» while it plays: the sound goes on at the same second. Open the home page: the small player goes on. Upload
 an MP3 by hand and reload: that one is heard. Remove it: the film's sound is back.
 
+Make two films, one without any sound (`-an`) and one with sound that is not accepted (`-c:a libopus`), and upload each to a
+published lesson. The first: the page keeps the old video, and the form asks; press «حطّه في الدرس», and the page has it.
+The second: refused, with the sentence about the sound.
+
 ### A6. YouTube and back
 
 This needs the fake YouTube of 004, which works only with programs outside Docker: stop `api` and `worker` of the stack,

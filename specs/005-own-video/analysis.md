@@ -5,14 +5,16 @@ against constitution v1.1.0, and against the code of `main` at `ea0ae06`. The pl
 one session, so this is not a review; the reviewer checks them again. Four independent readers then tried to refute the plan
 against the code, each from another side. Their findings are marked **R**. Three more read the corrected documents, one of
 them as the builder who has to do the tasks one after the other. Theirs are marked **R2**. Two read once more what had
-changed (**R3**).
+changed (**R3**). The reviewer's first round on PR #10 is marked **PR1**; what the planner tried and found while answering
+it, **PR1 +**.
 
 The SpecKit shell scripts could not run in this environment (its command list does not allow them), so the folder, the
 templates and the prerequisites were handled by hand, in the same order: specify, clarify, plan, tasks, analyze.
 
 What was tried and not only read: sizes and times of both ways of preparing, HDR and 4K, the whole line of ffmpeg, its list
-of allowed decoders, and whether a child process can read the worker's keys, from the worker and from the container's check
-of its health. All with invented films and the image of this repository, on a laptop.
+of allowed decoders, whether a child process can read the worker's keys, from the worker and from the container's check of
+its health, and what ffprobe says about sound that cannot be read, two sound tracks, subtitles, and films of seconds. All
+with invented films and the image of this repository, on a laptop.
 
 ## Findings
 
@@ -84,6 +86,12 @@ All were fixed in the documents, except O1–O6, which are open.
 | S17 **R3** | Conflict | MEDIUM | T024 with T025 | The new check starts the worker's program every 10 seconds on the same scratch folder; a clean-up in the wrong place would delete the film in work | After both checks; research R5, T025 |
 | S18 **R3** | Underspecified | MEDIUM | `GET /items/:id/playback` | The small player could not know that sound and film are one recording, and would have offered an old place | `sound_is_from_video` there too; T032, T037, T043, T044 |
 | S19 **R3** | Underspecified | LOW | log, reasons, D16, open panel | A false error a minute for each waiting film; the wrong sentence for a file that is no film; a link that saves instead of playing; a typed link lost when the film arrives | T021, T012, T042, T018 and T048 |
+| P1 **PR1** | Conflict | HIGH | FR-019, "left out when there is none", T041 | A film whose sound cannot be read (Opus, FLAC, µ-law) would have become ready without sound, and would have replaced the video of a published lesson | Refused with a reason that names the sound; FR-019, media-pipeline.md, data-model.md, ui-routes.md, T022, T041 |
+| P2 **PR1**, Ahmed | Underspecified | HIGH | FR-019, FR-020 | A film with no sound at all would have replaced the video of a published lesson without a question | It waits for an admin's yes (Ahmed, 2026-12-25); D20, one route, T030, T031, T042, T048 |
+| P3 **PR1** | Ambiguous | MEDIUM | media-pipeline.md, step 8 | "2 seconds or 1%" could be read as the larger: 2.4 minutes of a film of four hours | The smaller counts, never less than 0.2 seconds; T022, T026 |
+| P4 **PR1** | Underspecified | MEDIUM | FR-010, research R6 | The folder of a try whose worker was killed would have stayed public as long as the film | Deleted when the film is ready, and again by the hourly run; FR-034, T026 |
+| P5 **PR1 +** | Conflict | HIGH | FR-038, ffprobe | With the list of decoders ffprobe gives up on the whole file when one stream is of another kind, also for a line of subtitles or the marks of chapters. Good films of a cutting program would have been refused as "no film", and the reason of P1 could never have been told | Two looks, tried; media-pipeline.md, research R15, T022 |
+| P6 **PR1 +** | Underspecified | MEDIUM | media-pipeline.md, step 8 and the sound | With the stricter length a good film would have been refused when its sound ends 4 seconds after its picture; and the MP3 of a film whose sound begins late is ahead of the film | Each stream is measured against itself; the sound begins at the film's second 0; both tried; T022, T026, T041 |
 | O1 | Open | LOW | scan mode, "catalogue loads" | Not used on this site, and kept. They sit in the rule that decides what may become public. Taking them out is a change of its own | For Ahmed or the reviewer to ask for, later |
 | O2 | Open | MEDIUM | SC-003, SC-004 | Nothing was measured on the server, which does not exist yet, nor with a real lesson | T062 |
 | O3 | Open | MEDIUM | Cloudflare | Whether clearing a folder also clears the copies kept apart for `Origin` is not documented | T063, with a second way in research R11 |
@@ -98,7 +106,7 @@ All were fixed in the documents, except O1–O6, which are open.
 | Functional requirements | 45 | 45 |
 | Success criteria | 11 | 11 |
 | Tasks | 64 | 57 in part A, 7 in part B |
-| Design decisions for Ahmed | 19 | T055 |
+| Design decisions for Ahmed | 20 | T055 |
 | Questions for Ahmed | 13 | T060 |
 
 No task is without a requirement, a question or a rule of the constitution. T001 comes from the brief.
