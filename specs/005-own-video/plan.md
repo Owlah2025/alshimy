@@ -18,7 +18,7 @@ Ahmed's direction: reuse the Gradex pipeline that is in this repository since 00
 | Claims and their protection in `worker.go`: token, clock of the database, refusal of a late worker | in 2,046 | Two workers never write the same film |
 | `media/publish.go`, `attach.go` for sound, PDF, picture | 380 | Unchanged for them |
 | `components/media/hls-engine.ts` and its test | 60 | Apple's player on Apple devices, hls.js elsewhere |
-| The player of 003: `machine.ts`, `audio-panel.tsx`, `seek-bar.tsx`, `speed-button.tsx`, `listening-store.ts`, `media-session.ts`, `tabs-channel.ts` | — | Controls, memory, lock screen, one sound at a time |
+| The player of 003: `machine.ts`, `audio-panel.tsx`, `seek-bar.tsx`, `speed-button.tsx`, `listening-store.ts`, `media-session.ts`, `tabs-channel.ts` | — | Controls, memory, lock screen, one sound at a time. Only the memory and the provider change, see below |
 | Scan mode and "catalogue loads" (`scan_development.go`, two routes) | 70 and parts | **Kept for now**: switched off by the mode of this site, and part of the rule above. Taking them out changes what guards the public storage, which deserves its own change (O1 of [analysis.md](analysis.md)) |
 
 **Changed**
@@ -36,13 +36,13 @@ Ahmed's direction: reuse the Gradex pipeline that is in this repository since 00
 | `media/format.go` (244), `limits.go` (59) | MOV and M4V; 4 GB and 4 hours for films | R16, R7 |
 | `media/upload_status.go` (89), `progress.go` (270) | Waiting, number before it, percentage, reason | FR-006 |
 | `media/attach.go`: clean-up half | Films, folders, originals | R11, R17 |
-| `queue/queue.go`, `cmd/worker/main.go` | A second server with one place, only for films; starts and stops with the first; cannot be read by its children | R4, R15 |
+| `queue/queue.go`, `cmd/worker/main.go` | A second server with one place, only for films; starts and stops with the first; `-check-reachable` for the container's check | R4, R15 |
 | `storage/public.go`, `storage.go`, `edgecache/` | Writing and deleting a public folder; clearing by prefix; refused files are errors | R6, R11 |
 | `content/`: items, files, trash, YouTube | The film on its way, the way back, deleting | R8, R10 |
-| `components/media/hls-player.tsx` (101) | Rebuilt as the player of the lesson page. It was the small player of Gradex's review screen and has never been used here | R12 |
-| `components/player/player-provider.tsx`, `media-switch.tsx`, `listening-store.ts` | One owner for sound and film; what was used last | R12, R13 |
+| `components/media/hls-player.tsx` (101) | Rebuilt as the player of the lesson page. It was the small player of Gradex's review screen and has never been used here. It does that job again too, for an admin who looks at a film before publishing | R12 |
+| `components/player/player-provider.tsx`, `media-switch.tsx`, `lib/player/listening-store.ts`, `lib/player/series-progress.ts`, `components/public/lesson-dot.tsx` | One owner for sound and film; what was used last; a place for each; "begun" also after watching | R12, R13 |
 | `lib/upload/*` | Films, 60 seconds without movement, own thread for SHA-256, going on after a lost answer | R7 |
-| `backend/Dockerfile` | Alpine 3.24 with ffmpeg 8.1; the tests run in the image | R15 |
+| `backend/Dockerfile`, the worker's check in `deploy/compose.yaml` | Alpine 3.24 with ffmpeg 8.1; the tests run in the image; a worker whose keys ffmpeg cannot read | R15 |
 
 **Removed, because we do not need it**
 
@@ -68,7 +68,7 @@ playback comes back.
 |---|---|
 | Upload in parts, trusted checks, formats, publishing, attaching, status, `media_integration`, recovery (5), tries (2), trying again (6), claims (8 + 6 + 2), clean-up (11 + 3), progress (7 + 9), engine, player of 003, `admin-upload-resume` | **stay and pass**, with small edits where a name goes. Two of the claim tests store one level at a time today and store them together then |
 | `progressive_persistence` (rules "all levels or none" and "small originals"), `rendition_provenance`, `processor_ffmpeg` (the four levels), `processor_output`, `worker_concurrency`, two cases of `state_scan` and `cleanup_safety` | **rewritten first**, so that the rule they hold is held by the new way |
-| They say that there is no video yet: `media_router_test` (`VIDEO` is 422; `retry-enhancements` exists), `trusted_profile_test` and `trusted_upload_integration` (MOV is refused, a film is private), `media_integration` (a film is private; its job goes to `default` with the general limit), `content_schema_test` (a public film is refused), `content/service_integration_test` (`r2` is "later"), `publicsite/series_integration_test` (`r2` without a file), `frontend/e2e/admin-lesson-details.spec.ts` («رفع على R2» cannot be chosen) | **turned round on purpose**, each in the task that opens it, and named in its commit. No other refusal changes |
+| They hold what 005 changes, mostly that there is no video yet: `media_router_test` (`VIDEO` is 422; `retry-enhancements` exists), `trusted_profile_test` and `trusted_upload_integration` (MOV is refused, a film is private; trying a film again writes a second proof, T027), `media_integration` (a film is private; its job goes to `default` with the general limit), `content_schema_test` (a public film is refused), `content/service_integration_test` (`r2` is "later"), `publicsite/series_integration_test` (`r2` without a file), `frontend/e2e/admin-lesson-details.spec.ts` («رفع على R2» cannot be chosen) | **turned round on purpose**, each in the task that opens it, and named in its commit. No other refusal changes |
 | Nine files on later levels and the drain, copies, thumbnails, signed addresses: about 3,000 lines | go with their code, in the same commit. One case of `enhancement_drain_integration` stays: an unknown event must not stop the others without a word |
 
 ## Summary

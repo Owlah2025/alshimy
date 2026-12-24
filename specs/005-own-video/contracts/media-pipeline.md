@@ -8,7 +8,7 @@ What the worker promises, for the tests and for whoever repairs it. Names of sta
 | # | Step | Where | Limit |
 |---|---|---|---|
 | 1 | Check: size, first bytes, SHA-256 of the whole original | the second lane of the check for uploads, one film at a time; claim of 3 minutes, renewed every 30 seconds | 15 minutes a try, 3 tries, as today |
-| 2 | Wait for its turn | queue `video` of a second asynq server with one place | none |
+| 2 | Wait for its turn, in the order of data-model.md: a film that was cut off first | queue `video` of a second asynq server with one place | none |
 | 3 | Look at the disk | before the claim | own size + 24 GB, else back to 2 |
 | 4 | Claim: 3 minutes, renewed every 30 seconds; stops when the film was removed | database | — |
 | 5 | Fetch the original into the scratch folder, comparing its SHA-256 with the checked one | storage | 3 tries, each going on from the byte that arrived, of the same stored object |
@@ -48,7 +48,7 @@ The first picture stream that is no cover, and the first sound stream that can b
 Values, not the exact line; the test compares the arguments.
 
 ```text
-environment      PATH only; the worker cannot be read by its children (research R15)
+environment      PATH only; no other process of the container that has keys can be read by it (research R15)
 priority         nice 10, 2 threads for the picture
 reading          before -i: -protocol_whitelist file, -f mov, -max_pixels 8847360, -codec_whitelist with the exact names
                  h264,hevc,mpeg4,prores,aac,mp3float,ac3,eac3,alac,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,

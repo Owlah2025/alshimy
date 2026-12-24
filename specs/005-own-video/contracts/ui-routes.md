@@ -74,7 +74,7 @@ From top to bottom, on phones and on computers:
 | being checked | «اترفع. بنتأكد من الملف…» and «تقدر تقفل المتصفح.» | «شيل» |
 | waiting | «مستني دوره · قبله 2», or «مستني دوره · هو اللي عليه الدور» | «شيل» |
 | being prepared | bar, «جاري تجهيزه للتشغيل بجودتين · 64% · بعدها هيتعمل منه ملف صوت تلقائي» | «شيل» |
-| ready | «جاهز · 48:12 · بيشتغل بمشغّل الموقع · اتعمل منه ملف صوت تلقائي» | «استبدال», «شيل» |
+| ready | «جاهز · 48:12 · بيشتغل بمشغّل الموقع · اتعمل منه ملف صوت تلقائي» | «شغّل الفيديو», «استبدال», «شيل» |
 | ready, no sound in it | «جاهز · 48:12 · الفيديو من غير صوت، فمفيش ملف صوت.» | the same |
 | failed | «التحويل فشل: {reason}» | «أعد المحاولة» when it can help, «ارفع ملف تاني», «شيل» |
 
@@ -82,6 +82,11 @@ From top to bottom, on phones and on computers:
   «الزائر لسه بيشوف الفيديو القديم لحد ما ده يجهز.»; when it shows nothing: «الدرس مش هينفع يتنشر قبل ما الفيديو يجهز.»
 - Under a ready film: «الملف الأصلي هيتمسح من عندنا يوم 23 يناير. احتفظ بنسختك.», later «الملف الأصلي اتمسح يوم 23 يناير.»
   With Q2 answered "keep", the line is not there.
+- **«شغّل الفيديو»** under a ready film plays it in the box, whatever the state of the lesson, so that somebody can look at
+  it before it is published (Q7). It is the small player of Gradex's review screen, with the browser's own buttons; it
+  remembers nothing.
+- **«شيل»** under a ready film chooses «بدون فيديو». It goes out with «حفظ الدرس» and asks first (below), as «شيل» of the
+  sound file does. Under a film on its way it acts at once, after its own window.
 - A film with less than 480 lines, or one level: «بجودة واحدة» instead of «بجودتين».
 - «حفظ الدرس» works in every state. «استنى لحد ما الملف يخلص» stays for sound and PDFs only.
 - A state that changes while the form is open is announced once, politely, and changes no field. The percentage is not
@@ -101,7 +106,7 @@ From top to bottom, on phones and on computers:
 | `INTERRUPTED` | «التجهيز اتقطع 3 مرات.» | yes |
 | `STORAGE` | «مقدرناش نقرا الملف من التخزين.» | yes |
 | `STALLED` | «التجهيز وقف في النص.» | yes |
-| `FAILED` | «حصل عطل في التجهيز.» | yes |
+| `FAILED` | «حصل عطل في التجهيز.» | when the answer says `retryable` |
 
 Before anything is sent: «نوع الملف ده مش مقبول هنا.», «الفيديو أكبر من 4 جيجا.», «الملف فاضي.», «الملف مش فيديو سليم.» For
 `OWN_VIDEO_NOT_READY`, which the page never causes: «ارفع ملف الفيديو الأول.»
@@ -118,6 +123,7 @@ after «شيل» the automatic one is back, with «رجع الصوت المست�
 | save with «يوتيوب» instead of our film | «ترجّع الدرس ليوتيوب؟» | «الفيديو المرفوع هيتشال من الدرس، ومعاه الصوت المستخرج منه، وهيتمسح بعد 30 يوم. لو احتجته تاني هترفعه من جديد.» With a file by hand, the words about sound are left out | «رجّعه ليوتيوب» |
 | save with «بدون فيديو» | «تشيل الفيديو؟» | the same text | «شيل الفيديو» |
 | «إلغاء الرفع», «شيل» on its way | «تلغي الفيديو ده؟» | «اللي اترفع هيتمسح.» | «إلغاء الفيديو» |
+| «خروج من كل الأجهزة» in الإعدادات, while something is being sent | as today | one sentence more: «وفيه فيديو لسه بيترفع هيقف. اللي اترفع منه محفوظ أسبوع، وتكمّله لما تدخل تاني.» | as today |
 
 A published lesson that would be left without video and sound: the refusal of today (`BR-C3`), before the window.
 
@@ -134,8 +140,11 @@ A published lesson that would be left without video and sound: the refusal of to
 - A lesson that still shows YouTube while a film is on its way has both badges: «يوتيوب» and the one of the film.
 - Column «الصوت»: «مستخرج تلقائي من الفيديو», «هيتعمل بعد المعالجة», or the file's name with «(مرفوع)» as today.
 - The tables ask `GET /admin/video-uploads` every 10 seconds while a film of the page is on its way and the page is in
-  front, and otherwise not at all. When a film leaves the answer, the page reads that lesson again and puts it into its row;
-  an open panel takes over the film, its state and the sound, and touches no field.
+  front, and otherwise not at all. When a film leaves the answer, the page reads that lesson again and puts it into its row.
+- **A panel that is open meanwhile** takes over the film, its state and the sound. The saved source it compares with becomes
+  our film. A source or link that the admin has not touched follows; one that they changed stays an edit and gets the window
+  of D14. Every other field stays as typed. The panel keeps the version with which it was opened, so a change by another
+  admin in between is still a conflict, as in the form of the series.
 
 ## The line at the bottom of the admin area (D18)
 
@@ -145,7 +154,7 @@ five seconds after the last byte: «اترفع. تجهيزه هيكمّل لوح
 
 Closing or reloading the browser while bytes are on their way asks first, as today; never while a film is only being
 prepared. Two ways leave the admin area without closing anything: «عرض الموقع» opens in a new tab while something is being
-sent, and signing out asks first.
+sent, and the window of «خروج من كل الأجهزة», the only way out of the account in the admin area, says that the upload stops.
 
 ## Text for «الخصوصية» (D19)
 

@@ -155,9 +155,10 @@ and the server's check warns after a day.
 - The number is a setting (`MEDIA_FREE_DISK_BYTES`), only because CI, the rehearsal and a laptop have other disks: a film
   would wait there for ever, and nothing would say why.
 - Scratch files live in `/tmp` of the worker, a volume that survives a release. A worker that was killed leaves up to 8 GB
-  there, for ever. Before it serves the queue for films the worker deletes its own leftovers, `alshimy-download-*` and
-  `alshimy-media-hls-*`. Not earlier: `release.sh` and `email-check.sh` start a second worker on the same volume with
-  `-check-config`, while the first one is still at work.
+  there, for ever. At its start the worker deletes its own leftovers, `alshimy-download-*` and `alshimy-media-hls-*`: after
+  `-check-config` has ended, because `release.sh` and `email-check.sh` start a second worker with it on the same volume
+  while the first one is at work; and before either queue is served, because an MP3 that is being published uses the same
+  names, and one that loses its file counts as broken for good.
 - Nothing of a film stays on the server after it is ready.
 
 ## R6. Where the files of a film are
@@ -320,8 +321,11 @@ parts of 003 for controls, memory and the lock screen.
   same place.
 - **Memory**: the store of 003 on the device keeps a place for each lesson, without saying of what. Today a stored place
   opens «صوت فقط». It gets three optional fields: what was used last, so somebody who watched comes back to the film, and a
-  place and a length of their own for the film. "Heard" is common to both. With one place for both, 12:30 in the film would
-  be offered in a file by hand that begins elsewhere (FR-028). Old entries mean sound.
+  place and a length of their own for the film. With one place for both, 12:30 in the film would be offered in a file by
+  hand that begins elsewhere (FR-028). Old entries mean sound. Four rules: writing one place keeps the other (the store
+  builds each entry anew today, so this has to be said); "heard" is common to both, and taking it back clears both places; a
+  lesson is begun when either place says so, also for its dot and for «أكمل»; and when the sound came from the film, both
+  are one recording, and the place of what was used last is offered for both.
 - **One owner for playing**: the lock-screen buttons and "one sound over all tabs" are tied to the sound today. They move to
   the medium that plays, with one owner in `player-provider.tsx`. Two owners would overwrite each other.
 
@@ -383,9 +387,13 @@ Reckoned with 0.9 GB for an hour of ready film (the ceiling of R2, sound include
   subtitles or data; a length of at most 4 hours; an end to the output that follows from the length; 2 processors' worth of
   threads. ffprobe gets 60 seconds.
 - **An empty environment is not enough**: a program that takes over ffmpeg runs as the same user in the same container and
-  can read `/proc/1/environ`, where the worker's keys are (tried with the image: it can). One call at the start of the
-  worker, `prctl(PR_SET_DUMPABLE, 0)`, closes this (tried: "Permission denied"). It is what the plan adds to Gradex here.
-  The container's way to the internet stays open, because the worker needs it.
+  can read `/proc/1/environ`, where the worker's keys are. The container's check of its health, a shell every 10 seconds,
+  has the same keys. Tried with the image and a program that watches for some seconds: both can be read. **Closed by two
+  lines**: the worker's file may be run and not read by its user (mode 0711, owner root), and then Linux hides the memory
+  and the environment of its process from that user; and the check is that same program, started without a shell. Tried with
+  the rights of `compose.yaml`: nothing could be read in two runs. It works only together with `cap_drop: ALL`, which is
+  there; without it, the container starts the program with rights that skip the rule. No code and no dependency for it. The
+  container's way to the internet stays open, because the worker needs it.
 - Memory, number of processes, file system and user are limited by the container as today: 2 GB, 300, read only, no rights.
   456 MB were seen for 1080p and 665 MB for one level of 4K.
 - **Version**: the image has ffmpeg 6.1.2 of April 2025, from Alpine 3.22, whose part with ffmpeg gets no repairs any more.

@@ -5,6 +5,8 @@ Part A runs on one machine with Docker. Part B runs on the real server and needs
 
 ## A. On a laptop, without any account
 
+First the stack and the first admin, as in sections 1 and 2 of [LOCAL_DEVELOPMENT.md](../../docs/LOCAL_DEVELOPMENT.md).
+
 A film for trying, with drawn figures and a tone. The worker's own ffmpeg makes it; nothing is fetched. Keep it outside the
 repository.
 
@@ -23,7 +25,11 @@ cd backend && go test ./... && go test -tags=integration ./internal/media/... ./
 ```
 
 ```bash
-cd frontend && npm run test && npm run test:e2e
+cd frontend && npm run test && npx playwright test --project chromium
+```
+
+```bash
+cd frontend && npm run test:e2e:public
 ```
 
 By hand: upload an MP3 and a PDF to a lesson. Both are ready as before.
@@ -42,8 +48,8 @@ By hand: upload an MP3 and a PDF to a lesson. Both are ready as before.
 
 1. Upload three films and look at the table: one «مرفوع · …%», two «مستني دوره».
 2. Upload an MP3 meanwhile: ready at once.
-3. Kill the worker in the middle and start it again. The first film begins anew within five minutes and the third still
-   comes after the second.
+3. Kill the worker in the middle and start it again. The first film begins anew within five minutes, before the other two,
+   and the third still comes after the second.
 
 ```bash
 docker compose -f backend/docker-compose.yml kill worker
@@ -55,9 +61,9 @@ docker compose -f backend/docker-compose.yml up -d worker
 
 ### A4. Watching
 
-Publish the lesson and open it in a private window at 390 and 1440 px. In the network list: nothing of the film before the
-press. Press play; choose 480, then «تلقائي»; full screen; close the page at a minute and open it again: «هنكمّل من 1:00 ·
-من الأول». With the keyboard only: the same.
+In the lesson form of the draft: «شغّل الفيديو» plays the film there. Publish the lesson and open it in a private window at
+390 and 1440 px. In the network list: nothing of the film before the press. Press play; choose 480, then «تلقائي»; full
+screen; close the page at a minute and open it again: «هنكمّل من 1:00 · من الأول». With the keyboard only: the same.
 
 ### A5. "Sound only"
 
@@ -66,14 +72,18 @@ an MP3 by hand and reload: that one is heard. Remove it: the film's sound is bac
 
 ### A6. YouTube and back
 
+This needs the fake YouTube of 004, which works only with programs outside Docker: stop `api` and `worker` of the stack,
+then start both and the fake as in part A of [004's quickstart](../004-youtube/quickstart.md).
+
 A published lesson from the fake of 004, with a film uploaded to it. Until it is ready a private window shows YouTube,
 afterwards ours. Run the sync: no second lesson. Choose «يوتيوب»: the old link is there; the window asks; save.
 
 ### A7. Deleting
 
 Replace a film, move its `retired_at` back by 31 days, wait for the hourly run or start the worker again. The folder
-`media/{version}/` is gone in the public storage and its original in the private one. The same with `original_deleted_at`
-for a ready film of 31 days.
+`media/{version}/` is gone in the public storage and its original in the private one. That the original of a ready film goes
+after 30 days cannot be tried by hand, because the day it became ready cannot be changed in the database; the test of T051
+moves the clock instead.
 
 ### A8. The rehearsal of 009, with a film
 

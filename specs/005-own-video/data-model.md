@@ -118,7 +118,9 @@ the admin's answers as a field of its own, or the first edit stores it as the le
   parts deleted
 ```
 
-`QUARANTINED` is on every way to `VALIDATED`, as the state machine asks, but only inside one transaction. Nobody ever sees it.
+`QUARANTINED` is on every way to `VALIDATED`, as the state machine asks, but only inside one transaction. Nobody ever sees
+it. The states of scan mode (`SCANNING`, `SCAN_PASSED`) do not occur on this site. The end-to-end tests run in that mode
+today and change to the site's (T013).
 
 | State here | What the admin reads |
 |---|---|
@@ -138,7 +140,8 @@ the admin's answers as a field of its own, or the first edit stores it as the le
 (`processing_attempt_count` above zero); then the other `VALIDATED` ones, the earliest last job first; all without the
 retired ones. The claim asks the same order: a film is claimed only when it is the first that waits and fewer than
 `MEDIA_TRANSCODE_CONCURRENCY` films are `PROCESSING`, also when the claim of one of those has run out. Otherwise its job
-goes back for a minute without losing a try. So a film that a release cut off is the next one, however many wait.
+goes back for a minute without losing a try. A film that waits for free disk stays the first, and those behind it wait too.
+So a film that a release cut off is the next one, however many wait.
 
 **A film that was removed** (`retired_at`) is not checked, claimed, given a new job, counted or moved into a lesson. Whoever
 removes it while its upload is not finished also sets `multipart_status = 'ABORTING'` in the same transaction, without
@@ -147,14 +150,24 @@ parts or the file that was put together of them.
 
 ## Which failures can be tried again
 
-| Reason | Again? |
-|---|---|
-| `WORKER_INTERRUPTED` (three times), `STORAGE_UNAVAILABLE`, `VIDEO_STALLED`, `TRANSCODE_FAILED`, `UNAVAILABLE` (the check could not read it) | yes, with the stored original |
-| `VIDEO_FORMAT` (also a film that ends before its length says), `VIDEO_TOO_LONG`, `VIDEO_TOO_BIG`, `VIDEO_NO_PICTURE`, `INVALID_MEDIA`, `CONTENT_TYPE_MISMATCH`, `INVALID_OBJECT` and `ORIGINAL_CHANGED` (its bytes are not what was announced or checked), `PROCESS_TIMEOUT` (12 hours were not enough and will not be), `UPLOAD_EXPIRED` | no, only another file |
+| Stored | In the answer (`reason`) | Again? |
+|---|---|---|
+| `WORKER_INTERRUPTED`, three times | `INTERRUPTED` | yes, with the stored original |
+| `STORAGE_UNAVAILABLE`; `UNAVAILABLE`, when the check could not read it three times | `STORAGE` | yes |
+| `VIDEO_STALLED` | `STALLED` | yes |
+| `TRANSCODE_FAILED` | `FAILED` | yes |
+| `CONTENT_TYPE_MISMATCH` | `NOT_A_VIDEO` | no, only another file |
+| `INVALID_OBJECT`, `ORIGINAL_CHANGED`: its bytes are not there, or not those that were announced or checked | `BYTES_DIFFER` | no |
+| `VIDEO_FORMAT` (also a film that ends before its length says), `INVALID_MEDIA` | `FORMAT` | no |
+| `VIDEO_NO_PICTURE`, `VIDEO_TOO_LONG`, `VIDEO_TOO_BIG` | `NO_PICTURE`, `TOO_LONG`, `TOO_BIG` | no |
+| `PROCESS_TIMEOUT`: 12 hours were not enough and will not be | `TOO_SLOW` | no |
+| `UPLOAD_EXPIRED` | `UPLOAD_EXPIRED` | no |
+| `CONFLICT` of the check, and any value that is not in this table | `FAILED` | no |
 
-**Trying again** writes no new proof. The counters go to zero and the film goes `PROCESS_FAILED → QUARANTINED → VALIDATED`
-on the proof of its first check, as the recovery does, with a new job and the audit event. The worker compares the SHA-256
-of what it fetches with that proof; a film whose row has none is refused.
+**Trying again** for a film writes no new proof; for sound, PDFs and pictures it reads the file and writes one, as today.
+The counters go to zero and the film goes `PROCESS_FAILED → QUARANTINED → VALIDATED` on the proof of its first check, as the
+recovery does, with a new job and the audit event. The worker compares the SHA-256 of what it fetches with that proof; a
+film whose row has none is refused.
 
 A failed film stays with its lesson until an admin tries again, chooses another file or removes it.
 
@@ -195,7 +208,7 @@ Existing: `ASSET_ATTACHED`, `LESSON_UPDATED`, `ITEM_UPDATED`. New, with the titl
 | Setting | Change |
 |---|---|
 | `MEDIA_TRANSCODE_CONCURRENCY` | default **1** instead of 2 (`ARCHITECTURE.md` §3). It becomes the number of films at a time |
-| `MEDIA_FREE_DISK_BYTES` | new, default 24 GiB: what has to stay free beside a film's own size (FR-014). CI and the rehearsal give a small number, because their disks are not the server's. Below 1 GiB it is refused in production |
+| `MEDIA_FREE_DISK_BYTES` | new, default 24 GiB: what has to stay free beside a film's own size (FR-014). The development stack (`backend/docker-compose.yml`, `backend/.env.example`), CI and the rehearsal give 2 GiB, because their disks are not the server's. Below 1 GiB it is refused in production |
 | `MEDIA_AUTO_ENHANCEMENT_RECOVERY_ENABLED` | removed with its code |
 | `MEDIA_PROCESSING_TIMEOUT` | unchanged, 15 minutes; no longer for films |
 | `MAX_UPLOAD_SIZE_BYTES` | unchanged, 5 GiB; films have their own limit of 4 GiB in the code, as the other kinds have |

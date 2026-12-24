@@ -3,22 +3,21 @@
 Run on 2026-12-24 following `/speckit-analyze` over spec.md, plan.md and tasks.md (and the design documents beside them)
 against constitution v1.1.0, and against the code of `main` at `ea0ae06`. The planner wrote and analysed these documents in
 one session, so this is not a review; the reviewer checks them again. Four independent readers then tried to refute the plan
-against the code, each from another side. Their findings are marked **R**.
+against the code, each from another side. Their findings are marked **R**. Three more read the corrected documents, one of
+them as the builder who has to do the tasks one after the other. Theirs are marked **R2**.
 
 The SpecKit shell scripts could not run in this environment (its command list does not allow them), so the folder, the
 templates and the prerequisites were handled by hand, in the same order: specify, clarify, plan, tasks, analyze.
 
 What was tried and not only read: sizes and times of both ways of preparing, HDR and 4K, the whole line of ffmpeg, its list
-of allowed decoders, and whether a child process can read the worker's keys. All with invented films and the image of this
-repository, on a laptop.
+of allowed decoders, and whether a child process can read the worker's keys, from the worker and from the container's check
+of its health. All with invented films and the image of this repository, on a laptop.
 
 ## Findings
 
 All were fixed in the documents, except O1–O6, which are open.
 
-**Not finished**: three readers checked the corrected documents once more. Their two HIGH findings are in (a film that was
-cut off goes first; the rows of a series are whole items). The other 18, MEDIUM and LOW, are not worked in yet. The plan is
-not ready before that.
+
 
 | ID | Category | Severity | Location | Finding | Resolution |
 |----|----------|----------|----------|---------|------------|
@@ -45,7 +44,7 @@ not ready before that.
 | U3 **R** | Underspecified | HIGH | FR-042 | The check after a release can only ask our own server, and a missing rule at Cloudflare would have turned a release back | In the server's hourly check; T053 |
 | U4 **R** | Underspecified | HIGH | ffmpeg's list of decoders | It knows no wildcards and calls MP3 `mp3float`. Films with PCM or MP3 sound would have been refused | Tried, exact names; media-pipeline.md, T003 |
 | U5 **R** | Underspecified | MEDIUM | FR-022 | The move does not raise the version, so a form that was opened before could delete the film that just arrived | The request names the film it takes away; http-api.md, T045, T046 |
-| U6 **R** | Underspecified | MEDIUM | FR-038 | ffmpeg without keys in its environment can read them from its parent | `PR_SET_DUMPABLE`, tried; research R15, T024 |
+| U6 **R** | Underspecified | MEDIUM | FR-038 | ffmpeg without keys in its environment can read them from its parent | Replaced by S3 |
 | U7 **R** | Underspecified | MEDIUM | FR-006 | «بنتأكد من الملف…» was tied to a state that nobody ever sees, and `UPLOAD_EXPIRED` lasted five minutes | The states of `upload_status.go`; data-model.md, T011, T013 |
 | U8 **R** | Underspecified | MEDIUM | FR-007 | Removing a film did not end its upload; the parts would stay for 7 days | `ABORTING` in the same transaction; T011 |
 | U9 **R** | Underspecified | MEDIUM | FR-043 | A warning for films that wait longer than a day would ring for days after the first large upload | It rings when nothing moves; T029 |
@@ -65,6 +64,20 @@ not ready before that.
 | I5 **R** | Inconsistent | LOW | research R5 | The server's check also warns above 80% | 24 GB instead of 16 |
 | I6 | Inconsistent | LOW | the brief, point 9 | The note on PR #9 says that `confirm-missing` has no `answerInTime()`. It has, on the group | A test that holds it; research R18, T001 |
 | I7 | Inconsistent | LOW | `OPERATIONS_COSTS.md` | "Keeping originals doubles it": it is more than five times as much | T005 |
+| S1 **R2** | Conflict | HIGH | FR-011, research R4 | A film that a release cut off would have started again behind every waiting film: with 100 hours waiting, after days and not within five minutes | One order for the claim and for "before it"; data-model.md, T020, T021 |
+| S2 **R2** | Conflict | HIGH | http-api.md, lessons inside a series | They had only yes or no for our film. The form on that page could not show it, nor name the film it takes away, and would have been refused every time | Whole items, as today; T013, T048 |
+| S3 **R2** | Underspecified | MEDIUM | FR-038 | The container's check of its health is a shell with all keys, which ffmpeg could read every 10 seconds, whatever the worker does for itself | Tried, and closed for both without code: research R15, T024 |
+| S4 **R2** | Conflict | MEDIUM | T027 | A kept test asks for a second proof when a film is tried again | Turned round on purpose, for films only; plan.md, T027 |
+| S5 **R2** | Underspecified | MEDIUM | ui-routes.md, a panel that is open when its film arrives | Going back to YouTube would have changed nothing and said "saved"; another admin's change would have been overwritten | The rules for merging; T018, T048 |
+| S6 **R2** | Underspecified | MEDIUM | Q7, D12, D16 | "Someone looks at the video and publishes", but no admin page could play it | «شغّل الفيديو» in the form, both addresses in the answer; T042 |
+| S7 **R2** | Underspecified | MEDIUM | research R12, memory | Saving one place would have deleted the other; a lesson that was only watched would not count as begun; film and its own sound would have drifted apart | Four rules; T033 |
+| S8 **R2** | Conflict | MEDIUM | `frontend/e2e/global-setup.ts` | The end-to-end tests run in scan mode, whose states the site never has | The mode of the site; T013 |
+| S9 **R2** | Underspecified | MEDIUM | `MEDIA_FREE_DISK_BYTES` | On a laptop with less than 25 GB free no film would ever be prepared, without a word | 2 GiB in the development stack; T025 |
+| S10 **R2** | Inconsistent | MEDIUM | quickstart.md | A command that cannot be green, a step that the database refuses, and two set-ups without saying so | A1, A6, A7 |
+| S11 **R2** | Underspecified | LOW | T025 | Clearing the scratch folder could take the file of an MP3 that is being published | Before either queue is served; T025 |
+| S12 **R2** | Inconsistent | LOW | T009 to T026 | Until T026 the old processor would have failed every film | Nobody serves their queue until then; T013, T026 |
+| S13 **R2** | Underspecified | LOW | reasons | Stored reasons and those in the answer were two lists without a table between them | data-model.md, T027 |
+| S14 **R2** | Underspecified | LOW | «شيل», `previous_youtube_video_id`, signing out | A button without a meaning, a link lost with the second film, a question on a button that is on no page | ui-routes.md, data-model.md, T016, T030 |
 | O1 | Open | LOW | scan mode, "catalogue loads" | Not used on this site, and kept. They sit in the rule that decides what may become public. Taking them out is a change of its own | For Ahmed or the reviewer to ask for, later |
 | O2 | Open | MEDIUM | SC-003, SC-004 | Nothing was measured on the server, which does not exist yet, nor with a real lesson | T062 |
 | O3 | Open | MEDIUM | Cloudflare | Whether clearing a folder also clears the copies kept apart for `Origin` is not documented | T063, with a second way in research R11 |

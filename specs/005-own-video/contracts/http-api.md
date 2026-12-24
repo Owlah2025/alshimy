@@ -29,13 +29,14 @@ resume    {client_request_id, expires_at}          only for the admin who began 
 - `percent` only for `preparing`. How much of an upload arrived is known in the browser that sends it.
 - `before` only for `waiting`: how many films are prepared first.
 - `mine` is false for an upload of another admin: they can remove it, not continue it.
-- No address in the storage, no storage key and no internal state is in an answer.
+- No address, no storage key and no internal state is in *upload*. Only a film that is ready and in its lesson has an
+  address, in `own_video`.
 
 ## Admin: lessons and items
 
 | What | Change |
 |---|---|
-| *item* | gains `own_video`: `null` or `{asset_id, filename, size_bytes, duration_sec, levels: ["720", "480"], sound: bool, original_deleted_on: date\|null, original_goes_on: date\|null}`; `video_upload`: *upload* or `null`; `previous_youtube_url` or `null` |
+| *item* | gains `own_video`: `null` or `{asset_id, filename, size_bytes, duration_sec, url, sound_url: url\|null, levels: ["720", "480"], original_deleted_on: date\|null, original_goes_on: date\|null}`. Both addresses are public files, as `url` of a file by hand is today; with them an admin can watch a film before it is published (Q7); `video_upload`: *upload* or `null`; `previous_youtube_url` or `null` |
 | rows of `GET /admin/series/:id` and `GET /admin/items` | whole *items*, as today, with the same three fields, because the lesson panel of the series page has no other source; and `sound: "file"\|"video"\|null` |
 | `PATCH /admin/items/:id` | `video_source: "youtube"` with a link, or `"none"`, for a lesson with our film: retires it. The request then has to name the film it takes away, `own_video_asset_id`; without it, or with another one, 409 `EDIT_CONFLICT`. So a form that was opened before the film arrived cannot delete it unseen (FR-022). `"r2"` is accepted only when the lesson has a film already; otherwise 422 `#/video_source`, `OWN_VIDEO_NOT_READY` instead of `VIDEO_SOURCE_NOT_AVAILABLE`. The page never sends it (ui-routes.md) |
 | `POST /admin/items/:id/state` | unchanged: 422 `NO_PLAYABLE_MEDIA` while the only medium is on its way |
@@ -52,8 +53,9 @@ resume    {client_request_id, expires_at}          only for the admin who began 
 | 409 | `unsupported-state-transition`, as today | trying again cannot help, or the original is gone |
 
 **Reasons** in `upload.reason`: `UPLOAD_EXPIRED`, `NOT_A_VIDEO`, `BYTES_DIFFER`, `FORMAT`, `NO_PICTURE`, `TOO_LONG`,
-`TOO_BIG`, `TOO_SLOW`, `INTERRUPTED`, `STORAGE`, `STALLED`, `FAILED`. The words are in [ui-routes.md](ui-routes.md); which
-ones may be tried again is in [data-model.md](../data-model.md).
+`TOO_BIG`, `TOO_SLOW`, `INTERRUPTED`, `STORAGE`, `STALLED`, `FAILED`. The words are in [ui-routes.md](ui-routes.md). Which
+stored reason becomes which, and when trying again can help, is in [data-model.md](../data-model.md); the page asks only
+`retryable`.
 
 ## Public
 
