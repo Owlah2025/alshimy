@@ -54,6 +54,15 @@ func mountYouTubeRoutes(group, series, items *gin.RouterGroup, foundation *Conte
 		result, err := service.ImportPlaylist(c.Request.Context(), contentActor(c), *bound[content.ImportInput](c))
 		answer(c, http.StatusCreated, result, err)
 	})
+	// The question of the daily check about the whole site, and its answer.
+	group.GET("/missing", func(c *gin.Context) {
+		question, err := service.UnfoundVideos(c.Request.Context())
+		answer(c, http.StatusOK, question, err)
+	})
+	group.POST("/confirm-missing", limited, body[confirmMissingBody](), func(c *gin.Context) {
+		hidden, err := service.ConfirmUnfound(c.Request.Context(), contentActor(c), bound[confirmMissingBody](c).Expected)
+		answer(c, http.StatusOK, gin.H{"hidden": hidden}, err)
+	})
 
 	series.POST("/:id/sync", limited, answerInTime(), func(c *gin.Context) {
 		result, err := service.SyncSeries(c.Request.Context(), contentActor(c), c.Param("id"))

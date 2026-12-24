@@ -56,6 +56,9 @@ type videoLesson struct {
 	// missing: at least the last look did not find the video, in the playlist or
 	// on YouTube. gone: two looks did not (FR-016).
 	missing, gone bool
+	// left: two readings of the playlist did not have it, whatever the daily
+	// check says.
+	left bool
 	// looked is false for a lesson out of the trash whose video waits for a look.
 	looked bool
 }
@@ -80,10 +83,13 @@ const (
 type permission int
 
 const (
-	// hideGone hides what two looks did not find.
-	hideGone permission = iota
+	// hideLeft hides what left the playlist. What only the daily check misses
+	// waits for hideUnfound, which counts the whole site.
+	hideLeft permission = iota
 	// hideNothing: the brake holds, and an admin is asked.
 	hideNothing
+	// hideGone hides what two looks did not find, as part of a day's run.
+	hideGone
 	// hideMissing: an admin answered, and YouTube was asked again.
 	hideMissing
 )
@@ -92,7 +98,7 @@ const (
 // until the video changes, so an admin's decision stays (FR-017).
 func (l videoLesson) change(allowed permission) videoChange {
 	switch {
-	case l.wouldHide() && (allowed == hideMissing || allowed == hideGone && l.gone):
+	case l.wouldHide() && (allowed == hideMissing || allowed == hideGone && l.gone || allowed == hideLeft && l.left):
 		return hideLesson
 	case l.gone && !l.videoGone && l.State == StateDraft:
 		return sayGone
@@ -118,7 +124,7 @@ func brake(published int, lessons []videoLesson) bool {
 
 const videoLessonSQL = `SELECT i.id::text, i.series_id::text, i.number, i.title, i.state, i.hidden_reason, i.version, i.review_reason, i.video_gone,
 	       p.missing_since IS NOT NULL OR v.missing_since IS NOT NULL, COALESCE(p.gone, false) OR COALESCE(v.gone, false),
-	       v.checked_at IS NOT NULL
+	       COALESCE(p.gone, false), v.checked_at IS NOT NULL
 	  FROM items i
 	  LEFT JOIN series_videos p ON p.series_id = i.series_id AND p.youtube_video_id = i.youtube_video_id
 	  LEFT JOIN youtube_videos v ON v.youtube_video_id = i.youtube_video_id
@@ -127,7 +133,7 @@ const videoLessonSQL = `SELECT i.id::text, i.series_id::text, i.number, i.title,
 func scanVideoLesson(row pgx.CollectableRow) (videoLesson, error) {
 	var l videoLesson
 	err := row.Scan(&l.ID, &l.SeriesID, &l.Number, &l.Title, &l.State, &l.HiddenReason, &l.Version, &l.ReviewReason, &l.videoGone,
-		&l.missing, &l.gone, &l.looked)
+		&l.missing, &l.gone, &l.left, &l.looked)
 	return l, err
 }
 
@@ -135,8 +141,9 @@ func scanVideoLesson(row pgx.CollectableRow) (videoLesson, error) {
 type followed struct{ hidden, marked int }
 
 // followVideos brings the lessons of a series in line with what is known about
-// their videos. The caller has locked the series and stored its reading. There is
-// no brake when an admin has just confirmed.
+// their videos, except for hiding what only the daily check misses. The caller has
+// locked the series and stored its reading. There is no brake when an admin has
+// just confirmed.
 func (s *Service) followVideos(ctx context.Context, tx pgx.Tx, actor Actor, seriesID string, confirmed bool, now time.Time) (followed, error) {
 	lessons, err := collect(ctx, tx, scanVideoLesson, videoLessonSQL+`AND i.series_id = $1::uuid ORDER BY i.id FOR UPDATE OF i`, seriesID)
 	if err != nil {
@@ -149,7 +156,7 @@ func (s *Service) followVideos(ctx context.Context, tx pgx.Tx, actor Actor, seri
 		if err != nil {
 			return followed{}, err
 		}
-		allowed = hideGone
+		allowed = hideLeft
 		if brake(published, lessons) {
 			allowed = hideNothing
 		}
@@ -166,22 +173,22 @@ func (s *Service) followVideos(ctx context.Context, tx pgx.Tx, actor Actor, seri
 			return followed{}, fmt.Errorf("looking again soon: %w", err)
 		}
 	}
-	return s.changeLessons(ctx, tx, actor, lessons, allowed)
+	return s.changeLessons(ctx, tx, actor, lessons, allowed, now)
 }
 
-// followLectures is the same for lectures. They belong to no series, so two
-// looks are all that protects them.
-func (s *Service) followLectures(ctx context.Context, tx pgx.Tx, videoIDs []string) error {
+// followLectures is the same for lectures. No playlist has a say about them, so
+// hideUnfound does all their hiding.
+func (s *Service) followLectures(ctx context.Context, tx pgx.Tx, videoIDs []string, now time.Time) error {
 	lectures, err := collect(ctx, tx, scanVideoLesson,
 		videoLessonSQL+`AND i.series_id IS NULL AND i.youtube_video_id = ANY($1) ORDER BY i.id FOR UPDATE OF i`, videoIDs)
 	if err != nil {
 		return err
 	}
-	_, err = s.changeLessons(ctx, tx, youTubeSync, lectures, hideGone)
+	_, err = s.changeLessons(ctx, tx, youTubeSync, lectures, hideNothing, now)
 	return err
 }
 
-func (s *Service) changeLessons(ctx context.Context, tx pgx.Tx, actor Actor, lessons []videoLesson, allowed permission) (followed, error) {
+func (s *Service) changeLessons(ctx context.Context, tx pgx.Tx, actor Actor, lessons []videoLesson, allowed permission, now time.Time) (followed, error) {
 	var result followed
 	for _, lesson := range lessons {
 		change := lesson.change(allowed)
@@ -192,7 +199,9 @@ func (s *Service) changeLessons(ctx context.Context, tx pgx.Tx, actor Actor, les
 		// something else.
 		if change == hideLesson {
 			if _, err := tx.Exec(ctx, `UPDATE items SET state = 'hidden', hidden_reason = $2, review_reason = $3, video_gone = true,
-				updated_at = now(), version = version + 1 WHERE id = $1::uuid`, lesson.ID, HiddenRemoved, ReviewVideoGone); err != nil {
+				hidden_by_check_at = CASE WHEN $4 THEN $5::timestamptz ELSE hidden_by_check_at END,
+				updated_at = now(), version = version + 1 WHERE id = $1::uuid`,
+				lesson.ID, HiddenRemoved, ReviewVideoGone, allowed == hideGone, now); err != nil {
 				return result, fmt.Errorf("hiding a lesson without its video: %w", err)
 			}
 			result.hidden++

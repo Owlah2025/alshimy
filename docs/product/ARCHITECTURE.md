@@ -135,7 +135,8 @@ items              series_id?  (null = standalone), item_type_id? (standalone on
                    video_source[youtube|r2|none], youtube_video_id?, video_asset_id?,
                    audio_asset_id?, state[draft|published|hidden], hidden_reason?,
                    locally_edited(bool), review_reason[video_gone|video_back|not_embeddable]?,
-                   video_gone(bool), version, deleted_at?        -- the last three before version: 004
+                   video_gone(bool), hidden_by_check_at?,
+                   version, deleted_at?                          -- the last four before version: 004
                    UNIQUE(series_id, number) among items not deleted
 
 -- The Gradex media tables, kept (002): a file, and each upload of it.

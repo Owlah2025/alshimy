@@ -20,7 +20,8 @@ import type { SeedSet } from "../seed-set";
  * a series with its block «يوتيوب» in view, `#missing` one with the list of its missing videos open, and `#link`
  * a lesson with a link in it that the site cannot play. `/#live` is the front page with a stream from YouTube, `/#live-card` with one from
  * Telegram and `/#promo` with an announcement. `/admin/live#idle` and `#on` are the live screen without and with a stream by hand, and
- * `/admin/live#promo` with the form of an announcement.
+ * `/admin/live#promo` with the form of an announcement. `/admin/series#unfound` has the question of the daily check, with its list
+ * open.
  */
 export type Picture = {
   route: string;
@@ -45,7 +46,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
   // of the settings on 2026-12-22. On 2026-12-23 he accepted the lessons, the lectures, the small player and the changed عام and
   // not-found.
   // On the same day he accepted the check's box, the maintenance page, the list of the admin's sessions, and the menus without
-  // the sections that are not built (009), which are on almost every picture.
+  // the sections that are not built (009), which are on almost every picture; and the question of the daily check (004).
   base: [
     accepted("auth-login", "/auth/login"),
     accepted("human-check-box", "/auth/login#asked"),
@@ -66,6 +67,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("admin-import", "/admin/import"),
     accepted("admin-import-preview", "/admin/import#preview"),
     accepted("admin-import-done", "/admin/import#done"),
+    accepted("admin-series-unfound", "/admin/series#unfound"),
     accepted("admin-live", "/admin/live#idle"),
     accepted("admin-live-on", "/admin/live#on"),
     // The base data has no schedule and no mosque details.

@@ -173,7 +173,7 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 - **Service health:** YouTube sync and daily quota used, emails sent today vs. the plan cap, Telegram bot, R2 storage and estimated cost, media jobs, last backup.
 - **What 004 left ready for it** (`006` builds the dashboard and needs no new table for these):
   - live status pill: `live` of `GET /live`; when it is null, the promo that `hero` of `GET /home` names;
-  - "محتاج منك": lessons with a `review_reason` (`needs_review` of each series in `GET /admin/series`) and series with `missing_held_at`. Both lead to السلاسل والدروس (`BR-Y3`);
+  - "محتاج منك": lessons with a `review_reason` (`needs_review` of each series in `GET /admin/series`), series with `missing_held_at`, and the question of `GET /admin/youtube/missing`. All lead to السلاسل والدروس (`BR-Y3`);
   - YouTube: `detection` and `usage` of `GET /admin/live`, and series with a `sync_problem`.
 
 ### 5.2 Content

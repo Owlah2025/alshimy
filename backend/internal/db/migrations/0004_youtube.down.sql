@@ -1,6 +1,11 @@
 -- Reverts 0004_youtube. The memory of the playlists, the lengths of the videos,
 -- manual streams and announcements are lost. Lessons stay, also imported ones;
 -- a lesson hidden because its video is gone stays hidden.
+--
+-- An imported series keeps its playlist and whether its sync is on, so the up
+-- lets the sync go on. Its first reading then makes no lessons, because the
+-- memory of the deleted ones is lost: videos that were added to the playlist in
+-- the meantime have to be added by their links.
 
 DROP VIEW IF EXISTS public.public_promos;
 
@@ -35,8 +40,9 @@ DROP TABLE IF EXISTS public.youtube_live;
 DROP TABLE IF EXISTS public.youtube_videos;
 DROP TABLE IF EXISTS public.series_videos;
 
+DROP INDEX IF EXISTS public.items_hidden_by_check;
 DROP INDEX IF EXISTS public.items_youtube_video;
-ALTER TABLE public.items DROP COLUMN review_reason, DROP COLUMN video_gone;
+ALTER TABLE public.items DROP COLUMN review_reason, DROP COLUMN video_gone, DROP COLUMN hidden_by_check_at;
 -- Before 0004 nothing wrote this column, so every row had false.
 UPDATE public.items SET locally_edited = false;
 

@@ -209,19 +209,11 @@ func TestSyncHidesLessonsOfVideosThatAreGone(t *testing.T) {
 func TestDailyCheckHidesLessonsOfVideosThatAreGone(t *testing.T) {
 	f := newSyncFixture(t, youtubetest.MainPlaylist, func(input *ImportInput) { input.SyncEnabled = Some(false) })
 	byHand, videos := f.byHand(3)
-	f.newVideo("PLtestbyhand1", 100)
-	types, err := f.service.ListTerms(f.ctx, ItemTypes)
-	f.must(err)
-	lecture, err := f.service.CreateStandalone(f.ctx, f.actor, ItemInput{
-		ItemTypeID: Some(types[0].ID), CategoryID: Some(f.category.ID), Title: Some("محاضرة تجريبية"), RecordedAt: Some("2026-01-01"),
-		VideoSource: Some("youtube"), YouTubeURL: Some(YouTubeURL("testhand100")),
-	})
-	f.must(err)
-	lecture = f.setState(lecture.ID, StatePublished)
+	lecture := f.lecture(f.newVideo("PLtestbyhand1", 100))
 	f.looks()
 
-	ids := []string{f.using(byHand, videos[0]), f.using(byHand, videos[1]), f.using(f.id, youtubetest.VideoID(1)), lecture.ID}
-	gone := []string{videos[0], videos[1], youtubetest.VideoID(1), "testhand100"}
+	ids := []string{f.using(byHand, videos[0]), f.using(f.id, youtubetest.VideoID(1)), lecture}
+	gone := []string{videos[0], youtubetest.VideoID(1), "testhand100"}
 	f.privacy("private", gone...)
 	f.clock = f.clock.Add(videoCheckEvery)
 	f.looks()
@@ -231,10 +223,9 @@ func TestDailyCheckHidesLessonsOfVideosThatAreGone(t *testing.T) {
 	f.clock = f.clock.Add(secondLook)
 	f.looks()
 	for _, id := range ids {
-		// Two of three: a small series has no brake.
 		f.wantStatus("after two looks", id, hidden)
 	}
-	if n := f.count(`SELECT count(*) FROM audit_events WHERE action = 'ITEM_HIDDEN' AND target_id = $1`, lecture.ID); n != 1 {
+	if n := f.count(`SELECT count(*) FROM audit_events WHERE action = 'ITEM_HIDDEN' AND target_id = $1`, lecture); n != 1 {
 		t.Errorf("%d events about the lecture", n)
 	}
 	f.privacy("public", gone...)
@@ -334,6 +325,14 @@ func TestBrake(t *testing.T) {
 				f.looks()
 				if !test.held {
 					f.wantHeld("half or fewer", r.id, 0)
+					if how != "sync" && test.missing > checkMayHide {
+						// The series lets them go, and the limit for one day does not.
+						f.wantUnfound("more than a day hides", test.missing)
+						if n := f.hiddenIn(r.id); n != 0 {
+							t.Errorf("%d hidden", n)
+						}
+						return
+					}
 					if n := f.hiddenIn(r.id); n != test.missing {
 						t.Errorf("%d hidden, want %d", n, test.missing)
 					}
@@ -507,7 +506,8 @@ func TestAdminConfirmsMissingVideos(t *testing.T) {
 	})
 }
 
-// The loop counts again without asking YouTube: the admin solved it by hand.
+// The loop counts again without asking YouTube: the admin solved it by hand. The
+// others are hidden after their next look, which is never more than heldLook away.
 func TestBrakeEndsWhenTheAdminSolvesIt(t *testing.T) {
 	f := newSyncFixture(t, youtubetest.MainPlaylist, nil)
 	id, videos := f.held(4, 3)
@@ -520,7 +520,11 @@ func TestBrakeEndsWhenTheAdminSolvesIt(t *testing.T) {
 		t.Error("YouTube was asked")
 	}
 	f.wantStatus("by hand", f.using(id, videos[0]), "hidden manual - false")
+	f.wantStatus("not without a look", f.using(id, videos[1]), published)
+	f.clock = f.clock.Add(heldLook)
+	f.looks()
 	f.wantStatus("by the site", f.using(id, videos[1]), hidden)
+	f.wantStatus("by hand", f.using(id, videos[0]), "hidden manual - false")
 }
 
 func TestSyncTurnedOffWhileTheBrakeHolds(t *testing.T) {

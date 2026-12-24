@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -801,5 +802,52 @@ func TestADayOfSyncs(t *testing.T) {
 	}
 	if units+liveChecks >= limit {
 		t.Errorf("%d units, and %d of the live check", units, liveChecks)
+	}
+}
+
+// 0004 taken back and run again on a site with imported series: the sync goes on
+// by itself, and what an admin deleted or replaced does not come back.
+func TestSyncGoesOnAfterTheMigrationWasTakenBack(t *testing.T) {
+	f := newSyncFixture(t, youtubetest.MainPlaylist, nil)
+	other := f.input(youtubetest.OtherPlaylist)
+	other.SyncEnabled = Some(false)
+	off, err := f.service.ImportPlaylist(f.ctx, f.actor, other)
+	f.must(err)
+	trashed, purged, replaced := f.lesson(4), f.lesson(5), f.lesson(6)
+	f.must(f.service.DeleteItem(f.ctx, f.actor, trashed.ID, trashed.Version))
+	_, err = f.pool.Exec(f.ctx, `DELETE FROM items WHERE id = $1::uuid`, purged.ID)
+	f.must(err)
+	_, err = f.service.UpdateItem(f.ctx, f.actor, replaced.ID, replaced.Version, ItemInput{YouTubeURL: Some(YouTubeURL("otherchoice"))})
+	f.must(err)
+	before := f.lessons()
+
+	for _, direction := range []string{"down", "up"} {
+		statements, err := os.ReadFile("../db/migrations/0004_youtube." + direction + ".sql")
+		f.must(err)
+		if _, err := f.pool.Exec(f.ctx, string(statements)); err != nil {
+			t.Fatalf("%s: %v", direction, err)
+		}
+	}
+	f.pool.Reset()
+
+	if n := f.count(`SELECT count(*) FROM series WHERE sync_enabled AND sync_next_at <= now()`); n != 1 {
+		t.Errorf("%d series are due, want the one whose sync is on", n)
+	}
+	if n := f.count(`SELECT count(*) FROM series WHERE id = $1::uuid AND NOT sync_enabled AND sync_next_at IS NULL`, off.Series.ID); n != 1 {
+		t.Error("the series whose sync was off changed")
+	}
+	f.synced()
+	f.wantNew(before)
+	if left := f.get(f.id).YouTube.LeftOut; len(left) != 2 {
+		t.Errorf("left out = %+v", left)
+	}
+	f.synced()
+	f.wantNew(before)
+	f.add("testnew0001", nil)
+	f.synced()
+	f.wantNew(before, "25 testnew0001 published")
+	f.wantHeld("nothing is missing", f.id, 0)
+	if n := f.hiddenIn(f.id); n != 0 {
+		t.Errorf("%d hidden", n)
 	}
 }

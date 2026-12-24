@@ -466,6 +466,9 @@ export const strings = {
   missingVideos: {
     title: "فيديوهات مش موجودة",
     question: "أكتر من نص دروس السلسلة فيديوهاتها مش موجودة. ماخفيناش حاجة. بص عليها على يوتيوب الأول.",
+    siteQuestion: (limit: string) =>
+      `الموقع بيخفي لوحده ${limit} في اليوم بالكتير، والفيديوهات اللي مش موجودة على يوتيوب أكتر من كده. الدروس دي ماخفيناهاش. بص عليها على يوتيوب الأول.`,
+    lecture: "مادة مفردة",
     list: (lessons: string) => `اعرض الدروس (${lessons})`,
     hide: (lessons: string) => `أيوه، اخفي ${lessons}`,
     confirmTitle: (lessons: string) => `تخفي ${lessons}؟`,

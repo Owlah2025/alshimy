@@ -123,6 +123,8 @@ GET /api/v1/admin/trash
 POST /api/v1/admin/youtube/video-checks
 POST /api/v1/admin/youtube/playlist-previews
 POST /api/v1/admin/youtube/series-imports
+GET /api/v1/admin/youtube/missing
+POST /api/v1/admin/youtube/confirm-missing
 GET /api/v1/site-settings
 GET /api/v1/home
 GET /api/v1/live

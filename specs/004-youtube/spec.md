@@ -292,7 +292,9 @@ away, and the import and the live detection with it.
   the video changes again.
 - **FR-018**: Every video used on the site MUST be looked at once a day for its length and whether it can still be watched and
   embedded; also those added by hand and those of series without sync. One that is gone in two such checks is treated as in
-  FR-016, with the same question to an admin; a lecture belongs to no series and is hidden without one.
+  FR-016, with the same question to an admin. One day of these checks MUST hide at most **three** lessons and lectures of the
+  whole site by itself. When more are missing it hides none of them, and an admin is asked about all of them, in السلاسل
+  والدروس (Ahmed agreed to a limit on 2026-12-23, after the review of the build; research R7 has the reason for the number).
 - **FR-019**: The lesson panel MUST say whether a pasted video can be played on the site. It informs, and does not prevent
   saving.
 - **FR-020**: A lesson without a sound file MUST show the length of its video everywhere a length is shown; one with a sound

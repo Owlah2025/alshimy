@@ -54,6 +54,7 @@
   - Sync interval: every 30 minutes [PROPOSAL].
 - **BR-Y3** [PROPOSAL] If a video leaves the playlist or becomes private or deleted, its lesson is **hidden, never deleted** (`hidden_reason = removed_from_youtube`) and flagged on the dashboard. If the video returns, an admin can unhide the lesson.
   - Until the dashboard exists (`006`), the flags are shown in السلاسل والدروس, on the series and on the lesson [DECIDED 2026-12-23, 004 Q13].
+  - The daily check hides at most **3** lessons and lectures a day by itself. When more are missing it hides none, and an admin is asked first [DECIDED 2026-12-23; Ahmed agreed to a limit and left the number to the builder].
 - **BR-Y4** [DECIDED 2026-12-23] Metadata (title, description, date) follows YouTube **until an admin edits it on the site**; from then on the admin's text stays. Local edits always win. The length of a video always follows YouTube (004 Q1).
   - Reason: YouTube's developer policies ask that stored data be refreshed or deleted after 30 days. An earlier version of this proposal copied the metadata once and never pulled a later edit.
   - A lesson hidden by `BR-Y3` keeps its title.

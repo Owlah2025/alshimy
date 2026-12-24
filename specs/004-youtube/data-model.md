@@ -4,6 +4,11 @@ Migration `0004_youtube` (number to be checked in T001). It adds tables and colu
 value in existing rows. It runs in one transaction. `backend/internal/db/schema.go` moves with it (`AllTables`, the three
 versions).
 
+**Down and then up.** `cmd/migrate` refuses a down in production; by hand it is possible. The down loses what the playlists had.
+An imported series keeps its playlist and whether its sync is on, and the up makes that sync due at once. Its first reading only
+remembers what the playlist has and makes no lessons, because nobody knows any more which ones an admin had deleted. A video that
+was added in between has to be added by its link.
+
 ## `series`: new columns
 
 | Column | Type | Meaning |
@@ -24,12 +29,13 @@ versions).
 The columns of the sync and `missing_held_at` change without `version` and `updated_at`. `youtube_playlist_id` is written
 once, by the import.
 
-## `items`: two new columns, one changed value
+## `items`: three new columns, one changed value
 
 | Column | Type | Meaning |
 |---|---|---|
 | `review_reason` | text, null | `video_gone`, `video_back`, `not_embeddable` (research R14) |
 | `video_gone` | boolean, default false | the lesson has been hidden or marked because its video is gone. False again when the video is found or an admin gives it another one (research R7) |
+| `hidden_by_check_at` | timestamptz, null | when the daily check last hid it by itself. One day of the check may hide three (research R7). Not set by the sync or by an admin's answer |
 
 `UPDATE items SET locally_edited = true`: all of them were typed by an admin (A2). From here on:
 

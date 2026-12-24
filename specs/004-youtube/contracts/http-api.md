@@ -41,6 +41,8 @@ is named. A student gets 403 `ROLE_LACKS_CAPABILITY`, a signed-out caller 401.
 | `POST /admin/youtube/video-checks` | `{url}` → 200 `{youtube_id, title, duration_sec, playable, reason\|null}` |
 | `POST /admin/series/:id/sync` | → 200 `{added, hidden, updated, left_out}` |
 | `POST /admin/series/:id/confirm-missing` | `{expected: number}` → 200 `{hidden}`. Any series, with or without a playlist |
+| `GET /admin/youtube/missing` | → 200 `{limit, lessons: [{id, series_title\|null, number\|null, title}]}`, the question of the daily check about the whole site. Without a question `lessons` is empty |
+| `POST /admin/youtube/confirm-missing` | `{expected: number}` → 200 `{hidden}` |
 | `POST /admin/items/:id/video-review` | `{decision: "publish"\|"audio_only"\|"keep_hidden"}`, `If-Match` → 200 *item* |
 
 ```text
@@ -58,6 +60,8 @@ reason   private | deleted | unlisted | not_embeddable | processing | live | rep
 - `confirm-missing` is the button after the brake (FR-016). It asks YouTube again first, and hides nothing when it gets no
   answer. `expected` is the number the admin saw; when more would be hidden → 409 `MISSING_CHANGED` with the new one. When the
   videos are back: `{hidden: 0}`. It uses the same claim as a sync, so 409 `SYNC_RUNNING` is possible.
+- `youtube/confirm-missing` is the same button for the whole site (FR-018), with the same `expected` and `MISSING_CHANGED`. It
+  takes no claim.
 - **Limits** for one admin: previews, imports, syncs and confirmations together 20 a minute, video checks 60 a minute; 429
   `RATE_LIMITED`.
 

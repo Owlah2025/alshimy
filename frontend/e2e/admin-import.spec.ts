@@ -393,6 +393,78 @@ test("when most of a series is missing, the site asks before it hides anything",
   await admin.close();
 });
 
+test("when many lessons of the site are missing, the content page asks before it hides them", async ({ context }) => {
+  test.setTimeout(300_000);
+  // Lectures belong to no series, so nothing but the day's limit protects them.
+  const videos = [1, 2, 3, 4].map((n) => `testlect0${n}0`);
+  const titles = videos.map((_, index) => `محاضرة تجريبية ناقصة ${index + 1}`);
+  await youTube({ do: "create_playlist", playlist: "PLtestlect0001" });
+  for (const video of videos) {
+    await youTube({ do: "add", playlist: "PLtestlect0001", video, title: "درس تجريبي" });
+    await youTube({ do: "set", video, privacy: "private" });
+  }
+  const admin = await signedInAdmin();
+  const { data: categories } = await admin.send("GET", "/categories");
+  const { data: types } = await admin.send("GET", "/item-types");
+  const made: { id: string }[] = [];
+  for (const [index, video] of videos.entries()) {
+    const lecture = await admin.send("POST", "/items", {
+      item_type_id: types[0].id, category_id: categories[0].id, title: titles[index], recorded_at: "2026-01-01",
+      video_source: "youtube", youtube_url: `https://youtu.be/${video}`,
+    });
+    made.push(await admin.send("POST", `/items/${lecture.id}/state`, { state: "published" }, lecture.version));
+  }
+
+  const page = await signInWithSeededSession(context, ADMIN);
+  await page.setViewportSize(DESKTOP);
+  const box = page.getByTestId("missing-videos");
+  await expect(async () => {
+    await page.goto("/admin/series");
+    await expect(box).toBeVisible({ timeout: 2_000 });
+    await expect(box).toContainText("4 دروس", { timeout: 1_000 });
+  }).toPass({ timeout: 150_000, intervals: [5_000] });
+
+  await test.step("the question is over the series and over the lectures, and names each one", async () => {
+    await expect(box).toContainText("الموقع بيخفي لوحده 3 دروس في اليوم بالكتير");
+    await box.getByText("اعرض الدروس (4 دروس)").click();
+    await expect(box.getByRole("listitem")).toHaveText(titles.map((title) => `${title}مادة مفردة`));
+    await expectAccessible(page, "the question");
+    await page.setViewportSize(PHONE);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await expectAccessible(page, "the question on a phone");
+    await page.setViewportSize(DESKTOP);
+    await page.goto("/admin/series?tab=trash");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(box).toHaveCount(0);
+    await page.goto("/admin/series?tab=items");
+    await expect(box).toBeVisible();
+  });
+
+  await test.step("a second look hides none of them", async () => {
+    // The time between two looks is as long as between two syncs here, and the check has a turn every minute.
+    await page.waitForTimeout(75_000);
+    for (const { id } of made) expect((await admin.send("GET", `/items/${id}`)).state).toBe("published");
+  });
+
+  await test.step("one is back when the admin confirms, and the others are hidden", async () => {
+    await page.reload();
+    await youTube({ do: "set", video: videos[0], privacy: "public" });
+    await box.getByRole("button", { name: "أيوه، اخفي 4 دروس" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "أيوه، اخفي 4 دروس" }).click();
+    await expect(page.getByTestId("notice")).toHaveText("اتخفى 3 دروس.");
+    await expect(box).toHaveCount(0);
+    const table = page.getByTestId("items-table");
+    await expect(table.getByRole("row").filter({ hasText: titles[0] })).toContainText("منشور");
+    await expect(table.getByRole("row").filter({ hasText: titles[1] })).toContainText("مخفي");
+  });
+  for (const { id } of made) {
+    const { version } = await admin.send("GET", `/items/${id}`);
+    await admin.send("DELETE", `/items/${id}`, undefined, version);
+  }
+  await admin.close();
+});
+
 test("the preview warns about the order and about another channel", async ({ context }) => {
   test.setTimeout(120_000);
   const page = await signInWithSeededSession(context, ADMIN);
