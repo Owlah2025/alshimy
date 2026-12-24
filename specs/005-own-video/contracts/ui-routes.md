@@ -8,7 +8,7 @@ the artboards' where they are drawn, without "R2". The others are proposals of t
 |---|---|---|
 | `/series/[slug]/[number]`, `/lectures/[slug]` | the video panel for our film; D1–D6 | **Lesson**, **LessonDesktop** |
 | `/admin/series/[id]` | table and lesson panel; D7–D16 | **AdminContent** |
-| `/admin/items`, `/admin/items/[id]` | the same panel and badges; D17 | **AdminContent** |
+| `/admin/series?tab=items`, `/admin/items/new`, `/admin/items/[id]` | the same panel and badges; D17 | **AdminContent** |
 | `/admin/*` | the line at the bottom; D18 | none |
 | `/privacy` | one sentence; D19 | none |
 
@@ -111,9 +111,10 @@ From top to bottom, on phones and on computers:
 Before anything is sent: «نوع الملف ده مش مقبول هنا.», «الفيديو أكبر من 4 جيجا.», «الملف فاضي.», «الملف مش فيديو سليم.» For
 `OWN_VIDEO_NOT_READY`, which the page never causes: «ارفع ملف الفيديو الأول.»
 
-**Sound** (D16): without a file by hand the field shows «مستخرج تلقائي من الفيديو» with a link that plays it, and «استبدال».
-While the film is on its way «هيتعمل بعد المعالجة», after a failure «مفيش لسه», as drawn. With a file by hand: as today, and
-after «شيل» the automatic one is back, with «رجع الصوت المستخرج من الفيديو.»
+**Sound** (D16): without a file by hand the field shows «مستخرج تلقائي من الفيديو» with a button «اسمعه», which plays it
+there with the browser's own buttons and loads nothing before the press, and «استبدال». Not a link: the file carries a
+download name, and a browser would save it. While the film is on its way «هيتعمل بعد المعالجة», after a failure «مفيش لسه»,
+as drawn. With a file by hand: as today, and after «شيل» the automatic one is back, with «رجع الصوت المستخرج من الفيديو.»
 
 **Windows before something is lost** (D14), in the window of 002:
 
@@ -142,9 +143,11 @@ A published lesson that would be left without video and sound: the refusal of to
 - The tables ask `GET /admin/video-uploads` every 10 seconds while a film of the page is on its way and the page is in
   front, and otherwise not at all. When a film leaves the answer, the page reads that lesson again and puts it into its row.
 - **A panel that is open meanwhile** takes over the film, its state and the sound. The saved source it compares with becomes
-  our film. A source or link that the admin has not touched follows; one that they changed stays an edit and gets the window
-  of D14. Every other field stays as typed. The panel keeps the version with which it was opened, so a change by another
-  admin in between is still a conflict, as in the form of the series.
+  our film. Source and link count as one: when the admin has touched neither, both follow; whoever changed one of them keeps
+  «يوتيوب» with their link as an edit, and gets the window of D14. Every other field stays as typed. The panel keeps the
+  version it has, so a change by another admin in between is still a conflict, as in the form of the series; the version
+  moves on only with what this panel does itself: save, change of state, swapping two numbers, and 004's decision about a
+  video.
 
 ## The line at the bottom of the admin area (D18)
 

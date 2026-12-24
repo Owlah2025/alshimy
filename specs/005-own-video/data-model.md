@@ -137,11 +137,12 @@ today and change to the site's (T013).
 `upload_status.go` decides in this order today, for all kinds; only the row with 10 minutes and the one with 7 days are new.
 
 **The order, and "before it"**: films that are `PROCESSING`; then `VALIDATED` ones that were interrupted
-(`processing_attempt_count` above zero); then the other `VALIDATED` ones, the earliest last job first; all without the
-retired ones. The claim asks the same order: a film is claimed only when it is the first that waits and fewer than
-`MEDIA_TRANSCODE_CONCURRENCY` films are `PROCESSING`, also when the claim of one of those has run out. Otherwise its job
-goes back for a minute without losing a try. A film that waits for free disk stays the first, and those behind it wait too.
-So a film that a release cut off is the next one, however many wait.
+(`processing_attempt_count` above zero); then the other `VALIDATED` ones, the one whose upload was checked first
+(`upload_intents.completed_at`) first; all without the retired ones. The place never depends on a job: neither a job that is
+given out again nor «أعد المحاولة» moves a film behind the others. The claim asks the same order: a film is claimed only
+when it is the first that waits and fewer than `MEDIA_TRANSCODE_CONCURRENCY` films are `PROCESSING`, also when the claim of
+one of those has run out. Otherwise its job goes back for a minute without losing a try. A film that waits for free disk
+stays the first, and those behind it wait too. So a film that a release cut off is the next one, however many wait.
 
 **A film that was removed** (`retired_at`) is not checked, claimed, given a new job, counted or moved into a lesson. Whoever
 removes it while its upload is not finished also sets `multipart_status = 'ABORTING'` in the same transaction, without
@@ -156,8 +157,8 @@ parts or the file that was put together of them.
 | `STORAGE_UNAVAILABLE`; `UNAVAILABLE`, when the check could not read it three times | `STORAGE` | yes |
 | `VIDEO_STALLED` | `STALLED` | yes |
 | `TRANSCODE_FAILED` | `FAILED` | yes |
-| `CONTENT_TYPE_MISMATCH` | `NOT_A_VIDEO` | no, only another file |
-| `INVALID_OBJECT`, `ORIGINAL_CHANGED`: its bytes are not there, or not those that were announced or checked | `BYTES_DIFFER` | no |
+| `CONTENT_TYPE_MISMATCH`: its first bytes are not those of a film. Today this is written only for bytes that belong to another known kind, and `INVALID_OBJECT` for unknown ones; for films it is written for both | `NOT_A_VIDEO` | no, only another file |
+| `INVALID_OBJECT`, `ORIGINAL_CHANGED`: the file is not there, or its size or SHA-256 are not those that were announced or checked | `BYTES_DIFFER` | no |
 | `VIDEO_FORMAT` (also a film that ends before its length says), `INVALID_MEDIA` | `FORMAT` | no |
 | `VIDEO_NO_PICTURE`, `VIDEO_TOO_LONG`, `VIDEO_TOO_BIG` | `NO_PICTURE`, `TOO_LONG`, `TOO_BIG` | no |
 | `PROCESS_TIMEOUT`: 12 hours were not enough and will not be | `TOO_SLOW` | no |

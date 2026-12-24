@@ -4,7 +4,8 @@ Run on 2026-12-24 following `/speckit-analyze` over spec.md, plan.md and tasks.m
 against constitution v1.1.0, and against the code of `main` at `ea0ae06`. The planner wrote and analysed these documents in
 one session, so this is not a review; the reviewer checks them again. Four independent readers then tried to refute the plan
 against the code, each from another side. Their findings are marked **R**. Three more read the corrected documents, one of
-them as the builder who has to do the tasks one after the other. Theirs are marked **R2**.
+them as the builder who has to do the tasks one after the other. Theirs are marked **R2**. Two read once more what had
+changed (**R3**).
 
 The SpecKit shell scripts could not run in this environment (its command list does not allow them), so the folder, the
 templates and the prerequisites were handled by hand, in the same order: specify, clarify, plan, tasks, analyze.
@@ -66,7 +67,7 @@ All were fixed in the documents, except O1–O6, which are open.
 | I7 | Inconsistent | LOW | `OPERATIONS_COSTS.md` | "Keeping originals doubles it": it is more than five times as much | T005 |
 | S1 **R2** | Conflict | HIGH | FR-011, research R4 | A film that a release cut off would have started again behind every waiting film: with 100 hours waiting, after days and not within five minutes | One order for the claim and for "before it"; data-model.md, T020, T021 |
 | S2 **R2** | Conflict | HIGH | http-api.md, lessons inside a series | They had only yes or no for our film. The form on that page could not show it, nor name the film it takes away, and would have been refused every time | Whole items, as today; T013, T048 |
-| S3 **R2** | Underspecified | MEDIUM | FR-038 | The container's check of its health is a shell with all keys, which ffmpeg could read every 10 seconds, whatever the worker does for itself | Tried, and closed for both without code: research R15, T024 |
+| S3 **R2** | Underspecified | MEDIUM | FR-038 | The container's check of its health is a shell with all keys, which ffmpeg could read every 10 seconds, whatever the worker does for itself | Tried, and closed for both: research R15, T024 |
 | S4 **R2** | Conflict | MEDIUM | T027 | A kept test asks for a second proof when a film is tried again | Turned round on purpose, for films only; plan.md, T027 |
 | S5 **R2** | Underspecified | MEDIUM | ui-routes.md, a panel that is open when its film arrives | Going back to YouTube would have changed nothing and said "saved"; another admin's change would have been overwritten | The rules for merging; T018, T048 |
 | S6 **R2** | Underspecified | MEDIUM | Q7, D12, D16 | "Someone looks at the video and publishes", but no admin page could play it | «شغّل الفيديو» in the form, both addresses in the answer; T042 |
@@ -78,6 +79,11 @@ All were fixed in the documents, except O1–O6, which are open.
 | S12 **R2** | Inconsistent | LOW | T009 to T026 | Until T026 the old processor would have failed every film | Nobody serves their queue until then; T013, T026 |
 | S13 **R2** | Underspecified | LOW | reasons | Stored reasons and those in the answer were two lists without a table between them | data-model.md, T027 |
 | S14 **R2** | Underspecified | LOW | «شيل», `previous_youtube_video_id`, signing out | A button without a meaning, a link lost with the second film, a question on a button that is on no page | ui-routes.md, data-model.md, T016, T030 |
+| S15 **R3** | Conflict | MEDIUM | data-model.md, "The order" | It depended on the last job, and the search for lost jobs gives new ones: the first film would have become the last | The time of the check decides; T020 |
+| S16 **R3** | Underspecified | MEDIUM | T024 | The place named for the proof has no database, so no worker would have lived long enough to look at | The rehearsal, part `install` |
+| S17 **R3** | Conflict | MEDIUM | T024 with T025 | The new check starts the worker's program every 10 seconds on the same scratch folder; a clean-up in the wrong place would delete the film in work | After both checks; research R5, T025 |
+| S18 **R3** | Underspecified | MEDIUM | `GET /items/:id/playback` | The small player could not know that sound and film are one recording, and would have offered an old place | `sound_is_from_video` there too; T032, T037, T043, T044 |
+| S19 **R3** | Underspecified | LOW | log, reasons, D16, open panel | A false error a minute for each waiting film; the wrong sentence for a file that is no film; a link that saves instead of playing; a typed link lost when the film arrives | T021, T012, T042, T018 and T048 |
 | O1 | Open | LOW | scan mode, "catalogue loads" | Not used on this site, and kept. They sit in the rule that decides what may become public. Taking them out is a change of its own | For Ahmed or the reviewer to ask for, later |
 | O2 | Open | MEDIUM | SC-003, SC-004 | Nothing was measured on the server, which does not exist yet, nor with a real lesson | T062 |
 | O3 | Open | MEDIUM | Cloudflare | Whether clearing a folder also clears the copies kept apart for `Origin` is not documented | T063, with a second way in research R11 |

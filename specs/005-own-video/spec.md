@@ -357,7 +357,7 @@ is different from it or not in it. The pictures of all of them are taken in task
 | D13 | Lesson form, another video still shows | nothing | «الزائر لسه بيشوف فيديو يوتيوب لحد ما ده يجهز.» |
 | D14 | Windows before replacing, going back to YouTube, removing, cancelling | nothing | the confirmation window of 002 with the words of [contracts/ui-routes.md](contracts/ui-routes.md) |
 | D15 | Table of lessons, video | «R2 · جاهز», «R2 · 64%», «R2 · فشل» | «مرفوع · جاهز», «مرفوع · 64%», «مرفوع · فشل», in the drawn colours; and «بيترفع», «الرفع واقف», «بنتأكد منه», «مستني دوره» |
-| D16 | Table of lessons and lesson form, sound | «مستخرج تلقائي من الفيديو», «هيتعمل بعد المعالجة», «مفيش لسه» | the same words in the table; in the form the automatic file has «استبدال» and no «شيل» |
+| D16 | Table of lessons and lesson form, sound | «مستخرج تلقائي من الفيديو», «هيتعمل بعد المعالجة», «مفيش لسه» | the same words in the table; in the form the automatic file has «اسمعه» (plays it there) and «استبدال», and no «شيل» |
 | D17 | Table of single items | no video states drawn | the same badges as D15 |
 | D18 | Every admin page while something is uploading | nothing | one thin line at the bottom: the file, its bar, «وقّف» or «كمّل», and a link to the lesson |
 | D19 | «الخصوصية» | not in the prototype; its text was accepted on 2026-12-23 | two words more in «ما يبقى على جهازك»: «وجودة الفيديو» |

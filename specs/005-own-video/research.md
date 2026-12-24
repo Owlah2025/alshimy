@@ -119,9 +119,13 @@ when everything is stored.
   minutes.
 - **A removed film** is left out everywhere: in the check, the claim, the recovery, the search for lost work and the count
   of who is before.
-- **Lost work**: every 5 minutes the worker looks for a film that is checked and waiting, while nothing is being prepared,
-  and whose job was given out more than 10 minutes ago. It gets a new job. Two jobs for one film do no harm: only one can
-  claim it.
+- **A job that comes too early goes back**: when its film is not the first, or the disk has no room, the handler answers
+  with an error of its own name. asynq takes it back for a minute (`RetryDelayFunc`) without counting a try (`IsFailure`).
+  asynq calls the `ErrorHandler` for it all the same, and that writes a line at level ERROR: with 100 waiting films 144,000
+  lines a day, which would push the real errors out of the log. So the second server writes nothing for this one error.
+- **Lost work**: every 5 minutes the worker looks at the film that is the first, while nothing is being prepared and the
+  disk has room for it. When its last job was given out more than 10 minutes ago, it gets a new one. Two jobs for one film
+  do no harm: only one can claim it, and the place does not depend on them.
 - **Three tries** stay (`MaxWorkAttempts`), also after a stop. After that the lesson says so, and «أعد المحاولة» gives three
   new ones.
 - **Checking what arrived** (size, bytes, SHA-256) gets a second lane for films: reading 4 GB takes about three minutes at
@@ -155,10 +159,10 @@ and the server's check warns after a day.
 - The number is a setting (`MEDIA_FREE_DISK_BYTES`), only because CI, the rehearsal and a laptop have other disks: a film
   would wait there for ever, and nothing would say why.
 - Scratch files live in `/tmp` of the worker, a volume that survives a release. A worker that was killed leaves up to 8 GB
-  there, for ever. At its start the worker deletes its own leftovers, `alshimy-download-*` and `alshimy-media-hls-*`: after
-  `-check-config` has ended, because `release.sh` and `email-check.sh` start a second worker with it on the same volume
-  while the first one is at work; and before either queue is served, because an MP3 that is being published uses the same
-  names, and one that loses its file counts as broken for good.
+  there, for ever. At its start the worker deletes its own leftovers, `alshimy-download-*` and `alshimy-media-hls-*`: only
+  when the program really goes on as the worker, after `-check-config` and `-check-reachable` (R15) have ended, because both
+  are started on the same volume while a worker is at work, the second every 10 seconds; and before either queue is served,
+  because an MP3 that is being published uses the same names, and one that loses its file counts as broken for good.
 - Nothing of a film stays on the server after it is ready.
 
 ## R6. Where the files of a film are
@@ -325,7 +329,8 @@ parts of 003 for controls, memory and the lock screen.
   hand that begins elsewhere (FR-028). Old entries mean sound. Four rules: writing one place keeps the other (the store
   builds each entry anew today, so this has to be said); "heard" is common to both, and taking it back clears both places; a
   lesson is begun when either place says so, also for its dot and for «أكمل»; and when the sound came from the film, both
-  are one recording, and the place of what was used last is offered for both.
+  are one recording, and the place of what was used last is offered for both. The small player restores a lesson from `GET
+  /items/:id/playback` and has to know this too, so that answer says `sound_is_from_video` as well.
 - **One owner for playing**: the lock-screen buttons and "one sound over all tabs" are tied to the sound today. They move to
   the medium that plays, with one owner in `player-provider.tsx`. Two owners would overwrite each other.
 
@@ -392,8 +397,8 @@ Reckoned with 0.9 GB for an hour of ready film (the ceiling of R2, sound include
   lines**: the worker's file may be run and not read by its user (mode 0711, owner root), and then Linux hides the memory
   and the environment of its process from that user; and the check is that same program, started without a shell. Tried with
   the rights of `compose.yaml`: nothing could be read in two runs. It works only together with `cap_drop: ALL`, which is
-  there; without it, the container starts the program with rights that skip the rule. No code and no dependency for it. The
-  container's way to the internet stays open, because the worker needs it.
+  there; without it, the container starts the program with rights that skip the rule. No dependency for it, and no code but
+  the small check. The container's way to the internet stays open, because the worker needs it.
 - Memory, number of processes, file system and user are limited by the container as today: 2 GB, 300, read only, no rights.
   456 MB were seen for 1080p and 665 MB for one level of 4K.
 - **Version**: the image has ffmpeg 6.1.2 of April 2025, from Alpine 3.22, whose part with ffmpeg gets no repairs any more.

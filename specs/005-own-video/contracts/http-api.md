@@ -36,8 +36,8 @@ resume    {client_request_id, expires_at}          only for the admin who began 
 
 | What | Change |
 |---|---|
-| *item* | gains `own_video`: `null` or `{asset_id, filename, size_bytes, duration_sec, url, sound_url: url\|null, levels: ["720", "480"], original_deleted_on: date\|null, original_goes_on: date\|null}`. Both addresses are public files, as `url` of a file by hand is today; with them an admin can watch a film before it is published (Q7); `video_upload`: *upload* or `null`; `previous_youtube_url` or `null` |
-| rows of `GET /admin/series/:id` and `GET /admin/items` | whole *items*, as today, with the same three fields, because the lesson panel of the series page has no other source; and `sound: "file"\|"video"\|null` |
+| *item* | gains `sound: "file"\|"video"\|null`; `own_video`: `null` or `{asset_id, filename, size_bytes, duration_sec, url, sound_url: url\|null, levels: ["720", "480"], original_deleted_on: date\|null, original_goes_on: date\|null}`. Both addresses are public files, as `url` of a file by hand is today; with them an admin can watch a film before it is published (Q7); `video_upload`: *upload* or `null`; `previous_youtube_url` or `null` |
+| rows of `GET /admin/series/:id` and `GET /admin/items` | whole *items*, as today, with the same four fields, because the lesson panel of the series page has no other source |
 | `PATCH /admin/items/:id` | `video_source: "youtube"` with a link, or `"none"`, for a lesson with our film: retires it. The request then has to name the film it takes away, `own_video_asset_id`; without it, or with another one, 409 `EDIT_CONFLICT`. So a form that was opened before the film arrived cannot delete it unseen (FR-022). `"r2"` is accepted only when the lesson has a film already; otherwise 422 `#/video_source`, `OWN_VIDEO_NOT_READY` instead of `VIDEO_SOURCE_NOT_AVAILABLE`. The page never sends it (ui-routes.md) |
 | `POST /admin/items/:id/state` | unchanged: 422 `NO_PLAYABLE_MEDIA` while the only medium is on its way |
 | `POST /admin/items/:id/video-review` | 422 for a lesson with our film |
@@ -62,7 +62,7 @@ stored reason becomes which, and when trying again can help, is in [data-model.m
 | Where | Change |
 |---|---|
 | *item* of `GET /series/:slug/lessons/:number`, `GET /lectures/:slug` | `video` also `{source: "own", url, levels: [{lines: 720, url}, {lines: 480, url}], duration_sec, sound_is_from_video: bool}` |
-| `audio` everywhere, `GET /items/:id/playback` | the lesson's file, or the sound of our film: same shape |
+| `audio` everywhere, `GET /items/:id/playback` | the lesson's file, or the sound of our film: same shape. The second answer also says `sound_is_from_video: bool`, because the small player offers a place without the lesson page (research R12) |
 | `has_video`, `has_audio`, `duration_sec` | count our film and its sound |
 
 - `video.duration_sec` is the length of the film. The *item*'s own `duration_sec` is the length of the file by hand when
