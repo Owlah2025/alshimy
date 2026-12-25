@@ -55,6 +55,10 @@ until [ "$(docker inspect --format '{{.State.Health.Status}}' "$(container web)"
 only fine
 pretend docker "if [ \"\$1\" = inspect ] && [ \"\${@: -1}\" = $id ] && [[ \"\$3\" == *RestartCount* ]]; then echo running healthy 4; else exec $real \"\$@\"; fi"
 only "service web"
+# Another run of the check ends in the middle of this one, as the timer's may.
+pretend docker "if [ \"\$1\" = inspect ] && [[ \"\$3\" == *RestartCount* ]]; then rm -f $STATE/restarts.new; touch $STATE/restarts; fi; exec $real \"\$@\""
+rm -f "$STATE/restarts"
+only fine
 honest docker
 rm -f "$STATE/restarts"
 

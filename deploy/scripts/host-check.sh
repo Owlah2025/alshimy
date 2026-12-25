@@ -25,7 +25,10 @@ if [ "$used" -gt 80 ] || [ "$free" -lt 10 ]; then problem "disk: $used% used, $f
 # the last hour are kept here to see how many are new.
 time="$(date +%s)"
 touch "$RESTARTS"
-awk -v from=$((time - 3600)) '$1 >= from' "$RESTARTS" >"$RESTARTS.new"
+# A file of its own for each run: the timer's may begin while somebody runs one by hand.
+fresh="$(mktemp "$RESTARTS.XXXXXX")"
+trap 'rm -f "$fresh"' EXIT
+awk -v from=$((time - 3600)) '$1 >= from' "$RESTARTS" >"$fresh"
 for service in postgres redis api worker web caddy; do
   id="$(container "$service")"
   if [ -z "$id" ]; then
@@ -33,8 +36,8 @@ for service in postgres redis api worker web caddy; do
     continue
   fi
   read -r state health count < <(docker inspect --format '{{.State.Status}} {{.State.Health.Status}} {{.RestartCount}}' "$id")
-  before="$(awk -v id="$id" '$2 == id { print $3; exit }' "$RESTARTS.new")"
-  echo "$time $id $count" >>"$RESTARTS.new"
+  before="$(awk -v id="$id" '$2 == id { print $3; exit }' "$fresh")"
+  echo "$time $id $count" >>"$fresh"
   if [ "$state" != running ]; then
     problem "service $service: $state"
   elif [ "$health" != healthy ]; then
@@ -45,7 +48,7 @@ for service in postgres redis api worker web caddy; do
     problem "service $service: restarted $((count - before)) times in an hour"
   fi
 done
-mv "$RESTARTS.new" "$RESTARTS"
+mv "$fresh" "$RESTARTS"
 
 # backup
 finished="$(jq -r '.finished_at // empty' "$STATE/last-backup.json" 2>/dev/null || true)"
