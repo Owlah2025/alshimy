@@ -288,14 +288,14 @@ func TestMediaOperatingModeIsExplicitAndValidated(t *testing.T) {
 }
 
 func TestMediaTranscodeConcurrencyIsPositiveAndConfigurable(t *testing.T) {
-	if cfg := mustLoad(t, nil); cfg.MediaTranscodeConcurrency() != 2 {
-		t.Fatalf("default transcode concurrency = %d, want 2", cfg.MediaTranscodeConcurrency())
+	if cfg := mustLoad(t, nil); cfg.MediaTranscodeConcurrency() != 1 {
+		t.Fatalf("default transcode concurrency = %d, want 1", cfg.MediaTranscodeConcurrency())
 	}
 	configured := mustLoad(t, func(settings map[string]string, _ MapSecretResolver) {
-		settings["MEDIA_TRANSCODE_CONCURRENCY"] = "1"
+		settings["MEDIA_TRANSCODE_CONCURRENCY"] = "2"
 	})
-	if configured.MediaTranscodeConcurrency() != 1 {
-		t.Fatalf("configured transcode concurrency = %d, want 1", configured.MediaTranscodeConcurrency())
+	if configured.MediaTranscodeConcurrency() != 2 {
+		t.Fatalf("configured transcode concurrency = %d, want 2", configured.MediaTranscodeConcurrency())
 	}
 
 	for _, invalid := range []struct {
@@ -312,6 +312,31 @@ func TestMediaTranscodeConcurrencyIsPositiveAndConfigurable(t *testing.T) {
 			}, invalid.want)
 		})
 	}
+}
+
+func TestTheDiskKeepsRoomBesideAFilm(t *testing.T) {
+	const gibibyte = int64(1) << 30
+	if got := mustLoad(t, nil).MediaFreeDiskBytes(); got != 24*gibibyte {
+		t.Fatalf("beside a film %d bytes stay free, want 24 GiB", got)
+	}
+	give := func(value string) func(map[string]string, MapSecretResolver) {
+		return func(settings map[string]string, _ MapSecretResolver) { settings["MEDIA_FREE_DISK_BYTES"] = value }
+	}
+	if got := mustLoad(t, give("2147483648")).MediaFreeDiskBytes(); got != 2*gibibyte {
+		t.Fatalf("beside a film %d bytes stay free, want 2 GiB", got)
+	}
+	if got := mustLoad(t, func(settings map[string]string, secrets MapSecretResolver) {
+		settings["APP_ENV"] = "development"
+		give("1")(settings, secrets)
+	}).MediaFreeDiskBytes(); got != 1 {
+		t.Fatalf("a development machine keeps %d bytes free, want 1", got)
+	}
+	wantErrContaining(t, give("0"), "MEDIA_FREE_DISK_BYTES must be positive")
+	wantErrContaining(t, give("-1"), "MEDIA_FREE_DISK_BYTES must be positive")
+	wantErrContaining(t, give("much"), "MEDIA_FREE_DISK_BYTES must be an integer")
+
+	mustLoad(t, give("1073741824"))
+	wantErrContaining(t, give("1073741823"), "MEDIA_FREE_DISK_BYTES must be at least 1 GiB in production")
 }
 
 // The no-op scanner inspects nothing, so the only environment allowed to build

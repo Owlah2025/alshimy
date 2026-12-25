@@ -20,6 +20,10 @@ var ErrNotAttachable = errors.New("media file cannot be attached")
 // the same 30 days deleted content can be restored in (FR-009).
 const RetiredFileRetention = 30 * 24 * time.Hour
 
+// FilmOriginalRetention is how long the original of a film is kept after the
+// film became ready (spec 005, FR-035).
+const FilmOriginalRetention = 30 * 24 * time.Hour
+
 // AttachTx binds one READY file to its owner in the caller's transaction and
 // returns its measured duration (audio only). Any admin's upload may be
 // attached: admins have equal rights (BR-A6). One file has one owner, so a file
@@ -62,6 +66,26 @@ func RetireTx(ctx context.Context, tx pgx.Tx, at time.Time, versionIDs ...string
 		   AND id IN (SELECT logical_asset_id FROM media_asset_versions WHERE id = ANY($1::uuid[]))
 	`, versionIDs, at); err != nil {
 		return fmt.Errorf("retiring media files: %w", err)
+	}
+	return nil
+}
+
+// RemoveFilmsTx takes films out of use that are on their way, and ends the
+// uploads that have not finished, whoever began them: the next address for a
+// part is refused, and the clean-up of abandoned uploads deletes what arrived
+// (spec 005, data-model.md).
+func RemoveFilmsTx(ctx context.Context, tx pgx.Tx, at time.Time, versionIDs ...string) error {
+	if len(versionIDs) == 0 {
+		return nil
+	}
+	if err := RetireTx(ctx, tx, at, versionIDs...); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE upload_intents SET multipart_status = 'ABORTING'
+		 WHERE asset_version_id = ANY($1::uuid[]) AND is_multipart AND completed_at IS NULL AND multipart_status <> 'ABORTED'
+	`, versionIDs); err != nil {
+		return fmt.Errorf("ending the uploads of films: %w", err)
 	}
 	return nil
 }

@@ -9,6 +9,7 @@ import { deleteAllSessions, sessionCSRFToken } from "@/lib/api/identity";
 import { clearSession } from "@/lib/identity/session";
 import { noteSignOutFrom, signInPath } from "@/lib/identity/surface-access";
 import { strings } from "@/lib/strings";
+import { useSendingFilms } from "@/lib/upload/upload-provider";
 import { SettingsCard } from "./settings-tabs";
 import { useAction } from "./use-action";
 
@@ -22,6 +23,7 @@ export function OwnSessions({ sessions }: { sessions: OwnSessionRow[] }) {
   const router = useRouter();
   const [asking, setAsking] = React.useState(false);
   const ending = useAction();
+  const sending = useSendingFilms();
 
   return (
     <>
@@ -60,7 +62,7 @@ export function OwnSessions({ sessions }: { sessions: OwnSessionRow[] }) {
         open={asking}
         onOpenChange={setAsking}
         title={copy.endAllTitle}
-        body={copy.endAllBody}
+        body={sending ? `${copy.endAllBody} ${copy.endAllUploading}` : copy.endAllBody}
         confirmLabel={copy.endAll}
         cancelLabel={strings.content.cancel}
         busy={ending.busy}

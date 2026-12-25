@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatDate, formatMoment } from "./date";
+import { formatDate, formatDay, formatMoment } from "./date";
 
 test("a date is written in Arabic with Western digits", () => {
   const written = formatDate("2026-12-18T09:00:00Z");
@@ -18,4 +18,11 @@ test("a moment is the day and the time in Cairo", () => {
   assert.match(written, /12:40/);
   assert.doesNotMatch(written, /[٠-٩]/);
   assert.equal(formatMoment(""), "—");
+});
+
+test("a day of a film's original is the day in Cairo, without its year", () => {
+  assert.equal(formatDay("2027-01-23"), "23 يناير");
+  assert.equal(formatDay("2027-07-01"), "1 يوليو");
+  assert.equal(formatDay("2027-01-22T22:30:00Z"), "23 يناير");
+  assert.equal(formatDay(""), "—");
 });

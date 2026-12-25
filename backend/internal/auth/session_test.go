@@ -85,6 +85,7 @@ func TestOnlyWorkIsActivity(t *testing.T) {
 		{http.MethodPost, "/api/v1/admin/uploads/1/retry", true},
 		{http.MethodPost, "/api/v1/admin/live/manual", true},
 		{http.MethodGet, "/api/v1/admin/uploads/1", false},
+		{http.MethodGet, "/api/v1/admin/video-uploads", false},
 		{http.MethodGet, "/api/v1/admin/live", false},
 		{http.MethodGet, "/api/v1/session", false},
 	} {

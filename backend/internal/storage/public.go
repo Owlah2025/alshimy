@@ -28,13 +28,23 @@ var SingleCopyMaxBytes int64 = 5 * 1024 * 1024 * 1024
 // exists or no longer matches its recorded identity. Retrying cannot help.
 var ErrCopySourceGone = errors.New("copy source object version is gone")
 
-func copySourceError(sourceKey, destinationKey string, err error) error {
+// objectGone tells an answer of the storage about the exact object that was
+// asked for from a failure of the storage.
+func objectGone(err error) bool {
 	var apiErr smithy.APIError
-	if errors.As(err, &apiErr) {
-		switch apiErr.ErrorCode() {
-		case "NoSuchKey", "NoSuchVersion", "NotFound", "PreconditionFailed":
-			return fmt.Errorf("%w: copying %q to %q: %v", ErrCopySourceGone, sourceKey, destinationKey, err)
-		}
+	if !errors.As(err, &apiErr) {
+		return false
+	}
+	switch apiErr.ErrorCode() {
+	case "NoSuchKey", "NoSuchVersion", "NotFound", "PreconditionFailed":
+		return true
+	}
+	return false
+}
+
+func copySourceError(sourceKey, destinationKey string, err error) error {
+	if objectGone(err) {
+		return fmt.Errorf("%w: copying %q to %q: %v", ErrCopySourceGone, sourceKey, destinationKey, err)
 	}
 	return fmt.Errorf("copying object %q to %q: %w", sourceKey, destinationKey, err)
 }
@@ -150,7 +160,8 @@ var (
 	filmFileTypes   = map[string]string{".m3u8": "application/vnd.apple.mpegurl", ".ts": "video/mp2t", ".mp3": "audio/mpeg"}
 )
 
-// PutPublicFile writes one prepared file of a film from the disk. title is the
+// PutPublicFile writes one prepared file of a film from the disk and checks that
+// it arrived whole. title is the
 // name that the sound is saved under when a visitor downloads it.
 func (c *Client) PutPublicFile(ctx context.Context, publicKey, localPath, title string) error {
 	if c.publicBucket == "" {
@@ -175,6 +186,17 @@ func (c *Client) PutPublicFile(ctx context.Context, publicKey, localPath, title 
 		ContentType: aws.String(contentType), CacheControl: aws.String(publicCacheControl), ContentDisposition: disposition,
 	}); err != nil {
 		return fmt.Errorf("writing public file %q: %w", publicKey, err)
+	}
+	info, err := file.Stat()
+	if err != nil {
+		return fmt.Errorf("reading the size of a prepared file: %w", err)
+	}
+	out, err := c.s3.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(c.publicBucket), Key: aws.String(publicKey)})
+	if err != nil {
+		return fmt.Errorf("checking public file %q: %w", publicKey, err)
+	}
+	if aws.ToInt64(out.ContentLength) != info.Size() {
+		return fmt.Errorf("public file %q has %d bytes, want %d", publicKey, aws.ToInt64(out.ContentLength), info.Size())
 	}
 	return nil
 }

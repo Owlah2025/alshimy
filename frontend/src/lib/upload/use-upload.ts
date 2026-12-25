@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { browserUploadDeps } from "./browser";
-import { retryProcessing, uploadFile, UploadError, type FileKind, type UploadedFile } from "./upload";
+import { retryProcessing, uploadFile, UploadError, type AttachedKind, type UploadedFile } from "./upload";
 
 export type UploadState =
   | { phase: "idle" }
@@ -16,7 +16,7 @@ export type UploadState =
  * parts that arrived or, when the bytes are all stored, by preparing the file again. Leaving the
  * page stops the sending and keeps what arrived, so choosing the same file again continues it.
  */
-export function useUpload(kind: FileKind, onReady?: (file: UploadedFile, name: string) => void) {
+export function useUpload(kind: AttachedKind, onReady?: (file: UploadedFile, name: string) => void) {
   const [state, setState] = React.useState<UploadState>({ phase: "idle" });
   const running = React.useRef<AbortController | null>(null);
   const current = React.useRef<{ file: File; storedAssetID?: string } | null>(null);

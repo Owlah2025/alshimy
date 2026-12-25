@@ -68,8 +68,24 @@ waiting email-waiting "SELECT count(*) FROM transactional_email_deliveries
   WHERE status = 'QUEUED' AND next_attempt_at < now() - interval '15 minutes'"
 waiting media-waiting "SELECT count(*) FROM outbox_events e WHERE e.source_module = 'MEDIA_AND_ASSETS'
   AND e.available_at < now() - interval '15 minutes' AND NOT EXISTS (SELECT 1 FROM media_outbox_dispatches d WHERE d.event_id = e.id)"
-waiting files-not-cleared "SELECT count(*) FROM media_assets
-  WHERE kind IN ('AUDIO', 'DOCUMENT', 'IMAGE') AND files_deleted_at IS NULL AND retired_at < now() - interval '30 days 6 hours'"
+# Films (005, FR-043). One that is prepared for more than a day, counted from the
+# end of its first try when there was one: a single try ends after 12 hours.
+waiting film-stuck "SELECT count(*) FROM media_asset_versions v JOIN media_assets a ON a.id = v.logical_asset_id
+  WHERE v.kind = 'VIDEO' AND v.state = 'PROCESSING' AND a.retired_at IS NULL
+    AND LEAST(v.work_claimed_at, (SELECT min(completed_at) FROM (SELECT completed_at FROM processing_attempts
+      WHERE asset_version_id = v.id ORDER BY completed_at DESC LIMIT GREATEST(v.processing_attempt_count - 1, 0)) tries)) < now() - interval '24 hours'"
+# Films that wait for a day in which none was begun and none ended. A long row
+# that moves is no fault, and neither is a film that waits for an admin's yes.
+waiting films-waiting "SELECT count(*) FROM media_asset_versions v JOIN media_assets a ON a.id = v.logical_asset_id
+    JOIN upload_intents u ON u.asset_version_id = v.id
+  WHERE v.kind = 'VIDEO' AND v.state = 'VALIDATED' AND a.retired_at IS NULL AND u.completed_at < now() - interval '24 hours'
+    AND NOT EXISTS (SELECT 1 FROM outbox_events WHERE aggregate_id = v.id AND correlation_id = 'admin-retry' AND occurred_at > now() - interval '24 hours')
+    AND NOT EXISTS (SELECT 1 FROM media_asset_versions WHERE kind = 'VIDEO' AND work_claimed_at > now() - interval '24 hours')
+    AND NOT EXISTS (SELECT 1 FROM processing_attempts WHERE completed_at > now() - interval '24 hours')"
+# A film that never became ready goes within the hour, everything else after 30 days.
+waiting files-not-cleared "SELECT count(*) FROM media_assets a WHERE a.files_deleted_at IS NULL AND (
+  a.retired_at < now() - interval '30 days 6 hours' OR (a.kind = 'VIDEO' AND a.retired_at < now() - interval '6 hours'
+    AND NOT EXISTS (SELECT 1 FROM media_asset_versions v WHERE v.logical_asset_id = a.id AND v.state = 'READY')))"
 
 # YouTube, only with a key: without one nobody expects an answer. Both columns
 # hold the last good time, and youtube_live forgets it when there is no channel.

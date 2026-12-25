@@ -15,8 +15,8 @@ func contentMatchesDeclaredType(prefix []byte, declared string) bool {
 		return false
 	}
 	switch strings.ToLower(strings.TrimSpace(declared)) {
-	case "video/mp4":
-		return hasMP4FileTypeBox(prefix)
+	case "video/mp4", "video/quicktime":
+		return isFilm(prefix)
 	case "application/pdf":
 		return hasPDFHeader(prefix)
 	case "audio/mpeg":
@@ -26,22 +26,31 @@ func contentMatchesDeclaredType(prefix []byte, declared string) bool {
 	}
 }
 
-// contentTypeMismatch recognizes only the supported video containers that can
-// be distinguished from malformed or unknown bytes. Unknown bytes continue
-// through the generic validation response rather than being overclassified.
+// contentTypeMismatch tells a file that is no film by its first bytes from the
+// other refusals. It is one reason, "not a video", whether or not the bytes are
+// known. The other kinds keep the generic refusal.
 func contentTypeMismatch(prefix []byte, declared string) bool {
-	normalizedDeclared := strings.ToLower(strings.TrimSpace(declared))
-	if normalizedDeclared != "video/mp4" && normalizedDeclared != "video/quicktime" {
+	switch strings.ToLower(strings.TrimSpace(declared)) {
+	case "video/mp4", "video/quicktime":
+		return !isFilm(prefix)
+	default:
 		return false
 	}
-	actual := recognizedVideoContentType(prefix)
-	return actual != "" && !strings.EqualFold(actual, normalizedDeclared)
+}
+
+// isFilm accepts what the preparing opens with its one reader: MP4, and the MOV
+// and M4V of Apple. Which of them was declared does not matter, only the bytes
+// do (spec 005, FR-037).
+func isFilm(prefix []byte) bool {
+	return hasMP4FileTypeBox(prefix) || hasAppleFileTypeBox(prefix)
 }
 
 func recognizedVideoContentType(prefix []byte) string {
 	switch {
 	case hasMP4FileTypeBox(prefix):
 		return "video/mp4"
+	case hasAppleFileTypeBox(prefix):
+		return "video/quicktime"
 	case hasWebMFileTypeHeader(prefix):
 		return "video/webm"
 	default:
@@ -168,15 +177,27 @@ func ebmlVIntWidth(first byte) (int, bool) {
 // video/mp4. A client declaration, extension, or generic octet-stream probe
 // is not evidence that arbitrary bytes are an MP4 file.
 func hasMP4FileTypeBox(prefix []byte) bool {
-	if len(prefix) < 16 || binary.BigEndian.Uint32(prefix[:4]) < 16 || string(prefix[4:8]) != "ftyp" {
-		return false
-	}
-	switch string(prefix[8:12]) {
+	switch fileTypeBrand(prefix) {
 	case "isom", "iso2", "iso4", "iso5", "iso6", "avc1", "mp41", "mp42", "dash":
 		return true
 	default:
 		return false
 	}
+}
+
+// hasAppleFileTypeBox accepts the two brands an iPhone, a Mac and iTunes write.
+func hasAppleFileTypeBox(prefix []byte) bool {
+	brand := fileTypeBrand(prefix)
+	return brand == "qt  " || brand == "M4V "
+}
+
+// fileTypeBrand is the brand in the file-type box that opens an MP4 or MOV, or
+// "" for anything else.
+func fileTypeBrand(prefix []byte) string {
+	if len(prefix) < 16 || binary.BigEndian.Uint32(prefix[:4]) < 16 || string(prefix[4:8]) != "ftyp" {
+		return ""
+	}
+	return string(prefix[8:12])
 }
 
 // hasPDFHeader requires the PDF signature at the very start of the object,

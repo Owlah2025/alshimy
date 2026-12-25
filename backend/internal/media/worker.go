@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -36,6 +37,14 @@ type Worker struct {
 	// built without them leaves publish work retrying, then failed.
 	publisher   PublicCopier
 	audioProber AudioDurationProber
+
+	// How films are prepared (film_work.go).
+	films         filmLimits
+	room          func(sizeBytes int64) error
+	folders       PublicFolders
+	cleanupFailed func(error)
+	ending        chan struct{}
+	end           sync.Once
 }
 
 // TranscodePhase identifies the bounded lifecycle observations emitted around
@@ -75,6 +84,17 @@ type WorkerOptions struct {
 	// and AudioProber reads audio durations (spec 002).
 	Publisher   PublicCopier
 	AudioProber AudioDurationProber
+
+	// Room answers with queue.ErrNotYet while the disk has no room for a film of
+	// this size (spec 005). Without it there is always room.
+	Room func(sizeBytes int64) error
+
+	// Folders deletes what earlier tries of a film left where visitors read, and
+	// the copies of it that Cloudflare keeps. Without it these folders stay.
+	Folders PublicFolders
+	// CleanupFailed hears that something a try left could not be deleted. It
+	// changes nothing about the film.
+	CleanupFailed func(error)
 }
 
 func NewWorker(options WorkerOptions) (*Worker, error) {
@@ -110,7 +130,7 @@ func NewWorker(options WorkerOptions) (*Worker, error) {
 	}
 	concurrency := options.TranscodeConcurrency
 	if concurrency == 0 {
-		concurrency = 2
+		concurrency = 1
 	}
 	if concurrency < 0 {
 		return nil, errors.New("media transcode concurrency must be positive")
@@ -120,6 +140,8 @@ func NewWorker(options WorkerOptions) (*Worker, error) {
 		processingTimeout: timeout, workLeaseDuration: lease, now: now,
 		transcodeGate: newConcurrencyGate(concurrency), observeTranscode: options.ObserveTranscode,
 		publisher: options.Publisher, audioProber: options.AudioProber,
+		films: defaultFilmLimits, room: options.Room, folders: options.Folders, cleanupFailed: options.CleanupFailed,
+		ending: make(chan struct{}),
 	}, nil
 }
 
@@ -202,9 +224,8 @@ func (w *Worker) handleTranscodeTask(ctx context.Context, task *asynq.Task) erro
 	if err := json.Unmarshal(task.Payload(), &work); err != nil {
 		return fmt.Errorf("decoding media transcode work: %w", err)
 	}
-	processingCtx, cancel := context.WithTimeout(ctx, w.processingTimeout)
-	defer cancel()
-	err := w.Transcode(processingCtx, work.AssetVersionID, work.OperationID)
+	// No limit here: the clock of a film starts with its work (film_work.go).
+	err := w.Transcode(ctx, work.AssetVersionID, work.OperationID)
 	if errors.Is(err, ErrRetryScheduled) {
 		return nil
 	}
@@ -506,38 +527,6 @@ func (w *Worker) recordScanFailure(ctx context.Context, version versionRecord, a
 	}, StateScanError)
 }
 
-// Transcode claims one version that already holds legitimate safety evidence —
-// SCAN_PASSED from the scanner path or VALIDATED from the trusted-upload path — runs the
-// trusted processor, and records a single immutable processing result. Zero
-// outputs and all provider errors become PROCESS_FAILED and never READY.
-//
-// The worker is deliberately mode-agnostic. It reads the provenance the
-// database already holds rather than the deployment's operating mode, so it
-// cannot start processing an asset whose safety path was never satisfied, and
-// it never has to decide which path an asset should have taken.
-func (w *Worker) Transcode(ctx context.Context, assetVersionID, operationID string) error {
-	if strings.TrimSpace(operationID) == "" {
-		return fmt.Errorf("%w: transcode operation ID is required", ErrValidation)
-	}
-	started := false
-	err := w.transcodeGate.run(ctx, func() error {
-		started = true
-		w.notifyTranscode(TranscodeObservation{
-			Phase: TranscodeStarted, OperationID: operationID,
-			Active: w.transcodeGate.Active(), Limit: w.transcodeGate.Limit(),
-		})
-		return w.transcode(ctx, assetVersionID, operationID)
-	})
-	if started {
-		w.notifyTranscode(TranscodeObservation{
-			Phase: TranscodeFinished, OperationID: operationID,
-			Active: w.transcodeGate.Active(), Limit: w.transcodeGate.Limit(),
-			Outcome: transcodeOutcome(err),
-		})
-	}
-	return err
-}
-
 func (w *Worker) notifyTranscode(observation TranscodeObservation) {
 	if w.observeTranscode != nil {
 		w.observeTranscode(observation)
@@ -548,42 +537,10 @@ func transcodeOutcome(err error) string {
 	if err == nil {
 		return "SUCCEEDED"
 	}
-	if errors.Is(err, context.Canceled) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, errClaimLost) || errors.Is(err, errWorkerEnds) {
 		return "CANCELLED"
 	}
 	return "FAILED"
-}
-
-func (w *Worker) transcode(ctx context.Context, assetVersionID, operationID string) error {
-	version, applied, err := w.beginTranscode(ctx, assetVersionID, operationID)
-	if err != nil || !applied {
-		return err
-	}
-	processingCtx, cancel := context.WithTimeout(ctx, w.processingTimeout)
-	defer cancel()
-	// Progress is persisted against this exact operation identity, so a report
-	// arriving late from an abandoned attempt cannot overwrite the current one.
-	// The observation channel is advisory: a processor that cannot report
-	// progress simply does not, and the attempt is unaffected.
-	var result TranscodeResult
-	var processErr error
-	if reporting, ok := w.process.(ProgressProcessor); ok {
-		result, processErr = reporting.TranscodeWithProgress(
-			processingCtx, version.Object, newProgressWriter(w.db, version.ID, operationID),
-		)
-	} else {
-		result, processErr = w.process.Transcode(processingCtx, version.Object)
-	}
-	if processErr != nil {
-		return w.failTranscode(ctx, version.ID, operationID, processErr)
-	}
-	if result.OperationID != "" && result.OperationID != operationID {
-		return w.failTranscode(ctx, version.ID, operationID, errors.New("processor operation identity mismatch"))
-	}
-	if err := validateTranscodeCompletion(assetVersionID, operationID, result); err != nil {
-		return w.failTranscode(ctx, version.ID, operationID, err)
-	}
-	return w.CompleteTranscode(ctx, version.ID, operationID, result)
 }
 
 func (w *Worker) failTranscode(ctx context.Context, assetVersionID, operationID string, cause error) error {
@@ -593,102 +550,6 @@ func (w *Worker) failTranscode(ctx context.Context, assetVersionID, operationID 
 	persistCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
 	return w.recordProcessingFailure(persistCtx, assetVersionID, operationID, cause)
-}
-
-func (w *Worker) beginTranscode(ctx context.Context, assetVersionID, operationID string) (versionRecord, bool, error) {
-	tx, err := w.db.Begin(ctx)
-	if err != nil {
-		return versionRecord{}, false, fmt.Errorf("beginning transcode claim: %w", err)
-	}
-	defer tx.Rollback(ctx)
-	var version versionRecord
-	err = tx.QueryRow(ctx, `
-		SELECT mav.id::text, mav.kind, mav.state, mav.storage_object_key,
-		       mav.storage_object_version, ma.owner_account_id::text
-		FROM media_asset_versions mav
-		JOIN media_assets ma ON ma.id = mav.logical_asset_id
-		WHERE mav.id = $1::uuid
-		FOR UPDATE OF mav
-	`, assetVersionID).Scan(&version.ID, &version.Kind, &version.State, &version.Object.StorageObjectKey, &version.Object.StorageObjectVersion, &version.OwnerID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return versionRecord{}, false, ErrNotFound
-	}
-	if err != nil {
-		return versionRecord{}, false, fmt.Errorf("loading media version for transcode: %w", err)
-	}
-	version.Object.AssetVersionID = version.ID
-	// Only a version that already holds its own safety evidence may be claimed.
-	// A quarantined, scanning, failed, or arbitrary version is left alone.
-	if version.State != StateScanPassed && version.State != StateValidated {
-		return version, false, nil
-	}
-	// The row lock is held by the SELECT ... FOR UPDATE above, so this question
-	// is answered against a snapshot that includes everything the previous lock
-	// holder committed — including a recovery pass that has just superseded this
-	// operation and queued a replacement. Asking before the lock, or asking in
-	// the same statement that takes it, would let a stale answer through.
-	spent, err := processingOperationSpentLocked(ctx, tx, assetVersionID, operationID)
-	if err != nil {
-		return versionRecord{}, false, err
-	}
-	if spent {
-		// A harmless refusal: no state change, no lease, no attempt consumed.
-		return version, false, nil
-	}
-	// The claim also opens this attempt's progress observation. Resetting it to
-	// zero under a fresh operation identity is what makes a retry start from
-	// zero rather than inheriting a previous attempt's abandoned percentage.
-	//
-	// The lease window is generated by PostgreSQL, not by w.now(). A lease
-	// created from the worker's clock and later judged against the database's
-	// clock is only as correct as the skew between them: a worker running ahead
-	// would mint leases that are already expired to the database, and one
-	// running behind would mint leases the database still honours long after the
-	// worker believed they had lapsed. Both ends of the lease lifecycle now read
-	// the same clock.
-	// The operation-identity fence (D-103 H1). State and safety evidence alone
-	// cannot tell a first delivery apart from a redelivery of an operation that
-	// recovery has already superseded: recovery returns the row to VALIDATED or
-	// QUARANTINED, which is exactly the shape the claim predicate accepts. A
-	// terminal `processing_attempts` row is the authoritative, already-durable
-	// record that an operation identity has been spent — recovery, failure, and
-	// completion all write one — so requiring its absence inside the claiming
-	// UPDATE makes reacquisition unrepresentable rather than merely unlikely.
-	// It is evaluated by PostgreSQL in the same statement that takes the row,
-	// under the FOR UPDATE lock above, so it cannot be raced; it deliberately
-	// does not depend on any queue or broker deduplication.
-	claimed, err := tx.Exec(ctx, `
-		UPDATE media_asset_versions
-		SET state = 'PROCESSING',
-		    processing_stage = 'TRANSCODING',
-		    processing_progress_percent = 0,
-		    processing_updated_at = now(),
-		    processing_attempt_token = $3,
-		    active_processing_attempt_kind = 'FULL',
-		    work_claim_token = $3,
-		    work_claimed_at = now(),
-		    work_lease_expires_at = now() + make_interval(secs => $4),
-		    processing_attempt_count = processing_attempt_count + 1,
-		    last_failure_category = NULL
-		WHERE id = $1::uuid AND state = $2::media_asset_version_state
-		  AND (successful_scan_attempt_id IS NOT NULL OR successful_validation_attempt_id IS NOT NULL)
-		  AND NOT EXISTS (
-		      SELECT 1 FROM processing_attempts pa
-		      WHERE pa.asset_version_id = media_asset_versions.id
-		        AND pa.operation_id = $3
-		  )
-	`, assetVersionID, version.State, operationID, w.workLeaseDuration.Seconds())
-	if err != nil {
-		return versionRecord{}, false, fmt.Errorf("claiming media version for transcode: %w", err)
-	}
-	if claimed.RowsAffected() != 1 {
-		return version, false, nil
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return versionRecord{}, false, fmt.Errorf("committing transcode claim: %w", err)
-	}
-	version.Object.ProcessingOperationID = operationID
-	return version, true, nil
 }
 
 // CompleteTranscode is the provider/callback idempotency boundary. Replaying
@@ -843,7 +704,7 @@ func (w *Worker) recordSuccessfulProcessing(ctx context.Context, tx pgx.Tx, comp
 	commandTag, err := tx.Exec(ctx, `
 		UPDATE media_asset_versions
 		SET trusted_duration_ms = $1, successful_processing_attempt_id = $2::uuid, state = 'READY',
-		    public_key = $5,
+		    public_key = $5, sound_key = NULLIF($6, ''), sound_size_bytes = NULLIF($7, 0),
 		    processing_stage = 'PACKAGING',
 		    processing_progress_percent = 100,
 		    processing_updated_at = now(),
@@ -858,7 +719,8 @@ func (w *Worker) recordSuccessfulProcessing(ctx context.Context, tx pgx.Tx, comp
 		  AND active_processing_attempt_kind = 'FULL'
 		  AND work_lease_expires_at > now()
 		  AND (successful_scan_attempt_id IS NOT NULL OR successful_validation_attempt_id IS NOT NULL)
-	`, completion.result.TrustedDurationMS, attemptID, completion.assetVersionID, completion.operationID, completion.result.PublicKey)
+	`, completion.result.TrustedDurationMS, attemptID, completion.assetVersionID, completion.operationID, completion.result.PublicKey,
+		completion.result.SoundKey, completion.result.SoundSizeBytes)
 	if err != nil {
 		return fmt.Errorf("marking media asset ready: %w", err)
 	}
@@ -879,16 +741,17 @@ func requireProcessingProvenance(ctx context.Context, tx pgx.Tx, assetVersionID,
 	var state AssetVersionState
 	var scanEvidence, validationEvidence *string
 	var claimToken *string
-	var leaseValid bool
+	var leaseValid, removed bool
 	// The lease comparison is made by PostgreSQL against its own clock in this
 	// transaction. Reading the timestamp out and comparing it in Go would make
 	// the worker's own clock the authority, which is precisely the drift this
 	// fence exists to remove.
 	if err := tx.QueryRow(ctx, `
-		SELECT state, successful_scan_attempt_id::text, successful_validation_attempt_id::text, work_claim_token,
-		       COALESCE(work_lease_expires_at > now(), false)
-		FROM media_asset_versions WHERE id = $1::uuid FOR UPDATE
-	`, assetVersionID).Scan(&state, &scanEvidence, &validationEvidence, &claimToken, &leaseValid); err != nil {
+		SELECT v.state, v.successful_scan_attempt_id::text, v.successful_validation_attempt_id::text, v.work_claim_token,
+		       COALESCE(v.work_lease_expires_at > now(), false), a.retired_at IS NOT NULL
+		FROM media_asset_versions v JOIN media_assets a ON a.id = v.logical_asset_id
+		WHERE v.id = $1::uuid FOR UPDATE OF v
+	`, assetVersionID).Scan(&state, &scanEvidence, &validationEvidence, &claimToken, &leaseValid, &removed); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}
@@ -902,6 +765,9 @@ func requireProcessingProvenance(ctx context.Context, tx pgx.Tx, assetVersionID,
 	}
 	if claimToken == nil || *claimToken != operationID {
 		return ErrConcurrentModification
+	}
+	if removed {
+		return errClaimLost
 	}
 	// A stale token and an expired lease are independently sufficient to refuse.
 	if !leaseValid {
@@ -996,14 +862,14 @@ func (w *Worker) recordProcessingFailure(ctx context.Context, assetVersionID, op
 			if err := tx.Commit(ctx); err != nil {
 				return fmt.Errorf("committing processing retry: %w", err)
 			}
-			_, _ = w.CleanupAttemptSafe(ctx, failure.assetVersionID, failure.operationID)
+			w.cleanUp(ctx, failure.assetVersionID, failure.operationID)
 			return fmt.Errorf("%w: %v", ErrRetryScheduled, cause)
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("committing processing failure: %w", err)
 	}
-	_, _ = w.CleanupAttemptSafe(ctx, failure.assetVersionID, failure.operationID)
+	w.cleanUp(ctx, failure.assetVersionID, failure.operationID)
 	return cause
 }
 
@@ -1121,17 +987,18 @@ type processingRetryTarget struct {
 	attempts int
 	kind     AssetKind
 	trusted  bool
+	removed  bool
 }
 
 func (w *Worker) scheduleProcessingRetry(ctx context.Context, tx pgx.Tx, failure processingFailure) (bool, error) {
 	var target processingRetryTarget
 	if err := tx.QueryRow(ctx, `
-		SELECT processing_attempt_count,kind,successful_validation_attempt_id IS NOT NULL
-		FROM media_asset_versions WHERE id=$1::uuid
-	`, failure.assetVersionID).Scan(&target.attempts, &target.kind, &target.trusted); err != nil {
+		SELECT v.processing_attempt_count, v.kind, v.successful_validation_attempt_id IS NOT NULL, a.retired_at IS NOT NULL
+		FROM media_asset_versions v JOIN media_assets a ON a.id = v.logical_asset_id WHERE v.id = $1::uuid
+	`, failure.assetVersionID).Scan(&target.attempts, &target.kind, &target.trusted, &target.removed); err != nil {
 		return false, fmt.Errorf("loading processing retry budget: %w", err)
 	}
-	if target.attempts >= MaxWorkAttempts {
+	if target.removed || target.attempts >= MaxWorkAttempts {
 		return false, nil
 	}
 	commandTag, err := tx.Exec(ctx, `

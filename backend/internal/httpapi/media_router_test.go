@@ -241,16 +241,18 @@ func TestUploadIntentRefusesABadBody(t *testing.T) {
 		status    int
 		violation string
 	}{
-		"video is spec 005":    {`{"kind":"VIDEO","filename":"a.mp4","content_type":"video/mp4","size":1}`, 422, "INVALID_VALUE"},
-		"unknown kind":         {`{"kind":"FONT","filename":"a.ttf","content_type":"font/ttf","size":1}`, 422, "INVALID_VALUE"},
-		"no name":              {`{"kind":"AUDIO","content_type":"audio/mpeg","size":1}`, 422, "REQUIRED"},
-		"name too long":        {`{"kind":"AUDIO","filename":"` + long + `","content_type":"audio/mpeg","size":1}`, 422, "INVALID_VALUE"},
-		"no size":              {`{"kind":"AUDIO","filename":"a.mp3","content_type":"audio/mpeg"}`, 422, "REQUIRED"},
-		"bad request id":       {`{"kind":"AUDIO","filename":"a.mp3","content_type":"audio/mpeg","size":1,"client_request_id":"x"}`, 422, "INVALID_VALUE"},
-		"an unknown field":     {`{"kind":"AUDIO","filename":"a.mp3","content_type":"audio/mpeg","size":1,"owner_id":"x"}`, 400, ""},
-		"over the limit":       {`{"kind":"AUDIO","filename":"a.mp3","content_type":"audio/mpeg","size":1025}`, 422, "FILE_TOO_LARGE"},
-		"a type of other kind": {`{"kind":"AUDIO","filename":"a.pdf","content_type":"application/pdf","size":1}`, 422, "FILE_TYPE_NOT_ALLOWED"},
-		"control characters":   {`{"kind":"AUDIO","filename":"a\u0000.mp3","content_type":"audio/mpeg","size":1}`, 422, ""},
+		"a film of no lesson":    {`{"kind":"VIDEO","filename":"a.mp4","content_type":"video/mp4","size":1}`, 422, "REQUIRED"},
+		"a lesson for a sound":   {`{"kind":"AUDIO","filename":"a.mp3","content_type":"audio/mpeg","size":1,"item_id":"33333333-3333-3333-3333-333333333333"}`, 422, "INVALID_VALUE"},
+		"a lesson that is no id": {`{"kind":"VIDEO","filename":"a.mp4","content_type":"video/mp4","size":1,"item_id":"x"}`, 422, "INVALID_VALUE"},
+		"unknown kind":           {`{"kind":"FONT","filename":"a.ttf","content_type":"font/ttf","size":1}`, 422, "INVALID_VALUE"},
+		"no name":                {`{"kind":"AUDIO","content_type":"audio/mpeg","size":1}`, 422, "REQUIRED"},
+		"name too long":          {`{"kind":"AUDIO","filename":"` + long + `","content_type":"audio/mpeg","size":1}`, 422, "INVALID_VALUE"},
+		"no size":                {`{"kind":"AUDIO","filename":"a.mp3","content_type":"audio/mpeg"}`, 422, "REQUIRED"},
+		"bad request id":         {`{"kind":"AUDIO","filename":"a.mp3","content_type":"audio/mpeg","size":1,"client_request_id":"x"}`, 422, "INVALID_VALUE"},
+		"an unknown field":       {`{"kind":"AUDIO","filename":"a.mp3","content_type":"audio/mpeg","size":1,"owner_id":"x"}`, 400, ""},
+		"over the limit":         {`{"kind":"AUDIO","filename":"a.mp3","content_type":"audio/mpeg","size":1025}`, 422, "FILE_TOO_LARGE"},
+		"a type of other kind":   {`{"kind":"AUDIO","filename":"a.pdf","content_type":"application/pdf","size":1}`, 422, "FILE_TYPE_NOT_ALLOWED"},
+		"control characters":     {`{"kind":"AUDIO","filename":"a\u0000.mp3","content_type":"audio/mpeg","size":1}`, 422, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			router, store := mediaRouterUnderTest(t, admin)

@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import type { Item, Term } from "@/lib/api/content";
+import { useFilms } from "@/lib/upload/upload-provider";
 import { contentTabHref } from "./content-tabs";
 import { LessonPanel } from "./lesson-panel";
 import { useLeaveGuard } from "./leave-guard";
@@ -12,6 +13,8 @@ export function ItemEditor({ initial, types, categories }: { initial: Item | nul
   const router = useRouter();
   const guard = useLeaveGuard();
   const [item, setItem] = React.useState(initial);
+  const items = React.useMemo(() => (item ? [item] : []), [item]);
+  useFilms(items, (_, change) => setItem((current) => (current ? change(current) : current)));
   return (
     <LessonPanel
       context={{ kind: "item", types, categories }}

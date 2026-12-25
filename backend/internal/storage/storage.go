@@ -11,6 +11,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -262,6 +263,33 @@ func (c *Client) DownloadPrefixVersion(ctx context.Context, key, objectVersion s
 	return io.ReadAll(io.LimitReader(out.Body, maxBytes))
 }
 
+// ErrObjectGone reports that the exact stored object is not there any more, or
+// that another one lies at its key. Asking again cannot help.
+var ErrObjectGone = errors.New("the stored object is gone")
+
+// OpenObjectVersion reads the exact stored object from the byte at offset on.
+// A download that was cut goes on with it where it stopped, and never with the
+// bytes of another object.
+func (c *Client) OpenObjectVersion(ctx context.Context, key, objectVersion string, offset int64) (io.ReadCloser, error) {
+	identity, err := parseObjectIdentity(objectVersion)
+	if err != nil {
+		return nil, fmt.Errorf("parsing object identity for %q: %w", key, err)
+	}
+	input := &s3.GetObjectInput{Bucket: aws.String(c.bucket), Key: aws.String(key)}
+	if offset > 0 {
+		input.Range = aws.String(fmt.Sprintf("bytes=%d-", offset))
+	}
+	identity.applyGet(input)
+	out, err := c.s3.GetObject(ctx, input)
+	if err != nil {
+		if objectGone(err) {
+			return nil, fmt.Errorf("%w: %q with %s identity: %v", ErrObjectGone, key, identity.kind, err)
+		}
+		return nil, fmt.Errorf("reading object %q with %s identity from byte %d: %w", key, identity.kind, offset, err)
+	}
+	return out.Body, nil
+}
+
 // HashObjectVersion computes evidence over the exact stored object identity rather
 // than accepting a client-provided digest as proof of the bytes received.
 func (c *Client) HashObjectVersion(ctx context.Context, key, objectVersion string) (string, error) {
@@ -291,6 +319,10 @@ func (c *Client) DownloadToFile(ctx context.Context, key string) (path string, c
 	return c.DownloadToFileVersion(ctx, key, "")
 }
 
+// DownloadPrefix begins the name of every file that a download makes in the
+// scratch folder, so that what a killed worker left can be told from other files.
+const DownloadPrefix = "alshimy-download-"
+
 // DownloadToFileVersion streams the exact provider object identity to a temp
 // file. A non-empty identity is never replaced by the current object at the
 // same key.
@@ -310,7 +342,7 @@ func (c *Client) DownloadToFileVersion(ctx context.Context, key, objectVersion s
 	}
 	defer out.Body.Close()
 
-	f, err := os.CreateTemp("", "alshimy-download-*")
+	f, err := os.CreateTemp("", DownloadPrefix+"*")
 	if err != nil {
 		return "", nil, fmt.Errorf("creating temp file for %q: %w", key, err)
 	}

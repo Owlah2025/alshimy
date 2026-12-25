@@ -84,6 +84,51 @@ row media-waiting "INSERT INTO outbox_events (id, event_type, schema_version, so
 row files-not-cleared "INSERT INTO media_assets (id, kind, owner_account_id, visibility, retired_at) VALUES ('$event', 'AUDIO', '$event', 'PUBLIC', now() - interval '31 days')" \
   "DELETE FROM media_assets WHERE id = '$event'"
 
+# films STATE WHAT_ELSE: two films that arrived three days ago.
+films() {
+  local id
+  for id in 1 2; do
+    id="${event%?}$id"
+    echo "INSERT INTO media_assets (id, kind, owner_account_id, visibility) VALUES ('$id', 'VIDEO', '$event', 'PUBLIC');
+      INSERT INTO media_asset_versions (id, logical_asset_id, kind, storage_object_key, storage_object_version, content_type, size_bytes, state)
+        VALUES ('$id', '$id', 'VIDEO', 'rehearsal/$id', 'rehearsal', 'video/mp4', 1, '$1');
+      INSERT INTO upload_intents (asset_version_id, expected_object_key, expected_content_type, expected_size_bytes, max_size_bytes, created_at, expires_at, completed_at, completion_fingerprint)
+        VALUES ('$id', 'rehearsal/$id', 'video/mp4', 1, 1, now() - interval '3 days', now() - interval '2 days', now() - interval '3 days', 'rehearsal');"
+  done
+  echo "$2"
+}
+# claim HOURS, attempt HOURS: a try that began, and one that failed, so long ago.
+claim() {
+  echo "UPDATE media_asset_versions SET state = 'PROCESSING', processing_attempt_count = $2, active_processing_attempt_kind = 'FULL', work_claim_token = 'rehearsal',
+    processing_attempt_token = 'rehearsal', processing_stage = 'TRANSCODING', processing_progress_percent = 1, processing_updated_at = now(),
+    work_claimed_at = now() - interval '$1 hours', work_lease_expires_at = now() + interval '1 hour' WHERE id = '$event';"
+}
+attempt() { echo "INSERT INTO processing_attempts (asset_version_id, operation_id, state, error_reason, completed_at) VALUES ('$event', 'rehearsal-$1', 'FAILED', 'rehearsal', now() - interval '$1 hours');"; }
+no_films="DELETE FROM processing_attempts WHERE operation_id LIKE 'rehearsal-%'; DELETE FROM outbox_events WHERE correlation_id = 'admin-retry';
+  DELETE FROM upload_intents WHERE completion_fingerprint = 'rehearsal'; DELETE FROM media_asset_versions WHERE storage_object_version = 'rehearsal';
+  DELETE FROM media_assets WHERE owner_account_id = '$event'"
+one="DELETE FROM media_asset_versions WHERE storage_object_version = 'rehearsal' AND id <> '$event';"
+retried="INSERT INTO outbox_events (id, event_type, schema_version, source_module, aggregate_type, aggregate_id, aggregate_revision, safe_payload, occurred_at, available_at, correlation_id)
+  VALUES ('$event', 'media.rehearsal', 1, 'MEDIA_AND_ASSETS', 'MEDIA', '$event', 1, '{}', now(), now(), 'admin-retry');"
+row films-waiting "$(films VALIDATED "")" "$no_films"
+row films-waiting "$(films VALIDATED "$(attempt 25)")" "$no_films"
+row film-stuck "$(films VALIDATED "$one $(claim 25 1)")" "$no_films"
+row film-stuck "$(films VALIDATED "$one $(claim 1 2) $(attempt 25)")" "$no_films"
+# A long row that moves, also one that begins to: one film is at work, one ended,
+# or an admin has just said that it shall be tried again.
+row fine "$(films VALIDATED "$(claim 11 1)")" "$no_films"
+row fine "$(films VALIDATED "$(attempt 2)")" "$no_films"
+row fine "$(films VALIDATED "$one $retried")" "$no_films"
+# A film whose first three tries failed long ago, and that is tried again now.
+row fine "$(films VALIDATED "$one $(claim 1 1) $(attempt 70) $(attempt 60) $(attempt 50)")" "$no_films"
+# Films that are ready and wait for an admin's yes, and films that failed.
+row fine "$(films READY "UPDATE media_asset_versions SET public_key = 'media/' || id || '/hls/' || repeat('a', 24) || '/master.m3u8' WHERE storage_object_version = 'rehearsal';")" "$no_films"
+row fine "$(films PROCESS_FAILED "")" "$no_films"
+# A film that nobody wants any more, on its way and ready.
+row files-not-cleared "$(films PROCESS_FAILED "UPDATE media_assets SET retired_at = now() - interval '7 hours' WHERE id = '$event';")" "$no_films"
+row files-not-cleared "$(films READY "UPDATE media_assets SET retired_at = now() - interval '31 days' WHERE id = '$event';")" "$no_films"
+row fine "$(films READY "UPDATE media_assets SET retired_at = now() - interval '7 hours' WHERE id = '$event';")" "$no_films"
+
 # channel NAME, playlist NAME: YouTube has not answered for too long, and the check says NAME.
 channel() { row "$1" "UPDATE youtube_live SET failed_at = now() - interval '31 minutes', problem = 'unavailable'" "UPDATE youtube_live SET failed_at = NULL, problem = NULL"; }
 playlist() {

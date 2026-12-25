@@ -167,6 +167,13 @@ ready() {
   done
 }
 
+# film_at_work: a film in preparation begins again after a release, and that is
+# one of its three tries. Nobody can wait for it here: GitHub ends a release after
+# 30 minutes.
+film_at_work() {
+  [ "$(sql alshimy "SELECT count(*) FROM media_asset_versions WHERE kind = 'VIDEO' AND state = 'PROCESSING'" 2>/dev/null || echo 0)" != 0 ]
+}
+
 # Step 3: the folder of the commit.
 folder() {
   local target="$ROOT/releases/$1"
@@ -342,6 +349,7 @@ if [ "$MODE" = status ]; then
   echo "runs: ${CURRENT:-nothing}"
   echo "database version: $(sql alshimy 'SELECT version || CASE WHEN dirty THEN $$ (half-changed)$$ ELSE $$$$ END FROM schema_migrations' 2>/dev/null || echo unknown)"
   echo "last backup: $(jq -r '"\(.name) at \(.finished_at)"' "$STATE/last-backup.json" 2>/dev/null || echo none)"
+  if film_at_work; then echo "a film is being prepared; a release now makes it begin again"; fi
   [ ! -f "$PAGE" ] || echo "the maintenance page is on"
   if stopped_release; then
     echo "a stopped release: $(release_get commit), at \"$(release_get step)\"$([ -z "$(release_get opened)" ] || echo ", after it had opened the site")"
@@ -397,6 +405,7 @@ if [ "$MODE" = rollback ]; then
 fi
 
 step "${MODE} ${COMMIT:0:7}"
+if [ "$MODE" != install ] && film_at_work; then step "a film is being prepared. It stops now and begins again by itself, from the beginning"; fi
 if [ "$MODE" != restart ]; then folder "$COMMIT"; fi
 ready "$COMMIT"
 stack "$COMMIT" pull --quiet --policy missing

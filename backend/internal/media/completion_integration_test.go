@@ -423,17 +423,17 @@ func TestStaleWorkerCannotFinishAfterRecovery(t *testing.T) {
 }
 
 // ladderStubProcessor returns the levels that the real choice gives for a film
-// of this height, without making any.
-type ladderStubProcessor struct{ height int }
+// of this size, without making any.
+type ladderStubProcessor struct{ width, height int }
 
 func (p ladderStubProcessor) Transcode(_ context.Context, object ObjectVersion) (TranscodeResult, error) {
 	prefix := processingOutputPrefix(object.AssetVersionID, object.ProcessingOperationID)
 	result := TranscodeResult{OutputPrefix: prefix, PublicKey: testFilmAddress(object.AssetVersionID), TrustedDurationMS: 60000}
-	for _, rung := range hlsRungsForHeight(p.height) {
+	for _, rung := range levelsOf(film{width: p.width, height: p.height}) {
 		result.ExpectedRenditions = append(result.ExpectedRenditions, rung.Name)
 		result.Renditions = append(result.Renditions, Rendition{
 			Name: rung.Name, StorageObjectKey: prefix + "/" + rung.Name + "/playlist.m3u8",
-			Width: rung.Width, Height: rung.Height, BitrateKbps: rung.VideoKbps, DurationMS: 60000,
+			Width: rung.Width, Height: rung.Height, BitrateKbps: rung.MaxKbps, DurationMS: 60000,
 		})
 	}
 	return result, nil
@@ -442,26 +442,26 @@ func (p ladderStubProcessor) Transcode(_ context.Context, object ObjectVersion) 
 // A small original gets fewer levels, and becomes ready with exactly these.
 func TestSmallOriginalsBecomeReadyWithFewerLevels(t *testing.T) {
 	cases := []struct {
-		height int
-		want   []string
+		width, height int
+		want          []string
 	}{
-		{240, []string{"240p"}},
-		{480, []string{"480p", "240p"}},
-		{720, []string{"720p", "480p", "240p"}},
-		{1080, []string{"1080p", "720p", "480p", "240p"}},
+		{426, 240, []string{"480p"}},
+		{854, 480, []string{"480p"}},
+		{1280, 720, []string{"720p", "480p"}},
+		{1920, 1080, []string{"720p", "480p"}},
 	}
 	for _, tc := range cases {
 		t.Run(fmt.Sprintf("%d lines", tc.height), func(t *testing.T) {
 			f := newMediaFixture(t)
 			now := time.Now().UTC()
-			worker := recoveryWorker(t, f, &now, ladderStubProcessor{height: tc.height})
+			worker := recoveryWorker(t, f, &now, ladderStubProcessor{width: tc.width, height: tc.height})
 			request, _ := f.beginVideoUpload("object-v1")
 			if _, err := f.service.CompleteUpload(f.ctx, request); err != nil {
 				t.Fatalf("CompleteUpload: %v", err)
 			}
 			markValidated(t, f, request.AssetVersionID)
-			if err := worker.transcode(f.ctx, request.AssetVersionID, uuid.NewString()); err != nil {
-				t.Fatalf("worker.transcode: %v", err)
+			if err := worker.Transcode(f.ctx, request.AssetVersionID, uuid.NewString()); err != nil {
+				t.Fatalf("worker.Transcode: %v", err)
 			}
 			if got := mediaState(t, f.pool, request.AssetVersionID); got != StateReady {
 				t.Fatalf("state = %s, want READY", got)

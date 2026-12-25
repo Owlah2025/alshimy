@@ -27,6 +27,48 @@ func clearPendingMediaEvents(t *testing.T, f *mediaFixture) {
 	}
 }
 
+// Films have a queue of their own, and everything else keeps the one it had.
+func TestOnlyFilmsGoToTheQueueOfFilms(t *testing.T) {
+	f, _, _, assetVersionID := validatedVideoReadyForProcessing(t)
+	clearPendingMediaEvents(t, f)
+	client := asynq.NewClient(asynq.RedisClientOpt{Addr: testRedisAddr})
+	t.Cleanup(func() { _ = client.Close() })
+	inspector := asynq.NewInspector(asynq.RedisClientOpt{Addr: testRedisAddr})
+	t.Cleanup(func() { _ = inspector.Close() })
+	wanted := map[string]string{
+		"media.transcode_requested": queue.VideoQueueName,
+		"media.publish_requested":   queue.DefaultQueueName,
+		"media.scan_requested":      queue.DefaultQueueName,
+	}
+	ids := map[string]string{}
+	for event, name := range wanted {
+		var id string
+		if err := f.pool.QueryRow(f.ctx, `
+			INSERT INTO outbox_events (event_type, schema_version, source_module, aggregate_type,
+			                           aggregate_id, aggregate_revision, safe_payload, correlation_id)
+			VALUES ($2, 1, 'MEDIA_AND_ASSETS', 'MEDIA_ASSET_VERSION', $1::uuid, 1,
+			        jsonb_build_object('asset_version_id', $1::text), 'queues')
+			RETURNING id::text
+		`, assetVersionID, event).Scan(&id); err != nil {
+			t.Fatalf("seeding %s: %v", event, err)
+		}
+		ids[event] = id
+		t.Cleanup(func() { _ = inspector.DeleteTask(name, id) })
+	}
+	dispatcher, err := NewDispatcher(f.pool, client, 30*time.Second)
+	if err != nil {
+		t.Fatalf("constructing dispatcher: %v", err)
+	}
+	if dispatched, err := dispatcher.DispatchPending(f.ctx, 10); err != nil || dispatched != len(wanted) {
+		t.Fatalf("dispatched %d events: %v", dispatched, err)
+	}
+	for event, name := range wanted {
+		if info, err := inspector.GetTaskInfo(name, ids[event]); err != nil || info.Queue != name {
+			t.Errorf("%s is not in the queue %q: %v", event, name, err)
+		}
+	}
+}
+
 // An event of a type that this build does not know must not be passed over
 // without a word: somebody has to see it. dispatchEvent answers "unsupported
 // media outbox event", DispatchPending returns the error, and the batch stops.
@@ -62,7 +104,7 @@ func TestUnsupportedMediaOutboxEventBlocksAllLaterDispatch(t *testing.T) {
 	t.Cleanup(func() { _ = client.Close() })
 	inspector := asynq.NewInspector(asynq.RedisClientOpt{Addr: testRedisAddr})
 	t.Cleanup(func() { _ = inspector.Close() })
-	t.Cleanup(func() { _ = inspector.DeleteTask(queue.DefaultQueueName, laterID) })
+	t.Cleanup(func() { _ = inspector.DeleteTask(queue.VideoQueueName, laterID) })
 	dispatcher, err := NewDispatcher(f.pool, client, 30*time.Second)
 	if err != nil {
 		t.Fatalf("constructing dispatcher: %v", err)
@@ -103,7 +145,7 @@ func TestUnsupportedMediaOutboxEventBlocksAllLaterDispatch(t *testing.T) {
 	if dispatched, err := dispatcher.DispatchPending(f.ctx, 10); err != nil || dispatched == 0 {
 		t.Fatalf("dispatch after clearing count=%d err=%v; want the later media event dispatched", dispatched, err)
 	}
-	if _, err := inspector.GetTaskInfo(queue.DefaultQueueName, laterID); err != nil {
+	if _, err := inspector.GetTaskInfo(queue.VideoQueueName, laterID); err != nil {
 		t.Fatalf("the later media event did not reach the queue: %v", err)
 	}
 }

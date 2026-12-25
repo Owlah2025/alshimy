@@ -1,10 +1,12 @@
 import fs from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
+import type { Item, OwnVideo, Series, VideoUpload } from "../../src/lib/api/content";
 import { LISTENED } from "../public/pages";
 import { ADMIN } from "../session/principals";
 import { ADMIN_PAGE_PACE_MS, issueSession, signInWithSeededSession } from "../session/sign-in";
-import { MAINTENANCE, opensMenu, type Picture } from "./pages";
+import { FILM_STATES, MAINTENANCE, opensMenu, type Picture } from "./pages";
 
 /**
  * Shared by the review pictures (screenshots.spec.ts) and the layout baselines (baselines.spec.ts),
@@ -93,6 +95,122 @@ const UNFOUND = {
     { id: "4", series_title: null, number: null, title: "موعظة تجريبية" },
   ],
 };
+
+const FILM_NAME = "درس تجريبي 4.mp4";
+const OWN_FILM: OwnVideo = {
+  asset_id: "film",
+  filename: FILM_NAME,
+  size_bytes: 1_420_000_000,
+  duration_sec: 2534,
+  url: "https://media.test/master.m3u8",
+  sound_url: "https://media.test/sound.mp3",
+  levels: ["720", "480"],
+  original_deleted_on: null,
+  original_goes_on: "2027-01-17",
+};
+const onItsWay = (status: VideoUpload["status"], rest: Partial<VideoUpload> = {}): Partial<Item> => ({
+  video_upload: {
+    asset_id: "film",
+    filename: FILM_NAME,
+    size_bytes: 1_420_000_000,
+    status,
+    percent: null,
+    before: null,
+    reason: null,
+    retryable: false,
+    mine: true,
+    resume: null,
+    url: null,
+    ...rest,
+  },
+});
+const READY_FILM: Partial<Item> = { video_source: "r2", youtube_url: null, own_video: OWN_FILM, sound: "video", video_duration_sec: 2534 };
+
+/** What the server would answer about the film of the lesson whose box is photographed (005). */
+const FILMS: Record<(typeof FILM_STATES)[number], Partial<Item>> = {
+  empty: {},
+  sending: {},
+  away: onItsWay("stopped", { resume: { client_request_id: "film", expires_at: "2026-12-25T07:00:00Z" } }),
+  waiting: onItsWay("waiting", { before: 3 }),
+  preparing: onItsWay("preparing", { percent: 42 }),
+  ready: READY_FILM,
+  silent: {
+    ...onItsWay("no_sound", { url: "https://media.test/master.m3u8" }),
+    state: "published",
+    video_source: "youtube",
+    youtube_url: "https://www.youtube.com/watch?v=testvid0001",
+  },
+  failed: onItsWay("failed", { reason: "STALLED", retryable: true }),
+  cancel: onItsWay("waiting", { before: 0 }),
+};
+
+/** One lesson of the table for each badge. */
+const FILM_TABLE: Partial<Item>[] = [
+  READY_FILM,
+  onItsWay("preparing", { percent: 42 }),
+  onItsWay("waiting", { before: 1 }),
+  onItsWay("uploading", { mine: false }),
+  onItsWay("failed", { reason: "FORMAT" }),
+  onItsWay("no_sound"),
+];
+
+/** The series inside the answer for a page: its lessons stay those of this run, and only what concerns films is written over. */
+function writeFilms(value: unknown, films: (number: number) => Partial<Item>): void {
+  if (value === null || typeof value !== "object") return;
+  const { lessons } = value as Partial<Series>;
+  if (Array.isArray(lessons)) lessons.forEach((lesson, index) => Object.assign(lesson, films(index + 1)));
+  else Object.values(value).forEach((inside) => writeFilms(inside, films));
+}
+
+/**
+ * Opens a series from the list, so that its lessons come to the browser as an answer that a picture can change. The page
+ * asks again about films on their way, and gets no answer.
+ */
+async function openWithFilms(page: Page, path: string, films: (number: number) => Partial<Item>): Promise<void> {
+  await page.route("**/api/v1/admin/video-uploads*", (route) => route.abort());
+  await page.route(/\/admin\/series\/[^?]+\?.*_rsc=/, async (route) => {
+    const response = await route.fetch();
+    const rows = (await response.text()).split("\n").map((row) => {
+      if (!row.includes('"lessons":[')) return row;
+      const start = row.indexOf(":") + 1;
+      const content: unknown = JSON.parse(row.slice(start));
+      writeFilms(content, films);
+      return row.slice(0, start) + JSON.stringify(content);
+    });
+    await route.fulfill({ response, body: rows.join("\n") });
+  });
+  await page.goto("/admin/series", { waitUntil: "networkidle" });
+  await page.evaluate((to) => (window as unknown as { next: { router: { push(path: string): void } } }).next.router.push(to), path);
+  await expect(page.getByTestId("lessons-table")).toBeVisible();
+}
+
+/** Three of eight parts arrive and nobody answers for the next three, so the bar stands still at 37%. */
+async function sendHalfAFilm(page: Page): Promise<void> {
+  await page.route("**/api/v1/admin/uploads", (route) =>
+    route.fulfill({
+      status: 201,
+      json: { asset_version_id: "film", upload_id: "u", storage_object_key: "k", part_size_bytes: 8 * 1024 ** 2, status: "ACTIVE", parts: [] },
+    }),
+  );
+  await page.route("**/multipart/parts/*", (route) =>
+    route.fulfill({ json: { url: `https://storage.test/part?number=${route.request().url().split("/").pop()}` } }),
+  );
+  await page.route("https://storage.test/**", (route) =>
+    Number(new URL(route.request().url()).searchParams.get("number")) <= 3
+      ? route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-expose-headers": "etag", etag: '"e"' }, body: "" })
+      : undefined,
+  );
+  const folder = fs.mkdtempSync(join(tmpdir(), "alshimy-picture-"));
+  const film = join(folder, FILM_NAME);
+  fs.writeFileSync(film, Buffer.from("\0\0\0\x18ftypmp42\0\0\0\0", "latin1"));
+  fs.truncateSync(film, 64 * 1024 ** 2);
+  try {
+    await page.getByTestId("own-video").locator('input[type="file"]').setInputFiles(film);
+    await expect(page.getByTestId("own-video")).toContainText("37%");
+  } finally {
+    fs.rmSync(folder, { recursive: true });
+  }
+}
 
 function pathOf(route: string): string {
   return route.replace(/#.*$/, "") || "/";
@@ -187,8 +305,13 @@ export async function openForPicture(context: BrowserContext, { route, status = 
 
   if (route.endsWith("#unfound")) await page.route("**/api/v1/admin/youtube/missing", (answer) => answer.fulfill({ json: UNFOUND }));
 
-  const response = await page.goto(path, { waitUntil: "networkidle" });
-  expect(response?.status(), route).toBe(status);
+  const film = FILM_STATES.find((state) => route.endsWith(`#film-${state}`));
+  if (route.endsWith("#films")) await openWithFilms(page, path, (number) => FILM_TABLE[number - 1] ?? {});
+  else if (film) await openWithFilms(page, path, (number) => (number === 4 ? FILMS[film] : {}));
+  else {
+    const response = await page.goto(path, { waitUntil: "networkidle" });
+    expect(response?.status(), route).toBe(status);
+  }
   if (opensMenu(route)) {
     const admin = path.startsWith("/admin");
     await page.getByTestId(admin ? "admin-menu-button" : "menu-button").click();
@@ -268,6 +391,17 @@ export async function openForPicture(context: BrowserContext, { route, status = 
   }
   if (route.endsWith("#missing") || route.endsWith("#unfound")) {
     await page.getByTestId("missing-videos").getByText("اعرض الدروس (").click();
+    await page.mouse.move(0, 0);
+  }
+  if (film) {
+    const box = page.getByTestId("own-video");
+    await page.getByRole("radio", { name: "فيديو مرفوع" }).check();
+    if (film === "sending") await sendHalfAFilm(page);
+    await box.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    if (film === "cancel") {
+      await box.getByRole("button", { name: "شيل" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+    }
     await page.mouse.move(0, 0);
   }
   if (route.startsWith("/#live")) {

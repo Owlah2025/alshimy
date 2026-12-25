@@ -16,3 +16,15 @@ export function FileName({ name }: { name: string }) {
     </bdi>
   );
 }
+
+/** A sentence of strings.ts around the name of a file. */
+export function AroundFileName({ text, name }: { text: (name: string) => string; name: string }) {
+  const [before, after] = text("\n").split("\n");
+  return (
+    <>
+      {before}
+      <FileName name={name} />
+      {after}
+    </>
+  );
+}
