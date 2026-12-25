@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/field";
 import { PasswordInput } from "@/components/ui/password-input";
 import { changePassword, sessionCSRFToken } from "@/lib/api/identity";
 import { ProblemError } from "@/lib/api/problem";
+import { enter } from "@/lib/identity/enter";
 import { passwordMaximum, passwordMinimum, validPassword } from "@/lib/identity/validation";
 import { postPasswordChangeDestination, roleRoot } from "@/lib/identity/return-to";
 import { setSession } from "@/lib/identity/session";
@@ -113,11 +114,12 @@ export function PasswordChangeForm() {
       // The replacement session, including its new CSRF token, before any
       // navigation. The credential this form authenticated with is superseded.
       setSession(rotated);
-      router.push(
+      enter(
         postPasswordChangeDestination(
           rotated.role,
           searchParams.get("returnTo"),
         ),
+        router,
       );
     } catch (caught) {
       // The current password is cleared on every failure, the new one is kept:

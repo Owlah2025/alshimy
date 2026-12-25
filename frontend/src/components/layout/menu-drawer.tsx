@@ -92,7 +92,8 @@ export function MenuDrawer() {
               />
             </div>
 
-            <Link href="/admin" onClick={close} className={rowClass}>
+            {/* A page load, see enter.ts. */}
+            <a href="/admin" onClick={close} className={rowClass}>
               <span className={cn(tileClass, "bg-sh-navy-900 text-sh-gold-300")}>
                 <Lock strokeWidth={1.75} aria-hidden />
               </span>
@@ -100,7 +101,7 @@ export function MenuDrawer() {
                 {strings.layout.admin}{" "}
                 <span className="text-caption text-muted-foreground">{strings.layout.adminHint}</span>
               </span>
-            </Link>
+            </a>
           </nav>
 
           {isOpen(accountSection) || isOpen(askSection) ? (

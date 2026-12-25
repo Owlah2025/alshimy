@@ -201,6 +201,69 @@ test("a file that is no film is refused before a byte is sent", async ({ context
   await expect(line(page)).toHaveCount(0);
 });
 
+test("giving up a film that waits for its turn takes what arrived of it too, and Back asks first", async ({ context }, testInfo) => {
+  test.setTimeout(180_000);
+  const page = await signInWithSeededSession(context, ADMIN);
+  await createSeries(page, "سلسلة برفع واقف");
+  await addLesson(page, "الأول");
+  await addLesson(page, "التاني");
+  const open = async (lesson: string) => {
+    await lessonRow(page, lesson).getByRole("button", { name: lesson }).click();
+    await expect(lessonPanel(page).getByLabel("العنوان", { exact: true })).toHaveValue(lesson);
+  };
+  // Into the panel from the menu of the site and by links only, so that Back leads out of it inside one page.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const outside = await page.evaluate(() => history.length);
+  await page.getByTestId("menu-button").click();
+  await page.getByRole("link", { name: /لوحة التحكم/ }).click();
+  await expect(page).toHaveURL(/\/admin/);
+  // A link that is pressed before the page is ready would load a new page, and Back out of that one always asks.
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() => Object.assign(window, { sincePanel: true }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByTestId("admin-sidebar").getByRole("link", { name: "السلاسل والدروس" }).click();
+  await page.getByRole("link", { name: "سلسلة برفع واقف" }).click();
+  await open("الأول");
+  await openBox(page);
+  const connection = await connectionOf(page);
+  await connection.speed(4);
+  const first = makeFilm(testInfo.outputPath("واحد.mp4"), { megabytes: 40 });
+  await choose(page, first);
+  await connection.parts(1);
+
+  await test.step("Back out of the panel asks, and staying keeps the upload going", async () => {
+    expect(await page.evaluate(() => "sincePanel" in window), "still the page that the menu opened").toBe(true);
+    const asked = page.waitForEvent("dialog");
+    await page.evaluate((before) => void setTimeout(() => history.go(before - history.length)), outside);
+    const question = await asked;
+    expect(question.type()).toBe("beforeunload");
+    await question.dismiss();
+    await expect(box(page)).toHaveAttribute("data-state", "sending");
+  });
+
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.reload({ waitUntil: "networkidle" });
+  await open("الأول");
+  await expect(box(page)).toHaveAttribute("data-state", "away");
+  await connection.speed(1);
+  await open("التاني");
+  await openBox(page);
+  await choose(page, makeFilm(testInfo.outputPath("اتنين.mp4"), { megabytes: 40 }));
+  await expect(box(page)).toHaveAttribute("data-state", "sending");
+  await open("الأول");
+  await choose(page, first);
+  await expect(box(page)).toHaveAttribute("data-state", "queued");
+  await box(page).getByRole("button", { name: "إلغاء الرفع" }).click();
+  await expect(page.getByRole("dialog")).toContainText("اللي اترفع هيتمسح.");
+  await page.getByRole("dialog").getByRole("button", { name: "إلغاء الفيديو" }).click();
+  await expect(box(page)).toHaveAttribute("data-state", "none");
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.reload();
+  await expect(videoCell(page, "الأول")).toHaveText("مفيش لسه");
+  await expect(videoCell(page, "التاني")).toHaveText("الرفع واقف");
+});
+
 test("two films go one after the other, and a stopped one holds the other", async ({ context }, testInfo) => {
   test.setTimeout(180_000);
   const page = await signInWithSeededSession(context, ADMIN);

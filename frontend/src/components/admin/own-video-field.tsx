@@ -66,7 +66,9 @@ function FilmBox({ item, href, onRemove }: { item: Item; href: string; onRemove:
     void choosing.run(async () => {
       const goingOn = view.kind === "away" ? view.upload : null;
       if (goingOn && file.size !== goingOn.size_bytes) throw new OtherFile();
-      await queue.add({ itemID: item.id, href, file, requestID: goingOn?.resume?.client_request_id });
+      const requestID = goingOn?.resume?.client_request_id;
+      const goesOn = goingOn && requestID ? { requestID, assetID: goingOn.asset_id } : undefined;
+      await queue.add({ itemID: item.id, href, file, goesOn });
     });
 
   const cancel = () =>
