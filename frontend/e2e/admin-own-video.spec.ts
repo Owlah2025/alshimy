@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { addLesson, createSeries, fixture, lessonPanel, lessonRow, saveLesson } from "./admin-content";
 import { makeFilm, whileTheWorkerStands } from "./films";
+import { expectNoPartTwice, heldWhenChosenAgain, partOf } from "./parts";
 import { ADMIN, SEEDED_ITEM_ID } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";
 
@@ -38,7 +39,7 @@ async function connectionOf(page: Page) {
     });
   const arrived: string[] = [];
   page.on("response", (response) => {
-    const part = new URL(response.url()).searchParams.get("partNumber");
+    const part = partOf(response.url());
     if (part && response.request().method() === "PUT" && response.ok()) arrived.push(part);
   });
   return {
@@ -109,15 +110,20 @@ test("a film arrives over a cut line, other pages and a closed tab, and no part 
     await connection.speed(0.25);
   });
 
+  let first: string[] = [];
+  let held: string[] = [];
   await test.step("the tab is closed, and the same file goes on in a new one", async () => {
     await line(page).getByRole("link", { name: "افتح الدرس" }).click();
     await expect(panel.getByRole("radio", { name: "فيديو مرفوع" })).toBeChecked();
     await connection.cut();
     await page.waitForTimeout(500);
     expect(connection.arrived.length).toBeLessThan(FILM_MB / 8);
-    await connection.speed(20);
+    // Still slow, so that the old tab does not send the rest while it is closed.
+    await connection.speed(0.25);
     page.once("dialog", (dialog) => void dialog.accept());
     await page.goto(lessonURL.split("?")[0]);
+    first = connection.arrived.splice(0);
+    await connection.speed(20);
     await expect(line(page)).toHaveCount(0);
     await expect(box(page)).toHaveAttribute("data-state", "away");
     await expect(box(page)).toContainText("الرفع واقف. اختار نفس الملف «درس تجريبي 1.mp4» عشان يكمّل من مكانه. محفوظ لحد يوم");
@@ -126,7 +132,7 @@ test("a film arrives over a cut line, other pages and a closed tab, and no part 
     const other = makeFilm(testInfo.outputPath("تاني.mp4"));
     await choose(page, other);
     await expect(box(page)).toContainText("ده مش نفس الملف.");
-    await choose(page, film);
+    held = await heldWhenChosenAgain(page, () => choose(page, film));
     await expect(line(page)).toContainText("اترفع. تجهيزه هيكمّل لوحده.", { timeout: 60_000 });
   });
 
@@ -137,8 +143,7 @@ test("a film arrives over a cut line, other pages and a closed tab, and no part 
     await expect(lessonRow(page, "درس تجريبي").getByRole("cell").nth(2)).toHaveText("مستخرج تلقائي من الفيديو");
     await expect(line(page)).toHaveCount(0);
     // Every part that arrived was sent once; only what was in the air at a cut, at most 24 MB, went again.
-    const arrived = connection.arrived.map(Number).sort((a, b) => a - b);
-    expect(arrived).toEqual(Array.from({ length: (FILM_MB * 1024 * 1024) / PART }, (_, index) => index + 1));
+    expectNoPartTwice((FILM_MB * 1024 * 1024) / PART, { first, held, second: connection.arrived });
   });
 
   await test.step("the next film stands beside it, and «شيل» takes only that one away, after a question", async () => {
