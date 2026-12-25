@@ -264,6 +264,15 @@ func productionRouter(
 		t.Fatalf("creating dashboard foundation: %v", err)
 	}
 
+	students, err := identity.NewStudents(pool)
+	if err != nil {
+		t.Fatalf("creating the students: %v", err)
+	}
+	studentFoundation, err := NewStudentFoundation(StudentFoundationOptions{Students: students, Limiter: limiter})
+	if err != nil {
+		t.Fatalf("creating student foundation: %v", err)
+	}
+
 	var routeAuthenticator auth.Authenticator = sessionFoundation.authenticator
 	if authenticator != nil {
 		routeAuthenticator = authenticator
@@ -280,6 +289,7 @@ func productionRouter(
 		WithPublicFoundation(publicFoundation),
 		WithQuestionFoundation(questionFoundation),
 		WithDashboardFoundation(dashboardFoundation),
+		WithStudentFoundation(studentFoundation),
 	)
 	if err != nil {
 		t.Fatalf("router: %v", err)
@@ -388,11 +398,15 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 	// that state is asserted by TestRestrictedPrincipalReachesOnlyThePasswordChangeRoute.
 	"POST /api/v1/password-changes": {Method: http.MethodPost, Path: "/api/v1/password-changes", Class: ClassAuthenticatedSessionLifecycle},
 
-	// Where the caller's own account is signed in (spec 009). Not lifecycle: the
-	// admin panel is the only screen, so the sweeps refuse a student, a
-	// restricted admin and a signed-out caller here as on every admin route.
-	"GET /api/v1/sessions":    {Method: http.MethodGet, Path: "/api/v1/sessions", Class: ClassCapabilityProtected},
-	"DELETE /api/v1/sessions": {Method: http.MethodDelete, Path: "/api/v1/sessions", Class: ClassCapabilityProtected},
+	// The password once more. Like the password change it is about the caller's
+	// own session, so a restricted admin may use it.
+	"POST /api/v1/session-confirmations": {Method: http.MethodPost, Path: "/api/v1/session-confirmations", Class: ClassAuthenticatedSessionLifecycle},
+
+	// Where the caller's own account is signed in (spec 009), for students too
+	// since spec 007. The sweeps still refuse a restricted admin, a stopped account
+	// and a signed-out caller here as on every admin route.
+	"GET /api/v1/sessions":    {Method: http.MethodGet, Path: "/api/v1/sessions", Class: ClassOwnershipProtected},
+	"DELETE /api/v1/sessions": {Method: http.MethodDelete, Path: "/api/v1/sessions", Class: ClassOwnershipProtected},
 }
 
 // adminRoutePrefix is where every admin route lives. A route under it is
@@ -401,6 +415,21 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 const adminRoutePrefix = "/api/v1/admin/"
 
 func isAdminRoute(path string) bool { return strings.HasPrefix(path, adminRoutePrefix) }
+
+// studentRoutePrefix is where everything of a student lives (spec 007). Its own
+// sweep is in student_sweep_test.go.
+const studentRoutePrefix = "/api/v1/me"
+
+func isStudentRoute(path string) bool {
+	return path == studentRoutePrefix || strings.HasPrefix(path, studentRoutePrefix+"/")
+}
+
+// belongsToAStudent says which protected routes a student may use: those under
+// /me, and the ones about the own account that admins use too. An admin route is
+// never one of them.
+func belongsToAStudent(method, path string) bool {
+	return !isAdminRoute(path) && (isStudentRoute(path) || expectedRouteMatrix[method+" "+path].Class == ClassOwnershipProtected)
+}
 
 func derivedProtectedRoutes(r *gin.Engine) []struct{ method, path string } {
 	var result []struct{ method, path string }
@@ -422,23 +451,26 @@ func derivedProtectedRoutes(r *gin.Engine) []struct{ method, path string } {
 // is on it, and so is a route nobody classified.
 func TestProtectedRouteSweepCoversEveryAdminRoute(t *testing.T) {
 	r, _ := authzRouter(t, fixedPrincipals{})
-	mounted := 0
+	mounted, ofStudents := 0, 0
 	for _, rt := range r.Routes() {
 		if isAdminRoute(rt.Path) {
 			mounted++
 		}
+		if isStudentRoute(rt.Path) {
+			ofStudents++
+		}
 	}
-	if mounted < 2 {
-		t.Fatalf("only %d admin routes are mounted; the sweeps would prove almost nothing", mounted)
+	if mounted < 2 || ofStudents < 2 {
+		t.Fatalf("only %d admin routes and %d of students are mounted; the sweeps would prove almost nothing", mounted, ofStudents)
 	}
 	protectedElsewhere := 0
 	for _, entry := range expectedRouteMatrix {
-		if entry.Class == ClassCapabilityProtected {
+		if entry.Class == ClassCapabilityProtected || entry.Class == ClassOwnershipProtected {
 			protectedElsewhere++
 		}
 	}
-	if swept := len(derivedProtectedRoutes(r)); swept != mounted+protectedElsewhere {
-		t.Fatalf("the sweeps cover %d routes; %d admin routes and %d others are protected", swept, mounted, protectedElsewhere)
+	if swept := len(derivedProtectedRoutes(r)); swept != mounted+ofStudents+protectedElsewhere {
+		t.Fatalf("the sweeps cover %d routes; %d admin routes, %d of students and %d others are protected", swept, mounted, ofStudents, protectedElsewhere)
 	}
 
 	open := func(c *gin.Context) { c.Status(http.StatusNoContent) }
@@ -468,6 +500,14 @@ func TestAuthorizationMatrixMatchesMountedRouter(t *testing.T) {
 			// An admin route is never given a class: a row could only weaken it.
 			if classified {
 				t.Fatalf("admin route %s has an authorization matrix row", key)
+			}
+			continue
+		}
+		if isStudentRoute(rt.Path) {
+			// Like an admin route: a row could only weaken it. student_sweep_test.go
+			// has their table.
+			if classified {
+				t.Fatalf("student route %s has an authorization matrix row", key)
 			}
 			continue
 		}
@@ -652,7 +692,12 @@ func TestStudentIsDeniedOnEveryProtectedRoute(t *testing.T) {
 	}
 
 	r, _ := authzRouter(t, fixedPrincipals{principal: student})
-	protectedRoutes := derivedProtectedRoutes(r)
+	var protectedRoutes []struct{ method, path string }
+	for _, route := range derivedProtectedRoutes(r) {
+		if !belongsToAStudent(route.method, route.path) {
+			protectedRoutes = append(protectedRoutes, route)
+		}
+	}
 	if len(protectedRoutes) == 0 {
 		t.Fatal("no protected route was derived from the mounted router")
 	}

@@ -180,7 +180,14 @@ func main() {
 	if err != nil {
 		log.Fatalf("building dashboard foundation: %v", err)
 	}
+	studentRedis := redisConnection.NewRedisClient()
+	defer studentRedis.Close()
+	studentFoundation, err := buildStudentFoundation(cfg, pool, studentRedis)
+	if err != nil {
+		log.Fatalf("building student foundation: %v", err)
+	}
 	routerOptions = append(routerOptions,
+		httpapi.WithStudentFoundation(studentFoundation),
 		httpapi.WithDashboardFoundation(dashboardFoundation),
 		httpapi.WithMediaFoundation(mediaFoundation),
 		httpapi.WithContentFoundation(contentFoundation),
@@ -361,12 +368,14 @@ func buildSessionFoundation(
 
 	endpointPolicies := sessionPolicies(cfg.Environment())
 	for endpoint, policy := range map[string]ratelimit.Policy{
-		"session-resolution": ratelimit.SessionPolicy("session-resolution"),
-		"session-renewals":   ratelimit.SessionPolicy("session-renewals"),
-		"session-logout":     ratelimit.SessionPolicy("session-logout"),
-		"password-changes":   ratelimit.SessionPolicy("password-changes"),
-		"session-list":       ratelimit.SessionPolicy("session-list"),
-		"session-end-all":    ratelimit.SessionPolicy("session-end-all"),
+		"session-resolution":    ratelimit.SessionReadPolicy("session-resolution"),
+		"admin-ping":            ratelimit.SessionPolicy("admin-ping"),
+		"session-confirmations": ratelimit.SessionConfirmationPolicy(),
+		"session-renewals":      ratelimit.SessionPolicy("session-renewals"),
+		"session-logout":        ratelimit.SessionPolicy("session-logout"),
+		"password-changes":      ratelimit.SessionPolicy("password-changes"),
+		"session-list":          ratelimit.SessionReadPolicy("session-list"),
+		"session-end-all":       ratelimit.SessionPolicy("session-end-all"),
 	} {
 		endpointPolicies[endpoint] = policy
 	}
@@ -387,6 +396,24 @@ func buildSessionFoundation(
 		return nil, nil, nil, err
 	}
 	return foundation, repository, redisClient, nil
+}
+
+// buildStudentFoundation composes everything under /me, with a limiter of its own
+// (spec 007, research R18).
+func buildStudentFoundation(cfg *config.Config, pool *pgxpool.Pool, redisClient *redis.Client) (*httpapi.StudentFoundation, error) {
+	limiter, err := ratelimit.New(
+		ratelimit.NewRedisStore(redisClient),
+		[]byte(cfg.Admission().LimiterHMACKey().Expose()),
+		cfg.Admission().RateLimitTimeout(),
+	)
+	if err != nil {
+		return nil, err
+	}
+	students, err := identity.NewStudents(pool)
+	if err != nil {
+		return nil, err
+	}
+	return httpapi.NewStudentFoundation(httpapi.StudentFoundationOptions{Students: students, Limiter: limiter})
 }
 
 func sessionPolicies(environment config.Environment) map[string]ratelimit.Policy {

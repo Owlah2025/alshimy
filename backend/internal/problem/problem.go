@@ -339,6 +339,14 @@ func LastAdmin() Problem {
 		"The site needs at least one active admin.")
 }
 
+// NameLocked refuses a student's new name after the first request for an award
+// (BR-A3).
+func NameLocked() Problem {
+	return New(http.StatusConflict, "name-locked",
+		"The name is locked",
+		"Only an admin can change this name now.")
+}
+
 // IntakeClosed refuses a question while no new ones are taken (BR-Q6).
 func IntakeClosed(message string) Problem {
 	p := New(http.StatusConflict, "intake-closed",

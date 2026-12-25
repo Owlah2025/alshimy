@@ -206,11 +206,12 @@ func playbackPath(id string) string { return "/api/v1/items/" + id + "/playback"
 
 // unsweptReads are the readable addresses that neither the cases nor the
 // exceptions name. It does not ask how a route is classified, so one that is
-// forgotten, or marked as something else than anonymous, is found too.
+// forgotten, or marked as something else than anonymous, is found too. Routes under
+// /me have a sweep of their own, which fails for one that it does not know.
 func unsweptReads(r *gin.Engine) []string {
 	var unswept []string
 	for _, route := range r.Routes() {
-		if route.Method != http.MethodGet || isAdminRoute(route.Path) || publicSweepExceptions[route.Path] {
+		if route.Method != http.MethodGet || isAdminRoute(route.Path) || isStudentRoute(route.Path) || publicSweepExceptions[route.Path] {
 			continue
 		}
 		if publicSweepCases[route.Path] == nil && trackingReads[route.Path] == nil {

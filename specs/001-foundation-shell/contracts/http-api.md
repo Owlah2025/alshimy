@@ -14,6 +14,7 @@ router rebuild, and a router test asserts that no other route is registered.
 | `/email-verification-requests`, `/email-verification-codes`, `/email-verification-code-resends`, `/email-verifications` | Email verification by 6-digit code |
 | `/session`, `/session/bootstrap`, `/session-renewals`, `/session-revocations`, `/sessions` | Sign in, current session, renew, sign out, list and end sessions |
 | `/password-changes` | Change password (and the forced change after bootstrap) |
+| `/session-confirmations`, `/me` | The password once more; a student's own account ([007](../../007-accounts-exams/contracts/http-api.md)) |
 | `/password-reset-requests`, `/password-resets` | Password reset |
 | `/media/uploads…`, `/media/assets…`, `/media/catalogue-loads…` | Upload intents, completions, status and retries the pipeline needs. Kept for spec 005; admin only |
 
@@ -67,6 +68,9 @@ DELETE /api/v1/session
 GET /api/v1/sessions
 DELETE /api/v1/sessions
 POST /api/v1/password-changes
+POST /api/v1/session-confirmations
+GET /api/v1/me
+PATCH /api/v1/me
 POST /api/v1/student-registrations
 POST /api/v1/email-verification-requests
 POST /api/v1/email-verification-codes

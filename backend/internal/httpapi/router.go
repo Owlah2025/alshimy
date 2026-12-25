@@ -93,6 +93,12 @@ func NewRouter(
 	if routerConfig.sessions != nil {
 		mountAdminPingRoute(v1, routerConfig.sessions, authenticator, principals, logger)
 
+		if routerConfig.students != nil {
+			mountStudentRoutes(v1, routerConfig.students, studentBoundary{
+				sessions: routerConfig.sessions, authenticator: authenticator, principals: principals, logger: logger,
+			})
+		}
+
 		// Every other admin route goes through the boundary. Without a session
 		// foundation there is no session to check, so none of them is mounted.
 		admin := v1.Group("/admin")
@@ -242,6 +248,7 @@ type routerOptions struct {
 	public               *PublicFoundation
 	questions            *QuestionFoundation
 	dashboard            *DashboardFoundation
+	students             *StudentFoundation
 }
 
 // RouterOption adds a validated optional product boundary to the router.
@@ -375,15 +382,28 @@ func mountSessionRoutes(
 		handlers.changePassword,
 	)
 
+	// The password once more, before something that cannot be undone (spec 007).
+	// The limit counts for the account and not for the session, or every new
+	// sign-in would bring new tries.
+	v1.POST(
+		"/session-confirmations",
+		foundation.loginAdmission(),
+		strictJSONMiddleware(func() any { return &sessionConfirmationRequest{} }, sessionLoginBodyLimit),
+		foundation.requireSessionMutationSecurity(),
+		foundation.requireMatchingSessionCSRF(),
+		requireAuth(authenticator),
+		requireCapability(principals, logger, identity.CapPasswordChange),
+		foundation.requireSessionRateDecision("session-confirmations", signedInAccount),
+		handlers.confirm,
+	)
+
 	// Where the caller's own account is signed in, and ending all of it (spec
-	// 009, US8). For admins only while the admin panel is the one screen that
-	// asks; 007 can open both to students.
+	// 009, US8; spec 007, FR-009).
 	v1.GET(
 		"/sessions",
 		foundation.requireSessionRateDecision("session-list", sessionRateIdentifier),
 		requireAuth(authenticator),
-		requireCapability(principals, logger, identity.CapAdminOperations),
-		requireRole(identity.RoleAdmin),
+		requireOwnAccount(principals, logger),
 		noStore(),
 		handlers.listOwn,
 	)
@@ -393,8 +413,7 @@ func mountSessionRoutes(
 		foundation.requireSessionRateDecision("session-end-all", sessionRateIdentifier),
 		foundation.requireMatchingSessionCSRF(),
 		requireAuth(authenticator),
-		requireCapability(principals, logger, identity.CapAdminOperations),
-		requireRole(identity.RoleAdmin),
+		requireOwnAccount(principals, logger),
 		handlers.logoutAll,
 	)
 }
@@ -412,7 +431,7 @@ func mountAdminPingRoute(
 ) {
 	v1.GET(
 		"/admin/ping",
-		foundation.requireSessionRateDecision("session-resolution", sessionRateIdentifier),
+		foundation.requireSessionRateDecision("admin-ping", sessionRateIdentifier),
 		requireAuth(authenticator),
 		requireCapability(principals, logger, identity.CapAdminOperations),
 		requireRole(identity.RoleAdmin),

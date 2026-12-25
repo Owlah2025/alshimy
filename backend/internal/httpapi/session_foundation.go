@@ -19,6 +19,8 @@ var requiredSessionPolicyEndpoints = [...]string{
 	"password-changes",
 	"session-list",
 	"session-end-all",
+	"admin-ping",
+	"session-confirmations",
 }
 
 type sessionCommands interface {
@@ -29,9 +31,10 @@ type sessionCommands interface {
 	ChangePassword(context.Context, identity.PasswordChangeCommand) (identity.SessionGrant, error)
 	ListOwn(ctx context.Context, accountID string) ([]identity.OwnSession, error)
 	LogoutAll(context.Context, identity.SessionMutation) error
+	Confirm(context.Context, identity.SessionConfirmation) error
 }
 
-// SessionFoundation is the validated dependency set for the four
+// SessionFoundation is the validated dependency set for the
 // authenticated-session routes and their anonymous login bootstrap.
 type SessionFoundation struct {
 	security            *anonymousSecurity

@@ -41,6 +41,9 @@ type fakeSessionRepository struct {
 	// lastChange records the command the handler built, so a test can prove
 	// which digests and plaintexts crossed the boundary.
 	lastChange identity.PasswordChangeCommand
+
+	lastConfirmation identity.SessionConfirmation
+	confirmErr       error
 }
 
 func (r *fakeSessionRepository) Login(
@@ -86,6 +89,11 @@ func (r *fakeSessionRepository) ChangePassword(
 
 func (r *fakeSessionRepository) ListOwn(context.Context, string) ([]identity.OwnSession, error) {
 	return nil, nil
+}
+
+func (r *fakeSessionRepository) Confirm(_ context.Context, request identity.SessionConfirmation) error {
+	r.lastConfirmation = request
+	return r.confirmErr
 }
 
 func (r *fakeSessionRepository) LogoutAll(context.Context, identity.SessionMutation) error {
