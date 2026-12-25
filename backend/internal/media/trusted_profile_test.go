@@ -38,7 +38,7 @@ func TestTrustedProfileAdmitsOnlyTheApprovedLessonMediaTypes(t *testing.T) {
 		{"archive document", KindDocument, "application/zip"},
 		{"svg image", KindImage, "image/svg+xml"},
 		{"gif image", KindImage, "image/gif"},
-		{"thumbnail", KindThumbnail, "image/png"},
+		{"thumbnail", AssetKind("THUMBNAIL"), "image/png"},
 		{"unknown kind", AssetKind("OTHER"), "application/pdf"},
 		{"retired resource kind", AssetKind("RESOURCE"), "application/pdf"},
 		{"empty type", KindDocument, ""},
@@ -69,7 +69,7 @@ func TestTrustedValidationRequiresProcessingForEveryVideoKind(t *testing.T) {
 // BR-C6: only audio, documents and images are served from the public bucket.
 func TestPublicKinds(t *testing.T) {
 	for kind, want := range map[AssetKind]bool{
-		KindVideo: false, KindThumbnail: false, KindAudio: true, KindDocument: true, KindImage: true,
+		KindVideo: false, AssetKind("THUMBNAIL"): false, KindAudio: true, KindDocument: true, KindImage: true,
 	} {
 		if kind.Public() != want {
 			t.Errorf("%s.Public() = %v, want %v", kind, kind.Public(), want)

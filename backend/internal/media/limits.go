@@ -3,7 +3,7 @@ package media
 // The per-file upload caps of spec 002 (FR-011, FR-012, FR-013), working
 // defaults marked [PROPOSAL] in the spec: MP3 audio 500 MB, PDF documents
 // 50 MB, cover images 5 MB. Video keeps the deployment's configured
-// MAX_UPLOAD_SIZE_BYTES cap, and a thumbnail keeps ThumbnailMaxBytes.
+// MAX_UPLOAD_SIZE_BYTES cap.
 const (
 	DefaultAudioMaxBytes    int64 = 500 * 1024 * 1024
 	DefaultDocumentMaxBytes int64 = 50 * 1024 * 1024
@@ -43,8 +43,6 @@ func resolveUploadLimits(options ServiceOptions) uploadLimits {
 func (l uploadLimits) perFile(kind AssetKind) int64 {
 	bucket := l.uploadMax
 	switch kind {
-	case KindThumbnail:
-		bucket = ThumbnailMaxBytes
 	case KindAudio:
 		bucket = l.audioMax
 	case KindDocument:

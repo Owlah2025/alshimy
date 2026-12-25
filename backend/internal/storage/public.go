@@ -12,11 +12,30 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/aws/smithy-go"
 )
 
 // ErrPublicBucketNotConfigured means the client was built without a public
 // bucket, so it cannot publish media.
 var ErrPublicBucketNotConfigured = errors.New("public media bucket is not configured")
+
+// SingleCopyMaxBytes is the largest object one S3 CopyObject request copies.
+var SingleCopyMaxBytes int64 = 5 * 1024 * 1024 * 1024
+
+// ErrCopySourceGone reports that the exact source object version no longer
+// exists or no longer matches its recorded identity. Retrying cannot help.
+var ErrCopySourceGone = errors.New("copy source object version is gone")
+
+func copySourceError(sourceKey, destinationKey string, err error) error {
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) {
+		switch apiErr.ErrorCode() {
+		case "NoSuchKey", "NoSuchVersion", "NotFound", "PreconditionFailed":
+			return fmt.Errorf("%w: copying %q to %q: %v", ErrCopySourceGone, sourceKey, destinationKey, err)
+		}
+	}
+	return fmt.Errorf("copying object %q to %q: %w", sourceKey, destinationKey, err)
+}
 
 // publicCacheControl lets a browser keep a published file for 30 days and
 // Cloudflare for a year. Every public key is random and written once, so its
@@ -141,4 +160,29 @@ func PublicURL(baseURL, key string) string {
 		return ""
 	}
 	return strings.TrimRight(baseURL, "/") + "/" + escapeKey(key)
+}
+
+// escapeKey percent-encodes each path segment of an object key for an
+// address and for the x-amz-copy-source header, while keeping the separators.
+func escapeKey(key string) string {
+	escaped := ""
+	for i, segment := range splitKey(key) {
+		if i > 0 {
+			escaped += "/"
+		}
+		escaped += url.PathEscape(segment)
+	}
+	return escaped
+}
+
+func splitKey(key string) []string {
+	var segments []string
+	start := 0
+	for i := 0; i < len(key); i++ {
+		if key[i] == '/' {
+			segments = append(segments, key[start:i])
+			start = i + 1
+		}
+	}
+	return append(segments, key[start:])
 }

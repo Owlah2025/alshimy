@@ -14,19 +14,18 @@ import (
 
 type AssetKind string
 
-// The kinds this site stores (spec 002, research R2). VIDEO and THUMBNAIL are
-// kept for spec 005; AUDIO, DOCUMENT and IMAGE are the content admin's files.
+// The kinds this site stores (spec 002, research R2): a lesson's film (spec
+// 005), and the content admin's sound, documents and pictures.
 const (
-	KindVideo     AssetKind = "VIDEO"
-	KindAudio     AssetKind = "AUDIO"
-	KindDocument  AssetKind = "DOCUMENT"
-	KindImage     AssetKind = "IMAGE"
-	KindThumbnail AssetKind = "THUMBNAIL"
+	KindVideo    AssetKind = "VIDEO"
+	KindAudio    AssetKind = "AUDIO"
+	KindDocument AssetKind = "DOCUMENT"
+	KindImage    AssetKind = "IMAGE"
 )
 
 func (k AssetKind) Valid() bool {
 	switch k {
-	case KindVideo, KindAudio, KindDocument, KindImage, KindThumbnail:
+	case KindVideo, KindAudio, KindDocument, KindImage:
 		return true
 	default:
 		return false
@@ -134,14 +133,6 @@ type multipartStore interface {
 	DeleteMultipartObject(context.Context, string, string) error
 	AbortMultipartKey(context.Context, string) error
 	FindMultipartUpload(context.Context, string) (string, error)
-}
-
-// DeliveryStore is deliberately narrower than ObjectStore. Protected delivery
-// can mint an expiry-bounded read URL only after the S4 evaluator allows the
-// exact Asset Version; it cannot list, fetch, or make an object public.
-type DeliveryStore interface {
-	PresignGetURL(context.Context, string, time.Duration) (string, error)
-	DownloadObject(context.Context, string) ([]byte, error)
 }
 
 type UploadRequest struct {

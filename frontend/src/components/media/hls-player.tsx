@@ -7,11 +7,11 @@ import { chooseHLSEngine, isAppleWebKit } from "./hls-engine";
 /**
  * The one HLS attachment and teardown used by every surface that plays a lesson video.
  *
- * Lesson videos are public and unprotected (`BR-C6`): the manifest is served from the public
- * bucket, with no playback token, no watermark and no download blocking. What this component owns
- * is the part that is easy to get subtly wrong: a player that keeps a dead `Hls` instance attached
- * after a fatal error leaks a worker and a network loop, and one that leaves `src` set on unmount
- * keeps fetching segments for a video nobody is watching.
+ * Lesson videos are public (`BR-C6`): the manifest is served from the public bucket to anybody,
+ * and nothing protects the film or stops a download. What this component owns is the part that is
+ * easy to get subtly wrong: a player that keeps a dead `Hls` instance attached after a fatal error
+ * leaks a worker and a network loop, and one that leaves `src` set on unmount keeps fetching
+ * segments for a video nobody is watching.
  */
 export function HLSPlayer({
   manifestURL,

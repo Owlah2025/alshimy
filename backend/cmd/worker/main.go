@@ -209,16 +209,9 @@ func main() {
 		exitWorker(logger, "multipart_verifier_build", logging.ErrorClassOf(err))
 		return
 	}
-	mediaCopyDone := make(chan struct{})
-	go func() {
-		defer close(mediaCopyDone)
-		runMediaCopies(ctx, uploadService, logger)
-	}()
 	verificationDone := make(chan struct{})
 	go func() { defer close(verificationDone); runMultipartVerification(ctx, uploadService, logger) }()
 
-	thumbnailCleanupDone := make(chan struct{})
-	go func() { defer close(thumbnailCleanupDone); runThumbnailCleanup(ctx, pool, storageClient, logger) }()
 	contentPurgeDone := make(chan struct{})
 	go func() { defer close(contentPurgeDone); runContentPurge(ctx, contentService, retiredFiles, logger) }()
 	youTubeFailures := newYouTubeFailures(logger)
@@ -258,9 +251,7 @@ func main() {
 	<-mediaRecoveryDone
 	<-multipartCleanupDone
 	<-verificationDone
-	<-mediaCopyDone
 	<-emailDispatcherDone
-	<-thumbnailCleanupDone
 	<-contentPurgeDone
 	<-youTubeSyncDone
 	<-youTubeVideosDone
@@ -414,21 +405,6 @@ func runContentPurge(ctx context.Context, service *content.Service, store media.
 	for {
 		if _, err := service.Purge(ctx, store); err != nil && !errors.Is(err, context.Canceled) {
 			logger.WorkerFailed(logging.WorkerFailureEvent{Operation: "content_purge", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1})
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
-}
-
-func runMediaCopies(ctx context.Context, service *media.Service, logger *logging.Logger) {
-	ticker := time.NewTicker(10 * time.Second)
-	defer ticker.Stop()
-	for {
-		if _, err := service.RunCopyJobs(ctx, 5); err != nil && !errors.Is(err, context.Canceled) {
-			logger.WorkerFailed(logging.WorkerFailureEvent{Operation: "media_copy", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: media.MaxCopyAttempts})
 		}
 		select {
 		case <-ctx.Done():

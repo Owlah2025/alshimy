@@ -41,7 +41,6 @@ var errCatalogueCallbackRace = errors.New("catalogue callback was recorded concu
 // R2). Membership here means the type may be uploaded at all;
 // TrustedProfileAdmits decides which of those may skip scanning.
 var allowedContentTypes = map[AssetKind]map[string]struct{}{
-	KindThumbnail: {"image/jpeg": {}, "image/png": {}, "image/webp": {}},
 	KindVideo: {
 		"video/mp4": {}, "video/quicktime": {},
 	},
@@ -152,25 +151,12 @@ func (s *Service) authorizeUploadMode(request UploadRequest) error {
 	if s.operatingMode == OperatingModeAdminCatalogue {
 		return ErrNotAuthorized
 	}
-	if s.operatingMode == OperatingModeTrustedUpload && request.Kind != KindThumbnail && !TrustedProfileAdmits(request.Kind, request.ContentType) {
+	if s.operatingMode == OperatingModeTrustedUpload && !TrustedProfileAdmits(request.Kind, request.ContentType) {
 		return fmt.Errorf(
 			"%w: this deployment accepts only MP4 video, MP3 audio, PDF documents and JPEG, PNG or WebP images",
 			ErrValidation)
 	}
 	return nil
-}
-
-func (s *Service) presignUpload(ctx context.Context, request UploadRequest, key string) (string, error) {
-	if request.Kind == KindThumbnail {
-		store, ok := s.store.(interface {
-			PresignPutSizedURL(context.Context, string, string, int64, time.Duration) (string, error)
-		})
-		if !ok {
-			return "", ErrUnavailable
-		}
-		return store.PresignPutSizedURL(ctx, key, request.ContentType, request.SizeBytes, s.uploadURLExpiry)
-	}
-	return s.store.PresignPutURL(ctx, key, request.ContentType, s.uploadURLExpiry)
 }
 
 func (s *Service) beginUploadForOwner(ctx context.Context, request UploadRequest) (UploadTicket, error) {
@@ -181,7 +167,7 @@ func (s *Service) beginUploadForOwner(ctx context.Context, request UploadRequest
 	if err := s.persistUpload(ctx, request, record); err != nil {
 		return UploadTicket{}, err
 	}
-	uploadURL, err := s.presignUpload(ctx, request, record.objectKey)
+	uploadURL, err := s.store.PresignPutURL(ctx, record.objectKey, request.ContentType, s.uploadURLExpiry)
 	if err != nil {
 		return UploadTicket{}, fmt.Errorf("%w: presigning quarantine upload: %v", ErrUnavailable, err)
 	}
@@ -454,9 +440,6 @@ func validateBeginUpload(request UploadRequest, maxUploadBytes int64) error {
 	if err := validateUploadRequest(request, maxUploadBytes); err != nil {
 		return err
 	}
-	if request.Kind == KindThumbnail && request.LogicalAssetID != "" {
-		return fmt.Errorf("%w: thumbnail uploads require a fresh asset", ErrValidation)
-	}
 	if (request.OwnerKind == "") != (request.OwnerID == "") {
 		return fmt.Errorf("%w: an owner reference needs both its kind and its ID", ErrValidation)
 	}
@@ -707,20 +690,6 @@ func (s *Service) CompleteUpload(ctx context.Context, request CompleteUploadRequ
 			return CompletionResult{}, ErrConflict
 		}
 	}
-	if record.kind == KindThumbnail {
-		var allowed bool
-		err := tx.QueryRow(ctx, `SELECT ma.retired_at IS NULL AND (ui.completed_at IS NOT NULL OR ui.expires_at>now())
-          AND ma.owner_account_id=$2::uuid
-          FROM media_assets ma JOIN media_asset_versions v ON v.logical_asset_id=ma.id
-          JOIN upload_intents ui ON ui.asset_version_id=v.id
-          WHERE v.id=$1::uuid FOR SHARE OF ma`, request.AssetVersionID, request.OwnerAccountID).Scan(&allowed)
-		if err != nil {
-			return CompletionResult{}, err
-		}
-		if !allowed {
-			return CompletionResult{}, ErrConflict
-		}
-	}
 
 	var priorAsset, priorFingerprint string
 	err = tx.QueryRow(ctx, `
@@ -833,10 +802,6 @@ func (s *Service) quarantineUpload(ctx context.Context, tx pgx.Tx, completion up
 		WHERE asset_version_id = $2::uuid AND completed_at IS NULL
 	`, completion.fingerprint, request.AssetVersionID); err != nil {
 		return "", fmt.Errorf("completing media upload intent: %w", err)
-	}
-
-	if completion.kind == KindThumbnail {
-		return s.processThumbnail(ctx, tx, completion)
 	}
 
 	if s.trustedPathApplies(completion.kind, request.ContentType) {

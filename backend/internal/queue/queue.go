@@ -9,8 +9,8 @@ import (
 	redis "github.com/redis/go-redis/v9"
 )
 
-// Job type names, colon-namespaced per asynq convention so future job types
-// (thumbnail:generate, subtitle:generate, watermark:apply, virus:scan) don't collide.
+// Job type names, colon-namespaced per asynq convention so later job types don't
+// collide.
 const (
 	TypeMediaScan      = "media:scan"
 	TypeMediaTranscode = "media:transcode"

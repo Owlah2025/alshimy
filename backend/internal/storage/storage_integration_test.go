@@ -24,7 +24,7 @@ func testOptions() Options {
 	}
 }
 
-func TestPresignPutAndGet_RealMinIO(t *testing.T) {
+func TestPresignPutAndRead_RealMinIO(t *testing.T) {
 	ctx := context.Background()
 	c, err := New(ctx, testOptions())
 	if err != nil {
@@ -65,22 +65,9 @@ func TestPresignPutAndGet_RealMinIO(t *testing.T) {
 		t.Fatalf("expected size %d, got %d", len(body), size)
 	}
 
-	getURL, err := c.PresignGetURLUntil(ctx, key, time.Now().UTC().Add(5*time.Minute))
+	got, err := c.DownloadObject(ctx, key)
 	if err != nil {
-		t.Fatalf("PresignGetURLUntil: %v", err)
-	}
-	getReq, err := http.NewRequest(http.MethodGet, getURL, nil)
-	if err != nil {
-		t.Fatalf("building GET request: %v", err)
-	}
-	getResp, err := httpClient.Do(getReq)
-	if err != nil {
-		t.Fatalf("GET presigned URL failed: %v", err)
-	}
-	defer getResp.Body.Close()
-	got, err := io.ReadAll(getResp.Body)
-	if err != nil {
-		t.Fatalf("reading GET body: %v", err)
+		t.Fatalf("DownloadObject: %v", err)
 	}
 	if string(got) != string(body) {
 		t.Fatalf("round-tripped content mismatch: got %q, want %q", got, body)
@@ -117,18 +104,9 @@ func TestProtectedMediaObjectsRejectUnsignedMinIOReads(t *testing.T) {
 		if response.StatusCode < http.StatusBadRequest || response.StatusCode == http.StatusOK {
 			t.Fatalf("unsigned GET for private %q returned %d, want refusal", key, response.StatusCode)
 		}
-		presigned, err := c.PresignGetURL(ctx, key, time.Minute)
-		if err != nil {
-			t.Fatalf("PresignGetURL(%q): %v", key, err)
-		}
-		allowed, err := httpClient.Get(presigned)
-		if err != nil {
-			t.Fatalf("signed GET for %q: %v", key, err)
-		}
-		_, _ = io.Copy(io.Discard, allowed.Body)
-		allowed.Body.Close()
-		if allowed.StatusCode != http.StatusOK {
-			t.Fatalf("signed GET for %q returned %d, want 200", key, allowed.StatusCode)
+		// The refusal is about the missing key, not about a missing file.
+		if stored, err := c.DownloadObject(ctx, key); err != nil || string(stored) != "private "+key {
+			t.Fatalf("reading %q with the site's own key = %q, %v", key, stored, err)
 		}
 	}
 }
