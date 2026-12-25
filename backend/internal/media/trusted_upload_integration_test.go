@@ -588,18 +588,46 @@ func TestTrustedRetryRevalidatesAndNeverSchedulesAScan(t *testing.T) {
 	if transcodes := countEvents(t, f, "media.transcode_requested", request.AssetVersionID); transcodes != 2 {
 		t.Fatalf("media.transcode_requested events = %d, want 2 after one retry", transcodes)
 	}
-	// The retry re-proved the exact object version rather than inheriting the
-	// earlier pass, so a second immutable attempt exists for the same bytes.
-	var attempts int
+	// A film goes back on the proof that it has: the worker compares the original
+	// with it when it fetches it (spec 005, FR-015).
+	if proofs := passedProofs(t, f, request); proofs != 1 {
+		t.Fatalf("a film has %d proofs after a retry, want the one of its first check", proofs)
+	}
+
+	// The retry of every other kind re-proves the exact object version rather than
+	// inheriting the earlier pass, so a second immutable attempt exists for the
+	// same bytes.
+	sound := f.mustStage(t, KindAudio, "audio/mpeg", trustedFixtureFile(t, "silent-3s.mp3"), "object-v2")
+	if _, err := f.trusted.CompleteUpload(f.ctx, sound); err != nil {
+		t.Fatalf("completing a trusted MP3 upload: %v", err)
+	}
+	unreadable := publishWorker(t, f.mediaFixture, &fakePublicBucket{store: f.store}, &fakeAudioProber{err: ErrAudioUnreadable})
+	if err := unreadable.Publish(f.ctx, sound.AssetVersionID, false); err != nil {
+		t.Fatalf("an unreadable MP3: %v", err)
+	}
+	if err := f.trusted.Retry(f.ctx, RetryRequest{
+		AssetVersionID: sound.AssetVersionID, AdminAccountID: f.adminID, ActorDescriptor: f.adminID,
+	}); err != nil {
+		t.Fatalf("retrying a trusted MP3: %v", err)
+	}
+	if got := mediaState(t, f.pool, sound.AssetVersionID); got != StateValidated {
+		t.Fatalf("state of an MP3 after a trusted retry = %q, want VALIDATED", got)
+	}
+	assertNoScanEvidence(t, f, sound.AssetVersionID)
+	if proofs := passedProofs(t, f, sound); proofs != 2 {
+		t.Fatalf("an MP3 has %d proofs after a retry, want 2", proofs)
+	}
+}
+
+func passedProofs(t *testing.T, f *trustedUploadFixture, request CompleteUploadRequest) (proofs int) {
+	t.Helper()
 	if err := f.pool.QueryRow(f.ctx, `
 		SELECT count(*) FROM validation_attempts
 		WHERE asset_version_id = $1::uuid AND storage_object_version = $2 AND outcome = 'PASSED'
-	`, request.AssetVersionID, request.StorageObjectVersion).Scan(&attempts); err != nil {
+	`, request.AssetVersionID, request.StorageObjectVersion).Scan(&proofs); err != nil {
 		t.Fatalf("counting validation attempts: %v", err)
 	}
-	if attempts != 2 {
-		t.Fatalf("validation attempts after a retry = %d, want 2", attempts)
-	}
+	return proofs
 }
 
 func TestTrustedRetryIsRefusedWhenTheDeploymentLeavesTheProfile(t *testing.T) {
@@ -608,7 +636,8 @@ func TestTrustedRetryIsRefusedWhenTheDeploymentLeavesTheProfile(t *testing.T) {
 	if _, err := f.trusted.CompleteUpload(f.ctx, request); err != nil {
 		t.Fatalf("completing a trusted video upload: %v", err)
 	}
-	if _, err := f.pool.Exec(f.ctx, `UPDATE media_asset_versions SET state = 'PROCESS_FAILED' WHERE id = $1::uuid`, request.AssetVersionID); err != nil {
+	// With a reason that another try can help, or the retry would be refused for that.
+	if _, err := f.pool.Exec(f.ctx, `UPDATE media_asset_versions SET state = 'PROCESS_FAILED', last_failure_category = 'TRANSCODE_FAILED' WHERE id = $1::uuid`, request.AssetVersionID); err != nil {
 		t.Fatalf("forcing PROCESS_FAILED: %v", err)
 	}
 
