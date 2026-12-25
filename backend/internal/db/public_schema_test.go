@@ -18,7 +18,7 @@ var (
 	publicItemsColumns = []string{
 		"id", "series_id", "number", "item_type_id", "category_id", "title", "slug", "description",
 		"recorded_at", "duration_sec", "video_source", "youtube_video_id", "audio_asset_id",
-		"published_at", "updated_at", "search_title", "search_text",
+		"published_at", "updated_at", "search_title", "search_text", "video_asset_id",
 	}
 )
 

@@ -41,7 +41,6 @@ var errCatalogueCallbackRace = errors.New("catalogue callback was recorded concu
 // R2). Membership here means the type may be uploaded at all;
 // TrustedProfileAdmits decides which of those may skip scanning.
 var allowedContentTypes = map[AssetKind]map[string]struct{}{
-	KindThumbnail: {"image/jpeg": {}, "image/png": {}, "image/webp": {}},
 	KindVideo: {
 		"video/mp4": {}, "video/quicktime": {},
 	},
@@ -60,12 +59,6 @@ type Service struct {
 	limits          uploadLimits
 	operatingMode   OperatingMode
 	now             func() time.Time
-
-	// autoRecoveryStateAvailable reports that the database carries the schema-45
-	// automatic recovery state, so an accepted manual request can record its
-	// suppression. Below 45 the table does not exist and there is no automatic
-	// scheduler to suppress.
-	autoRecoveryStateAvailable bool
 }
 
 type uploadRecord struct {
@@ -135,7 +128,6 @@ func NewService(options ServiceOptions) (*Service, error) {
 		scanner: options.Scanner, uploadURLExpiry: options.UploadURLExpiry,
 		maxUploadBytes: options.MaxUploadBytes, limits: resolveUploadLimits(options),
 		operatingMode: mode, now: now,
-		autoRecoveryStateAvailable: options.AutoRecoveryStateAvailable,
 	}, nil
 }
 
@@ -159,25 +151,12 @@ func (s *Service) authorizeUploadMode(request UploadRequest) error {
 	if s.operatingMode == OperatingModeAdminCatalogue {
 		return ErrNotAuthorized
 	}
-	if s.operatingMode == OperatingModeTrustedUpload && request.Kind != KindThumbnail && !TrustedProfileAdmits(request.Kind, request.ContentType) {
+	if s.operatingMode == OperatingModeTrustedUpload && !TrustedProfileAdmits(request.Kind, request.ContentType) {
 		return fmt.Errorf(
 			"%w: this deployment accepts only MP4 video, MP3 audio, PDF documents and JPEG, PNG or WebP images",
 			ErrValidation)
 	}
 	return nil
-}
-
-func (s *Service) presignUpload(ctx context.Context, request UploadRequest, key string) (string, error) {
-	if request.Kind == KindThumbnail {
-		store, ok := s.store.(interface {
-			PresignPutSizedURL(context.Context, string, string, int64, time.Duration) (string, error)
-		})
-		if !ok {
-			return "", ErrUnavailable
-		}
-		return store.PresignPutSizedURL(ctx, key, request.ContentType, request.SizeBytes, s.uploadURLExpiry)
-	}
-	return s.store.PresignPutURL(ctx, key, request.ContentType, s.uploadURLExpiry)
 }
 
 func (s *Service) beginUploadForOwner(ctx context.Context, request UploadRequest) (UploadTicket, error) {
@@ -188,7 +167,7 @@ func (s *Service) beginUploadForOwner(ctx context.Context, request UploadRequest
 	if err := s.persistUpload(ctx, request, record); err != nil {
 		return UploadTicket{}, err
 	}
-	uploadURL, err := s.presignUpload(ctx, request, record.objectKey)
+	uploadURL, err := s.store.PresignPutURL(ctx, record.objectKey, request.ContentType, s.uploadURLExpiry)
 	if err != nil {
 		return UploadTicket{}, fmt.Errorf("%w: presigning quarantine upload: %v", ErrUnavailable, err)
 	}
@@ -461,9 +440,6 @@ func validateBeginUpload(request UploadRequest, maxUploadBytes int64) error {
 	if err := validateUploadRequest(request, maxUploadBytes); err != nil {
 		return err
 	}
-	if request.Kind == KindThumbnail && request.LogicalAssetID != "" {
-		return fmt.Errorf("%w: thumbnail uploads require a fresh asset", ErrValidation)
-	}
 	if (request.OwnerKind == "") != (request.OwnerID == "") {
 		return fmt.Errorf("%w: an owner reference needs both its kind and its ID", ErrValidation)
 	}
@@ -714,20 +690,6 @@ func (s *Service) CompleteUpload(ctx context.Context, request CompleteUploadRequ
 			return CompletionResult{}, ErrConflict
 		}
 	}
-	if record.kind == KindThumbnail {
-		var allowed bool
-		err := tx.QueryRow(ctx, `SELECT ma.retired_at IS NULL AND (ui.completed_at IS NOT NULL OR ui.expires_at>now())
-          AND ma.owner_account_id=$2::uuid
-          FROM media_assets ma JOIN media_asset_versions v ON v.logical_asset_id=ma.id
-          JOIN upload_intents ui ON ui.asset_version_id=v.id
-          WHERE v.id=$1::uuid FOR SHARE OF ma`, request.AssetVersionID, request.OwnerAccountID).Scan(&allowed)
-		if err != nil {
-			return CompletionResult{}, err
-		}
-		if !allowed {
-			return CompletionResult{}, ErrConflict
-		}
-	}
 
 	var priorAsset, priorFingerprint string
 	err = tx.QueryRow(ctx, `
@@ -840,10 +802,6 @@ func (s *Service) quarantineUpload(ctx context.Context, tx pgx.Tx, completion up
 		WHERE asset_version_id = $2::uuid AND completed_at IS NULL
 	`, completion.fingerprint, request.AssetVersionID); err != nil {
 		return "", fmt.Errorf("completing media upload intent: %w", err)
-	}
-
-	if completion.kind == KindThumbnail {
-		return s.processThumbnail(ctx, tx, completion)
 	}
 
 	if s.trustedPathApplies(completion.kind, request.ContentType) {
@@ -1049,74 +1007,6 @@ func (s *Service) Retry(ctx context.Context, request RetryRequest) error {
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("committing media retry: %w", err)
-	}
-	return nil
-}
-
-// RetryEnhancements queues a manual recovery intent without changing media
-// state or acquiring a work claim. The worker owns all execution-time truth.
-func (s *Service) RetryEnhancements(ctx context.Context, request RetryRequest) error {
-	if err := validateRetryRequest(request); err != nil {
-		return err
-	}
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("%w: beginning enhancement retry transaction: %v", ErrUnavailable, err)
-	}
-	defer tx.Rollback(ctx)
-	if err := s.requireActiveAdmin(ctx, tx, request.AdminAccountID); err != nil {
-		return err
-	}
-	var state AssetVersionState
-	var kind AssetKind
-	var retiredAt *time.Time
-	var claimToken *string
-	var leaseValid bool
-	err = tx.QueryRow(ctx, `
-		SELECT mav.state, mav.kind, ma.retired_at, mav.work_claim_token,
-		       COALESCE(mav.work_lease_expires_at > now(), false)
-		FROM media_asset_versions mav
-		JOIN media_assets ma ON ma.id = mav.logical_asset_id
-		WHERE mav.id = $1::uuid
-		FOR UPDATE OF mav
-	`, request.AssetVersionID).Scan(&state, &kind, &retiredAt, &claimToken, &leaseValid)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotFound
-	}
-	if err != nil {
-		return fmt.Errorf("loading enhancement retry target: %w", err)
-	}
-	if kind != KindVideo || retiredAt != nil || state != StatePlayable {
-		return ErrEnhancementNotEligible
-	}
-	if claimToken != nil || leaseValid {
-		return ErrEnhancementActive
-	}
-	manualEventID, err := appendEnhancementWork(ctx, tx, s.outbox, request.AssetVersionID)
-	if err != nil {
-		return err
-	}
-	// The accepted request suppresses automatic scheduling HERE, in the same
-	// transaction as the event, rather than later when the manual worker takes
-	// the media claim.
-	//
-	// Between admission and execution lies outbox dispatch, queue latency and
-	// worker scheduling — an unbounded window. Suppressing only at claim time let
-	// the scheduler mint a fresh automatic intent inside that window, and that
-	// automatic task could take the claim first, so an accepted operator action
-	// could lose to the machine it was meant to override. Committing the
-	// suppression with the event closes the window by construction: if this
-	// transaction rolls back, neither the manual work nor the suppression exists.
-	if s.autoRecoveryStateAvailable {
-		if err := suppressAutoRecoveryForManualRequest(ctx, tx, request.AssetVersionID, manualEventID); err != nil {
-			return err
-		}
-	}
-	if err := appendMediaAudit(ctx, tx, request.AdminAccountID, "ADMIN", "MEDIA_ENHANCEMENT_RETRY_REQUESTED", request.AssetVersionID, "Admin queued manual enhancement recovery", map[string]any{"state": string(state), "manual": true}); err != nil {
-		return err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("committing enhancement retry request: %w", err)
 	}
 	return nil
 }
@@ -1338,8 +1228,10 @@ func isAllowedContentType(kind AssetKind, contentType string) bool {
 	return ok
 }
 
+// visibilityForKind says where the finished file of this kind is served from.
+// Films are public like every file of the site (BR-C6).
 func visibilityForKind(kind AssetKind) string {
-	if kind.Public() {
+	if kind.Public() || kind == KindVideo {
 		return "PUBLIC"
 	}
 	return "PRIVATE"

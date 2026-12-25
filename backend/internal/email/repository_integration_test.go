@@ -405,7 +405,7 @@ func TestDiscoveryIgnoresPreActivationHistory(t *testing.T) {
 }
 
 // TestDiscoveryKeepsUndiscoveredPostActivationIntentsEligible covers M-1 case
-// E. The boundary is a fixed creation-time cutoff, not a progress watermark,
+// E. The boundary is a fixed creation-time cutoff, not a progress marker,
 // so an intent that was not due during earlier polls is not skipped forever.
 func TestDiscoveryKeepsUndiscoveredPostActivationIntentsEligible(t *testing.T) {
 	pool := freshEmailDatabase(t)

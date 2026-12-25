@@ -821,11 +821,11 @@ func TestSyncGoesOnAfterTheMigrationWasTakenBack(t *testing.T) {
 	f.must(err)
 	before := f.lessons()
 
-	for _, direction := range []string{"down", "up"} {
-		statements, err := os.ReadFile("../db/migrations/0004_youtube." + direction + ".sql")
+	for _, migration := range []string{"0005_ownvideo.down", "0004_youtube.down", "0004_youtube.up", "0005_ownvideo.up"} {
+		statements, err := os.ReadFile("../db/migrations/" + migration + ".sql")
 		f.must(err)
 		if _, err := f.pool.Exec(f.ctx, string(statements)); err != nil {
-			t.Fatalf("%s: %v", direction, err)
+			t.Fatalf("%s: %v", migration, err)
 		}
 	}
 	f.pool.Reset()

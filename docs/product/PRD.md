@@ -188,7 +188,7 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
   - number, title, date, description
   - **video source per lesson** (`BR-C4`): YouTube URL / **upload to R2** / none
   - audio upload (MP3), attachments (PDF), publish state
-  - Built in 002 with YouTube or no video; upload to R2 is shown and disabled until spec 005.
+  - Built in 002 with YouTube or no video. 005 adds our own upload; no screen says "R2", it is «فيديو مرفوع» there.
 - **Bulk audio upload:** drop many MP3 files; they are matched to lessons by the number in the filename, then confirmed.
 - **Standalone items:** CRUD with type and علم.
 - **Uploads:** direct-to-R2 with progress; processing status (queued / processing / ready / failed + retry).
@@ -310,7 +310,7 @@ templates.
 |---|---|---|
 | OQ-1 | **Resolved:** domain is **`alshimy.com`**, available (confirmed by Ahmed 2026-12-18). `alshemy.com` is taken | Register on Cloudflare before M1 |
 | OQ-2 | **Resolved 2026-12-18:** Gradex has email-OTP auth, an asynq/Redis job queue and hls.js; no quiz module and no PDF generation (see `ARCHITECTURE.md`) | — |
-| OQ-3 | Expected R2 video volume (backlog hours + hours/month)? | Unknown → affects server size and whether originals are kept |
+| OQ-3 | Expected R2 video volume (backlog hours + hours/month)? | Not answered. 005 assumes up to 100 hours at the start and 10 a month on the chosen server, and that originals are deleted after 30 days (its Q1 and Q2) |
 | OQ-4 | **Resolved 2026-12-18:** a certificate is issued automatically on pass when the series award is شهادة; an ijazah always needs an admin's approval by name (`BR-W5`) | — |
 | OQ-5 | **Resolved 2026-12-18:** password reset by email code | — |
 | OQ-6 | With multiple attempts, when are correct answers revealed? | After passing or after the last attempt; per-exam override |

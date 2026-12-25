@@ -70,6 +70,9 @@ func RetireTx(ctx context.Context, tx pgx.Tx, at time.Time, versionIDs ...string
 // private upload it was made from.
 type RetiredFileStore interface {
 	DeletePublicObject(ctx context.Context, publicKey string) error
+	// DeletePublicFolders deletes the folders of films and returns those that
+	// are gone whole. Each stands for itself: the error tells of the others.
+	DeletePublicFolders(ctx context.Context, folders ...string) (gone []string, err error)
 	DeleteMultipartObject(ctx context.Context, key, version string) error
 }
 

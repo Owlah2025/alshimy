@@ -233,7 +233,7 @@ when it begins. When the film is ready, the worker moves it into the lesson.
   move for exactly the lessons that need our film most, those whose video disappeared from YouTube.
 - It writes to the audit log as the system, with the name of the admin who uploaded.
 - A lesson that was deleted in the meantime gets nothing. Deleting a lesson removes the film on its way.
-- One kind of film waits for an admin instead: one without any sound, on a lesson that is no draft (R9).
+- One kind of film waits for an admin instead: one without any sound, on a lesson that was published before (R9).
 
 **Not chosen**: publishing `r2` with an unfinished film and hiding it on the public side. Every list, search, count and page
 would need to know about it; one that forgets shows a dead player.
@@ -254,8 +254,10 @@ would need to know about it; one that forgets shows a dead player.
 - A new iPhone can store two sound tracks, one of them of a kind that ffmpeg does not know (from memory, not tried with a
   real file). Then the one that can be read is taken. T064 films one.
 - A film without any sound does not go into a published lesson by itself (Ahmed, 2026-12-25): a lesson is the voice first. A
-  hidden lesson asks too, or hiding and publishing again would be a yes that nobody said. The question needs no column:
-  "ready, without `sound_key`, still beside a lesson that is no draft" is the question, and the move is the answer.
+  hidden lesson asks too, and so does one that was published, hidden and made a draft again, or hiding and publishing again
+  would be a yes that nobody said. `items.published_at` tells: it is empty until the first time and never emptied again. The
+  question needs no column: "ready, without `sound_key`, still beside a lesson that was published once" is the question, and
+  the move is the answer.
 - One channel, 64 kbps, 48 kHz, 29 MB an hour (measured: 960,617 bytes for 120 seconds, in under a second). No normalising
   of loudness: it would change how the sheikh sounds, and nobody asked for it.
 - The download name is the lesson's title at the time of preparing. A title that changes later does not change it; the

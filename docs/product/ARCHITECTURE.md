@@ -56,7 +56,7 @@ out; **later** means the spec named in the notes does it.
 - Backend packages: `admin` (audit), `auth`, `config`, `db`, `email`, `health`, `httpapi`,
   `identity`, `logging`, `media`, `outbox`, `problem`, `queue`, `ratelimit`, `requestid`, `storage`.
 - Backend commands: `api`, `worker`, `migrate`, `migrate-to-version`, `bootstrap-admin`,
-  `email-preview`, `email-preflight`, `enhancement-drain`, `storage-fixture`, `e2e-seed`.
+  `email-preview`, `email-preflight`, `storage-fixture`, `e2e-seed`.
 - Frontend: `components/{auth,brand,common,layout,media,ui}`, `lib/{api,formatters,identity}`,
   `config/site.ts`, `lib/strings.ts`; routes per `specs/001-foundation-shell/contracts/ui-routes.md`.
 - Deleted: academic, access, catalog, catalogue, contact, entitlement, instructor, learning,
@@ -89,16 +89,17 @@ out; **later** means the spec named in the notes does it.
     - `nightly_backup` at 03:00 Cairo
     - `purge_asker_pii` daily (`BR-D1`)
   - On-demand jobs:
-    - `transcode_video`
-    - `extract_audio`
+    - `transcode_video`: both levels and the sound file, in one run (005)
     - `transcode_voice_answer`
     - `send_email`
     - `send_telegram`
     - `render_award_pdf`
-  - Transcoding runs **one job at a time**, at a lower CPU priority (`nice`).
+  - Transcoding runs **one film at a time**, in a queue of its own, so that sound and PDFs never wait for a film. The worker
+    has 2 of the 4 processors and a quarter of the usual weight, and ffmpeg runs with `nice`. A worker that is stopped goes
+    on with the same film at its next start (005).
 - **postgres** — 16+.
 - **gotenberg** — Chromium-based HTML→PDF service for awards; it renders Arabic shaping and RTL correctly [PROPOSAL].
-- **ffmpeg** — bundled in the worker image.
+- **ffmpeg** — 8.1 from Alpine 3.24, in the backend image (005). The tests of the media code run with it, not with another one.
 
 ## 4. Data model (core)
 
@@ -134,15 +135,20 @@ items              series_id?  (null = standalone), item_type_id? (standalone on
                    title, slug, description, recorded_at, duration_sec,
                    video_source[youtube|r2|none], youtube_video_id?, video_asset_id?,
                    audio_asset_id?, state[draft|published|hidden], hidden_reason?,
+                   pending_video_asset_id?,       -- 005: a film on its way; the lesson keeps its video meanwhile
+                   previous_youtube_video_id?,    -- 005: the way back, only while video_source = r2
                    locally_edited(bool), review_reason[video_gone|video_back|not_embeddable]?,
                    video_gone(bool), hidden_by_check_at?,
                    version, deleted_at?                          -- the last four before version: 004
                    UNIQUE(series_id, number) among items not deleted
 
 -- The Gradex media tables, kept (002): a file, and each upload of it.
-media_assets       kind[VIDEO|DOCUMENT|AUDIO|IMAGE|THUMBNAIL], owner_kind?, owner_id?, visibility
+media_assets       kind[VIDEO|DOCUMENT|AUDIO|IMAGE|THUMBNAIL], owner_kind?, owner_id?, visibility,
+                   original_deleted_at?                          -- 005, only for films
 media_asset_versions  asset, storage_object_key (private bucket), public_key? (public bucket, once
-                   checked), original_filename, content_type, size_bytes, duration_sec?, state
+                   checked), original_filename, content_type, size_bytes, duration_sec?, state,
+                   sound_key?, sound_size_bytes?, trusted_duration_ms?   -- of a film (005)
+video_renditions   version, name[720p|480p], address of its list, width, height, bitrate
 item_attachments   item_id, asset_id, title, sort_order, version
 
 users              full_name, email, password_hash, email_verified_at,
@@ -245,10 +251,13 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
   listening go on.
 - **R2 custom domain** `media.alshimy.com` on the public bucket (requires the zone on Cloudflare).
   - Cloudflare keeps sound, PDFs and pictures for up to a year without a cache rule, because those copies can be cleared. It
-    does not keep `.m3u8`, `.ts` and `.m4s` by itself, so 005 needs a cache rule.
-  - Bucket CORS allows `https://alshimy.com`.
+    does not keep `.m3u8` and `.ts` by itself, so films need one cache rule for `/media/` (005).
+  - The bucket allows `https://alshimy.com` to read (CORS, `deploy/r2/cors-public.json`, 005). Without it films play on Apple
+    devices and nowhere else. This rule comes first, then the cache rule, then the first film: copies that Cloudflare took
+    before lack the header.
   - Browsers keep a file for 30 days [DECIDED 2026-12-23, 009 Q3], the time in which a deleted lesson can be restored. When a file is
     deleted for good, the worker also clears Cloudflare's copies, and does not call it finished before Cloudflare confirms.
+    A film is a folder of about 1,200 files an hour, and its copies are cleared by the address of the folder (005).
 - **Private bucket CORS:** the admin's browser uploads straight to it, so it must allow `PUT` from `https://alshimy.com` and expose the `ETag` header (002). Without it no upload works.
 
 - **Buckets:** `alshimy-media` (public), `alshimy-private` (uploads, signatures) and `alshimy-backups`, which only the
@@ -256,12 +265,14 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 
 ## 6. Media pipeline
 
-1. **Upload:** browser → signed PUTs, always in parts, to the private bucket → api completes the upload → the worker checks what the bytes really are, reads an MP3's duration, and copies the file to the public bucket under an unguessable key (`BR-C6`). An interrupted upload goes on from the parts that arrived. Limits: MP3 500 MB, PDF 50 MB, image 5 MB.
-2. **R2 video** (`transcode_video`):
-   - ffmpeg → HLS H.264/AAC, renditions 480p + 720p, 6 s segments [PROPOSAL], plus a poster frame and duration.
-   - Output to `alshimy-media/video/{asset_id}/`.
-   - Originals are kept in `alshimy-private/originals/` unless storage becomes significant [PROPOSAL, depends on OQ-3].
-3. **Audio extraction** (`BR-C7`): ffmpeg → MP3, mono, 64 kbps (speech) → `alshimy-media/audio/…`.
+1. **Upload:** browser → signed PUTs, always in parts, to the private bucket → api completes the upload → the worker checks what the bytes really are, reads an MP3's duration, and copies the file to the public bucket under an unguessable key (`BR-C6`). An interrupted upload goes on from the parts that arrived. Limits: MP3 500 MB, PDF 50 MB, image 5 MB, film 4 GB.
+2. **R2 video** (`transcode_video`, 005):
+   - One run of ffmpeg → HLS H.264/AAC, renditions 480p + 720p, never larger than the original, 6 s segments, and the sound
+     file [PROPOSAL, 005 Q3]. No picture is taken from the film [PROPOSAL, 005 Q12].
+   - Output to `alshimy-media/media/{version_id}/hls/{try}/`: a try that was cut off never mixes with the next one.
+   - The film goes into its lesson in one step when all of it is stored. Until then the lesson keeps the video it had.
+   - The original is deleted 30 days after the film is ready [PROPOSAL, 005 Q2; depends on OQ-3].
+3. **Audio extraction** (`BR-C7`): in the same run → MP3, mono, 64 kbps (speech), as `sound.mp3` in the folder of the film.
 4. **Uploaded MP3s:** published exactly as uploaded, at any bitrate [DECIDED by Ahmed, 2026-12-21]. Re-encoding files above 128 kbps to 64–96 kbps mono is **deferred** to a later slice.
 5. **Voice answers:**
    - `MediaRecorder` gives webm/opus (Chrome/Android) or mp4/aac (iOS Safari).
@@ -269,7 +280,7 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
    - Stored in `alshimy-media/voice/…`, under an unguessable path.
 6. **Status:** every asset moves `uploaded → processing → ready | failed`; failures are retryable from the admin.
 
-> Transcoding is the heaviest workload on the box. If the R2 video volume is large (OQ-3), size the VPS up, or transcode locally before upload.
+> Transcoding is the heaviest workload on the box. If the R2 video volume is large (OQ-3), size the VPS up, or transcode locally before upload. A film waits while the disk has less free than its own size + 24 GB.
 
 ## 7. Awards — PDF rendering
 
@@ -304,7 +315,9 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 ## 9. Security & abuse
 
 - Turnstile + rate limits (per IP, per normalized email).
-- Strict upload MIME and size checks; video max 4 GB per file [PROPOSAL].
+- Strict upload MIME and size checks; video max 4 GB, 4 hours and 4096 × 2160 per file [PROPOSAL].
+- ffmpeg reads files that people upload: no network, a short list of formats, no key in its environment or in that of a process
+  it could read, limits for time and pixels (005).
 - Secure HTTP-only cookies; CSRF protection on forms.
 - Telegram webhook secret.
 - Questions store `ip_hash`, not raw IPs.
@@ -346,4 +359,5 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 
 - **Checked 2026-12-18** (OQ-2): Gradex has email OTP auth (`internal/identity/email_otp.go`), Resend + Mailpit email, an asynq/Redis job queue, the HLS pipeline and hls.js 1.6.15 player. It has no quiz/exam module and no PDF generation.
 - **[SPIKE M4]** Live visibility in the uploads playlist; RSS fallback.
-- **[DEPENDS OQ-3]** Video volume → VPS size and keeping originals.
+- **[DEPENDS OQ-3]** Video volume → VPS size and keeping originals. 005 builds for 100 hours at the start and 10 a month, and
+  deletes originals after 30 days, until Ahmed answers (its Q1 and Q2). Nothing of it goes online before.

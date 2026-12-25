@@ -43,8 +43,9 @@ and only then restores the function, the checks and the columns. `cmd/migrate` r
 | `state`, `hidden_reason` | unchanged. A lesson that the daily check hid stays hidden until an admin publishes it, like a draft (Q7) |
 
 **A film without any sound track** is `READY` with an empty `sound_key`, and nothing else makes a film ready without sound.
-The move leaves it in `pending_video_asset_id` unless the lesson is a draft. The state of the lesson is read in the same
-transaction, under its lock, so publishing a draft in that moment cannot slip through. An admin's yes (`POST …/acceptance`,
+The move leaves it in `pending_video_asset_id` unless the lesson was never published, which is `published_at IS NULL` and
+not `state = 'draft'`: a lesson can go published → hidden → draft → published, and nobody would have been asked. It is read
+in the same transaction, under the lock of the lesson, so publishing a draft in that moment cannot slip through. An admin's yes (`POST …/acceptance`,
 http-api.md) does the same move at once, with the same lock and the same rules; no column remembers the question or the
 answer. Hiding the lesson, by an admin or by the daily check, is no answer. On a hidden lesson the yes puts the film in, and
 the lesson stays hidden.
@@ -140,7 +141,7 @@ today and change to the site's (T013).
 | `PROCESSING` | «بيتجهّز», with the percentage |
 | `PROCESS_FAILED` | failed, with the reason, and whether trying again can help |
 | `READY`, not yet in the lesson (at most 5 seconds) | as `PROCESSING` with 100 |
-| `READY` without sound, and the lesson is no draft | «الفيديو جاهز، بس مفيهوش صوت خالص.», until an admin answers |
+| `READY` without sound, and the lesson was published once | «الفيديو جاهز، بس مفيهوش صوت خالص.», until an admin answers |
 
 `upload_status.go` decides in this order today, for all kinds; only the row with 10 minutes and the one with 7 days are new.
 
@@ -212,7 +213,7 @@ Existing: `ASSET_ATTACHED`, `LESSON_UPDATED`, `ITEM_UPDATED`. New, with the titl
 |---|---|---|
 | `VIDEO_UPLOAD_STARTED` | admin | the upload names the lesson |
 | `VIDEO_REMOVED` | admin | a film on its way is removed |
-| `VIDEO_READY` | system, `own-video`, with the uploader's id in the details; for a film without sound on a lesson that is no draft, the admin who said yes | the film becomes the lesson's video |
+| `VIDEO_READY` | system, `own-video`, with the uploader's id in the details; for a film without sound on a lesson that was published once, the admin who said yes | the film becomes the lesson's video |
 «أعد المحاولة» writes `MEDIA_PROCESSING_RETRIED`, as today.
 
 ## Settings

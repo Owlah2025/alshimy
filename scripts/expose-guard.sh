@@ -36,12 +36,6 @@ ALLOWLIST=(
   "cmd/api/main.go"          # database, storage client construction
   "cmd/worker/main.go"       # database, storage client construction
   "cmd/migrate/main.go"      # database connection for schema migration
-  # Read-only enhancement drain check: DATABASE_URL crosses exactly once
-  # into db.Connect/pgx. The Redis credentials are NOT exposed here — they are
-  # handed to queue.NewConnection as Secret values, which has its own pinned
-  # boundary. Output is counts and event/task identifiers only, and every
-  # message leaves through a scrubber that removes the DSN and Redis password.
-  "cmd/enhancement-drain/main.go"
   # DSN only, for pgx.Connect, which cannot accept the wrapper. The bootstrap
   # password is NOT exposed here: it is resolved, checked with IsEmpty(), and
   # passed to Identity as a Secret. Adding a password Expose() to this file

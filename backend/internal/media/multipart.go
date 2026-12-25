@@ -54,9 +54,6 @@ func (s *Service) BeginMultipartUpload(ctx context.Context, request UploadReques
 	if err := s.authorizeUploadMode(request); err != nil {
 		return MultipartUploadTicket{}, err
 	}
-	if request.Kind == KindThumbnail {
-		return MultipartUploadTicket{}, ErrValidation
-	}
 	if err := validateBeginUpload(request, s.limits.perFile(request.Kind)); err != nil {
 		return MultipartUploadTicket{}, err
 	}

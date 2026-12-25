@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -12,11 +14,30 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/s3/types"
+	"github.com/aws/smithy-go"
 )
 
 // ErrPublicBucketNotConfigured means the client was built without a public
 // bucket, so it cannot publish media.
 var ErrPublicBucketNotConfigured = errors.New("public media bucket is not configured")
+
+// SingleCopyMaxBytes is the largest object one S3 CopyObject request copies.
+var SingleCopyMaxBytes int64 = 5 * 1024 * 1024 * 1024
+
+// ErrCopySourceGone reports that the exact source object version no longer
+// exists or no longer matches its recorded identity. Retrying cannot help.
+var ErrCopySourceGone = errors.New("copy source object version is gone")
+
+func copySourceError(sourceKey, destinationKey string, err error) error {
+	var apiErr smithy.APIError
+	if errors.As(err, &apiErr) {
+		switch apiErr.ErrorCode() {
+		case "NoSuchKey", "NoSuchVersion", "NotFound", "PreconditionFailed":
+			return fmt.Errorf("%w: copying %q to %q: %v", ErrCopySourceGone, sourceKey, destinationKey, err)
+		}
+	}
+	return fmt.Errorf("copying object %q to %q: %w", sourceKey, destinationKey, err)
+}
 
 // publicCacheControl lets a browser keep a published file for 30 days and
 // Cloudflare for a year. Every public key is random and written once, so its
@@ -119,6 +140,68 @@ func (c *Client) DeletePublicObject(ctx context.Context, publicKey string) error
 	return nil
 }
 
+// A film is a folder of the public bucket. Every try to prepare it writes a
+// folder of its own below, so nothing is ever written over (spec 005).
+const filmFolder = `media/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/`
+
+var (
+	filmFile        = regexp.MustCompile(`\A` + filmFolder + `hls/[0-9a-f]{24}/(?:[a-z0-9]+/)?[a-z0-9]+(\.m3u8|\.ts|\.mp3)\z`)
+	filmOrTryFolder = regexp.MustCompile(`\A` + filmFolder + `(?:hls/[0-9a-f]{24}/)?\z`)
+	filmFileTypes   = map[string]string{".m3u8": "application/vnd.apple.mpegurl", ".ts": "video/mp2t", ".mp3": "audio/mpeg"}
+)
+
+// PutPublicFile writes one prepared file of a film from the disk. title is the
+// name that the sound is saved under when a visitor downloads it.
+func (c *Client) PutPublicFile(ctx context.Context, publicKey, localPath, title string) error {
+	if c.publicBucket == "" {
+		return ErrPublicBucketNotConfigured
+	}
+	name := filmFile.FindStringSubmatch(publicKey)
+	if name == nil {
+		return fmt.Errorf("refusing to write %q, which is no file of a film", publicKey)
+	}
+	file, err := os.Open(localPath)
+	if err != nil {
+		return fmt.Errorf("opening a prepared file: %w", err)
+	}
+	defer func() { _ = file.Close() }()
+	contentType := filmFileTypes[name[1]]
+	var disposition *string
+	if contentType == "audio/mpeg" {
+		disposition = aws.String(audioDisposition(title))
+	}
+	if _, err := c.s3.PutObject(ctx, &s3.PutObjectInput{
+		Bucket: aws.String(c.publicBucket), Key: aws.String(publicKey), Body: file,
+		ContentType: aws.String(contentType), CacheControl: aws.String(publicCacheControl), ContentDisposition: disposition,
+	}); err != nil {
+		return fmt.Errorf("writing public file %q: %w", publicKey, err)
+	}
+	return nil
+}
+
+// DeletePublicFolders deletes folders of films with everything in them and
+// returns those that are gone whole. One that is not does not hold up the
+// others. A folder that is gone already counts as gone.
+func (c *Client) DeletePublicFolders(ctx context.Context, folders ...string) ([]string, error) {
+	if c.publicBucket == "" {
+		return nil, ErrPublicBucketNotConfigured
+	}
+	var gone []string
+	var failures []error
+	for _, folder := range folders {
+		if !filmOrTryFolder.MatchString(folder) {
+			failures = append(failures, fmt.Errorf("refusing to delete %q, which is no folder of a film", folder))
+			continue
+		}
+		if err := c.deletePrefix(ctx, c.publicBucket, folder); err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		gone = append(gone, folder)
+	}
+	return gone, errors.Join(failures...)
+}
+
 // CheckPublicBucket verifies the public bucket is reachable.
 func (c *Client) CheckPublicBucket(ctx context.Context) error {
 	if c.publicBucket == "" {
@@ -141,4 +224,29 @@ func PublicURL(baseURL, key string) string {
 		return ""
 	}
 	return strings.TrimRight(baseURL, "/") + "/" + escapeKey(key)
+}
+
+// escapeKey percent-encodes each path segment of an object key for an
+// address and for the x-amz-copy-source header, while keeping the separators.
+func escapeKey(key string) string {
+	escaped := ""
+	for i, segment := range splitKey(key) {
+		if i > 0 {
+			escaped += "/"
+		}
+		escaped += url.PathEscape(segment)
+	}
+	return escaped
+}
+
+func splitKey(key string) []string {
+	var segments []string
+	start := 0
+	for i := 0; i < len(key); i++ {
+		if key[i] == '/' {
+			segments = append(segments, key[start:i])
+			start = i + 1
+		}
+	}
+	return append(segments, key[start:])
 }

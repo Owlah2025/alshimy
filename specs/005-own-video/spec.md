@@ -147,8 +147,8 @@ The visitor is watching, presses «صوت فقط», locks the phone, and goes on
    hand is the one that visitors hear and download.
 4. **Given** the file by hand is removed, **When** the lesson is saved, **Then** the sound of the video is there again.
 5. **Given** a video that has no sound track at all, **When** it is ready, **Then** the admin reads that it has no sound. A
-   draft gets it; a published lesson keeps what it shows until an admin presses «حطّه في الدرس» (Ahmed, 2026-12-25), and so
-   does a hidden one.
+   lesson that was never published gets it; a published one keeps what it shows until an admin presses «حطّه في الدرس»
+   (Ahmed, 2026-12-25), and so does a hidden one, and a draft that was published before.
 6. **Given** a video that has sound, but none that this site can read, **When** it is looked at, **Then** it is refused with
    a sentence that names the sound, and the lesson keeps what it shows.
 
@@ -276,7 +276,8 @@ changes it back.
 - **FR-018**: The sound of a video MUST be replaced and deleted together with its video.
 - **FR-019**: A video that has no sound track at all MUST become ready without a sound file, and the admin MUST read that it
   has none. It MUST NOT go into a published lesson by itself: the lesson keeps what it shows until an admin says yes (Ahmed,
-  2026-12-25). The same holds for a hidden lesson, so only a draft gets it without a question. A video that has sound tracks
+  2026-12-25). The same holds for every lesson that was published once, whatever it is now: hidden, or a draft again. Only a
+  lesson that was never published gets it without a question. A video that has sound tracks
   of which none can be read MUST be refused with a reason that names the sound; it MUST NOT become ready without sound.
 
 **On the lesson**
@@ -388,7 +389,7 @@ is different from it or not in it. The pictures of all of them are taken in task
 | Q4 | Is 4 GB enough? What are the lessons filmed with? | yes. An hour from an iPhone at its usual setting (1080, 30 pictures) is about 3.6 GB | up to 7 GB is possible without changing the pipeline; more disk is used while preparing |
 | Q5 | The words instead of "R2" | «فيديو مرفوع» for the source and the badges, «مشغّل الموقع» for the player | D1, D7, D8, D15 |
 | Q6 | Where are the controls of the video? | under the picture, the same panel as for sound (D2) | over the picture, as on YouTube, is more to build and much more to test on phones, and it covers the picture while it shows |
-| Q7 | Does a draft go online by itself when its video is ready? | no, and a hidden lesson neither, also one that was hidden because its YouTube video disappeared. Someone looks at the video in the lesson form and publishes. On a lesson that is published already the new video does replace the old by itself, except one without any sound: there an admin is asked first (Ahmed, 2026-12-25), also on a hidden lesson | — |
+| Q7 | Does a draft go online by itself when its video is ready? | no, and a hidden lesson neither, also one that was hidden because its YouTube video disappeared. Someone looks at the video in the lesson form and publishes. On a lesson that is published already the new video does replace the old by itself, except one without any sound: there an admin is asked first (Ahmed, 2026-12-25), also on a hidden lesson and on a draft that was published before | — |
 | Q8 | The automatic sound file | it is always made, belongs to its video, and comes, changes and goes with it. A file by hand always wins, and when that is removed the automatic one is back | `BR-C7` says today that none is made when there is a file by hand; its words change with your yes. To keep only the sound of a video, download the MP3 and upload it by hand |
 | Q9 | Back to YouTube | the earlier link is filled in; our video is deleted after 30 days | within those days the video cannot be brought back without uploading it again |
 | Q10 | Can visitors download the video? | no; the sound yes (`BR-C6`, `[PROPOSAL]`) | — |

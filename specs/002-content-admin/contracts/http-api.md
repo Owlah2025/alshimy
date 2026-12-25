@@ -65,7 +65,7 @@ begin and completion routes are not mounted.
 | `GET /admin/uploads/multipart/requests/:requestID` | the version id of an earlier `client_request_id` |
 | `GET /admin/uploads/:id` | `status` `uploading\|processing\|ready\|failed`, `error`, `retryable`, `filename`, `duration_sec`, `public_url` when ready |
 | `POST /admin/uploads/:id/retry` | retry a failed check or processing step without sending the file again |
-| `POST /admin/uploads/:id/retry-enhancements`, `…/:id/out-of-band-scan-evidence`, `/admin/uploads/catalogue-loads` (and `/:id/completions`) | kept from 001 for spec 005 and for a deployment without ordinary upload; moved here unchanged |
+| `POST /admin/uploads/:id/out-of-band-scan-evidence`, `/admin/uploads/catalogue-loads` (and `/:id/completions`) | kept from 001 for a deployment without ordinary upload; moved here unchanged |
 
 The last two rows also need `ADMIN_OPERATIONS`, as they did in 001.
 

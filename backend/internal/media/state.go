@@ -7,20 +7,13 @@ import "fmt"
 type AssetVersionState string
 
 const (
-	StateUploaded    AssetVersionState = "UPLOADED"
-	StateQuarantined AssetVersionState = "QUARANTINED"
-	StateScanning    AssetVersionState = "SCANNING"
-	StateScanPassed  AssetVersionState = "SCAN_PASSED"
-	StateScanFailed  AssetVersionState = "SCAN_FAILED"
-	StateScanError   AssetVersionState = "SCAN_ERROR"
-	StateProcessing  AssetVersionState = "PROCESSING"
-	// StatePlayable means one canonical rendition has been verified and
-	// persisted for this exact version: the video can be streamed, while the
-	// rest of the expected ladder is still being produced. It is reached only
-	// from PROCESSING, in the same transaction that inserts the rendition row,
-	// and it leaves only for READY. It is deliberately not deliverable: generic
-	// deliverability still means the whole ladder finished.
-	StatePlayable      AssetVersionState = "PLAYABLE"
+	StateUploaded      AssetVersionState = "UPLOADED"
+	StateQuarantined   AssetVersionState = "QUARANTINED"
+	StateScanning      AssetVersionState = "SCANNING"
+	StateScanPassed    AssetVersionState = "SCAN_PASSED"
+	StateScanFailed    AssetVersionState = "SCAN_FAILED"
+	StateScanError     AssetVersionState = "SCAN_ERROR"
+	StateProcessing    AssetVersionState = "PROCESSING"
 	StateReady         AssetVersionState = "READY"
 	StateProcessFailed AssetVersionState = "PROCESS_FAILED"
 
@@ -38,7 +31,7 @@ func (s AssetVersionState) Valid() bool {
 	switch s {
 	case StateUploaded, StateQuarantined, StateScanning, StateScanPassed,
 		StateScanFailed, StateScanError, StateValidated, StateProcessing,
-		StatePlayable, StateReady, StateProcessFailed:
+		StateReady, StateProcessFailed:
 		return true
 	default:
 		return false
@@ -56,7 +49,7 @@ func (s AssetVersionState) Deliverable() bool { return s == StateReady }
 // leaves it through VALIDATED. No retry path can skip the safety evidence its
 // asset requires, and neither path can enter the other's states.
 //
-// This table mirrors the authoritative schema-40 database trigger
+// This table mirrors the database trigger
 // `media_asset_versions_enforce_immutability`, which is what actually refuses
 // an illegitimate state change. The kind-conditioned edges the trigger owns —
 // the THUMBNAIL and non-video shortcuts to READY — are expressed there and not
@@ -101,20 +94,8 @@ var transitionTable = map[AssetVersionState]map[AssetVersionState]struct{}{
 		StateProcessFailed: {},
 	},
 	StateProcessing: {
-		// PLAYABLE is entered progressively, once the first canonical rendition
-		// is verified and persisted. READY remains the direct edge taken when
-		// the whole ladder is verified without an intermediate publication of
-		// partial evidence.
-		StatePlayable:      {},
 		StateReady:         {},
 		StateProcessFailed: {},
-	},
-	// A PLAYABLE version only ever improves. It has already published verified
-	// bytes, so it may not regress to a failure or retry state: a later
-	// enhancement failure leaves it PLAYABLE with its surviving renditions,
-	// and only completion of the expected ladder moves it on to READY.
-	StatePlayable: {
-		StateReady: {},
 	},
 	StateProcessFailed: {
 		StateQuarantined: {},

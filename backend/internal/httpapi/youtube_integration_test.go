@@ -43,7 +43,12 @@ type youTubeHTTP struct {
 
 func newYouTubeHTTP(t *testing.T, key string) *youTubeHTTP {
 	t.Helper()
-	h := &youTubeHTTP{T: t, pool: freshHTTPAdmissionPool(t), fake: youtubetest.New()}
+	return newYouTubeHTTPOn(t, key, freshHTTPAdmissionPool(t))
+}
+
+func newYouTubeHTTPOn(t *testing.T, key string, pool *pgxpool.Pool) *youTubeHTTP {
+	t.Helper()
+	h := &youTubeHTTP{T: t, pool: pool, fake: youtubetest.New()}
 	ctx := context.Background()
 	if err := h.fake.Do(youtubetest.Command{Do: "reset"}); err != nil {
 		t.Fatal(err)

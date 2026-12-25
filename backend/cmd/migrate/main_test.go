@@ -26,7 +26,7 @@ func TestSchemaRangeReportsAPIReadinessFloorAndMaximum(t *testing.T) {
 	if _, err := io.Copy(&output, read); err != nil {
 		t.Fatalf("read schema-range output: %v", err)
 	}
-	if got := output.String(); got != "4 4\n" {
-		t.Fatalf("schema-range output = %q, want %q", got, "4 4\n")
+	if got := output.String(); got != "5 5\n" {
+		t.Fatalf("schema-range output = %q, want %q", got, "5 5\n")
 	}
 }
