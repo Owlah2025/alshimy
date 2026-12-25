@@ -22,6 +22,10 @@ test("a first lesson that was begun is gone on with", () => {
   assert.equal(seriesProgress(lessons, { "lesson-1": listened({ p: 0 }) })?.begun, false);
 });
 
+test("a first lesson that was only watched is gone on with too", () => {
+  assert.deepEqual(seriesProgress(lessons, { "lesson-1": listened({ v: 760, w: 2000, film: true }) }), { heard: 0, total: 4, next: 1, begun: true });
+});
+
 test("a lesson that is not public any more is not counted", () => {
   const heard = listened({ done: true });
   assert.equal(seriesProgress(lessons, { "lesson-1": heard, "lesson-4": heard })?.heard, 1);

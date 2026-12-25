@@ -125,6 +125,8 @@ export type ItemInput = Partial<{
   recorded_at: string;
   video_source: VideoSource;
   youtube_url: string;
+  /** Our film that another source takes away. Without it the server refuses, so nobody takes one away unseen. */
+  own_video_asset_id: string;
   audio_asset_id: string | null;
 }>;
 
@@ -238,6 +240,8 @@ export const contentApi = {
   videoUploads: () => adminRequest<{ data: LessonVideoUpload[] }>("GET", "/video-uploads").then((body) => body.data),
   removeVideoUpload: (itemID: string, assetID: string) =>
     adminRequest<null>("DELETE", `/items/${itemID}/video-upload/${assetID}`),
+  /** Puts a film without any sound into a lesson that visitors saw once. */
+  acceptVideo: (itemID: string, assetID: string) => adminRequest<Item>("POST", `/items/${itemID}/video-upload/${assetID}/acceptance`),
   /** Prepares a film again whose bytes are all there. */
   retryVideo: (assetID: string) => adminRequest<unknown>("POST", `/uploads/${assetID}/retry`),
 

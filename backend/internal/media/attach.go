@@ -117,11 +117,11 @@ func RetireUnattachedFiles(ctx context.Context, pool *pgxpool.Pool, now time.Tim
 	return nil
 }
 
-// DeleteRetiredFiles deletes the stored objects of files retired longer than
-// RetiredFileRetention ago. It returns how many files it finished. A file whose
-// deletion fails does not hold up the others: every failure is returned, and the
-// next run tries again, because a file is marked only after both its copies are
-// gone.
+// DeleteRetiredFiles deletes the stored objects of sounds, PDFs and pictures
+// retired longer than RetiredFileRetention ago; films have DeleteRetiredFilms. It
+// returns how many files it finished. A file whose deletion fails does not hold
+// up the others: every failure is returned, and the next run tries again, because
+// a file is marked only after both its copies are gone.
 func DeleteRetiredFiles(ctx context.Context, pool *pgxpool.Pool, store RetiredFileStore, now time.Time) (int, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT ma.id::text, v.storage_object_key, v.storage_object_version, COALESCE(v.public_key, '')
