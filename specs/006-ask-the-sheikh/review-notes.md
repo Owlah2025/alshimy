@@ -305,6 +305,8 @@ twenty a day and the other specs of the panel ask too.
 - **A film whose sound ends first** gets silence in its two levels, and the MP3 stays as it was. Ten minutes of 720p with 5 seconds of sound:
   382 MB at most before, 213 MB now.
 - What is filled up is exactly the time between the two ends, so a stream that lost a part is still found too short.
+- **`host-check.sh`** says `media-storage` when the film of a published lesson answers 404 or 5xx (review of `b506293`), with a section in the
+  runbook. No answer at all still says nothing: that may be the server's own line.
 
 ## Still to do, from the reviews
 
