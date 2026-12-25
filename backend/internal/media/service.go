@@ -59,6 +59,8 @@ type Service struct {
 	limits          uploadLimits
 	operatingMode   OperatingMode
 	now             func() time.Time
+	// filmClaimRenewal is shorter only in tests.
+	filmClaimRenewal time.Duration
 }
 
 type uploadRecord struct {
@@ -127,7 +129,7 @@ func NewService(options ServiceOptions) (*Service, error) {
 		db: options.DB, store: options.Store, outbox: options.Outbox,
 		scanner: options.Scanner, uploadURLExpiry: options.UploadURLExpiry,
 		maxUploadBytes: options.MaxUploadBytes, limits: resolveUploadLimits(options),
-		operatingMode: mode, now: now,
+		operatingMode: mode, now: now, filmClaimRenewal: filmClaimRenewal,
 	}, nil
 }
 
@@ -153,8 +155,8 @@ func (s *Service) authorizeUploadMode(request UploadRequest) error {
 	}
 	if s.operatingMode == OperatingModeTrustedUpload && !TrustedProfileAdmits(request.Kind, request.ContentType) {
 		return fmt.Errorf(
-			"%w: this deployment accepts only MP4 video, MP3 audio, PDF documents and JPEG, PNG or WebP images",
-			ErrValidation)
+			"%w: this deployment accepts only MP4 or MOV video, MP3 audio, PDF documents and JPEG, PNG or WebP images",
+			ErrFileTypeNotAllowed)
 	}
 	return nil
 }
@@ -535,6 +537,11 @@ func (s *Service) persistUpload(ctx context.Context, request UploadRequest, reco
 		) VALUES ($1::uuid, $2, $3, $4, $5, $6, COALESCE($7, now()), $8, NULLIF($9,'')::uuid)
 	`, record.assetVersionID, record.objectKey, request.ContentType, request.SizeBytes, s.limits.perFile(request.Kind), record.expiresAt, intentCreatedAt, record.multipart, request.ClientRequestID); err != nil {
 		return fmt.Errorf("creating media upload intent: %w", err)
+	}
+	if request.Bind != nil {
+		if err := request.Bind(ctx, tx, record.assetVersionID); err != nil {
+			return err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("committing media upload intent: %w", err)

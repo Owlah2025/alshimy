@@ -44,8 +44,16 @@ type Item struct {
 	VideoDurationSec *int `json:"video_duration_sec"`
 	// FollowsYouTube is true until an admin edits what came from YouTube.
 	FollowsYouTube bool `json:"follows_youtube"`
+	// Sound says where the lesson's sound comes from: its own "file", our
+	// "video", or nowhere (spec 005).
+	Sound *string `json:"sound"`
+	// OwnVideo is our film, VideoUpload the one on its way.
+	OwnVideo    *OwnVideo    `json:"own_video"`
+	VideoUpload *VideoUpload `json:"video_upload"`
+	// PreviousYouTubeURL is the link the lesson had before our film.
+	PreviousYouTubeURL *string `json:"previous_youtube_url"`
 
-	audioID *string
+	audioID, videoID, pendingID *string
 	// videoGone: the lesson was hidden or marked because its video is gone.
 	videoGone bool
 }
@@ -75,7 +83,8 @@ type ItemInput struct {
 const itemSQL = `SELECT i.id::text, i.series_id::text, i.number, i.item_type_id::text, t.name, i.category_id::text, c.name,
 	       i.title, i.slug, i.description, to_char(i.recorded_at, 'YYYY-MM-DD'), i.duration_sec, i.video_source,
 	       i.youtube_video_id, i.audio_asset_id::text, i.state, i.hidden_reason, i.published_at, i.updated_at, i.version,
-	       i.review_reason, v.duration_sec, NOT i.locally_edited, i.video_gone
+	       i.review_reason, v.duration_sec, NOT i.locally_edited, i.video_gone,
+	       i.video_asset_id::text, i.pending_video_asset_id::text, i.previous_youtube_video_id
 	  FROM items i LEFT JOIN item_types t ON t.id = i.item_type_id LEFT JOIN categories c ON c.id = i.category_id
 	  LEFT JOIN youtube_videos v ON v.youtube_video_id = i.youtube_video_id `
 
@@ -84,16 +93,22 @@ func scanItem(row pgx.CollectableRow) (Item, error) {
 	err := row.Scan(&i.ID, &i.SeriesID, &i.Number, &i.ItemTypeID, &i.ItemTypeName, &i.CategoryID, &i.CategoryName,
 		&i.Title, &i.Slug, &i.Description, &i.RecordedAt, &i.DurationSec, &i.VideoSource,
 		&i.YouTubeVideoID, &i.audioID, &i.State, &i.HiddenReason, &i.PublishedAt, &i.UpdatedAt, &i.Version,
-		&i.ReviewReason, &i.VideoDurationSec, &i.FollowsYouTube, &i.videoGone)
-	if i.YouTubeVideoID != nil {
-		address := YouTubeURL(*i.YouTubeVideoID)
-		i.YouTubeURL = &address
+		&i.ReviewReason, &i.VideoDurationSec, &i.FollowsYouTube, &i.videoGone,
+		&i.videoID, &i.pendingID, &i.PreviousYouTubeURL)
+	for _, link := range []struct {
+		videoID *string
+		url     **string
+	}{{i.YouTubeVideoID, &i.YouTubeURL}, {i.PreviousYouTubeURL, &i.PreviousYouTubeURL}} {
+		if link.videoID != nil {
+			address := YouTubeURL(*link.videoID)
+			*link.url = &address
+		}
 	}
 	i.Attachments = []Attachment{}
 	return i, err
 }
 
-// items reads items with their audio and attachments.
+// items reads items with their files, their films and their attachments.
 func (s *Service) items(ctx context.Context, db querier, where string, args ...any) ([]Item, error) {
 	items, err := collect(ctx, db, scanItem, itemSQL+`WHERE `+where, args...)
 	if err != nil {
@@ -127,7 +142,7 @@ func (s *Service) items(ctx context.Context, db querier, where string, args ...a
 			items[n].Attachments = own
 		}
 	}
-	return items, nil
+	return items, s.addVideos(ctx, db, items)
 }
 
 func (s *Service) GetItem(ctx context.Context, id string) (Item, error) {
@@ -332,12 +347,18 @@ func (s *Service) createItem(ctx context.Context, actor Actor, item Item, input 
 	return s.GetItem(ctx, item.ID)
 }
 
-// lockItem reads a live item for a change and refuses a stale version.
-func lockItem(ctx context.Context, tx pgx.Tx, id string, version int) (Item, error) {
+// lockLiveItem reads a live item for a change that no version guards: what
+// happens to the film on its way is no edit of the lesson.
+func lockLiveItem(ctx context.Context, tx pgx.Tx, id string) (Item, error) {
 	if err := knownID(id); err != nil {
 		return Item{}, err
 	}
-	item, err := one(ctx, tx, scanItem, itemSQL+`WHERE i.id = $1::uuid AND i.deleted_at IS NULL FOR UPDATE OF i`, id)
+	return one(ctx, tx, scanItem, itemSQL+`WHERE i.id = $1::uuid AND i.deleted_at IS NULL FOR UPDATE OF i`, id)
+}
+
+// lockItem reads a live item for a change and refuses a stale version.
+func lockItem(ctx context.Context, tx pgx.Tx, id string, version int) (Item, error) {
+	item, err := lockLiveItem(ctx, tx, id)
 	if err != nil {
 		return Item{}, err
 	}

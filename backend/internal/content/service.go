@@ -294,12 +294,8 @@ func chooseSlug(typed Optional[string], title, fallback string, taken func(strin
 	return slug, failure
 }
 
-func exists(ctx context.Context, tx pgx.Tx, query string, args ...any) (bool, error) {
-	var found bool
-	if err := tx.QueryRow(ctx, "SELECT EXISTS ("+query+")", args...).Scan(&found); err != nil {
-		return false, fmt.Errorf("checking content: %w", err)
-	}
-	return found, nil
+func exists(ctx context.Context, db querier, query string, args ...any) (bool, error) {
+	return one(ctx, db, pgx.RowTo[bool], "SELECT EXISTS ("+query+")", args...)
 }
 
 // State is the publication state of a series, lesson or item (BR-C11).

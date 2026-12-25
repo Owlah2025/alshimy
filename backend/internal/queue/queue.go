@@ -19,10 +19,14 @@ const (
 	TypeMediaPublish = "media:publish"
 )
 
-// DefaultQueueName is the one asynq queue this deployment enqueues to and
-// serves. A test that looks into the queue takes the name from here, not from a
-// second literal that can drift.
+// DefaultQueueName is the queue of everything that takes seconds. A test that
+// looks into the queue takes the name from here, not from a second literal that
+// can drift.
 const DefaultQueueName = "default"
+
+// VideoQueueName is the queue of films, which take hours: a row of them must
+// never hold up a sound file (spec 005).
+const VideoQueueName = "video"
 
 type ServerOptions struct {
 	ErrorHandler    asynq.ErrorHandler

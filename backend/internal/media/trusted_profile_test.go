@@ -11,6 +11,7 @@ func TestTrustedProfileAdmitsOnlyTheApprovedLessonMediaTypes(t *testing.T) {
 	}{
 		{KindVideo, "video/mp4"},
 		{KindVideo, "VIDEO/MP4"},
+		{KindVideo, "video/quicktime"},
 		{KindAudio, "audio/mpeg"},
 		{KindAudio, "Audio/MPEG"},
 		{KindDocument, "application/pdf"},
@@ -29,7 +30,7 @@ func TestTrustedProfileAdmitsOnlyTheApprovedLessonMediaTypes(t *testing.T) {
 		kind        AssetKind
 		contentType string
 	}{
-		{"quicktime video", KindVideo, "video/quicktime"},
+		{"webm video", KindVideo, "video/webm"},
 		{"pdf declared as video", KindVideo, "application/pdf"},
 		{"wav audio", KindAudio, "audio/wav"},
 		{"mp4 audio", KindAudio, "audio/mp4"},

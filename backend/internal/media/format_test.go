@@ -114,7 +114,7 @@ func TestWebMDetectionStaysConservative(t *testing.T) {
 	}
 }
 
-func TestRecognizedVideoContainerMismatchIsTypedWithoutOverclassifyingUnknownBytes(t *testing.T) {
+func TestBytesThatAreNoFilmAreATypedMismatchForFilmsOnly(t *testing.T) {
 	webm := realFFmpegWebMPrefix
 	if !contentTypeMismatch(webm, "video/mp4") {
 		t.Fatal("recognized WebM bytes were not classified as an MP4 content-type mismatch")
@@ -122,14 +122,72 @@ func TestRecognizedVideoContainerMismatchIsTypedWithoutOverclassifyingUnknownByt
 	if contentTypeMismatch(webm, "video/webm") {
 		t.Fatal("matching WebM content was classified as a mismatch")
 	}
-	if contentTypeMismatch([]byte{0x00, 0xff, 0x01, 0x7f, 0x80, 0xfe}, "video/mp4") {
-		t.Fatal("unknown bytes were overclassified as a content-type mismatch")
+	// Spec 005: whatever is not a film by its first bytes is one reason for a
+	// film, "not a video", also when nobody knows what the bytes are.
+	if !contentTypeMismatch([]byte{0x00, 0xff, 0x01, 0x7f, 0x80, 0xfe}, "video/mp4") {
+		t.Fatal("unknown bytes sent as a film were not classified as a content-type mismatch")
 	}
-	if contentTypeMismatch([]byte("%PDF-1.7\n"), "video/mp4") {
-		t.Fatal("non-video bytes were classified as a typed video mismatch")
+	if !contentTypeMismatch([]byte("%PDF-1.7\n"), "video/mp4") {
+		t.Fatal("a PDF sent as a film was not classified as a content-type mismatch")
+	}
+	if contentTypeMismatch([]byte{0x00, 0xff, 0x01, 0x7f, 0x80, 0xfe}, "audio/mpeg") {
+		t.Fatal("the reasons of the other kinds changed")
 	}
 	if contentTypeMismatch(webm, "application/pdf") {
 		t.Fatal("video bytes for a non-video declaration were overclassified")
+	}
+}
+
+// fileTypeBox is the first box of an MP4, MOV or HEIC file with this brand.
+func fileTypeBox(brand string) []byte {
+	return append([]byte{0, 0, 0, 20, 'f', 't', 'y', 'p'}, []byte(brand+"\x00\x00\x00\x00"+brand)...)
+}
+
+// notFilms are files that somebody names .mp4 or .mov.
+func notFilms(t *testing.T) map[string][]byte {
+	t.Helper()
+	return map[string][]byte{
+		"HEIC picture":             fileTypeBox("heic"),
+		"HEIF picture":             fileTypeBox("mif1"),
+		"M4A sound":                fileTypeBox("M4A "),
+		"AVI":                      []byte("RIFF\x24\x00\x00\x00AVI LIST\x00\x00\x00\x00hdrl"),
+		"MKV":                      realFFmpegMatroskaPrefix,
+		"WebM":                     realFFmpegWebMPrefix,
+		"PNG picture":              readTestdata(t, "cover.png"),
+		"HTML page":                []byte("<!doctype html><html><body>not a film</body></html>"),
+		"empty":                    {},
+		"box that ends too early":  {0, 0, 0, 20, 'f', 't', 'y', 'p'},
+		"box with a wrong length":  append([]byte{0, 0, 0, 8, 'f', 't', 'y', 'p'}, []byte("qt  \x00\x00\x00\x00")...),
+		"brand somewhere later on": append(bytes.Repeat([]byte{0}, 32), fileTypeBox("qt  ")...),
+	}
+}
+
+// FR-037: the bytes decide. An MP4 that is called MOV is as good as the other
+// way round, because one reader opens both.
+func TestAFilmIsAnMP4OrMOVByItsFirstBytes(t *testing.T) {
+	films := map[string][]byte{
+		"MOV of an iPhone": fileTypeBox("qt  "),
+		"M4V":              fileTypeBox("M4V "),
+	}
+	for _, brand := range []string{"isom", "iso2", "iso4", "iso5", "iso6", "avc1", "mp41", "mp42", "dash"} {
+		films["MP4 "+brand] = fileTypeBox(brand)
+	}
+	for _, declared := range []string{"video/mp4", "video/quicktime", "Video/QuickTime "} {
+		for name, body := range films {
+			if !contentMatchesDeclaredType(body, declared) || contentTypeMismatch(body, declared) {
+				t.Errorf("%s declared as %s was refused", name, declared)
+			}
+		}
+		for name, body := range notFilms(t) {
+			if contentMatchesDeclaredType(body, declared) || !contentTypeMismatch(body, declared) {
+				t.Errorf("%s declared as %s was taken for a film", name, declared)
+			}
+		}
+	}
+	for name, body := range films {
+		if contentMatchesDeclaredType(body, "audio/mpeg") || contentMatchesDeclaredType(body, "image/png") {
+			t.Errorf("%s was taken for another kind", name)
+		}
 	}
 }
 

@@ -303,7 +303,7 @@ func TestTrustedModeRefusesEverythingOutsideTheProfile(t *testing.T) {
 		kind        AssetKind
 		contentType string
 	}{
-		"quicktime video":   {KindVideo, "video/quicktime"},
+		"webm video":        {KindVideo, "video/webm"},
 		"wav audio":         {KindAudio, "audio/wav"},
 		"image as document": {KindDocument, "image/png"},
 		"gif image":         {KindImage, "image/gif"},
@@ -314,8 +314,8 @@ func TestTrustedModeRefusesEverythingOutsideTheProfile(t *testing.T) {
 				OwnerAccountID: f.uploaderID, OwnerKind: "lesson", OwnerID: f.lessonID,
 				Kind: tc.kind, ContentType: tc.contentType, SizeBytes: 1024,
 			})
-			if !errors.Is(err, ErrValidation) {
-				t.Fatalf("BeginUpload(%s, %s) = %v, want a validation refusal", tc.kind, tc.contentType, err)
+			if !errors.Is(err, ErrValidation) || !errors.Is(err, ErrFileTypeNotAllowed) {
+				t.Fatalf("BeginUpload(%s, %s) = %v, want a validation refusal that names the type", tc.kind, tc.contentType, err)
 			}
 		})
 	}
@@ -540,6 +540,14 @@ func TestTrustedFileSizeBoundsAreEnforced(t *testing.T) {
 		limits := resolveUploadLimits(ServiceOptions{MaxUploadBytes: 5 * 1024 * 1024 * 1024})
 		if limits.perFile(KindAudio) != 500*1024*1024 || limits.perFile(KindDocument) != 50*1024*1024 || limits.perFile(KindImage) != 5*1024*1024 {
 			t.Fatalf("default caps = %d/%d/%d", limits.perFile(KindAudio), limits.perFile(KindDocument), limits.perFile(KindImage))
+		}
+		// Spec 005: a film has 4 GB of its own below the site's ceiling, and a
+		// lower ceiling still wins.
+		if limits.perFile(KindVideo) != 4*1024*1024*1024 {
+			t.Fatalf("default cap of a film = %d", limits.perFile(KindVideo))
+		}
+		if low := resolveUploadLimits(ServiceOptions{MaxUploadBytes: 1024}).perFile(KindVideo); low != 1024 {
+			t.Fatalf("a film below a ceiling of 1024 bytes may have %d", low)
 		}
 	})
 }

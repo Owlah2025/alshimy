@@ -103,6 +103,9 @@ func (d *Dispatcher) dispatchEvent(ctx context.Context, eventID, eventType strin
 	if taskType == queue.TypeMediaTranscode || taskType == queue.TypeMediaPublish {
 		options = append(options, asynq.Timeout(d.processingTimeout))
 	}
+	if taskType == queue.TypeMediaTranscode {
+		options = append(options, asynq.Queue(queue.VideoQueueName))
+	}
 	_, err := d.queue.EnqueueContext(ctx, asynq.NewTask(taskType, payload, options...))
 	if err != nil && !errors.Is(err, asynq.ErrTaskIDConflict) {
 		return fmt.Errorf("dispatching media outbox event %s: %w", eventID, err)

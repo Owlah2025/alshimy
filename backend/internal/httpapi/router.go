@@ -97,7 +97,7 @@ func NewRouter(
 			sessions: routerConfig.sessions, authenticator: authenticator, principals: principals, logger: logger,
 		}
 		if routerConfig.media != nil {
-			mountUploadRoutes(admin, routerConfig.media, boundary)
+			mountUploadRoutes(admin, routerConfig.media, routerConfig.content, boundary)
 		}
 		if routerConfig.content != nil {
 			mountContentRoutes(admin, routerConfig.content, boundary)

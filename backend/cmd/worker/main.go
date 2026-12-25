@@ -210,7 +210,17 @@ func main() {
 		return
 	}
 	verificationDone := make(chan struct{})
-	go func() { defer close(verificationDone); runMultipartVerification(ctx, uploadService, logger) }()
+	go func() {
+		defer close(verificationDone)
+		runUploadChecks(ctx, "multipart_verification", uploadService.VerifyPendingMultipartUpload, logger)
+	}()
+	// Reading a film takes minutes. Films are checked beside the other files, so
+	// that a sound file never waits for one (spec 005).
+	filmCheckDone := make(chan struct{})
+	go func() {
+		defer close(filmCheckDone)
+		runUploadChecks(ctx, "film_verification", uploadService.VerifyPendingFilm, logger)
+	}()
 
 	contentPurgeDone := make(chan struct{})
 	go func() { defer close(contentPurgeDone); runContentPurge(ctx, contentService, retiredFiles, logger) }()
@@ -251,6 +261,7 @@ func main() {
 	<-mediaRecoveryDone
 	<-multipartCleanupDone
 	<-verificationDone
+	<-filmCheckDone
 	<-emailDispatcherDone
 	<-contentPurgeDone
 	<-youTubeSyncDone
@@ -414,13 +425,13 @@ func runContentPurge(ctx context.Context, service *content.Service, store media.
 	}
 }
 
-func runMultipartVerification(ctx context.Context, service *media.Service, logger *logging.Logger) {
+func runUploadChecks(ctx context.Context, operation string, check func(context.Context) (bool, error), logger *logging.Logger) {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 	for {
-		_, err := service.VerifyPendingMultipartUpload(ctx)
+		_, err := check(ctx)
 		if err != nil && !errors.Is(err, context.Canceled) {
-			logger.WorkerFailed(logging.WorkerFailureEvent{Operation: "multipart_verification", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: 3})
+			logger.WorkerFailed(logging.WorkerFailureEvent{Operation: operation, ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: 3})
 		}
 		select {
 		case <-ctx.Done():

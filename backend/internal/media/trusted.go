@@ -12,8 +12,8 @@ import (
 // The trusted-upload launch profile.
 //
 // It defers production malware scanning for one deliberately narrow set of
-// media uploaded by an active admin: MP4 video, MP3 audio, PDF documents and
-// JPEG, PNG or WebP cover images (spec 002). Those uploads still enter private
+// media uploaded by an active admin: MP4 and MOV video (spec 005), MP3 audio, PDF
+// documents and JPEG, PNG or WebP cover images (spec 002). Those uploads still enter private
 // quarantine and must pass exact-version validation — configured size bound,
 // actual stored object size, declared type against the real file format, and
 // SHA-256 over the exact stored version — before they may progress.
@@ -32,7 +32,7 @@ import (
 // type here broadens the accepted-risk boundary and needs a product decision;
 // §9 names the reconsideration triggers.
 var trustedProfileTypes = map[AssetKind]map[string]struct{}{
-	KindVideo:    {"video/mp4": {}},
+	KindVideo:    {"video/mp4": {}, "video/quicktime": {}},
 	KindAudio:    {"audio/mpeg": {}},
 	KindDocument: {"application/pdf": {}},
 	KindImage:    {"image/jpeg": {}, "image/png": {}, "image/webp": {}},

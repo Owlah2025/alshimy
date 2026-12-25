@@ -97,3 +97,22 @@ Lines of Go, code and tests apart:
   word: taken out once, and `TestFoldersGoFirstAndTheirCopiesAfter` failed.
 - Tried on a real storage (MinIO): a folder with more than 1,000 files, the headers of each kind of file, and the film beside
   it that stays.
+
+## The upload (T011 to T014)
+
+- **One transaction for the film and its lesson.** The request for an upload carries a function that runs in the transaction
+  that opens it. `media` knows nothing of lessons, and `content` nothing of parts; still, neither the film nor the
+  waiting lesson can be stored alone.
+- **The old route that ends an upload** (`DELETE /admin/uploads/:id/multipart`) answers 409 for a film that a lesson waits
+  for. Ended there, the lesson would wait for nothing. A film is taken away with `DELETE /admin/items/:id/video-upload/:assetID`.
+- **`GET /admin/video-uploads` answers `{data: […]}`**, as every other list does; the contract said a bare list.
+- **The last step no longer needs the browser.** Found while reading for T015: the request's own context ended when the page
+  was closed, so an admin who closed it at 100%, while the storage put 4 GB together, left a film «بنتأكد من الملف…» until
+  its week was over. The step now goes to its end by itself, and an upload that was cut off right there can go on: the server
+  looks whether the storage has the whole file, and otherwise gives the parts again. It is so for sound and PDF too.
+- **Two lanes for the check**: `VerifyPendingMultipartUpload` for sound, PDFs and pictures, with the claim of today, and
+  `VerifyPendingFilm` with 3 minutes, renewed every 30 seconds. Tests that check a film call the second one now; that is the
+  only change in them.
+- **Assertions turned round on purpose** (T012): two in `format_test.go`, which said that a MOV is no accepted film, and the
+  case «video is spec 005» of `media_router_test.go`, which is now a film without its lesson.
+- **The end-to-end tests run in the mode of the site** (`TRUSTED_UPLOAD`) instead of the scan mode with its empty scanner.

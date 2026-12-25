@@ -1058,11 +1058,11 @@ func TestD7CommittedMediaOutboxDispatchesToRedis(t *testing.T) {
 	`, request.AssetVersionID).Scan(&transcodeEventID); err != nil {
 		t.Fatalf("loading committed transcode event: %v", err)
 	}
-	t.Cleanup(func() { _ = inspector.DeleteTask("default", transcodeEventID) })
+	t.Cleanup(func() { _ = inspector.DeleteTask(queue.VideoQueueName, transcodeEventID) })
 	if dispatched, err := dispatcher.DispatchPending(f.ctx, 10); err != nil || dispatched != 1 {
 		t.Fatalf("transcode dispatch count=%d err=%v; want one committed task", dispatched, err)
 	}
-	transcodeTask, err := inspector.GetTaskInfo("default", transcodeEventID)
+	transcodeTask, err := inspector.GetTaskInfo(queue.VideoQueueName, transcodeEventID)
 	if err != nil {
 		t.Fatalf("reading dispatched transcode task: %v", err)
 	}

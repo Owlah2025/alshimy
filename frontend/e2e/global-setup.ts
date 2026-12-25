@@ -168,8 +168,9 @@ export default async function globalSetup(config?: { workers?: number }) {
       SERVICE_ROLE: "api",
       REDIS_ADDR: "localhost:6379",
       ...storageEnv,
-      MEDIA_OPERATING_MODE: "SCANNER",
-      MEDIA_SCANNER_MODE: "DEVELOPMENT_NO_OP",
+      // The mode of the site: admins are trusted, and nothing scans.
+      MEDIA_OPERATING_MODE: "TRUSTED_UPLOAD",
+      MEDIA_SCANNER_MODE: "UNAVAILABLE",
       AUTH_FAKE_MODE: "false",
       STUDENT_REGISTRATION_ENABLED: "true",
       PASSWORD_SCREEN_MODE: "deterministic",
