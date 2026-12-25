@@ -26,7 +26,7 @@ const blockedRoots = [
   "/api",
   "/auth/login",
   "/auth/signup",
-  "/auth/verify-email",
+  "/auth/reset",
   passwordChangePath,
 ];
 

@@ -27,25 +27,27 @@ function readSource(relative: string): string {
 }
 
 const LOGIN = "components/auth/login-form.tsx";
-const REGISTER = "components/auth/registration-form.tsx";
+const SIGNUP = "components/auth/signup-form.tsx";
 const PASSWORD_CHANGE = "components/auth/password-change-form.tsx";
-const RECOVERY_REQUEST = "components/auth/recovery-request-form.tsx";
-const RECOVERY_RESET = "components/auth/recovery-reset-form.tsx";
-const SHELL = "components/auth/auth-shell.tsx";
+const RESET = "components/auth/reset-form.tsx";
+const CODE = "components/auth/code-step.tsx";
+const EMAIL = "components/auth/email-field.tsx";
+const FRAME = "components/auth/auth-page.tsx";
 const PASSWORD_INPUT = "components/ui/password-input.tsx";
 const SIGN_OUT = "components/layout/sign-out-button.tsx";
 
 const CREDENTIAL_SURFACES = [
   LOGIN,
-  REGISTER,
+  SIGNUP,
   PASSWORD_CHANGE,
-  RECOVERY_RESET,
+  RESET,
 ];
 
 const TOUCHED_SURFACES = [
   ...CREDENTIAL_SURFACES,
-  RECOVERY_REQUEST,
-  SHELL,
+  CODE,
+  EMAIL,
+  FRAME,
   SIGN_OUT,
 ];
 
@@ -69,30 +71,29 @@ test("every credential field is labelled, named to the browser, and typed", () =
       `${surface} builds a form control outside the shared Field`,
     );
   }
-  const login = readSource(LOGIN);
+  const email = readSource(EMAIL);
   assert.ok(
-    login.includes('autoComplete="email"') && login.includes('dir="ltr"'),
-    "the sign-in email field is not isolated as LTR content",
+    email.includes('autoComplete="email"') && email.includes('dir="ltr"'),
+    "the email field is not isolated as LTR content",
   );
+  for (const surface of [LOGIN, SIGNUP, RESET]) {
+    assert.ok(readSource(surface).includes("<EmailField"), `${surface} has an email field of its own`);
+  }
 });
 
 test("a second submit dispatched in the same render pass cannot reach the network", () => {
   // `disabled={submitting}` only takes effect on the next render. Two submits
-  // fired before it both read the old state and both authenticate.
-  for (const surface of [LOGIN, REGISTER]) {
+  // fired before it both read the old state and both authenticate. What `onePress`
+  // does is proved in lib/identity/email-code.test.ts.
+  for (const surface of [LOGIN, SIGNUP, RESET]) {
     const source = readSource(surface);
     assert.ok(
-      /inFlight\s*=\s*React\.useRef\(false\)/.test(source),
+      /React\.useRef\(onePress\(\)\)/.test(source),
       `${surface} guards duplicate submission with state alone`,
     );
-    assert.ok(
-      /if\s*\(inFlight\.current\)\s*return;/.test(source),
-      `${surface} never checks its in-flight guard`,
-    );
-    assert.ok(
-      /inFlight\.current\s*=\s*false;/.test(source),
-      `${surface} never releases its in-flight guard`,
-    );
+    const submits = source.match(/const submit = \(event: React\.FormEvent\) => \{\s*event\.preventDefault\(\);\s*void press\.current\(async/g) ?? [];
+    assert.equal(submits.length, surface === RESET ? 2 : 1, `${surface} sends past its guard`);
+    assert.equal(source.match(/onSubmit=\{submit\}/g)?.length, submits.length);
   }
 });
 
@@ -184,38 +185,13 @@ test("no touched auth or account surface renders a technical identifier", () => 
   }
 });
 
-test("registration collects only what the registration contract takes", () => {
-  const source = readSource(REGISTER);
-  const body = source.slice(
-    source.indexOf("registerStudent(\n"),
-    source.indexOf("token,", source.indexOf("registerStudent(\n")),
+test("signing up sends only what the contract takes", () => {
+  // A name, an email and a password. Nothing collected "because other products collect it".
+  assert.match(
+    readSource(SIGNUP),
+    /signUp\(\{ full_name: cleanName\(fields\.name\), email: fields\.email, password: fields\.password \}, token\)/,
   );
-  // Exactly the contract: a name, an email, a password and the account's
-  // language. Nothing collected "because other products collect it", and no
-  // policy set: the site asks for no terms acceptance at sign-up.
-  for (const field of [
-    "display_name",
-    "email",
-    "password",
-    "locale",
-  ]) {
-    assert.ok(body.includes(field), `registration stopped sending ${field}`);
-  }
-  for (const invented of [
-    "phone",
-    "date_of_birth",
-    "gender",
-    "civil_id",
-    "university",
-    "program_id",
-    "institution_id",
-    "policy_set_id",
-  ]) {
-    assert.ok(
-      !body.includes(invented),
-      `registration invented a ${invented} field the contract does not take`,
-    );
-  }
+  assert.match(readSource("lib/api/identity.ts"), /export type SignUpInput = \{ full_name: string; email: string; password: string \};/);
 });
 
 test("the password reveal is a named, keyboard-operable control with state", () => {
@@ -252,28 +228,13 @@ test("no touched auth or account surface branches its copy on a language", () =>
   }
 });
 
-test("the auth shell speaks to the audience in front of it", () => {
-  const source = readSource(SHELL);
-  for (const audience of ["student", "session"]) {
-    assert.ok(
-      strings.auth.shell[audience as "student"] !== undefined,
-      `the strings module has no ${audience} panel`,
-    );
-  }
-  assert.ok(
-    source.includes("strings.auth.shell[audience]"),
-    "the shell no longer selects its panel by audience",
-  );
-  // A lit step marker is a colour difference on a decorative list.
-  assert.ok(
-    source.includes("currentStep"),
-    "the current step is conveyed by colour alone",
-  );
-  const passwordChange = readSource("app/(auth)/auth/password-change/page.tsx");
-  assert.ok(
-    passwordChange.includes('audience="session"'),
-    "a signed-in visitor changing a password is told they are creating an account",
-  );
+test("a step that is lit is said in words too", () => {
+  // The bar of a step is a colour on a decorative line (Reset artboard).
+  assert.ok(readSource(RESET).includes('aria-current={id === step ? "step" : undefined}'), "the current step is conveyed by colour alone");
+  assert.ok(readSource(FRAME).includes('aria-current={id === here ? "page" : undefined}'), "the current tab is conveyed by colour alone");
+  // Somebody who is signed in and changes a password is not told about making an account.
+  const change = readSource(PASSWORD_CHANGE);
+  assert.ok(!change.includes("strings.auth.signup"), "a signed-in visitor is told that they are creating an account");
 });
 
 test("a required password change offers no way around itself", () => {
@@ -299,7 +260,6 @@ test("a required password change offers no way around itself", () => {
 
 test("the required notice is shown only when a change is actually required", () => {
   const form = readSource(PASSWORD_CHANGE);
-  const page = readSource("app/(auth)/auth/password-change/page.tsx");
   assert.ok(
     /\{required \?\s*\(\s*<Alert tone="info" title=\{strings\.auth\.passwordChange\.requiredTitle\}/s.test(
       form,
@@ -307,7 +267,7 @@ test("the required notice is shown only when a change is actually required", () 
     "every visitor is told their account cannot continue without a password change",
   );
   assert.ok(
-    page.includes("voluntaryIntro") && page.includes("voluntaryTitle"),
+    /required \? words\.title : words\.voluntaryTitle/.test(form) && /required \? words\.intro : words\.voluntaryIntro/.test(form),
     "the screen opens with the same words whether or not the change is required",
   );
 });
@@ -333,10 +293,10 @@ test("signing out drops local state even when there is no token to spend", () =>
 });
 
 test("every screen that asks for a password states the rule before enforcing it", () => {
-  for (const surface of [REGISTER, PASSWORD_CHANGE, RECOVERY_RESET]) {
+  for (const surface of [SIGNUP, PASSWORD_CHANGE, RESET]) {
     const source = readSource(surface);
     assert.ok(
-      /hint=\{strings\.auth\.common\.passwordRule\}/.test(source),
+      /hint=\{(short \? strings\.auth\.common\.passwordStillShort : )?strings\.auth\.common\.passwordRule\}/.test(source),
       `${surface} refuses a password by a rule it never showed`,
     );
   }
@@ -349,13 +309,13 @@ test("every screen that asks for a password states the rule before enforcing it"
   );
   assert.match(
     strings.auth.common.passwordRule,
-    /لا يُشترط إضافة أرقام أو رموز/,
+    /مش لازم أرقام أو رموز/,
     "the password hint implies a composition rule",
   );
 });
 
 test("a password field can be read back on every screen that asks for one", () => {
-  for (const surface of [LOGIN, REGISTER, PASSWORD_CHANGE, RECOVERY_RESET]) {
+  for (const surface of [LOGIN, SIGNUP, PASSWORD_CHANGE, RESET]) {
     const source = readSource(surface);
     assert.ok(
       source.includes("PasswordInput"),

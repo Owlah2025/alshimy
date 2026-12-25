@@ -5,7 +5,7 @@ const apiBase = "/api/v1";
 /** The site is Arabic only, so every request asks for Arabic problem details. */
 const language = "ar";
 
-type AnonymousBrowser = { csrf_token: string; human_check: { site_key: string } };
+type AnonymousBrowser = { csrf_token: string; human_check: { site_key: string }; email_until?: string | null };
 
 let anonymousBrowser: AnonymousBrowser | null = null;
 let bootstrapRequest: Promise<AnonymousBrowser> | null = null;
@@ -17,6 +17,18 @@ export async function ensureAnonymousBrowser(): Promise<string> {
 /** The public key the human check is made with. It comes from the API, which holds the secret one. */
 export async function humanCheckSiteKey(): Promise<string> {
   return (await bootstrap()).human_check.site_key;
+}
+
+/** From when codes are sent again, or null while they are: the day's emails can be used up (spec 007, D3). */
+export async function emailUntil(): Promise<string | null> {
+  return (await bootstrap()).email_until ?? null;
+}
+
+let serverAhead = 0;
+
+/** The time of the server, to the second, as its last answer had it: a phone's own clock can be minutes off. */
+export function serverNow(): number {
+  return Date.now() + serverAhead;
 }
 
 async function bootstrap(): Promise<AnonymousBrowser> {
@@ -139,6 +151,8 @@ export async function authenticatedRequest<T>(
 }
 
 export async function readJSONResponse<T>(response: Response): Promise<T> {
+  const answeredAt = Date.parse(response.headers.get("Date") ?? "");
+  if (!Number.isNaN(answeredAt)) serverAhead = answeredAt - Date.now();
   const body: unknown = await response.json().catch(() => null);
   if (response.ok) return body as T;
   if (isProblem(body)) throw new ProblemError(body, secondsOf(response.headers.get("Retry-After")));

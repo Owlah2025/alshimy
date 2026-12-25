@@ -28,6 +28,8 @@ export type ApiProblem = {
   message?: string;
   /** With `QUESTION_LIMIT_EMAIL`: how many questions an address can send in a day. */
   limit?: number;
+  /** With `EMAIL_DAY_FULL`: from when codes are sent again. */
+  resume_at?: string;
 };
 
 export class ProblemError extends Error {

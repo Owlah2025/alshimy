@@ -1,3 +1,4 @@
+import { forgetAccount, hasAccountMark, markAccount } from "./account-mark";
 import type { SessionRole } from "./return-to";
 
 /**
@@ -102,6 +103,8 @@ function publish(session: AuthenticatedSession | null) {
 
 /** Replaces the in-memory session and notifies subscribers. */
 export function setSession(session: AuthenticatedSession): void {
+  // Read again after a reload; the browser may have lost its mark meanwhile.
+  if ((session.role === "STUDENT") !== hasAccountMark()) markAccount(session.role);
   resolution = "AUTHENTICATED";
   publish(session);
 }
@@ -115,7 +118,14 @@ export function setSession(session: AuthenticatedSession): void {
  */
 export function clearSession(): void {
   resolution = "ANONYMOUS";
+  forgetAccount();
   publish(null);
+}
+
+/** A sign-in that just happened: the session, and a new mark on this device. */
+export function enterSession(session: AuthenticatedSession): void {
+  markAccount(session.role);
+  setSession(session);
 }
 
 /** The current session without its secret, or null when signed out. */

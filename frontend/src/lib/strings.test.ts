@@ -16,3 +16,8 @@ test("no interface word names the storage", () => {
   assert.ok(all.length > 500, "the words are found");
   assert.deepEqual(all.filter((word) => /\bR2\b/i.test(word)), []);
 });
+
+// Q14 of spec 007: one word for a password, on every page.
+test("a password is «كلمة السر» everywhere", () => {
+  assert.deepEqual([...words(strings)].filter((word) => /كلم(?:ة|تا|تي) (?:ال)?مرور/.test(word)), []);
+});
