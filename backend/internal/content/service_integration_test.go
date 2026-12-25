@@ -272,6 +272,30 @@ func TestCategoryInUseIsNotDeleted(t *testing.T) {
 	check(0, 1)
 }
 
+// Spec 006: a علم that only questions use looks unused in the content, and
+// deleting it would end in an error of the database.
+func TestCategoryOfAQuestionIsNotDeleted(t *testing.T) {
+	f := newFixture(t)
+	category := f.category("فقه")
+	if _, err := f.pool.Exec(f.ctx, `INSERT INTO questions (request_id, code, track_hash, email, body, category_id, channel)
+		VALUES (gen_random_uuid(), 'Q-7K3M9', sha256('x'), 'asker@example.com', 'سؤال تجريبي عن شيء', $1::uuid, 'email')`, category.ID); err != nil {
+		t.Fatal(err)
+	}
+	terms, err := f.service.ListTerms(f.ctx, Categories)
+	f.must(err)
+	if terms[0].UsageCount != 1 || terms[0].DeletedUsageCount != 0 {
+		t.Fatalf("usage = %d live, %d deleted, want the question", terms[0].UsageCount, terms[0].DeletedUsageCount)
+	}
+	var inUse *InUseError
+	if err := f.service.DeleteTerm(f.ctx, f.actor, Categories, category.ID, 1); !errors.As(err, &inUse) || inUse.Count != 1 {
+		t.Fatalf("deleting the علم of a question: %v", err)
+	}
+	if _, err := f.pool.Exec(f.ctx, `DELETE FROM questions`); err != nil {
+		t.Fatal(err)
+	}
+	f.must(f.service.DeleteTerm(f.ctx, f.actor, Categories, category.ID, 1))
+}
+
 // FR-003, FR-010, FR-019: create, edit and publish a series.
 func TestSeriesLifecycle(t *testing.T) {
 	f := newFixture(t)

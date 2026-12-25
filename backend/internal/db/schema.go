@@ -34,13 +34,17 @@ const (
 	// OwnVideoSchemaVersion is 0005_ownvideo (spec 005): the film of a lesson
 	// and the one on its way, the public address of a film and its sound.
 	OwnVideoSchemaVersion = 5
+	// QuestionsSchemaVersion is 0006_questions (spec 006): questions, answers and
+	// their deliveries, the view of the published ones, recorded answers, and the
+	// tables of the dashboard.
+	QuestionsSchemaVersion = 6
 
 	MinSchemaVersion = BaselineSchemaVersion
 	// APIRequiredSchemaVersion is the readiness floor for the API and worker.
 	// Migration tooling and readiness share this authority. The API and the
-	// worker read and write the columns of 0005.
-	APIRequiredSchemaVersion = OwnVideoSchemaVersion
-	MaxSchemaVersion         = OwnVideoSchemaVersion
+	// worker read and write the tables of 0006.
+	APIRequiredSchemaVersion = QuestionsSchemaVersion
+	MaxSchemaVersion         = QuestionsSchemaVersion
 )
 
 // BaselineTables is the exact table list of 0001_baseline (data-model.md),
@@ -101,11 +105,24 @@ var YouTubeTables = []string{
 	"youtube_videos",
 }
 
+// QuestionTables are the tables 0006_questions adds, sorted by name. Its view
+// is not a table and is not listed.
+var QuestionTables = []string{
+	"answer_deliveries",
+	"answers",
+	"play_counts",
+	"public_voice_copies",
+	"question_counters",
+	"questions",
+	"service_checks",
+}
+
 // AllTables is every table at MaxSchemaVersion, sorted by name.
 func AllTables() []string {
 	tables := append(append([]string(nil), BaselineTables...), ContentTables...)
 	tables = append(tables, PublicSiteTables...)
 	tables = append(tables, YouTubeTables...)
+	tables = append(tables, QuestionTables...)
 	sort.Strings(tables)
 	return tables
 }
