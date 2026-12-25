@@ -59,6 +59,8 @@ type Service struct {
 	limits          uploadLimits
 	operatingMode   OperatingMode
 	now             func() time.Time
+	// filmClaimRenewal is shorter only in tests.
+	filmClaimRenewal time.Duration
 }
 
 type uploadRecord struct {
@@ -127,7 +129,7 @@ func NewService(options ServiceOptions) (*Service, error) {
 		db: options.DB, store: options.Store, outbox: options.Outbox,
 		scanner: options.Scanner, uploadURLExpiry: options.UploadURLExpiry,
 		maxUploadBytes: options.MaxUploadBytes, limits: resolveUploadLimits(options),
-		operatingMode: mode, now: now,
+		operatingMode: mode, now: now, filmClaimRenewal: filmClaimRenewal,
 	}, nil
 }
 
@@ -153,8 +155,8 @@ func (s *Service) authorizeUploadMode(request UploadRequest) error {
 	}
 	if s.operatingMode == OperatingModeTrustedUpload && !TrustedProfileAdmits(request.Kind, request.ContentType) {
 		return fmt.Errorf(
-			"%w: this deployment accepts only MP4 video, MP3 audio, PDF documents and JPEG, PNG or WebP images",
-			ErrValidation)
+			"%w: this deployment accepts only MP4 or MOV video, MP3 audio, PDF documents and JPEG, PNG or WebP images",
+			ErrFileTypeNotAllowed)
 	}
 	return nil
 }
@@ -535,6 +537,11 @@ func (s *Service) persistUpload(ctx context.Context, request UploadRequest, reco
 		) VALUES ($1::uuid, $2, $3, $4, $5, $6, COALESCE($7, now()), $8, NULLIF($9,'')::uuid)
 	`, record.assetVersionID, record.objectKey, request.ContentType, request.SizeBytes, s.limits.perFile(request.Kind), record.expiresAt, intentCreatedAt, record.multipart, request.ClientRequestID); err != nil {
 		return fmt.Errorf("creating media upload intent: %w", err)
+	}
+	if request.Bind != nil {
+		if err := request.Bind(ctx, tx, record.assetVersionID); err != nil {
+			return err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("committing media upload intent: %w", err)
@@ -978,6 +985,9 @@ func (s *Service) GetStatus(ctx context.Context, versionID string, viewer Viewer
 // retry cannot inherit the earlier pass. If the deployment has since left
 // TRUSTED_UPLOAD mode, the retry is refused rather than routed into a
 // malware scanner that is not there.
+//
+// A film is the exception: it goes back on the proof of its first check, and only
+// when another try can help (filmRetryCanHelp, retryFilmOnItsProof).
 func (s *Service) Retry(ctx context.Context, request RetryRequest) error {
 	if err := validateRetryRequest(request); err != nil {
 		return err
@@ -993,6 +1003,11 @@ func (s *Service) Retry(ctx context.Context, request RetryRequest) error {
 	target, err := loadRetryTarget(ctx, tx, request.AssetVersionID)
 	if err != nil {
 		return err
+	}
+	if target.kind == KindVideo {
+		if err := filmRetryCanHelp(target); err != nil {
+			return err
+		}
 	}
 	switch target.state {
 	case StateUploaded:
@@ -1053,6 +1068,8 @@ type retryTarget struct {
 	sha256Hex     string
 	maxSize       int64
 	trusted       bool
+	failure       string
+	removed       bool
 }
 
 func loadRetryTarget(ctx context.Context, tx pgx.Tx, assetVersionID string) (retryTarget, error) {
@@ -1061,7 +1078,8 @@ func loadRetryTarget(ctx context.Context, tx pgx.Tx, assetVersionID string) (ret
 		SELECT mav.state, mav.kind, ma.owner_account_id::text, mav.storage_object_key,
 		       mav.storage_object_version, mav.content_type, mav.size_bytes,
 		       COALESCE(mav.sha256_hex, ''), ui.max_size_bytes,
-		       mav.successful_validation_attempt_id IS NOT NULL
+		       mav.successful_validation_attempt_id IS NOT NULL,
+		       COALESCE(mav.last_failure_category, ''), ma.retired_at IS NOT NULL
 		FROM media_asset_versions mav
 		JOIN media_assets ma ON ma.id = mav.logical_asset_id
 		JOIN upload_intents ui ON ui.asset_version_id = mav.id
@@ -1069,7 +1087,7 @@ func loadRetryTarget(ctx context.Context, tx pgx.Tx, assetVersionID string) (ret
 		FOR UPDATE OF mav
 	`, assetVersionID).Scan(&target.state, &target.kind, &target.ownerID, &target.objectKey,
 		&target.objectVersion, &target.contentType, &target.sizeBytes, &target.sha256Hex,
-		&target.maxSize, &target.trusted)
+		&target.maxSize, &target.trusted, &target.failure, &target.removed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return retryTarget{}, ErrNotFound
 	}
@@ -1077,6 +1095,18 @@ func loadRetryTarget(ctx context.Context, tx pgx.Tx, assetVersionID string) (ret
 		return retryTarget{}, fmt.Errorf("loading retryable media version: %w", err)
 	}
 	return target, nil
+}
+
+// filmRetryCanHelp refuses what another try cannot change: a film that was
+// removed, and one whose reason lies in its file (spec 005, data-model.md).
+func filmRetryCanHelp(target retryTarget) error {
+	if target.removed {
+		return fmt.Errorf("%w: the film was removed", ErrConflict)
+	}
+	if _, retryable := filmReason(target.failure); target.state == StateProcessFailed && !retryable {
+		return fmt.Errorf("%w: another try of this film ends in the same place", ErrConflict)
+	}
+	return nil
 }
 
 func (s *Service) applyRetry(ctx context.Context, tx pgx.Tx, request RetryRequest, target retryTarget) error {
@@ -1115,6 +1145,22 @@ func (s *Service) applyRetry(ctx context.Context, tx pgx.Tx, request RetryReques
 	return appendMediaAudit(ctx, tx, request.AdminAccountID, "ADMIN", "MEDIA_PROCESSING_RETRIED", request.AssetVersionID, "Admin retried failed media processing", metadata)
 }
 
+// retryFilmOnItsProof gives a film out again on the proof of its first check, as
+// the recovery does. Reading gigabytes takes minutes, and nobody waits for them
+// here: the worker compares the original with that proof while it fetches it, and
+// refuses one that has changed (spec 005, FR-015).
+func (s *Service) retryFilmOnItsProof(ctx context.Context, tx pgx.Tx, assetVersionID string) (AssetVersionState, error) {
+	if _, err := tx.Exec(ctx, `
+		UPDATE media_asset_versions SET state = 'VALIDATED' WHERE id = $1::uuid AND state = 'QUARANTINED'
+	`, assetVersionID); err != nil {
+		return "", fmt.Errorf("returning a film to its proof: %w", err)
+	}
+	if err := appendTranscodeWork(ctx, tx, s.outbox, assetVersionID, "admin-retry"); err != nil {
+		return "", err
+	}
+	return StateValidated, nil
+}
+
 // reestablishRetryEvidence re-enters the asset's own safety path from
 // quarantine and reports the state it reached.
 func (s *Service) reestablishRetryEvidence(ctx context.Context, tx pgx.Tx, request RetryRequest, target retryTarget) (AssetVersionState, error) {
@@ -1130,6 +1176,9 @@ func (s *Service) reestablishRetryEvidence(ctx context.Context, tx pgx.Tx, reque
 		return "", fmt.Errorf(
 			"%w: this Asset Version holds trusted-upload validation provenance, which this deployment no longer accepts",
 			ErrConflict)
+	}
+	if target.kind == KindVideo {
+		return s.retryFilmOnItsProof(ctx, tx, request.AssetVersionID)
 	}
 	completion := uploadCompletion{
 		request: CompleteUploadRequest{

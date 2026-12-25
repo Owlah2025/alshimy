@@ -212,10 +212,6 @@ func newMediaFixture(t *testing.T) *mediaFixture {
 	service, err := NewService(ServiceOptions{
 		DB: pool, Store: newIntegrationObjectStore(), Outbox: writer, Scanner: passScanner,
 		UploadURLExpiry: 15 * time.Minute, MaxUploadBytes: 10 * 1024 * 1024,
-		// The integration database is migrated to the current schema, so the
-		// automatic recovery state genuinely exists. Declaring it available is the
-		// truthful configuration, and it is what lets an accepted manual request
-		// suppress automatic scheduling the way production at schema 45+ does.
 	})
 	if err != nil {
 		t.Fatalf("constructing media service: %v", err)
@@ -1058,16 +1054,17 @@ func TestD7CommittedMediaOutboxDispatchesToRedis(t *testing.T) {
 	`, request.AssetVersionID).Scan(&transcodeEventID); err != nil {
 		t.Fatalf("loading committed transcode event: %v", err)
 	}
-	t.Cleanup(func() { _ = inspector.DeleteTask("default", transcodeEventID) })
+	t.Cleanup(func() { _ = inspector.DeleteTask(queue.VideoQueueName, transcodeEventID) })
 	if dispatched, err := dispatcher.DispatchPending(f.ctx, 10); err != nil || dispatched != 1 {
 		t.Fatalf("transcode dispatch count=%d err=%v; want one committed task", dispatched, err)
 	}
-	transcodeTask, err := inspector.GetTaskInfo("default", transcodeEventID)
+	transcodeTask, err := inspector.GetTaskInfo(queue.VideoQueueName, transcodeEventID)
 	if err != nil {
 		t.Fatalf("reading dispatched transcode task: %v", err)
 	}
-	if transcodeTask.Type != queue.TypeMediaTranscode || transcodeTask.Timeout != processingTimeout {
-		t.Fatalf("transcode task = type %q timeout %s; want %q/%s", transcodeTask.Type, transcodeTask.Timeout, queue.TypeMediaTranscode, processingTimeout)
+	// A film has hours, whatever the general limit is (spec 005).
+	if transcodeTask.Type != queue.TypeMediaTranscode || transcodeTask.Timeout != filmJobTimeout {
+		t.Fatalf("transcode task = type %q timeout %s; want %q/%s", transcodeTask.Type, transcodeTask.Timeout, queue.TypeMediaTranscode, filmJobTimeout)
 	}
 	if dispatched, err := dispatcher.DispatchPending(f.ctx, 10); err != nil || dispatched != 0 {
 		t.Fatalf("repeated dispatch count=%d err=%v; want zero after receipt", dispatched, err)
@@ -1195,11 +1192,11 @@ func TestD7ProcessingTimeoutBecomesProcessFailed(t *testing.T) {
 	})
 	worker, err := NewWorker(WorkerOptions{
 		DB: f.pool, Scanner: scanner, Process: processor, Outbox: f.writer,
-		ProcessingTimeout: 20 * time.Millisecond,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	worker.films.total = 20 * time.Millisecond
 	if err := worker.Scan(f.ctx, request.AssetVersionID); err != nil {
 		t.Fatalf("scan: %v", err)
 	}

@@ -382,6 +382,7 @@ type Config struct {
 	ffprobeBinaryPath         string
 	mediaProcessingTimeout    time.Duration
 	mediaTranscodeConcurrency int
+	mediaFreeDiskBytes        int64
 	mediaOperatingMode        MediaOperatingMode
 	mediaScannerMode          MediaScannerMode
 
@@ -476,6 +477,10 @@ func (c *Config) FFmpegBinaryPath() string              { return c.ffmpegBinaryP
 func (c *Config) FFprobeBinaryPath() string             { return c.ffprobeBinaryPath }
 func (c *Config) MediaProcessingTimeout() time.Duration { return c.mediaProcessingTimeout }
 func (c *Config) MediaTranscodeConcurrency() int        { return c.mediaTranscodeConcurrency }
+
+// MediaFreeDiskBytes is what has to be free on the disk beside a film's own size
+// before the film is prepared (spec 005, FR-014).
+func (c *Config) MediaFreeDiskBytes() int64 { return c.mediaFreeDiskBytes }
 
 func (c *Config) MediaOperatingMode() MediaOperatingMode { return c.mediaOperatingMode }
 func (c *Config) MediaScannerMode() MediaScannerMode     { return c.mediaScannerMode }
@@ -589,7 +594,8 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 		ffmpegBinaryPath:          p.str("FFMPEG_BINARY_PATH", "ffmpeg"),
 		ffprobeBinaryPath:         p.str("FFPROBE_BINARY_PATH", "ffprobe"),
 		mediaProcessingTimeout:    p.duration("MEDIA_PROCESSING_TIMEOUT", 15*time.Minute),
-		mediaTranscodeConcurrency: int(p.integer("MEDIA_TRANSCODE_CONCURRENCY", 2)),
+		mediaTranscodeConcurrency: int(p.integer("MEDIA_TRANSCODE_CONCURRENCY", 1)),
+		mediaFreeDiskBytes:        p.integer("MEDIA_FREE_DISK_BYTES", 24*1024*1024*1024),
 		mediaOperatingMode:        MediaOperatingMode(p.str("MEDIA_OPERATING_MODE", string(MediaOperatingModeScanner))),
 		mediaScannerMode:          MediaScannerMode(p.str("MEDIA_SCANNER_MODE", string(MediaScannerModeUnavailable))),
 
@@ -1076,6 +1082,11 @@ func (c *Config) validate(p *parser) {
 	}
 	if c.mediaTranscodeConcurrency <= 0 {
 		p.errf("MEDIA_TRANSCODE_CONCURRENCY must be positive")
+	}
+	if c.mediaFreeDiskBytes <= 0 {
+		p.errf("MEDIA_FREE_DISK_BYTES must be positive")
+	} else if c.mediaFreeDiskBytes < 1024*1024*1024 && c.environment == EnvProduction {
+		p.errf("MEDIA_FREE_DISK_BYTES must be at least 1 GiB in production")
 	}
 	if !c.mediaOperatingMode.Valid() {
 		p.errf("MEDIA_OPERATING_MODE must be SCANNER, ADMIN_CATALOGUE or TRUSTED_UPLOAD")

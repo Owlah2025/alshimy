@@ -389,6 +389,28 @@ func (l *Logger) WorkerTranscode(ev WorkerTranscodeEvent) {
 	l.slog.Info("media_transcode", attrs...)
 }
 
+// FilmStepEvent is one step of preparing a film that has ended. Failure is a
+// class and never the text of an error.
+type FilmStepEvent struct {
+	FilmID  string
+	Step    string
+	Took    time.Duration
+	Failure string
+}
+
+func (l *Logger) FilmStep(ev FilmStepEvent) {
+	attrs := []any{
+		slog.String("film_id", Sanitize(ev.FilmID)),
+		slog.String("step", Sanitize(ev.Step)),
+		slog.Int64("took_ms", ev.Took.Milliseconds()),
+	}
+	if ev.Failure != "" {
+		l.slog.Warn("film_step", append(attrs, slog.String("error_class", Sanitize(ev.Failure)))...)
+		return
+	}
+	l.slog.Info("film_step", attrs...)
+}
+
 // WorkerFailureEvent identifies a failed worker operation. ErrorClass is a
 // type or a closed classification, never raw error text; task IDs remain
 // stable across Asynq retries and provide correlation without exposing job

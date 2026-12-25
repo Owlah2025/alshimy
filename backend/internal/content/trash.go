@@ -59,6 +59,15 @@ func (s *Service) DeleteSeries(ctx context.Context, actor Actor, id string, vers
 			return err
 		}
 		at := s.now().Truncate(time.Microsecond)
+		lessons, err := collect(ctx, tx, pgx.RowTo[string], `SELECT id::text FROM items
+			WHERE series_id = $1::uuid AND deleted_at IS NULL FOR UPDATE`, id)
+		if err != nil {
+			return err
+		}
+		// A lesson in the trash prepares nothing (005).
+		if err := s.dropPendingVideos(ctx, tx, lessons...); err != nil {
+			return err
+		}
 		tag, err := tx.Exec(ctx, `UPDATE items SET deleted_at = $2, deleted_by = $3::uuid, version = version + 1, updated_at = now()
 			WHERE series_id = $1::uuid AND deleted_at IS NULL`, id, at, actor.AccountID)
 		if err != nil {
@@ -76,6 +85,9 @@ func (s *Service) DeleteItem(ctx context.Context, actor Actor, id string, versio
 	return s.write(ctx, func(tx pgx.Tx) error {
 		item, err := lockItem(ctx, tx, id, version)
 		if err != nil {
+			return err
+		}
+		if err := s.dropPendingVideos(ctx, tx, id); err != nil {
 			return err
 		}
 		if err := markDeleted(ctx, tx, "items", id, s.now().Truncate(time.Microsecond), actor); err != nil {

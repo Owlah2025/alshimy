@@ -97,3 +97,78 @@ Lines of Go, code and tests apart:
   word: taken out once, and `TestFoldersGoFirstAndTheirCopiesAfter` failed.
 - Tried on a real storage (MinIO): a folder with more than 1,000 files, the headers of each kind of file, and the film beside
   it that stays.
+
+## The upload (T011 to T014)
+
+- **One transaction for the film and its lesson.** The request for an upload carries a function that runs in the transaction
+  that opens it. `media` knows nothing of lessons, and `content` nothing of parts; still, neither the film nor the
+  waiting lesson can be stored alone.
+- **The old route that ends an upload** (`DELETE /admin/uploads/:id/multipart`) answers 409 for a film that a lesson waits
+  for. Ended there, the lesson would wait for nothing. A film is taken away with `DELETE /admin/items/:id/video-upload/:assetID`.
+- **`GET /admin/video-uploads` answers `{data: […]}`**, as every other list does; the contract said a bare list.
+- **The last step no longer needs the browser.** Found while reading for T015: the request's own context ended when the page
+  was closed, so an admin who closed it at 100%, while the storage put 4 GB together, left a film «بنتأكد من الملف…» until
+  its week was over. The step now goes to its end by itself, and an upload that was cut off right there can go on: the server
+  looks whether the storage has the whole file, and otherwise gives the parts again. It is so for sound and PDF too.
+- **Two lanes for the check**: `VerifyPendingMultipartUpload` for sound, PDFs and pictures, with the claim of today, and
+  `VerifyPendingFilm` with 3 minutes, renewed every 30 seconds. Tests that check a film call the second one now; that is the
+  only change in them.
+- **Assertions turned round on purpose** (T012): two in `format_test.go`, which said that a MOV is no accepted film, and the
+  case «video is spec 005» of `media_router_test.go`, which is now a film without its lesson.
+- **The end-to-end tests run in the mode of the site** (`TRUSTED_UPLOAD`) instead of the scan mode with its empty scanner.
+
+## The panel (T015 to T019)
+
+- **Words that contracts/ui-routes.md does not have**, added because a state had none: «ده مش نفس الملف. اختار الملف اللي بدأت
+  بيه.» (another file is chosen to go on), «الرفع ده اتلغى. ارفع الملف من الأول.» (the server ended the upload meanwhile), and the
+  names a screen reader hears for the two bars, «رفع {الملف}» and «تجهيز {الملف}». All other words are the contract's.
+- **A name between Arabic words keeps its order**: «درس تجريبي 4.mp4» turned into «mp4.4 درس تجريبي» inside «اختار نفس الملف».
+  `AroundFileName` puts the component of 002 into the sentence.
+- **Assertions turned round on purpose**: two in `admin-lesson-details.spec.ts`. «رفع على R2» could not be chosen and stood beside
+  «رفع الفيديو في مرحلة لاحقة.»; «فيديو مرفوع» can be chosen.
+- **The pictures of the states** come from given answers (`frontend/e2e/films.ts`). The page of a series is built on the server,
+  so `openWithFilms` opens the list first and changes the answer of the page's own data on the way to the browser.
+- **Five accepted pictures changed**, compared one by one with those of `8572038`: `admin-series-one-lesson-4`, `admin-items-one`,
+  `admin-series-link-check`, `admin-series-video-gone` and `admin-series-missing`. In each of them only the word «فيديو مرفوع»
+  is new and the line «رفع الفيديو في مرحلة لاحقة.» is gone. They wait for Ahmed again.
+
+## Preparing (T020 to T023, T028)
+
+- **What is stored is looked at once more**: after every file the worker asks the public storage for its size. A test that
+  drops one byte on the way ends the try.
+- **20,000 × 20,000 pixels end as `VIDEO_FORMAT`**, not as `VIDEO_TOO_BIG`: ffprobe itself refuses the head of such a file. A
+  film of 5120 × 2880 has an honest head and ends as `VIDEO_TOO_BIG`.
+- **0.905 GB an hour is the ceiling**, reached by a film in which every pixel changes in every picture. A film like a lesson,
+  a still background with a moving figure, came to 0.21 GB (SC-006 asks for at most 0.9 GB for the test film).
+- **The percentage** goes through all steps of a try. The first step is `CHECKING` and the last one `STORING`; the tests of
+  Gradex that expected the levels one after the other are named in the commit.
+- **An interrupted release costs a film one of its three tries**, as research R4 decided. The runbook and `release.sh --status`
+  say it before Ahmed approves one.
+
+## The keys (T024)
+
+- `deploy/test/look-for-keys.sh` looks into every `/proc/*/environ` of the worker's container for more than three checks. It
+  ends with 1 when it reads a key, and with 2 when it saw no worker or too few checks.
+- **Tried by hand with the image**: 0 as it is built, 1 with the program readable (mode 755), 1 with the check in a shell put
+  back, 2 without a worker. The Docker of my computer refuses every program under `no-new-privileges`, so that line was left
+  out there. The whole runs in the rehearsal, part `install`.
+
+## Finishing (T025 to T027)
+
+- **Folders of earlier tries are found by `processing_attempts`** instead of a list from the storage: every try that ended has
+  its row there, also one that was killed. The hourly run looks at the films of the last 24 hours only.
+- **The worker ends in this order**: the queue of films takes no new one, the film at work is stopped and clears what it
+  stored (up to 30 seconds), then the other queue.
+- **Trying again** (T027) asks no storage and writes no proof: the worker compares the original with the first proof while it
+  fetches it. For every other kind of file it is as before. 409 for a film that was removed, and for a reason that lies in
+  the file. An unknown reason counts as one that cannot be helped.
+- **Each new test was seen failing** with a change of the code that it guards.
+
+## The server (T029)
+
+- `host-check.sh` has two new names, `film-stuck` and `films-waiting`. `faults.sh` causes each of them twice, and shows eight times
+  that something is no fault: a row that moves, a retry of a moment ago, films that wait for an admin's yes, films that
+  failed.
+- **The 24 hours of a film that is prepared** are counted from the end of its first try when there was one. A single try
+  ends after 12 hours, so a film that is tried again and again is named after 36 hours at the latest.
+- `files-not-cleared` counts every kind now. A film that never became ready has 6 hours instead of 30 days.

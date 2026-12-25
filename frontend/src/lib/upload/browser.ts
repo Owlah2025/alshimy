@@ -1,8 +1,12 @@
 import { adminRequest } from "../api/admin";
+import { sha256OfBlob } from "./sha256";
 import type { UploadDeps } from "./upload";
 
-/** The browser's side of an upload: the admin API, storage over XHR (for progress), and waiting. */
-export function browserUploadDeps(): UploadDeps {
+/**
+ * The browser's side of an upload: the admin API, storage over XHR (for progress), and waiting.
+ * `digest` is handed in by whoever has a thread to spare for it; without one the page takes it.
+ */
+export function browserUploadDeps(digest: UploadDeps["digest"] = sha256OfBlob): UploadDeps {
   return {
     request: adminRequest,
     putPart: (url, body, onSent, signal) =>
@@ -14,16 +18,12 @@ export function browserUploadDeps(): UploadDeps {
           finish();
         };
         xhr.open("PUT", url);
-        // A connection that hangs without an error counts as dropped: 8 MB in five minutes is far
-        // below any line that can finish a recording.
-        xhr.timeout = 5 * 60_000;
         xhr.upload.onprogress = (event) => onSent(event.loaded);
         xhr.onload = () =>
           settle(() =>
             xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`storage answered ${xhr.status}`)),
           );
         xhr.onerror = () => settle(() => reject(new Error("the connection dropped")));
-        xhr.ontimeout = () => settle(() => reject(new Error("the connection stalled")));
         xhr.onabort = () => settle(() => reject(signal.reason ?? new Error("stopped")));
         signal.addEventListener("abort", abort);
         xhr.send(body);
@@ -42,6 +42,11 @@ export function browserUploadDeps(): UploadDeps {
         window.addEventListener("online", finish);
         signal.addEventListener("abort", finish);
       }),
+    after: (ms, run) => {
+      const timer = window.setTimeout(run, ms);
+      return () => window.clearTimeout(timer);
+    },
+    digest,
     memory: {
       // Storage can be blocked or full; then a closed tab starts over, and nothing else changes.
       getItem: (key) => attempt(() => window.localStorage.getItem(key)) ?? null,

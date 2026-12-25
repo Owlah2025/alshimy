@@ -13,8 +13,7 @@ const copy = strings.content.lesson;
 
 const options: RadioOption<VideoSource>[] = [
   { value: "youtube", label: copy.youtube },
-  // Shown so the choice is known, and off until spec 005 (US2, scenario 3).
-  { value: "r2", label: copy.r2, disabled: true },
+  { value: "r2", label: copy.ownVideo },
   { value: "none", label: copy.noVideo },
 ];
 
@@ -27,25 +26,28 @@ export function SourceSegmented({
   onURL,
   error,
   audioOnlyNote,
+  ownVideo,
+  ownOnItsWay,
 }: {
   id: string;
+  /** The source that is open. «فيديو مرفوع» can be open while the lesson still shows another one. */
   source: VideoSource;
   onSource: (source: VideoSource) => void;
   url: string;
   onURL: (url: string) => void;
   error?: string;
   audioOnlyNote: string;
+  /** The box of our own film. */
+  ownVideo: React.ReactNode;
+  /** A film will take the place of whatever is chosen here. */
+  ownOnItsWay: boolean;
 }) {
   const urlID = `${id}-url`;
   const check = useLinkCheck(source === "youtube" ? url : "");
   const note = !check ? copy.youtubeNote : check.reason ? copy.notPlayable[check.reason] : copy.playable;
   return (
     <>
-      <RadioSegmented id={id} label={copy.source} options={options} value={source} onChange={onSource} describedBy={`${id}-r2`}>
-        <p id={`${id}-r2`} className="text-xs text-muted-foreground">
-          {copy.r2}: {copy.r2Later}
-        </p>
-      </RadioSegmented>
+      <RadioSegmented id={id} label={copy.source} options={options} value={source} onChange={onSource} />
       {source === "youtube" ? (
         <div className="flex flex-col gap-1.5">
           <label htmlFor={urlID} className="text-[13px] font-semibold text-nav-muted">
@@ -76,9 +78,16 @@ export function SourceSegmented({
             </p>
           )}
         </div>
+      ) : source === "r2" ? (
+        ownVideo
       ) : (
         <p className="rounded-[10px] bg-background p-3 text-[13px] text-nav-muted">{audioOnlyNote}</p>
       )}
+      {source !== "r2" && ownOnItsWay ? (
+        <p className="text-[13px] font-medium text-badge-ongoing-foreground" data-testid="own-video-on-its-way">
+          {strings.content.ownVideo.onItsWay}
+        </p>
+      ) : null}
     </>
   );
 }

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -141,17 +142,25 @@ func TestOnlyTheFolderOfAFilmIsDeleted(t *testing.T) {
 	}
 }
 
-// headerTransport keeps the headers of what is written.
+// headerTransport keeps the headers of what is written, and says afterwards that
+// it has all of it but lost bytes.
 type headerTransport struct {
 	path   string
 	header http.Header
 	body   string
+	lost   int
 }
 
 func (h *headerTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	answer := &http.Response{StatusCode: http.StatusOK, Status: "200 OK", Header: http.Header{}, Body: http.NoBody, Request: request}
+	if request.Method == http.MethodHead {
+		answer.ContentLength = int64(len("bytes") - h.lost)
+		answer.Header.Set("Content-Length", strconv.FormatInt(answer.ContentLength, 10))
+		return answer, nil
+	}
 	body, _ := io.ReadAll(request.Body)
 	h.path, h.header, h.body = request.URL.Path, request.Header, string(body)
-	return &http.Response{StatusCode: http.StatusOK, Status: "200 OK", Header: http.Header{}, Body: http.NoBody, Request: request}, nil
+	return answer, nil
 }
 
 func TestPutPublicFileKnowsTheFilesOfAFilm(t *testing.T) {
@@ -186,6 +195,9 @@ func TestPutPublicFileKnowsTheFilesOfAFilm(t *testing.T) {
 		if err := stubbornClient(sent).PutPublicFile(context.Background(), key, local, ""); err == nil || sent.path != "" {
 			t.Errorf("%q was written: %v", key, err)
 		}
+	}
+	if err := stubbornClient(&headerTransport{lost: 1}).PutPublicFile(context.Background(), try+"480p/s00000.ts", local, ""); err == nil {
+		t.Error("a file that arrived without its last byte counts as stored")
 	}
 	client := stubbornClient(&headerTransport{})
 	if err := client.PutPublicFile(context.Background(), try+"master.m3u8", local+"-missing", ""); !errors.Is(err, os.ErrNotExist) {

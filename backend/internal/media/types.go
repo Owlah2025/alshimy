@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
@@ -48,7 +49,7 @@ func (k AssetKind) Public() bool {
 // malware scanning. Admin catalogue mode disables ordinary upload and accepts
 // only an audited procedure with exact out-of-band scan evidence. Trusted
 // upload mode is the bounded launch profile: an ACTIVE admin may upload only
-// MP4 video, MP3 audio, PDF documents and JPEG, PNG or WebP covers, which
+// MP4 or MOV video, MP3 audio, PDF documents and JPEG, PNG or WebP covers, which
 // progress on exact-version validation evidence instead of malware scanning.
 // Trusted video still owes successful FFmpeg processing before READY.
 // Everything outside that profile stays scanner-gated in every mode.
@@ -97,8 +98,8 @@ var (
 	ErrLeaseExpired = fmt.Errorf("%w: media work lease expired", ErrConcurrentModification)
 )
 
-// ContentTypeMismatchError is returned only when the stored bytes are a
-// recognized video container that contradicts the declared content type. The
+// ContentTypeMismatchError is returned when the stored bytes of a film are no
+// film. ActualContentType names them when they are a known kind of video. The
 // declared type is allowlisted by the upload intent and is safe for the HTTP
 // layer to use when choosing a public violation message.
 type ContentTypeMismatchError struct {
@@ -107,7 +108,7 @@ type ContentTypeMismatchError struct {
 }
 
 func (e *ContentTypeMismatchError) Error() string {
-	return fmt.Sprintf("%s: stored %s does not match declared %s", ErrContentTypeMismatch, e.ActualContentType, e.DeclaredContentType)
+	return fmt.Sprintf("%s: stored %q does not match declared %s", ErrContentTypeMismatch, e.ActualContentType, e.DeclaredContentType)
 }
 
 func (e *ContentTypeMismatchError) Unwrap() error { return ErrValidation }
@@ -152,6 +153,10 @@ type UploadRequest struct {
 	// Filename is the file's name on the admin's device. It is shown back in the
 	// editor and decides nothing: the type is proved from the stored bytes.
 	Filename string
+	// Bind runs in the transaction that opens the upload, with the new version's
+	// id, and its error undoes it. A film is bound to its lesson here: neither
+	// is ever stored without the other (spec 005, FR-004).
+	Bind func(ctx context.Context, tx pgx.Tx, assetVersionID string) error
 }
 
 type UploadTicket struct {
@@ -270,7 +275,10 @@ type TranscodeResult struct {
 	OutputPrefix string
 	// PublicKey is the list of levels in the public folder of the film. The
 	// transaction that makes the film READY records it.
-	PublicKey          string
+	PublicKey string
+	// SoundKey is the MP3 beside it. A film without any sound track has none.
+	SoundKey           string
+	SoundSizeBytes     int64
 	TrustedDurationMS  int64
 	Renditions         []Rendition
 	ExpectedRenditions []string
@@ -291,9 +299,10 @@ type ServiceOptions struct {
 	MaxUploadBytes  int64
 	OperatingMode   OperatingMode
 
-	// The per-kind file caps of spec 002 ([PROPOSAL] in the spec). Each is
-	// optional and falls back to the Default* value in limits.go; composition
+	// The per-kind file caps of specs 002 and 005 ([PROPOSAL] in the specs). Each
+	// is optional and falls back to the Default* value in limits.go; composition
 	// normally leaves them unset.
+	VideoMaxBytes    int64
 	AudioMaxBytes    int64
 	DocumentMaxBytes int64
 	ImageMaxBytes    int64

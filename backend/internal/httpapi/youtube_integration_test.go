@@ -23,6 +23,9 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/live"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
+	"github.com/Owlah2025/alshimy/backend/internal/media"
+	"github.com/Owlah2025/alshimy/backend/internal/media/mediatest"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 	"github.com/Owlah2025/alshimy/backend/internal/youtube"
 	"github.com/Owlah2025/alshimy/backend/internal/youtube/youtubetest"
@@ -35,6 +38,8 @@ type youTubeHTTP struct {
 	pool     *pgxpool.Pool
 	fake     *youtubetest.Server
 	live     *live.Service
+	files    *mediatest.Storage
+	media    *media.Service
 	router   *gin.Engine
 	cookie   *http.Cookie
 	csrf     string
@@ -48,7 +53,7 @@ func newYouTubeHTTP(t *testing.T, key string) *youTubeHTTP {
 
 func newYouTubeHTTPOn(t *testing.T, key string, pool *pgxpool.Pool) *youTubeHTTP {
 	t.Helper()
-	h := &youTubeHTTP{T: t, pool: pool, fake: youtubetest.New()}
+	h := &youTubeHTTP{T: t, pool: pool, fake: youtubetest.New(), files: mediatest.New()}
 	ctx := context.Background()
 	if err := h.fake.Do(youtubetest.Command{Do: "reset"}); err != nil {
 		t.Fatal(err)
@@ -56,17 +61,7 @@ func newYouTubeHTTPOn(t *testing.T, key string, pool *pgxpool.Pool) *youTubeHTTP
 	server := httptest.NewServer(h.fake)
 	t.Cleanup(server.Close)
 
-	insertHTTPSessionAccount(t, h.pool, "admin@example.com", identity.StatusActive, true)
-	if err := pgx.BeginFunc(ctx, h.pool, func(tx pgx.Tx) error {
-		var id string
-		if err := tx.QueryRow(ctx, `INSERT INTO admin_entries (email, status, account_id, activated_at)
-			SELECT normalized_email, 'active', id, now() FROM accounts RETURNING account_id::text`).Scan(&id); err != nil {
-			return err
-		}
-		return identity.SetRoleInTransaction(ctx, tx, id, identity.RoleAdmin, time.Now().UTC())
-	}); err != nil {
-		t.Fatal(err)
-	}
+	insertHTTPAdmin(t, h.pool, "admin@example.com")
 	if err := h.pool.QueryRow(ctx, `INSERT INTO categories (name, slug) VALUES ('علم تجريبي', 'علم-تجريبي') RETURNING id::text`).Scan(&h.category); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +74,7 @@ func newYouTubeHTTPOn(t *testing.T, key string, pool *pgxpool.Pool) *youTubeHTTP
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := content.NewService(content.Options{DB: h.pool, YouTube: client})
+	service, err := content.NewService(content.Options{DB: h.pool, YouTube: client, PublicURL: h.files.PublicURL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,15 +106,76 @@ func newYouTubeHTTPOn(t *testing.T, key string, pool *pgxpool.Pool) *youTubeHTTP
 	}
 	v1 := router.Group("/api/v1")
 	mountContentRoutes(v1.Group("/admin"), foundation, boundary)
+	h.media = trustedMediaService(t, h.pool, h.files)
+	mediaFoundation, err := NewMediaFoundation(MediaFoundationOptions{Service: h.media, PublicURL: h.files.PublicURL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mountUploadRoutes(v1.Group("/admin"), mediaFoundation, foundation, boundary)
 	mountLiveRoutes(v1.Group("/admin"), liveFoundation, boundary)
 	mountPublicLive(v1, h.live)
 	h.router = router
-	login := postSessionLogin(t, router, "admin@example.com", httpSessionPassword)
-	if login.status != http.StatusCreated {
-		t.Fatalf("signing in: %d %s", login.status, login.body)
-	}
-	h.cookie, h.csrf = authenticatedCookie(t, login.setCookie), csrfFromSessionResponse(t, login.body)
+	h.signIn("admin@example.com")
 	return h
+}
+
+func (h *youTubeHTTP) signIn(email string) {
+	h.Helper()
+	login := postSessionLogin(h.T, h.router, email, httpSessionPassword)
+	if login.status != http.StatusCreated {
+		h.Fatalf("signing in: %d %s", login.status, login.body)
+	}
+	h.cookie, h.csrf = authenticatedCookie(h.T, login.setCookie), csrfFromSessionResponse(h.T, login.body)
+}
+
+// anotherAdmin is the same site as a second admin sees it.
+func (h *youTubeHTTP) anotherAdmin(email string) *youTubeHTTP {
+	h.Helper()
+	insertHTTPAdmin(h.T, h.pool, email)
+	other := *h
+	other.signIn(email)
+	return &other
+}
+
+func insertHTTPAdmin(t *testing.T, pool *pgxpool.Pool, email string) {
+	t.Helper()
+	ctx := context.Background()
+	insertHTTPSessionAccount(t, pool, email, identity.StatusActive, true)
+	if err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		var id string
+		if err := tx.QueryRow(ctx, `INSERT INTO admin_entries (email, status, account_id, activated_at)
+			SELECT normalized_email, 'active', id, now() FROM accounts WHERE normalized_email = $1 RETURNING account_id::text`, email).Scan(&id); err != nil {
+			return err
+		}
+		return identity.SetRoleInTransaction(ctx, tx, id, identity.RoleAdmin, time.Now().UTC())
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// trustedMediaService is the upload pipeline as the site runs it.
+func trustedMediaService(t *testing.T, pool *pgxpool.Pool, files *mediatest.Storage) *media.Service {
+	t.Helper()
+	writer, err := outbox.NewWriter("test", bytes.Repeat([]byte{0x42}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	unavailable, err := media.NewUnavailableScanner("this site has no scanner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scanner, err := media.NewScannerAdapter(unavailable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := media.NewService(media.ServiceOptions{
+		DB: pool, Store: files, Outbox: writer, Scanner: scanner, UploadURLExpiry: time.Hour,
+		MaxUploadBytes: 5 << 30, OperatingMode: media.OperatingModeTrustedUpload,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return service
 }
 
 type noRedis struct{}

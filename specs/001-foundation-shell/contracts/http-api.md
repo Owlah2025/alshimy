@@ -112,12 +112,14 @@ GET /api/v1/admin/items/:id
 PATCH /api/v1/admin/items/:id
 POST /api/v1/admin/items/:id/state
 POST /api/v1/admin/items/:id/video-review
+DELETE /api/v1/admin/items/:id/video-upload/:assetID
 DELETE /api/v1/admin/items/:id
 POST /api/v1/admin/items/:id/restore
 POST /api/v1/admin/items/:id/attachments
 POST /api/v1/admin/items/:id/attachments/order
 PATCH /api/v1/admin/attachments/:id
 DELETE /api/v1/admin/attachments/:id
+GET /api/v1/admin/video-uploads
 GET /api/v1/admin/trash
 POST /api/v1/admin/youtube/video-checks
 POST /api/v1/admin/youtube/playlist-previews

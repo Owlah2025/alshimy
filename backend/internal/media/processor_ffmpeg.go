@@ -3,46 +3,75 @@ package media
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Owlah2025/alshimy/backend/internal/storage"
 )
 
-// FFmpegProcessor is the production processor boundary. It reads only the
-// exact object version selected by the worker, derives duration from ffprobe,
-// and writes HLS output below a media-owned prefix. It never writes legacy
-// videos rows or decides publication.
+// FFmpegProcessor prepares films (spec 005, contracts/media-pipeline.md) and
+// reads the length of MP3s. It reads only the exact stored object that was
+// checked, and it writes a film only into the folder of its own try. It decides
+// nothing about a lesson.
 type FFmpegProcessor struct {
-	store             ProcessingStore
-	ffmpegPath        string
-	ffprobePath       string
+	store       ProcessingStore
+	ffmpegPath  string
+	ffprobePath string
+	// processingTimeout is the general limit. Films have their own (filmLimits).
 	processingTimeout time.Duration
+	// pause is the wait before a second and a third try of the storage.
+	pause    time.Duration
+	observed func(FilmStep)
 }
 
-// ProcessingStore is the exact-version storage capability needed by the
-// trusted processor. Keeping this interface in media prevents the processor
-// from depending on storage implementation details while making replacement
-// bytes impossible to substitute by logical key alone.
+// ProcessingStore reads originals by their exact identity and writes films into
+// the public storage.
 type ProcessingStore interface {
-	DownloadToFileVersion(context.Context, string, string) (string, func(), error)
-	PutObject(context.Context, string, []byte, string) error
-	HeadObject(context.Context, string) (sizeBytes int64, exists bool, err error)
-	DeletePrefix(context.Context, string) error
+	DownloadToFileVersion(ctx context.Context, key, version string) (string, func(), error)
+	OpenObjectVersion(ctx context.Context, key, version string, offset int64) (io.ReadCloser, error)
+	PutPublicFile(ctx context.Context, publicKey, localPath, title string) error
+	DeletePublicFolders(ctx context.Context, folders ...string) ([]string, error)
 }
 
-// CleanupAttempt removes only one immutable attempt prefix. It is the storage
-// deletion primitive for an attempt prefix; callers in the DB-aware worker/recovery
-// layer must verify that no durable video_renditions reference this prefix
-// before invoking this method.
+// FilmStep is one step of a try that has ended, for the log.
+type FilmStep struct {
+	AssetVersionID string
+	Name           string
+	Took           time.Duration
+	Err            error
+}
+
+// Failure is the class of what went wrong, or "" when nothing did. The error
+// itself can name files and quote ffmpeg.
+func (s FilmStep) Failure() string {
+	switch {
+	case s.Err == nil:
+		return ""
+	case errors.Is(s.Err, context.Canceled), errors.Is(s.Err, errClaimLost), errors.Is(s.Err, errWorkerEnds):
+		return "STOPPED"
+	}
+	return string(processingFailureCategory(s.Err))
+}
+
+// ObserveSteps tells observe the end of every step. It is called once, before
+// the first film.
+func (p *FFmpegProcessor) ObserveSteps(observe func(FilmStep)) { p.observed = observe }
+
+// CleanupAttempt removes only the folder of one try. Callers ask the database
+// first whether a film lives there (cleanupAttemptSafeWithDB).
 func (p *FFmpegProcessor) CleanupAttempt(ctx context.Context, assetVersionID, operationID string) error {
-	return p.store.DeletePrefix(ctx, processingOutputPrefix(assetVersionID, operationID))
+	_, err := p.store.DeletePublicFolders(ctx, processingOutputPrefix(assetVersionID, operationID)+"/")
+	return err
 }
 
 func NewFFmpegProcessor(store ProcessingStore, ffmpegPath, ffprobePath string, processingTimeout time.Duration) (*FFmpegProcessor, error) {
@@ -58,166 +87,294 @@ func NewFFmpegProcessor(store ProcessingStore, ffmpegPath, ffprobePath string, p
 	if processingTimeout <= 0 {
 		return nil, fmt.Errorf("media processing timeout must be positive")
 	}
-	return &FFmpegProcessor{store: store, ffmpegPath: ffmpegPath, ffprobePath: ffprobePath, processingTimeout: processingTimeout}, nil
+	return &FFmpegProcessor{
+		store: store, ffmpegPath: ffmpegPath, ffprobePath: ffprobePath,
+		processingTimeout: processingTimeout, pause: 2 * time.Second,
+	}, nil
 }
 
-type processorProbe struct {
-	Streams []struct {
-		CodecType string `json:"codec_type"`
-		CodecName string `json:"codec_name"`
-		Width     int    `json:"width"`
-		Height    int    `json:"height"`
-	} `json:"streams"`
-	Format struct {
-		Duration string `json:"duration"`
-	} `json:"format"`
+// filmLevel is a size in which visitors get a film. A film is fitted into the
+// box and never made larger (Q3).
+type filmLevel struct {
+	Name          string
+	Width, Height int
+	// MaxKbps is the ceiling of the picture; the size comes from -crf.
+	MaxKbps int
 }
 
-type hlsRung struct {
-	Name      string
-	Width     int
-	Height    int
-	VideoKbps int
-	AudioKbps int
+var filmLevels = []filmLevel{
+	{Name: "720p", Width: 1280, Height: 720, MaxKbps: 1200},
+	{Name: "480p", Width: 854, Height: 480, MaxKbps: 500},
 }
 
-// hlsLadder is a PRODUCTION DATA CONTRACT, not a tuning knob.
-//
-// `persistedVideoRendition` validates every persisted `video_renditions` row
-// against this table by name, and rejects the row when the stored width,
-// height, or video bitrate disagrees with the compiled rung. A rejected row
-// fails `validateVideoRenditions`, which makes the whole master manifest
-// unavailable — so editing a rung's name, width, height, or video bitrate does
-// not change future encodes, it makes every EXISTING READY asset encoded under
-// the old values undeliverable, with no error at build or deploy time.
-//
-// Changing any of those four fields, or removing or reordering a rung, is
-// therefore a breaking media migration. It requires an explicit compatibility
-// plan — persisting the ladder values alongside each rendition, or a supervised
-// re-encode of affected assets — recorded as a decision before the edit lands.
-// Adding a genuinely new rung name is the only safe-by-construction change, and
-// it still alters the expected ladder that strict READY verification demands.
-//
-// `hlsLadderContract` in processor_ffmpeg_test.go pins these exact values so an
-// accidental edit fails the build rather than silently shipping. AudioKbps is
-// deliberately outside the persisted-validation set: it is an encoder input
-// only and no stored row is checked against it.
-var hlsLadder = []hlsRung{
-	{Name: "1080p", Width: 1920, Height: 1080, VideoKbps: 5000, AudioKbps: 192},
-	{Name: "720p", Width: 1280, Height: 720, VideoKbps: 2800, AudioKbps: 128},
-	{Name: "480p", Width: 854, Height: 480, VideoKbps: 1400, AudioKbps: 128},
-	{Name: "240p", Width: 426, Height: 240, VideoKbps: 400, AudioKbps: 96},
+// levelsOf are the levels of a film, the largest first. A film that does not
+// fill the larger box gets one level, in its own size when it is small.
+func levelsOf(f film) []filmLevel {
+	if f.width >= filmLevels[0].Width || f.height >= filmLevels[0].Height {
+		return filmLevels
+	}
+	return filmLevels[1:]
 }
 
-// Transcode runs the pipeline without reporting progress. It exists for callers
-// that have nowhere to put an observation; the worker uses TranscodeWithProgress.
+// The names inside the scratch folder. Nothing from outside is part of one.
+const (
+	originalFile = "original"
+	soundFile    = "sound.mp3"
+	masterFile   = "master.m3u8"
+	levelList    = "playlist.m3u8"
+	pieceSeconds = 6
+)
+
+// filmArguments is the one run of ffmpeg: every level and the sound.
+func filmArguments(f film, levels []filmLevel) []string {
+	end := strconv.FormatFloat(f.end().Seconds()*1.01, 'f', 3, 64)
+	common := []string{"-map_metadata", "-1", "-map_chapters", "-1", "-sn", "-dn", "-t", end}
+	sound := func(encoder string, at int) []string {
+		if !f.hasSound() {
+			return nil
+		}
+		return []string{"-map", fmt.Sprintf("[sound%d]", at), "-c:a", encoder, "-b:a", "64k"}
+	}
+	args := slices.Concat(
+		[]string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-progress", "pipe:1", "-nostats", "-threads", "2"},
+		fromOutside(),
+		[]string{"-i", originalFile, "-filter_complex_threads", "2", "-filter_complex", filmFilters(f, levels)},
+	)
+	for index, level := range levels {
+		args = slices.Concat(args, []string{"-map", fmt.Sprintf("[picture%d]", index)}, sound("aac", index), common, []string{
+			"-c:v", "libx264", "-profile:v", "main", "-preset", "veryfast", "-threads", "2", "-crf", "23",
+			"-maxrate", fmt.Sprintf("%dk", level.MaxKbps), "-bufsize", fmt.Sprintf("%dk", 2*level.MaxKbps),
+			"-sc_threshold", "0", "-force_key_frames", "expr:gte(t,n_forced*2)",
+			"-f", "hls", "-hls_time", strconv.Itoa(pieceSeconds), "-hls_playlist_type", "vod",
+			"-hls_segment_filename", level.Name + "/s%05d.ts", level.Name + "/" + levelList,
+		})
+	}
+	if f.hasSound() {
+		args = slices.Concat(args, sound("libmp3lame", len(levels)), common, []string{"-f", "mp3", soundFile})
+	}
+	return args
+}
+
+// filmFilters turns, makes smaller, corrects the colours and thins out to 30
+// pictures a second once for all levels. ffmpeg itself turns a film that was
+// held upright before the first filter. The sound starts at second 0 of the
+// picture, or «صوت فقط» would go on at the wrong place.
+func filmFilters(f film, levels []filmLevel) string {
+	fit := func(level filmLevel) string {
+		return fmt.Sprintf("scale=w='min(iw,%d)':h='min(ih,%d)':force_original_aspect_ratio=decrease:force_divisible_by=2", level.Width, level.Height)
+	}
+	picture := []string{fit(levels[0])}
+	if f.transfer != "" {
+		picture = append(picture,
+			"zscale=transferin="+f.transfer+":primariesin=bt2020:matrixin=bt2020nc:transfer=linear:npl=100", "format=gbrpf32le",
+			"zscale=primaries=bt709", "tonemap=tonemap=hable:desat=0", "zscale=transfer=bt709:matrix=bt709:range=tv")
+	}
+	picture = append(picture, "fps=fps='if(gt(source_fps,0)*lt(source_fps,30),source_fps,30)'", "format=yuv420p")
+	line := fmt.Sprintf("[0:%d]%s", f.picture, strings.Join(picture, ","))
+	if len(levels) == 1 {
+		line += "[picture0]"
+	} else {
+		line += fmt.Sprintf(",split=2[picture0][large];[large]%s[picture1]", fit(levels[1]))
+	}
+	if f.hasSound() {
+		line += fmt.Sprintf(";[0:%d]aresample=async=1:first_pts=0,aresample=48000,aformat=channel_layouts=mono,asplit=%d", f.sound, len(levels)+1)
+		for index := range len(levels) + 1 {
+			line += fmt.Sprintf("[sound%d]", index)
+		}
+	}
+	return line
+}
+
+// Transcode prepares a film without telling anybody how far it is.
 func (p *FFmpegProcessor) Transcode(ctx context.Context, object ObjectVersion) (TranscodeResult, error) {
 	return p.TranscodeWithProgress(ctx, object, nil)
 }
 
-// TranscodeWithProgress is the same pipeline, reporting measured progress into
-// sink as it goes. The progress of ffmpeg stays below the boundary of its level,
-// which is told only after the files of that level are checked here and in the
-// storage. The list of levels is written last, after the whole folder is checked.
+// TranscodeWithProgress is one try, from the original to a whole film in the
+// public storage. Nobody is told an address here: that is the transaction of
+// CompleteTranscode. Its context ends when nothing of the film moves any more,
+// so sink hears only of what really moved.
 func (p *FFmpegProcessor) TranscodeWithProgress(ctx context.Context, object ObjectVersion, sink ProgressSink) (result TranscodeResult, err error) {
-	if !object.valid() || strings.TrimSpace(object.ProcessingOperationID) == "" {
-		return TranscodeResult{}, ErrStaleScanEvidence
+	if !object.valid() || strings.TrimSpace(object.ProcessingOperationID) == "" || object.ExpectedSHA256Hex == "" || object.SizeBytes <= 0 {
+		return TranscodeResult{}, fmt.Errorf("%w: it was not recorded whole", ErrOriginalChanged)
 	}
-	if err := p.verifyExpectedObject(ctx, object); err != nil {
-		return TranscodeResult{}, err
+	directory, err := os.MkdirTemp("", scratchPrefix)
+	if err != nil {
+		return TranscodeResult{}, fmt.Errorf("creating a scratch folder: %w", err)
 	}
-	processingCtx, cancel := context.WithTimeout(ctx, p.processingTimeout)
-	defer cancel()
+	step := func(name string, work func() error) error {
+		began := time.Now()
+		err := work()
+		if p.observed != nil {
+			seen := err
+			if cause := context.Cause(ctx); err != nil && cause != nil {
+				// Whoever stopped the work knows why. The step only knows that it was stopped.
+				seen = cause
+			}
+			p.observed(FilmStep{AssetVersionID: object.AssetVersionID, Name: name, Took: time.Since(began), Err: seen})
+		}
+		return err
+	}
+	defer func() { _ = step("clean_up", func() error { return os.RemoveAll(directory) }) }()
+
+	progress := filmProgress{ctx: ctx, sink: sink}
+	var found film
+	var made []madeLevel
+	var files filmFiles
 	prefix := processingOutputPrefix(object.AssetVersionID, object.ProcessingOperationID)
-
-	localPath, cleanup, err := p.store.DownloadToFileVersion(processingCtx, object.StorageObjectKey, object.StorageObjectVersion)
-	if err != nil {
-		return TranscodeResult{}, fmt.Errorf("%w: downloading exact media object: %v", ErrStorageUnavailable, err)
-	}
-	defer cleanup()
-
-	probe, err := p.probe(processingCtx, localPath)
-	if err != nil {
-		return TranscodeResult{}, classifyProcessorContext(processingCtx, err)
-	}
-	metadata, err := trustedMediaMetadata(probe)
-	if err != nil {
-		return TranscodeResult{}, err
-	}
-	outDir, err := os.MkdirTemp("", "alshimy-media-hls-*")
-	if err != nil {
-		return TranscodeResult{}, fmt.Errorf("creating HLS scratch directory: %w", err)
-	}
-	defer os.RemoveAll(outDir)
-
-	duration := time.Duration(metadata.durationMS) * time.Millisecond
-	rungs := metadata.rungs
-	count := len(rungs)
-	reportProgress(processingCtx, sink, StageTranscoding, 0)
-	verifiedRenditions := make([]Rendition, 0, count)
-	expectedRenditions := make([]string, len(rungs))
-	for i, r := range rungs {
-		expectedRenditions[i] = r.Name
-	}
-
-	for index, rung := range rungs {
-		if err := processingCtx.Err(); err != nil {
-			return TranscodeResult{}, classifyProcessorContext(processingCtx, err)
-		}
-		if err := p.transcodeRung(processingCtx, localPath, outDir, rung, func(processed time.Duration) {
-			reportProgress(processingCtx, sink, StageTranscoding, rungLiveProgressPercent(index, count, processed, duration))
-		}); err != nil {
-			return TranscodeResult{}, classifyProcessorContext(processingCtx, err)
-		}
-		segments, err := validateLocalRung(outDir, rung)
-		if err != nil {
+	for _, part := range []struct {
+		name string
+		work func() error
+	}{
+		{"fetch", func() error {
+			return p.fetch(ctx, object, filepath.Join(directory, originalFile), func(arrived int64) { progress.fetched(arrived, object.SizeBytes) })
+		}},
+		{"look", func() error {
+			found, err = p.look(ctx, directory, originalFile)
+			return err
+		}},
+		{"transcode", func() error {
+			for _, level := range levelsOf(found) {
+				if err := os.Mkdir(filepath.Join(directory, level.Name), 0o755); err != nil {
+					return fmt.Errorf("creating the folder of a level: %w", err)
+				}
+			}
+			return p.run(ctx, directory, filmArguments(found, levelsOf(found)), func(at time.Duration) { progress.prepared(at, found.end()) })
+		}},
+		{"check", func() error {
+			made, files, err = p.check(ctx, directory, found, levelsOf(found))
+			return err
+		}},
+		{"store", func() error {
+			return p.storeFilm(ctx, directory, prefix, object.Title, files, progress.stored)
+		}},
+	} {
+		if err := step(part.name, part.work); err != nil {
 			return TranscodeResult{}, err
 		}
-		if err := p.uploadVerifiedRung(processingCtx, outDir, prefix, rung, segments); err != nil {
-			return TranscodeResult{}, classifyProcessorContext(processingCtx, err)
-		}
-		rendition := Rendition{
-			Name:             rung.Name,
-			StorageObjectKey: prefix + "/" + rung.Name + "/playlist.m3u8",
-			Width:            rung.Width,
-			Height:           rung.Height,
-			BitrateKbps:      rung.VideoKbps,
-			DurationMS:       metadata.durationMS,
-		}
-		verifiedRenditions = append(verifiedRenditions, rendition)
-		// Progress for this rung is emitted only after its storage upload and
-		// HEAD verification are complete.
-		reportProgress(processingCtx, sink, StageTranscoding, rungProgressPercent(index+1, count, 0, duration))
 	}
 
-	if err := processingCtx.Err(); err != nil {
-		return TranscodeResult{}, classifyProcessorContext(processingCtx, err)
+	result = TranscodeResult{
+		OutputPrefix: prefix, PublicKey: prefix + "/" + masterFile, TrustedDurationMS: made[0].length.Milliseconds(),
 	}
-	masterPath := filepath.Join(outDir, "master.m3u8")
-	if err := writeMediaMaster(masterPath, metadata.rungs); err != nil {
-		return TranscodeResult{}, err
+	if found.hasSound() {
+		result.SoundKey, result.SoundSizeBytes = prefix+"/"+soundFile, files.soundBytes
 	}
-	files, err := walkMediaFiles(outDir)
+	for _, level := range made {
+		result.ExpectedRenditions = append(result.ExpectedRenditions, level.Name)
+		result.Renditions = append(result.Renditions, Rendition{
+			Name: level.Name, StorageObjectKey: prefix + "/" + level.Name + "/" + levelList,
+			Width: level.width, Height: level.height,
+			BitrateKbps: max(1, level.average/1000), DurationMS: level.length.Milliseconds(),
+		})
+	}
+	return result, nil
+}
+
+// storageTries is how often one file is fetched or stored before the try fails.
+const storageTries = 3
+
+// again waits before the next try of the storage. It answers false when there
+// is none.
+func (p *FFmpegProcessor) again(ctx context.Context, try int) bool {
+	if try >= storageTries {
+		return false
+	}
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(time.Duration(try) * p.pause):
+		return true
+	}
+}
+
+// fetch brings the original into the scratch folder and proves on the way that
+// it is the file that was checked. A line that breaks goes on from the byte that
+// arrived.
+func (p *FFmpegProcessor) fetch(ctx context.Context, object ObjectVersion, to string, moved func(arrived int64)) error {
+	file, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
-		return TranscodeResult{}, fmt.Errorf("walking HLS output: %w", err)
+		return fmt.Errorf("creating the scratch file of an original: %w", err)
 	}
-	if len(files) == 0 {
-		return TranscodeResult{}, fmt.Errorf("HLS processing produced no output files")
+	defer file.Close()
+	hash := sha256.New()
+	var arrived int64
+	var full error
+	for try := 1; ; try++ {
+		err := p.fetchFrom(ctx, object, arrived, func(bytes []byte) error {
+			if _, full = file.Write(bytes); full != nil {
+				return full
+			}
+			hash.Write(bytes)
+			arrived += int64(len(bytes))
+			moved(arrived)
+			return nil
+		})
+		if err == nil {
+			break
+		}
+		if errors.Is(err, storage.ErrObjectGone) {
+			return fmt.Errorf("%w: %v", ErrOriginalChanged, err)
+		}
+		if full != nil || !p.again(ctx, try) {
+			return fmt.Errorf("%w: fetching the original, %d of %d bytes: %v", ErrStorageUnavailable, arrived, object.SizeBytes, err)
+		}
 	}
-	// Full-tree validation remains authoritative and executes before master publication.
-	if err := validateLocalHLSOutput(outDir, files); err != nil {
-		return TranscodeResult{}, err
+	if err := file.Close(); err != nil {
+		return fmt.Errorf("%w: writing the original: %v", ErrStorageUnavailable, err)
 	}
-	reportProgress(processingCtx, sink, StagePackaging, 99)
-	if err := p.uploadVerifiedHLSObject(processingCtx, outDir, prefix, "master.m3u8"); err != nil {
-		return TranscodeResult{}, classifyProcessorContext(processingCtx, err)
+	if arrived != object.SizeBytes || !strings.EqualFold(hex.EncodeToString(hash.Sum(nil)), object.ExpectedSHA256Hex) {
+		return ErrOriginalChanged
 	}
-	return TranscodeResult{
-		OutputPrefix:       prefix,
-		TrustedDurationMS:  metadata.durationMS,
-		Renditions:         verifiedRenditions,
-		ExpectedRenditions: expectedRenditions,
-	}, nil
+	return nil
+}
+
+func (p *FFmpegProcessor) fetchFrom(ctx context.Context, object ObjectVersion, offset int64, take func([]byte) error) error {
+	body, err := p.store.OpenObjectVersion(ctx, object.StorageObjectKey, object.StorageObjectVersion, offset)
+	if err != nil {
+		return err
+	}
+	defer body.Close()
+	buffer := make([]byte, 256*1024)
+	for {
+		read, err := body.Read(buffer)
+		if read > 0 {
+			if err := take(buffer[:read]); err != nil {
+				return err
+			}
+		}
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
+
+// run is ffmpeg itself. onTime hears the time in the film whenever it went on.
+func (p *FFmpegProcessor) run(ctx context.Context, directory string, args []string, onTime func(time.Duration)) error {
+	cmd, diagnostics := filmTool(ctx, directory, p.ffmpegPath, args)
+	output, err := cmd.StdoutPipe()
+	if err != nil {
+		return fmt.Errorf("opening the progress of ffmpeg: %w", err)
+	}
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("starting ffmpeg: %w", err)
+	}
+	// Read to the end here, so that ffmpeg never waits for a full pipe and the
+	// reader is done before Wait closes it.
+	last := time.Duration(-1)
+	_ = scanFFmpegProgress(output, func(at time.Duration) {
+		if at > last {
+			last = at
+			onTime(at)
+		}
+	})
+	if err := cmd.Wait(); err != nil {
+		return fmt.Errorf("%w: %v", ErrTranscodeFailed, toolError(p.ffmpegPath, err, diagnostics))
+	}
+	return nil
 }
 
 func (p *FFmpegProcessor) verifyExpectedObject(ctx context.Context, object ObjectVersion) error {
@@ -236,103 +393,6 @@ func (p *FFmpegProcessor) verifyExpectedObject(ctx context.Context, object Objec
 	}
 	if !strings.EqualFold(actual, object.ExpectedSHA256Hex) {
 		return fmt.Errorf("%w: exact source checksum changed", ErrStaleScanEvidence)
-	}
-	return nil
-}
-
-func (p *FFmpegProcessor) uploadVerifiedRung(ctx context.Context, outDir, prefix string, rung hlsRung, segments []string) error {
-	for _, seg := range segments {
-		relative := rung.Name + "/" + seg
-		if err := p.uploadVerifiedHLSObject(ctx, outDir, prefix, relative); err != nil {
-			return err
-		}
-	}
-	playlistRelative := rung.Name + "/playlist.m3u8"
-	return p.uploadVerifiedHLSObject(ctx, outDir, prefix, playlistRelative)
-}
-
-// rungLiveProgressPercent calculates progress during FFmpeg execution, ensuring
-// that live progress remains strictly below the post-verification completion
-// boundary for this rung.
-func rungLiveProgressPercent(rungIndex, rungCount int, processed, duration time.Duration) int {
-	percent := rungProgressPercent(rungIndex, rungCount, processed, duration)
-	boundary := rungProgressPercent(rungIndex+1, rungCount, 0, duration)
-	if boundary > 0 && percent >= boundary {
-		return boundary - 1
-	}
-	return percent
-}
-
-type processingMetadata struct {
-	durationMS int64
-	rungs      []hlsRung
-}
-
-func trustedMediaMetadata(probe processorProbe) (processingMetadata, error) {
-	durationSeconds, err := strconv.ParseFloat(probe.Format.Duration, 64)
-	if err != nil || durationSeconds <= 0 {
-		return processingMetadata{}, fmt.Errorf("%w: ffprobe did not return a positive trusted duration", ErrInvalidMedia)
-	}
-	for _, stream := range probe.Streams {
-		if stream.CodecType == "video" && stream.Height > 0 {
-			return processingMetadata{durationMS: int64(durationSeconds*1000 + 0.5), rungs: hlsRungsForHeight(stream.Height)}, nil
-		}
-	}
-	return processingMetadata{}, fmt.Errorf("%w: ffprobe did not return a video height", ErrInvalidMedia)
-}
-
-func reportProgress(ctx context.Context, sink ProgressSink, stage ProcessingStage, percent int) {
-	if sink == nil {
-		return
-	}
-	sink.Progress(ctx, stage, percent)
-}
-
-func (p *FFmpegProcessor) uploadHLS(ctx context.Context, outDir, prefix string) error {
-	files, err := walkMediaFiles(outDir)
-	if err != nil {
-		return fmt.Errorf("walking HLS output: %w", err)
-	}
-	if len(files) == 0 {
-		return fmt.Errorf("HLS processing produced no output files")
-	}
-	if err := validateLocalHLSOutput(outDir, files); err != nil {
-		return err
-	}
-	// The master is the publication marker inside the private attempt prefix.
-	// Upload it last, after every playlist and segment it can lead to.
-	sort.SliceStable(files, func(i, j int) bool {
-		if files[i] == "master.m3u8" {
-			return false
-		}
-		if files[j] == "master.m3u8" {
-			return true
-		}
-		return files[i] < files[j]
-	})
-	for _, relative := range files {
-		if err := p.uploadVerifiedHLSObject(ctx, outDir, prefix, relative); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func (p *FFmpegProcessor) uploadVerifiedHLSObject(ctx context.Context, outDir, prefix, relative string) error {
-	contents, err := os.ReadFile(filepath.Join(outDir, relative))
-	if err != nil {
-		return fmt.Errorf("reading HLS output %s: %w", relative, err)
-	}
-	key := prefix + "/" + filepath.ToSlash(relative)
-	if err := p.store.PutObject(ctx, key, contents, mediaContentType(relative)); err != nil {
-		return fmt.Errorf("%w: storing HLS output %s: %v", ErrStorageUnavailable, relative, err)
-	}
-	size, exists, err := p.store.HeadObject(ctx, key)
-	if err != nil {
-		return fmt.Errorf("%w: verifying HLS output %s: %v", ErrStorageUnavailable, relative, err)
-	}
-	if !exists || size != int64(len(contents)) {
-		return fmt.Errorf("%w: HLS output %s was not stored completely", ErrStorageUnavailable, relative)
 	}
 	return nil
 }
@@ -396,6 +456,7 @@ func audioDurationSeconds(probe processorProbe) (int, error) {
 
 func (p *FFmpegProcessor) probe(ctx context.Context, localPath string) (processorProbe, error) {
 	cmd := exec.CommandContext(ctx, p.ffprobePath, "-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", localPath)
+	cmd.Env = toolEnvironment()
 	diagnostics := cappedBuffer{limit: maxProcessorDiagnosticBytes}
 	output := cappedBuffer{limit: maxProbeOutputBytes}
 	cmd.Stderr = &diagnostics
@@ -413,43 +474,16 @@ func (p *FFmpegProcessor) probe(ctx context.Context, localPath string) (processo
 	return probe, nil
 }
 
-func (p *FFmpegProcessor) transcodeRung(ctx context.Context, input, outDir string, rung hlsRung, onProcessed func(time.Duration)) error {
-	directory := filepath.Join(outDir, rung.Name)
-	if err := os.MkdirAll(directory, 0o755); err != nil {
-		return fmt.Errorf("creating HLS rendition directory: %w", err)
-	}
-	videoKbps := fmt.Sprintf("%dk", rung.VideoKbps)
-	args := []string{
-		// The machine-readable progress stream on stdout, and the human status
-		// line off. Only the structured form is ever parsed.
-		"-progress", "pipe:1", "-nostats",
-		"-y", "-i", input,
-		"-vf", fmt.Sprintf("scale=w=%d:h=%d:force_original_aspect_ratio=decrease:force_divisible_by=2", rung.Width, rung.Height),
-		"-c:v", "libx264", "-profile:v", "main", "-preset", "veryfast", "-crf", "20", "-sc_threshold", "0",
-		"-g", "48", "-keyint_min", "48", "-b:v", videoKbps,
-		"-maxrate", fmt.Sprintf("%dk", rung.VideoKbps*107/100), "-bufsize", fmt.Sprintf("%dk", rung.VideoKbps*150/100),
-		"-c:a", "aac", "-ar", "48000", "-b:a", fmt.Sprintf("%dk", rung.AudioKbps),
-		"-hls_time", "6", "-hls_playlist_type", "vod",
-		"-hls_segment_filename", filepath.Join(directory, "segment%03d.ts"),
-		filepath.Join(directory, "playlist.m3u8"),
-	}
-	cmd := exec.CommandContext(ctx, p.ffmpegPath, args...)
-	progress, err := cmd.StdoutPipe()
-	if err != nil {
-		return fmt.Errorf("opening ffmpeg progress stream: %w", err)
-	}
-	diagnostics := cappedBuffer{limit: maxProcessorDiagnosticBytes}
-	cmd.Stderr = &diagnostics
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("starting ffmpeg rendition %s: %w", rung.Name, err)
-	}
-	// Drained on this goroutine so FFmpeg is never blocked writing to a full
-	// pipe, and so the reader has finished before Wait reaps the process.
-	_ = scanFFmpegProgress(progress, onProcessed)
-	if err := cmd.Wait(); err != nil {
-		return fmt.Errorf("%w: ffmpeg rendition %s failed: %v (%s)", ErrTranscodeFailed, rung.Name, err, diagnostics.String())
-	}
-	return nil
+type processorProbe struct {
+	Streams []struct {
+		CodecType string `json:"codec_type"`
+		CodecName string `json:"codec_name"`
+		Width     int    `json:"width"`
+		Height    int    `json:"height"`
+	} `json:"streams"`
+	Format struct {
+		Duration string `json:"duration"`
+	} `json:"format"`
 }
 
 const maxProcessorDiagnosticBytes = 2000
@@ -510,176 +544,6 @@ func ProcessingOutputPrefix(assetVersionID, operationID string) string {
 func processingOutputPrefix(assetVersionID, operationID string) string {
 	sum := sha256.Sum256([]byte(operationID))
 	return fmt.Sprintf("media/%s/hls/%x", assetVersionID, sum[:12])
-}
-
-func validateLocalHLSOutput(root string, files []string) error {
-	present := make(map[string]struct{}, len(files))
-	for _, relative := range files {
-		clean, err := safeHLSRelativePath(relative)
-		if err != nil {
-			return fmt.Errorf("%w: HLS output path escapes the attempt", ErrTranscodeFailed)
-		}
-		present[clean] = struct{}{}
-	}
-	if _, ok := present["master.m3u8"]; !ok {
-		return fmt.Errorf("%w: HLS master manifest is missing", ErrTranscodeFailed)
-	}
-	for _, relative := range files {
-		if !strings.HasSuffix(relative, "/playlist.m3u8") {
-			continue
-		}
-		if err := validateLocalRendition(root, relative, present); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func safeHLSRelativePath(relative string) (string, error) {
-	clean := filepath.ToSlash(filepath.Clean(relative))
-	if clean != filepath.ToSlash(relative) || clean == "." || strings.HasPrefix(clean, "../") || filepath.IsAbs(relative) {
-		return "", ErrTranscodeFailed
-	}
-	return clean, nil
-}
-
-func validateLocalRendition(root, relative string, present map[string]struct{}) error {
-	body, err := os.ReadFile(filepath.Join(root, relative))
-	if err != nil {
-		return fmt.Errorf("reading HLS rendition manifest %s: %w", relative, err)
-	}
-	directory := filepath.ToSlash(filepath.Dir(relative))
-	segments := 0
-	for _, line := range strings.Split(strings.ReplaceAll(string(body), "\r\n", "\n"), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		if err := validateLocalSegmentReference(directory, line, present); err != nil {
-			return err
-		}
-		segments++
-	}
-	if segments == 0 {
-		return fmt.Errorf("%w: HLS rendition has no segments", ErrTranscodeFailed)
-	}
-	return nil
-}
-
-func validateSegmentReferenceFormat(reference string) error {
-	if strings.Contains(reference, "://") || strings.ContainsAny(reference, "?\\/") || reference == "." || reference == ".." {
-		return fmt.Errorf("%w: HLS rendition contains an unsafe segment reference", ErrTranscodeFailed)
-	}
-	return nil
-}
-
-func validateLocalSegmentReference(directory, reference string, present map[string]struct{}) error {
-	if err := validateSegmentReferenceFormat(reference); err != nil {
-		return err
-	}
-	if _, ok := present[directory+"/"+reference]; !ok {
-		return fmt.Errorf("%w: HLS rendition references missing segment %s", ErrTranscodeFailed, reference)
-	}
-	return nil
-}
-
-func validateLocalRung(root string, rung hlsRung) ([]string, error) {
-	relative := rung.Name + "/playlist.m3u8"
-	clean, err := safeHLSRelativePath(relative)
-	if err != nil {
-		return nil, fmt.Errorf("%w: HLS output path escapes the attempt", ErrTranscodeFailed)
-	}
-	body, err := os.ReadFile(filepath.Join(root, clean))
-	if err != nil {
-		return nil, fmt.Errorf("reading HLS rendition manifest %s: %w", clean, err)
-	}
-	directory := filepath.ToSlash(filepath.Dir(clean))
-	var segments []string
-	for _, line := range strings.Split(strings.ReplaceAll(string(body), "\r\n", "\n"), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		if err := validateSegmentReferenceFormat(line); err != nil {
-			return nil, err
-		}
-		segRelative := directory + "/" + line
-		cleanSeg, err := safeHLSRelativePath(segRelative)
-		if err != nil {
-			return nil, fmt.Errorf("%w: HLS output path escapes the attempt", ErrTranscodeFailed)
-		}
-		segPath := filepath.Join(root, cleanSeg)
-		info, err := os.Stat(segPath)
-		if err != nil || info.IsDir() {
-			return nil, fmt.Errorf("%w: HLS rendition references missing segment %s", ErrTranscodeFailed, line)
-		}
-		segments = append(segments, line)
-	}
-	if len(segments) == 0 {
-		return nil, fmt.Errorf("%w: HLS rendition has no segments", ErrTranscodeFailed)
-	}
-	return segments, nil
-}
-
-func hlsRungsForHeight(height int) []hlsRung {
-	out := make([]hlsRung, 0, len(hlsLadder))
-	for _, rung := range hlsLadder {
-		if rung.Height <= height {
-			out = append(out, rung)
-		}
-	}
-	if len(out) == 0 {
-		out = append(out, hlsLadder[len(hlsLadder)-1])
-	}
-	return out
-}
-
-func writeMediaMaster(path string, rungs []hlsRung) error {
-	sorted := append([]hlsRung(nil), rungs...)
-	sort.Slice(sorted, func(i, j int) bool { return sorted[i].VideoKbps > sorted[j].VideoKbps })
-	var builder strings.Builder
-	builder.WriteString("#EXTM3U\n#EXT-X-VERSION:3\n")
-	for _, rung := range sorted {
-		fmt.Fprintf(&builder, "#EXT-X-STREAM-INF:BANDWIDTH=%d,RESOLUTION=%dx%d\n%s/playlist.m3u8\n", hlsBandwidth(rung), rung.Width, rung.Height, rung.Name)
-	}
-	return os.WriteFile(path, []byte(builder.String()), 0o644)
-}
-
-// hlsBandwidth is the aggregate video-plus-audio rate already used by the
-// FFmpeg master. Persisted Rendition.BitrateKbps is video-only, so protected
-// master generation must add the matching ladder's audio rate as well.
-func hlsBandwidth(rung hlsRung) int {
-	return (rung.VideoKbps + rung.AudioKbps) * 1000
-}
-
-func walkMediaFiles(root string) ([]string, error) {
-	files := make([]string, 0)
-	err := filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
-		if err != nil {
-			return err
-		}
-		if info.IsDir() {
-			return nil
-		}
-		relative, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		files = append(files, relative)
-		return nil
-	})
-	return files, err
-}
-
-func mediaContentType(path string) string {
-	switch filepath.Ext(path) {
-	case ".m3u8":
-		return "application/vnd.apple.mpegurl"
-	case ".ts":
-		return "video/mp2t"
-	default:
-		return "application/octet-stream"
-	}
 }
 
 func truncateMediaOutput(value string, max int) string {

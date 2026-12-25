@@ -15,6 +15,48 @@ export type StoredFile = {
   url: string | null;
 };
 
+/** Our film in its lesson. Both addresses are public files, so an admin can watch it before it is published. */
+export type OwnVideo = {
+  asset_id: string;
+  filename: string;
+  size_bytes: number;
+  duration_sec: number;
+  url: string;
+  /** Null for a film without any sound. */
+  sound_url: string | null;
+  levels: ("720" | "480")[];
+  original_deleted_on: string | null;
+  original_goes_on: string | null;
+};
+
+export type VideoUploadStatus = "uploading" | "stopped" | "checking" | "waiting" | "preparing" | "no_sound" | "failed";
+
+/** A film on its way to its lesson (`specs/005-own-video/contracts/http-api.md`, *upload*). */
+export type VideoUpload = {
+  asset_id: string;
+  filename: string;
+  size_bytes: number;
+  status: VideoUploadStatus;
+  percent: number | null;
+  /** How many films are prepared first. */
+  before: number | null;
+  reason: string | null;
+  retryable: boolean;
+  /** False for the upload of another admin, who can only take it away. */
+  mine: boolean;
+  resume: { client_request_id: string; expires_at: string } | null;
+  url: string | null;
+};
+
+export type LessonVideoUpload = {
+  item_id: string;
+  series_id: string | null;
+  series_title: string | null;
+  number: number | null;
+  title: string;
+  upload: VideoUpload;
+};
+
 export type Term = {
   id: string;
   name: string;
@@ -53,7 +95,13 @@ export type Item = {
   video_source: VideoSource;
   youtube_video_id: string | null;
   youtube_url: string | null;
+  /** The link that it had before our film took its place. */
+  previous_youtube_url: string | null;
   audio: StoredFile | null;
+  /** Where its sound comes from: a file by hand, or our film. */
+  sound: "file" | "video" | null;
+  own_video: OwnVideo | null;
+  video_upload: VideoUpload | null;
   state: PublishState;
   hidden_reason: string | null;
   /** What happened to its video, until an admin has decided about it. */
@@ -186,6 +234,12 @@ export const contentApi = {
   deleteItem: (item: Versioned) => adminRequest<null>("DELETE", `/items/${item.id}`, { version: item.version }),
   restoreItem: (item: Versioned) =>
     adminRequest<Item>("POST", `/items/${item.id}/restore`, { version: item.version }),
+
+  videoUploads: () => adminRequest<{ data: LessonVideoUpload[] }>("GET", "/video-uploads").then((body) => body.data),
+  removeVideoUpload: (itemID: string, assetID: string) =>
+    adminRequest<null>("DELETE", `/items/${itemID}/video-upload/${assetID}`),
+  /** Prepares a film again whose bytes are all there. */
+  retryVideo: (assetID: string) => adminRequest<unknown>("POST", `/uploads/${assetID}/retry`),
 
   addAttachment: (itemID: string, body: { asset_id: string; title: string }) =>
     adminRequest<Item>("POST", `/items/${itemID}/attachments`, { body }),

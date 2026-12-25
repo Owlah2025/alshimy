@@ -28,6 +28,8 @@ const badgeVariants = cva(
         // The video column of the AdminContent artboard: يوتيوب and صوت فقط.
         youtube: "bg-badge-youtube text-badge-youtube-foreground",
         quiet: "bg-secondary text-nav-muted",
+        // «فشل» of the same column.
+        failed: "bg-badge-youtube text-destructive",
       },
       size: {
         default: "px-2.5 py-[3px] text-[13px] leading-[1.5]",

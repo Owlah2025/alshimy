@@ -5,7 +5,7 @@ import { adminMessage } from "@/lib/admin/messages";
 import type { StoredFile } from "@/lib/api/content";
 import { formatBytes, formatDuration } from "@/lib/formatters/size";
 import { strings } from "@/lib/strings";
-import { acceptOf, type FileKind } from "@/lib/upload/upload";
+import { acceptOf, type AttachedKind } from "@/lib/upload/upload";
 import type { UploadState } from "@/lib/upload/use-upload";
 import { useUpload } from "@/lib/upload/use-upload";
 import { cn } from "@/lib/utils";
@@ -108,7 +108,7 @@ export function UploadField({
   id: string;
   label: string;
   hint?: string;
-  kind: FileKind;
+  kind: AttachedKind;
   current: StoredFile | null;
   value: string | null | undefined;
   onChange: (assetID: string | null | undefined, filename?: string) => void;

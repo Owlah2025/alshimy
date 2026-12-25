@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
@@ -266,6 +268,29 @@ func TestWorkerTranscodeTelemetryIsBoundedAndCorrelatable(t *testing.T) {
 			if _, present := record[forbidden]; present {
 				t.Errorf("worker telemetry emitted forbidden field %q", forbidden)
 			}
+		}
+	}
+}
+
+func TestAStepOfAFilmIsOneLine(t *testing.T) {
+	var buf bytes.Buffer
+	logger := New(&buf, "alshimy-worker", "production", slog.LevelInfo)
+	logger.FilmStep(FilmStepEvent{FilmID: "film-id", Step: "transcode", Took: 90 * time.Second})
+	logger.FilmStep(FilmStepEvent{FilmID: "film-id", Step: "check", Took: 40 * time.Millisecond, Failure: "VIDEO_FORMAT"})
+	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("%d lines, want 2", len(lines))
+	}
+	for number, want := range []map[string]any{
+		{"level": "INFO", "msg": "film_step", "film_id": "film-id", "step": "transcode", "took_ms": float64(90000)},
+		{"level": "WARN", "msg": "film_step", "film_id": "film-id", "step": "check", "took_ms": float64(40), "error_class": "VIDEO_FORMAT"},
+	} {
+		got := decode(t, lines[number])
+		for _, common := range []string{"timestamp", "service", "environment"} {
+			delete(got, common)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("line %d is %v, want %v", number, got, want)
 		}
 	}
 }

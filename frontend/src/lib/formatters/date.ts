@@ -13,6 +13,15 @@ export function formatMoment(value: string): string {
   return Number.isNaN(parsed.getTime()) ? "—" : momentFormatter.format(parsed);
 }
 
+const dayFormatter = new Intl.DateTimeFormat("ar-u-nu-latn", { day: "numeric", month: "long", timeZone: "Africa/Cairo" });
+
+/** «23 يناير», for a day within the next or the last year. Takes a moment, or a date as Cairo has it. */
+export function formatDay(value: string): string {
+  // Noon in UTC is the same day in Cairo, in summer and in winter.
+  const parsed = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00Z` : value);
+  return Number.isNaN(parsed.getTime()) ? "—" : dayFormatter.format(parsed);
+}
+
 /** A day. A value the browser cannot read is written as a dash, never as "Invalid Date". */
 export function formatDate(value: string): string {
   const parsed = new Date(value);

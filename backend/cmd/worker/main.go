@@ -14,7 +14,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
-	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/db"
 	"github.com/Owlah2025/alshimy/backend/internal/edgecache"
 	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
@@ -25,15 +24,19 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/storage"
 )
 
+// reachableWithin is less than what the container's health check waits.
+const reachableWithin = 5 * time.Second
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	checkOnly := flag.Bool("check-config", false, "check the settings, name what is wrong, and stop")
+	checkReachable := flag.Bool("check-reachable", false, "ask whether PostgreSQL and Redis can be reached, and stop")
 	flag.Parse()
 
 	cfg, err := config.Load()
 	if err != nil {
-		if *checkOnly {
+		if *checkOnly || *checkReachable {
 			// The error names settings and never their values.
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -49,6 +52,15 @@ func main() {
 	}
 	if *checkOnly {
 		fmt.Println("configuration ok")
+		return
+	}
+	// The container's health check runs beside a worker at work: nothing below
+	// this line is for it.
+	if *checkReachable {
+		if operation, err := reachable(ctx, cfg); err != nil {
+			fmt.Fprintf(os.Stderr, "%s: %s\n", operation, logging.ErrorClassOf(err))
+			os.Exit(1)
+		}
 		return
 	}
 	logger.WorkerLifecycle(logging.WorkerStarting)
@@ -129,6 +141,14 @@ func main() {
 		exitWorker(logger, "media_processor_build", logging.ErrorClassOf(err))
 		return
 	}
+	processor.ObserveSteps(func(step media.FilmStep) {
+		logger.FilmStep(logging.FilmStepEvent{FilmID: step.AssetVersionID, Step: step.Name, Took: step.Took, Failure: step.Failure()})
+	})
+	retiredFiles, err := buildRetiredFileStore(cfg, storageClient)
+	if err != nil {
+		exitWorker(logger, "edge_cache_build", logging.ErrorClassOf(err))
+		return
+	}
 	worker, err := media.NewWorker(media.WorkerOptions{
 		DB: pool, Scanner: scanner, Process: processor, Outbox: writer,
 		// Validated audio, PDFs and covers are copied to the public bucket,
@@ -140,6 +160,13 @@ func main() {
 			logger.WorkerTranscode(logging.WorkerTranscodeEvent{
 				Phase: string(observation.Phase), OperationID: observation.OperationID,
 				Active: observation.Active, Limit: observation.Limit, Outcome: observation.Outcome,
+			})
+		},
+		Room:    media.RoomFor(cfg.MediaFreeDiskBytes()),
+		Folders: retiredFiles,
+		CleanupFailed: func(err error) {
+			logger.WorkerFailed(logging.WorkerFailureEvent{
+				Operation: "film_cleanup", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1,
 			})
 		},
 	})
@@ -174,12 +201,12 @@ func main() {
 		exitWorker(logger, "content_service_build", logging.ErrorClassOf(err))
 		return
 	}
-	retiredFiles, err := buildRetiredFileStore(cfg, storageClient)
-	if err != nil {
-		exitWorker(logger, "edge_cache_build", logging.ErrorClassOf(err))
+	// Before either queue is served, so that it is never a film at work.
+	if err := media.RemoveLeftovers(); err != nil {
+		exitWorker(logger, "scratch_cleanup", logging.ErrorClassOf(err))
 		return
 	}
-	server := redisConnection.NewServer(queue.ServerOptions{
+	serverOptions := queue.ServerOptions{
 		Logger: workerQueueLogger{logger: logger},
 		ErrorHandler: asynq.ErrorHandlerFunc(func(ctx context.Context, task *asynq.Task, err error) {
 			taskID, _ := asynq.GetTaskID(ctx)
@@ -197,9 +224,15 @@ func main() {
 				})
 			}
 		},
-	})
+	}
+	server := redisConnection.NewServer(serverOptions)
 	if err := server.Start(mux); err != nil {
 		exitWorker(logger, "worker_start", logging.ErrorClassOf(err))
+		return
+	}
+	filmServer := redisConnection.NewVideoServer(serverOptions, cfg.MediaTranscodeConcurrency())
+	if err := filmServer.Start(mux); err != nil {
+		exitWorker(logger, "film_worker_start", logging.ErrorClassOf(err))
 		return
 	}
 	logger.WorkerLifecycle(logging.WorkerReady)
@@ -210,10 +243,37 @@ func main() {
 		return
 	}
 	verificationDone := make(chan struct{})
-	go func() { defer close(verificationDone); runMultipartVerification(ctx, uploadService, logger) }()
+	go func() {
+		defer close(verificationDone)
+		runUploadChecks(ctx, "multipart_verification", uploadService.VerifyPendingMultipartUpload, logger)
+	}()
+	// Reading a film takes minutes. Films are checked beside the other files, so
+	// that a sound file never waits for one (spec 005).
+	filmCheckDone := make(chan struct{})
+	go func() {
+		defer close(filmCheckDone)
+		runUploadChecks(ctx, "film_verification", uploadService.VerifyPendingFilm, logger)
+	}()
 
 	contentPurgeDone := make(chan struct{})
-	go func() { defer close(contentPurgeDone); runContentPurge(ctx, contentService, retiredFiles, logger) }()
+	go func() {
+		defer close(contentPurgeDone)
+		runEvery(ctx, time.Hour, logger, []job{
+			{"content_purge", func(ctx context.Context) error {
+				_, err := contentService.Purge(ctx, retiredFiles)
+				return err
+			}},
+			{"film_cleanup", worker.RemoveEarlierTries},
+		})
+	}()
+	lostFilmsDone := make(chan struct{})
+	go func() {
+		defer close(lostFilmsDone)
+		runEvery(ctx, 5*time.Minute, logger, []job{{"lost_film_job", func(ctx context.Context) error {
+			_, err := worker.ReissueLostFilm(ctx)
+			return err
+		}}})
+	}()
 	youTubeFailures := newYouTubeFailures(logger)
 	youTubeSyncDone := make(chan struct{})
 	go func() { defer close(youTubeSyncDone); runYouTubeSync(ctx, contentService, youTubeFailures) }()
@@ -246,11 +306,18 @@ func main() {
 
 	<-ctx.Done()
 	logger.WorkerLifecycle(logging.WorkerDraining)
+	// No next film, then the end of the one at work: it needs the time that is
+	// left to take away what it wrote.
+	filmServer.Stop()
+	worker.EndFilms()
+	filmServer.Shutdown()
 	server.Shutdown()
 	<-dispatcherDone
+	<-lostFilmsDone
 	<-mediaRecoveryDone
 	<-multipartCleanupDone
 	<-verificationDone
+	<-filmCheckDone
 	<-emailDispatcherDone
 	<-contentPurgeDone
 	<-youTubeSyncDone
@@ -395,16 +462,42 @@ func buildRetiredFileStore(cfg *config.Config, files edgecache.Files) (media.Ret
 	return edgecache.NewStore(files, edge), nil
 }
 
-// runContentPurge removes content deleted more than 30 days ago, with its files
-// (spec 002, FR-009): at start and then hourly. Like the reconcilers above it is
-// a bounded scan of durable state, so several workers, or a worker that dies
-// half-way, change nothing about the result.
-func runContentPurge(ctx context.Context, service *content.Service, store media.RetiredFileStore, logger *logging.Logger) {
-	ticker := time.NewTicker(time.Hour)
+// reachable asks PostgreSQL and Redis for an answer and changes nothing. It names
+// the one that gave none.
+func reachable(ctx context.Context, cfg *config.Config) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, reachableWithin)
+	defer cancel()
+	pool, err := db.Connect(ctx, cfg.DatabaseURL().Expose())
+	if err != nil {
+		return "database_connect", err
+	}
+	pool.Close()
+	connection, err := queue.NewConnection(cfg.Redis())
+	if err != nil {
+		return "redis_config", err
+	}
+	client := connection.NewHealthClient()
+	defer client.Close()
+	return "redis_check", client.Ping(ctx)
+}
+
+type job struct {
+	operation string
+	run       func(context.Context) error
+}
+
+// runEvery does the jobs one after the other, at once and then again and again.
+// Each is a bounded scan of durable state, like the reconcilers above, so
+// several workers, or a worker that dies half-way, change nothing about the
+// result. One that fails does not hold up the next.
+func runEvery(ctx context.Context, pause time.Duration, logger *logging.Logger, jobs []job) {
+	ticker := time.NewTicker(pause)
 	defer ticker.Stop()
 	for {
-		if _, err := service.Purge(ctx, store); err != nil && !errors.Is(err, context.Canceled) {
-			logger.WorkerFailed(logging.WorkerFailureEvent{Operation: "content_purge", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1})
+		for _, job := range jobs {
+			if err := job.run(ctx); err != nil && !errors.Is(err, context.Canceled) {
+				logger.WorkerFailed(logging.WorkerFailureEvent{Operation: job.operation, ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1})
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -414,13 +507,13 @@ func runContentPurge(ctx context.Context, service *content.Service, store media.
 	}
 }
 
-func runMultipartVerification(ctx context.Context, service *media.Service, logger *logging.Logger) {
+func runUploadChecks(ctx context.Context, operation string, check func(context.Context) (bool, error), logger *logging.Logger) {
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 	for {
-		_, err := service.VerifyPendingMultipartUpload(ctx)
+		_, err := check(ctx)
 		if err != nil && !errors.Is(err, context.Canceled) {
-			logger.WorkerFailed(logging.WorkerFailureEvent{Operation: "multipart_verification", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: 3})
+			logger.WorkerFailed(logging.WorkerFailureEvent{Operation: operation, ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: 3})
 		}
 		select {
 		case <-ctx.Done():
