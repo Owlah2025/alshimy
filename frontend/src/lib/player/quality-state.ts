@@ -2,7 +2,7 @@ import type { FilmLevel } from "@/lib/api/public-types";
 
 /**
  * Which level of a film the visitor wants (spec 005, FR-026; research R1, R12). It is a thing apart from the level
- * that is playing: hls.js changes levels by itself, and Gradex once took such a change for a choice of the visitor.
+ * that is playing: hls.js changes levels by itself, and that is no choice of the visitor.
  * So nothing the player reports comes in here; only a press changes the choice.
  */
 export type Quality = "auto" | number;
