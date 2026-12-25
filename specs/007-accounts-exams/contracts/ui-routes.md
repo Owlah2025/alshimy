@@ -60,6 +60,7 @@ signed in already goes on at once. `returnTo` as today: only own paths; without 
 | wrong code | «الكود مش صح. باقي لك {n} محاولات.»; `n` is counted by the page |
 | tries used up, too old | «الكود ده وقف. اطلب كود جديد.» |
 | too many codes | D3, first sentence |
+| "send again" after 22 hours, or for a request that is gone | «الكود خلص وقته. ابدأ من الأول.», and the form |
 | the day's emails | D3, second sentence. In the form before anything is typed, when `GET /session/bootstrap` says so (`email_until`) |
 | wrong password, unknown address, stopped account | «الإيميل أو كلمة السر مش صح.» — one sentence for all |
 | human check, connection, server | the sentences of the other forms |
@@ -114,7 +115,9 @@ an attempt runs the window says so and still allows it.
 
 ## `/me/attempts/[id]`
 
-The server sends a frame with `noindex` only; the browser asks for the rest. Another student's id: "not found".
+The server sends a frame with `noindex` only; the browser asks for the rest. Another student's id: "not found". When the first
+question, who is signed in, gets no answer: «بنفتح الاختبار…», and the page asks again by itself (research R6). It never says
+"signed out" for that.
 
 **Running**
 
@@ -231,7 +234,8 @@ In the language of that page. Its part about the device gains one sentence, its 
 >
 > **حذف حسابك**: من صفحة «حسابي» في أي وقت. نحذف فورًا اسمك وبريدك وما سمعته ومحاولاتك ودرجاتك. ويبقى عنوان بريدك مشفّرًا في
 > سجل الرسائل حتى 7 أيام، وقد تبقى بياناتك في النسخ الاحتياطية المشفّرة حتى شهرين. والتسجيل الذي لا يكتمل نحذف بياناته خلال 24
-> ساعة. الأسئلة التي أرسلتها إلى الشيخ غير مرتبطة بحسابك، ولحذفها راسلنا برقم السؤال.
+> ساعة. وإن كنت مشرفًا على الموقع في أي وقت، يبقى بريدك في سجل لوحة التحكم ولا يُحذف. الأسئلة التي أرسلتها إلى الشيخ غير
+> مرتبطة بحسابك، ولحذفها راسلنا برقم السؤال.
 
 7 days, 24 hours and "two months" come from data-model.md and 009; the page takes the first two from the constants of the
 job. 008 adds what stays in the register of awards (`BR-D2`).

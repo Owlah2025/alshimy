@@ -16,7 +16,7 @@ as their plans have them.
 | Passwords, sessions, renewal, form protection, `CompletePasswordReset` with `activatePendingAdmin` at its end (`identity/`, `auth/`) | Everything about being signed in, and the third step of a new password |
 | `digestFor`, `MaskEmail`, `NormalizeEmailOTPInput` (`identity/email_otp.go`) | Both kinds of code. The first was written with this feature in mind |
 | Outbox, email loop, `email.Sender`, `cmd/email-preview` | The two emails |
-| `humancheck/`, `ratelimit/` | Sign-up, sign-in, reset; two policies that exist and are unused serve the listening |
+| `humancheck/`, `ratelimit/` with its limits for signing in, sign-up and codes | Sign-up, sign-in, reset; a policy that exists and is unused serves the listening |
 | `identity/suspension.go` | Stopping and opening an account. It has no route today |
 | `adminBoundary.group`, `withVersion`, `noStore`, audit, permission sweep (001, 002) | The panel, and the model for the student's boundary |
 | `publicRead`, the views, `source_guard_test.go` (003) | The public side of an exam |
@@ -34,6 +34,7 @@ as their plans have them.
 | `identity/recovery.go` | The request makes a code; the code gives the one-time token | R4 |
 | `identity/policy.go`, `principal.go` | The state `DELETED` instead of the waiting one; the capability `OWN_LEARNING` for students | R5, http-api.md |
 | `httpapi/router.go`, `admission_foundation.go`, `cmd/api/main.go` | Two routes less, `GET`/`DELETE /sessions` also for students, as the comment there foresees | R4 |
+| `ratelimit/policy.go`, `session_foundation.go`, `cmd/api/main.go` | Asking who is signed in, and the list of devices, get numbers that an exam does not use up; `/admin/ping` a name of its own; limits for the routes under `/me` | R18 |
 | `email/renderer.go`, `template.go` | The second email carries a code instead of a link; words of Q14 | FR-006 |
 | `settings/admins.go`, `admin_role.go` | "link" becomes "code" in comments and in the reason of the audit entry | R4 |
 | `db`: guard of the encrypted addresses | May delete after seven days | R5 |
@@ -67,6 +68,7 @@ human check; the path of an account that waits for its proof.
   `e2e/admin-settings.spec.ts`; `admission_integration_test.go`, `recovery_integration_test.go`,
   `admission_privacy_integration_test.go`, `policy_test.go`, `human_check_test.go`, `email/repository_integration_test.go`.
 - *Sessions for admins only*: the lines of `authorization_test.go` for `/sessions`.
+- *Numbers of the limiter*: `policy_table_test.go`, for the two questions of research R18 and for nothing else.
 - *Lists*: 001's frozen routes, `content_schema_test.go` (the modules end with `,QUESTIONS,EXAMS,STUDENTS`),
   `e2e/public/privacy.spec.ts`.
 
@@ -107,7 +109,7 @@ exam (DESIGN_SYSTEM)
 **Constraints**: 100 emails a day; the clock of a device is not trusted; everything in the browser can be read; the
 repository is public
 
-**Scale/Scope**: some hundred students, 4 admins; 44 new routes and 2 less, 9 new pages, 3 redesigned and 4 removed, 7
+**Scale/Scope**: some hundred students, 4 admins; 44 new routes and 2 less, 9 new pages, 3 redesigned and 4 removed, 8
 tables, 27 design decisions
 
 ## Constitution Check
@@ -226,7 +228,7 @@ left it.
 | An answer tells who has an account | one piece of code for real rows and decoys, the middle of 200 answers compared (T011) |
 | The change of sign-up opens a door of 002 | the four tests of the admin rights stay, with a code (T014) |
 | The renamed state means something else in an old binary | the release stops the old programs first, as 009 does with every migration. The way back is the backup, or the down migration while nothing uses the new state |
-| Two hundred students begin in the same minute | measured (T065); questions are asked for once, storing is one short transaction |
+| Two hundred students begin in the same minute | the limiter has room for them, also behind one address (R18, T007); measured with whole page loads (T065); questions are asked for once, storing is one short transaction |
 | An essay is graded wrongly | points are kept, the page says what will be shown, any admin can take it back, the audit log has both |
 | The day's emails are used up when an exam is announced | the forms say so; $20 for that month (Q10) |
 | 005 or 006 changes while it is built | T001 compares |
@@ -236,6 +238,7 @@ left it.
 
 | Part | Why it is needed | Simpler choice, and why not |
 |---|---|---|
+| A line for each code beside the row of its form | the limit is about 24 hours from each code, and the form is gone earlier | a count in the row: it is forgotten with the row, and ten codes go out in some minutes |
 | Rows that can never be proved (decoys) | every limit and every try must behave the same for a known address | a made-up id, as today: five tries tell the difference |
 | A holder and a number for each attempt | two pages, and a request that arrives late | the last one wins: an old tab would overwrite a finished essay |
 | Versions beside the draft | results must not change when the exam does (`BR-E10`) | one set of questions: a corrected question would change old results |

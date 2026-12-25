@@ -17,6 +17,9 @@ templates and the prerequisites were handled by hand, in the same order: specify
 - Two forms for one address proved at the same moment, 30 times each: without a lock on the address a deadlock every time,
   with it one account and one "wrong code".
 
+And with this repository's limiter, with a real Redis and without one: 200 sessions with five page loads each in a minute,
+with today's numbers and with those of research R18.
+
 **Not tried by anybody**: real phones, an exam under load (T065), the emails and the bot in the wild, the answer times of
 SC-006. Tables of 005 and 006 were not there, because their code does not exist.
 
@@ -55,6 +58,9 @@ All were fixed in the documents, except O1–O6, which are open.
 | U17 | Underspecified | MEDIUM | FR-012, FR-043 | `suspension.go` asks for a recent sign-in, and nothing offers one | `POST /session-confirmations`; research R16, T008 |
 | U18 | Underspecified | MEDIUM | `accounts.status` | Its default follows the renamed value: a new row would be "deleted" | The default goes, each `INSERT` names the state; data-model.md, T005 |
 | U19 | Underspecified | LOW | the hourly cleaning | An email that waits longer than seven days would lose its address while the loop reads it | Left until its delivery has ended; data-model.md, T061 |
+| V1 | Found by the reviewer | HIGH | `GET /session`, SC-011 | One exam uses up the 120 questions a minute of the whole site: pages without a form token while the time runs, and a closed panel. Without Redis it is 12 | Larger numbers, a name of its own for the panel, no number for site or network under `/me`, and the page asks again by itself; tried; research R6, R18, T007, T046, T065 |
+| V2 | Found by the reviewer | HIGH | FR-005, `email_codes` | The count went with the row after 24 hours, so 7 to 10 codes were possible in some minutes, and a live code could be deleted | A line for each code, kept 24 hours from its own time; "send again" for 22 hours, the form for 23; `email_code_requests`, T012 |
+| V3 | Found by the reviewer | MEDIUM | SC-010, «الخصوصية» | The address of a former admin stays in the audit log | Said in research R5, SC-010 and on the page |
 | E1 | Coverage | MEDIUM | FR-050, FR-006 | Tests in more than fifteen files hold the old way | Named in plan.md, each in the task that changes the way |
 | E2 | Coverage | MEDIUM | SC-005, SC-010 | A look at the API's answers only would miss logs, queue and pages | The search over everything, before and after deleting; T062 |
 | I1 | Inconsistent | LOW | ARCHITECTURE §4 | Tables for questions and options | Documents; research R8, T003 |

@@ -1,6 +1,6 @@
 # Data model: Accounts and Exams
 
-Migration `0007_accounts_exams` (number to be checked in T001). It adds seven tables, one view and six columns, renames one
+Migration `0007_accounts_exams` (number to be checked in T001). It adds eight tables, one view and six columns, renames one
 value of a type, and changes one guard. It empties the accounts that never proved their address. It runs in one transaction,
 and `backend/internal/db/schema.go` moves with it.
 
@@ -39,32 +39,49 @@ One row for one form that waits for its code.
 |---|---|---|
 | `id` | uuid | the challenge the page knows |
 | `purpose` | `signup` \| `reset` | |
-| `address_key` | bytea, 32 | keyed hash of the normalised address; what the limits count by |
-| `network_key` | bytea, 32 | keyed hash of the address the request came from |
+| `address_key` | bytea, 32 | keyed hash of the normalised address; finds the other rows of an address |
 | `decoy` | boolean | nothing can be proved with it (any more) |
 | `normalized_email`, `email`, `full_name`, `password_hash` | text, null | exactly for a `signup` that is open |
 | `account_id` | uuid, null, → `accounts` | exactly for a `reset` that is open |
 | `code_digest` | bytea, 32 | of the code that was sent last; for a decoy random |
 | `tries` | smallint | of this code |
-| `sends` | smallint, 1–6 | how many codes this row had |
+| `sends` | smallint, 1–6 | the number of its last code: the revision of the email's event. No limit counts it |
 | `sent_at`, `expires_at` | timestamptz | of the last code |
 | `used_at` | timestamptz, null | the right code was entered |
 | `created_at` | timestamptz | |
 
 - **Open** means: no decoy and not used. Also when its tries are used up, because a new code can be asked for.
-- Asking again writes a new digest, `tries` 0, `sends` + 1. The old code is dead with it.
-- What the limits count (research R3): the sum of `sends` of the last 24 hours for address and purpose, for address, purpose
-  and network, and for the network.
+- Asking again writes a new digest, `tries` 0, `sends` + 1. The old code is dead with it. It is refused for a row that is older
+  than 22 hours: no live code is deleted with its row.
 - **A row becomes a decoy**, with the four texts and the account emptied and a random digest: all other `signup` rows of an
-    address when its account is made; every row of an account that is deleted. `tries`, `sends` and times go on, so nobody who
+  address when its account is made; every row of an account that is deleted. `tries`, `sends` and times go on, so nobody who
   has the id notices (research R2). For a stopped account nothing changes: the right code is answered like a wrong one.
 - Asking, asking again, proving and deleting take the lock on the address first, then the account, then the rows.
   **Tried**: without this order two proofs at once end in a deadlock (research R1).
-- Indexes on `(address_key, purpose, created_at)`, `(network_key, created_at)` and `created_at`.
-- Deleted 24 hours after `created_at`, hourly, and by nothing else.
+- Indexes on `(address_key, purpose)` and `created_at`.
+- Deleted 23 hours after `created_at`, hourly, and by nothing else.
 - The digest is made as today (`digestFor`), with a domain of its own for each purpose and the id in it.
 - The email goes out as today, through the outbox. Its event names the row (`EMAIL_CODE`, with `sends` as the revision)
   instead of an account; the rules of that table allow it without a change.
+
+## `email_code_requests`
+
+One line for each code that was asked for, the first and every further one, decoys too. It is what the limits count (research
+R3), and it outlives the row in `email_codes`.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `id` | bigint, by itself | |
+| `purpose` | `signup` \| `reset` | |
+| `address_key` | bytea, 32 | as in `email_codes` |
+| `network_key` | bytea, 32 | keyed hash of the address **this** request came from |
+| `asked_at` | timestamptz | |
+
+- Written in the transaction that writes the row or its new digest, under the same locks. A refused request writes none.
+- Counted with `asked_at` in the last 24 hours: for address and purpose (6), for address, purpose and network (4), for the
+  network (30). The day's emails: all lines since midnight UTC.
+- Indexes on `(address_key, purpose, asked_at)`, `(network_key, asked_at)` and `asked_at`.
+- Deleted when `asked_at` is more than 24 hours ago, hourly. It names no row and no account, and holds no address in words.
 
 ## `listening_progress`
 
@@ -215,7 +232,7 @@ A running attempt cannot be deleted by an admin: the page of the student would l
 
 ## Cleaning, hourly
 
-1. `email_codes` older than 24 hours.
+1. `email_codes` older than 23 hours, `email_code_requests` older than 24.
 2. `outbox_protected_payloads` older than 7 days, unless its email is still waiting: the loop reads the address there. The
    loop itself gives up after 42 minutes, so such a row exists only after a worker was away for days.
 3. `telegram_link_hash` after its end.

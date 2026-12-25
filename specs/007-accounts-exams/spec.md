@@ -333,7 +333,12 @@ A student deletes the account with everything in it, without asking anybody.
 - **Somebody signs up with my address again and again**: at most six emails a day reach me, and none of them can be used by
   them.
 - **The account of an admin**: it has no exams, no listening and no «حسابي»; it is deleted only after it left the list of
-  admins. Attempts of before stay, and nobody grades an attempt of their own.
+  admins. Attempts of before stay, and nobody grades an attempt of their own. The address of everybody who was ever on that
+  list stays in the audit log, and «الخصوصية» says so.
+- **Two hundred students load their pages in the same minute, all behind the address of one mobile company**: each page learns
+  who is signed in, and the panel opens (SC-011).
+- **"Send again" the day after**: the page says that the time is over and begins with the form. The codes of the day before
+  still count for 24 hours each.
 - **The first attempt is opened in a second window during the last one**: it shows no right answers until the last one is
   submitted.
 - **One person with several addresses**: nothing prevents it, and it gives more attempts. It is said to Ahmed; an ijazah is
@@ -356,7 +361,7 @@ A student deletes the account with everything in it, without asking anybody.
   one can be asked for after 60 seconds and ends the old one (`BR-A1`).
 - **FR-004**: No answer, status, number of tries, waiting time or email MUST tell whether an address has an account. The pages
   MUST tell everybody what to do in either case (`BR-A4`).
-- **FR-005**: At most 6 codes in 24 hours MUST be sent to one address for each of the two purposes, at most 4 of them asked
+- **FR-005**: At most 6 codes in any 24 hours MUST be sent to one address for each of the two purposes, at most 4 of them asked
   for from one network, and at most 30 to all addresses from one network `[Q9]`. When the day's emails are used up, the forms
   MUST say so, to everybody, and MUST NOT promise a code.
 - **FR-006**: A forgotten password MUST be replaced with a code by email and a new password (`BR-A4`). Every session MUST end,
@@ -527,7 +532,7 @@ one.
 | Q6 | Right answers after every attempt? | possible as a setting, with a warning: the next attempt has the same questions | — |
 | Q7 | May an admin delete an attempt, for example after a power cut? | yes, with a window. It is gone and does not count; the audit log keeps who and when | without it a single attempt that broke off cannot be made good |
 | Q8 | Do admins see the email of students? | yes, in «الطلاب» and in the CSV file. Whoever writes to us is found by it. Askers of 006 stay unseen | — |
-| Q9 | Limits for codes | 6 a day for an address, 4 from one network, 30 for a network; three tries for a new password | it is what stands between a guesser and an account. Phones of one mobile company share addresses, so 30 can be too few on a busy day; research R3 |
+| Q9 | Limits | codes: 6 a day for an address, 4 from one network, 30 for a network; three tries for a new password. Asking who is signed in: 12,000 a minute for the site and 3,000 for a network in the place of 120 and 60 | the second one changes a number that Ahmed accepted in 009 (its Q16), because an exam would use it up; research R18. The first one is what stands between a guesser and an account. Phones of one mobile company share addresses, so 30 can be too few on a busy day; research R3 |
 | Q10 ⛔ | Emails: 100 a day for nothing. Every new account needs one | it stays, and the forms say when the day is over. **In the week an exam is announced: the plan for $20 a month** | about 100 new accounts a day, fewer when many questions are answered |
 | Q11 | Does the student see who graded? | no. The admins see it | — |
 | Q12 | Is the reason for a stopped account shown to the student? | no. Signing in says the same as for a wrong password, as today | a kind sentence would tell a stranger with a list of addresses who has an account |
@@ -570,10 +575,11 @@ an ijazah is decided by a person who approves it by name (`BR-W5`).
 - **SC-008**: A student passes an exam with essays after an admin graded it (M7), on a phone, from the page of the series to
   «ناجح» in «حسابي».
 - **SC-009**: A released result is on Telegram within one minute, never twice.
-- **SC-010**: After deleting an account none of its marks is in the database, except an encrypted address for up to 7 days;
-  backups follow after 8 weeks.
-- **SC-011**: With 200 students in one exam, storing an answer takes under 300 ms for 95 of 100, and the public pages keep the
-  budget of 003.
+- **SC-010**: After deleting an account none of its marks is in the database, except an encrypted address for up to 7 days,
+  and the address of somebody who was ever on the list of admins, which stays in the audit log; backups follow after 8 weeks.
+- **SC-011**: With 200 students in one exam, also when all of them are behind one address, no page is refused the answer to
+  who is signed in, storing an answer takes under 300 ms for 95 of 100, the panel opens for an admin, and the public pages
+  keep the budget of 003.
 - **SC-012**: Running costs do not change: 0 dollars, as long as the day's 100 emails are enough (Q10).
 
 ## How each criterion is verified
@@ -595,7 +601,7 @@ an ijazah is decided by a person who approves it by name (`BR-W5`).
 | US11, FR-012, FR-046–FR-048, SC-010 | deleting with marks (T061), the search over everything (T062), Playwright (T064) |
 | FR-049, FR-050 | T069: the whole on a fresh clone; the tests of the hidden sections in the task that opens each |
 | FR-051 | documents (T002, T003, T068) |
-| SC-011 | 200 students at once, Lighthouse (T065) |
+| SC-011 | the numbers of the limiter (T007), 200 students at once with their page loads, Lighthouse (T065) |
 | SC-012 | the bill and the fullest day after a month (T076) |
 | D1–D27 | pictures beside the artboards (T067), Ahmed |
 

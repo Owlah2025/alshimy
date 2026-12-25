@@ -24,7 +24,7 @@ the session.
   with two forms of one address that were proved at the same moment, 30 times: without the lock PostgreSQL ended one of the
   two with a deadlock each time, because each waits for what the other has (the new account, the other row). With it one
   account was made each time and the other form was "wrong code".
-- Nothing is stored about somebody who never proved an address, except this row, for 24 hours.
+- Nothing is stored about somebody who never proved an address, except this row, for less than 24 hours (R3).
 - **What happens to the rows of today**: the migration turns every `PENDING_VERIFICATION` account into a deleted one (R5).
   Its owner signs up again. On the server there are none or few: 009 is not open yet.
 
@@ -41,10 +41,10 @@ for again and reaches the limits like every other one, because it is the same co
 no email is written.
 
 - The same for a new password: every address gets a row; for an unknown, stopped or deleted one it is a decoy.
-- A decoy holds no address. The limits find the rows of an address by a keyed hash (`IDENTITY_OTP_PEPPER`), so an address in
-  words is only in a form that can still become an account.
-- A row never disappears before its 24 hours are over, whatever happens to the account meanwhile: when the owner signs up or
-  deletes the account, an open row becomes a decoy and goes on counting.
+- A decoy holds no address. The limits find an address by a keyed hash (`IDENTITY_OTP_PEPPER`), so an address in words is only
+  in a form that can still become an account.
+- A row never disappears before its time (R3), whatever happens to the account meanwhile: when the owner signs up or deletes
+  the account, an open row becomes a decoy.
 - The email costs a write more. The answer therefore waits until 75 milliseconds have passed, as `recovery.go` does today,
   and the test compares the middle of 200 answers (SC-006).
 - The page says to everybody what to do when there is an account already, because `BR-T1` allows no email that says it.
@@ -71,9 +71,14 @@ A code has 6 digits. What protects it is how often somebody may try.
 - **The price**: a stranger with two networks can use up my codes for a day. I can still sign in with
   my password. Without the limit the same stranger could fill my mailbox and use up the site's emails.
 - The limit for one network is why the first four are not enough for that.
-- Counting: rows of `email_codes` of the last 24 hours, decoys included, under a lock on the address and one on the network
-  (`pg_advisory_xact_lock` on their hashes, always in this order), so two requests at once are counted one after the other.
-  The network is stored as a keyed hash too, as 006 does it.
+- **Counting: one line for each code that was asked for**, in a table of its own (`email_code_requests`): purpose, address and
+  network as keyed hashes, time. The network is the one that asked for this code. Decoys are written too. Counted are the
+  lines of the last 24 hours, under a lock on the address and one on the network (`pg_advisory_xact_lock` on their hashes,
+  always in this order), so two requests at once are counted one after the other. A line stays 24 hours from its own time.
+  A count in the row of the form would forget all its codes together with the row, and the next minute would begin at 0.
+- **A form can ask again for 22 hours and is deleted after 23**, hourly. So no code that is good for ten minutes is deleted
+  with its form, and no form is there after 24 hours. Asking again later, or for a form that is gone, says "start again".
+  This tells nothing: the age of a form is the same for a decoy.
 - 30 for a network is a guess. Phones of one mobile company share addresses (006, Q5), and on the day an exam is announced
   this can refuse people who did nothing. T076 counts the refusals; it is one constant.
 - What is left: somebody with some networks who passes the human check can use up the day's emails. That stops sign-up for
@@ -85,8 +90,8 @@ reached, today's loop would try a code for 42 minutes and give up, and the stude
 count first: at the limit, or while Resend's own limit has paused the sending, they refuse everybody with the time at which
 it goes on (FR-005).
 
-They count differently from 006: accepted answers, and the `sends` of all rows of `email_codes` whose last code is of this
-UTC day, **decoys included**. With 006's sum somebody could send a form at 99 and look at the next page: it is refused only
+They count differently from 006: accepted answers, and the lines of `email_code_requests` since midnight UTC, **decoys
+included**. With 006's sum somebody could send a form at 99 and look at the next page: it is refused only
 when an email went out, so the address was new. The rows also count at once, and an email only when it is accepted, so a rush
 of forms does not run past the limit. The price is that a form for a known address uses up one of the 100 without an email.
 006's own sum, on the dashboard and before an answer, stays as it is.
@@ -124,7 +129,7 @@ refer to accounts. So a row of `accounts` cannot be deleted.
 | `accounts` | email becomes `deleted-{id}@account.invalid`, name «حساب محذوف», chat, verification and lock empty, state `DELETED` |
 | password, sessions, listening, attempts with answers and notices | deleted |
 | open codes | become decoys, without the address (R2) |
-| `audit_events`, `identity_security_events` | hold ids and words of a list, no name and no address of a student (T062 looks through all of them) |
+| `audit_events`, `identity_security_events` | hold ids and words of a list, no name and no address of a student (T062 looks through all of them). **One exception, which stays**: whoever was ever on the list of admins. `ADMIN_ADDED`, `ADMIN_ACTIVATED`, `ADMIN_REMOVED` and `BOOTSTRAP_ADMIN_CREATED` have the address in words, and this table only grows. These are the few people whom Ahmed listed. Who gave the rights to whom must stay readable, so it is said in «الخصوصية» and not hidden (D27) |
 | `outbox_protected_payloads` | the address of each code, encrypted. The migration changes its guard: a row older than 7 days may be **deleted**, never changed. The worker does it hourly. A code is dead after ten minutes and the sending gives up after 42 |
 | backups | up to 8 weeks, as 006 says |
 
@@ -149,6 +154,10 @@ browser with the mark asks on public pages. Signing out, a 401 and deleting the 
 who; a made-up one only leads to one question more, answered with 401.
 
 - A visitor without an account sends exactly what is sent today: nothing (FR-013). The test counts requests.
+- **The budget itself grows** (R18). Today it is meant for some admins; an exam would use it up.
+- A refusal or a fault leaves the question open, as today, and only a 401 means "signed out". On `/me`, on the page of an
+  attempt and, with the mark, on the page of an exam it is asked again after 1, 2, 4, 8, 8 … seconds, because nothing can be
+  sent without the form token that this answer brings. Other pages ask again with the next page, as today.
 - The pages the server sends stay the same for everybody, so nothing of a student can land in a stored page.
 
 ## R7. Listening on several devices
@@ -172,7 +181,7 @@ For each the newest wins. So an old tab that never knew of the mark cannot take 
 own time. A wrong clock is wrong by the same amount for both moments. Negative values count as "now".
 
 - Sending: at most 200 lessons in one call, one call at a time, 12 calls a minute for an account. The policy for this exists
-  since Gradex (`ProtectedLearningProgressSourcePolicy`) and is unused.
+  since Gradex (`ProtectedLearningProgressPolicy`) and is unused.
 - Fetching: with the first page of a visit, and when the page comes back to the front after more than 30 seconds.
 - Signing in: the old box is sent once (Q4), then everything is fetched.
 - The box of the account keeps 2,000 lessons, the other one 500 as today.
@@ -338,3 +347,41 @@ minutes old; the window asks for the password in place. Wrong passwords are limi
 - Listening: a student who listens sends 4 requests a minute.
 - Emails: one for each new account, one for each new password.
 - Nothing new on the server: no container, no service, no dependency.
+
+## R18. The numbers of the limiter on the day of an exam
+
+**Read in today's code**: `GET /session` has 120 a minute for the whole site, 60 for a network and 30 for a session, and
+`GET /admin/ping` counts on the same numbers. Without Redis it is 12, 8 and 4. A page that is loaded gets its form token from
+this answer. So the students of one exam would refuse each other while their time runs, and close the panel for the admins.
+Found by the reviewer.
+
+**Tried** with the limiter as it is and a real Redis: 200 sessions, five loads each, in one minute.
+
+| | whole site | all behind one address | without Redis, one address |
+|---|---|---|---|
+| today | 120 of 1,000 pass | 60 of 1,000 | 8 of 1,000 |
+| the numbers below | 1,000 | 1,000 | 1,000 |
+
+**Decision**
+
+| Question | Number a minute |
+|---|---|
+| `GET /session`, `GET /sessions` | 12,000 for the site, 3,000 for a network, 30 for a session, as `session-resolution-v2` and `session-list-v2`. The same numbers in the process when Redis is away, as for signing in |
+| `GET /admin/ping` | a name of its own, `admin-ping-v1`, with today's numbers. Only the panel asks it |
+| listening | 12 for an account |
+| storing answers | 120 for an attempt: somebody who ticks one answer each second sends 60 |
+| opening the paper (`…/holder`), submitting | 20 each for an attempt |
+| everything else under `/me`, also the start | 120 for an account |
+| signing out, renewing, a new password while signed in, ending all devices | today's: one press of one person, and it can be pressed again |
+| signing in, sign-up, codes | today's: they come before an exam and no clock runs. 30 a minute from one address is the number of 009 against guessing |
+
+- **Nothing under `/me` has a number for the whole site or for a network**, above all not storing and opening the paper: 200
+  students send about 2,400 requests a minute. What one account can do is bounded by the account.
+- When neither Redis nor the process can count, the routes of an attempt let through: a student must not lose an exam because
+  a counter is away.
+- 12,000 a minute is 200 indexed reads a second. 200 students who load five pages each are 1,000. One network with made-up
+  sessions passes 3,000 times (tried), so it takes a quarter, and the others still pass.
+- 009 said "none becomes looser" about its numbers. This one does, for a use that did not exist then. The table test of the
+  limits (`policy_table_test.go`) gets the new numbers in the same commit, with this reason.
+
+**Not chosen**: no number at all for `GET /session`. It answers without an account, so it stays bounded.

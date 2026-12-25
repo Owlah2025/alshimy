@@ -12,7 +12,7 @@ Order as today: body limit and strict JSON, form protection, human check where 0
 |---|---|
 | `POST /student-registrations` | `{full_name, email, password}`, human check `signup` → 202 *challenge*, for every address |
 | `POST /email-verification-codes` | `{challenge_id, code}` → 201 with the session, as today. Now it makes the account |
-| `POST /email-verification-code-resends` | `{challenge_id}` → 202 *challenge* without `masked_email`, for a challenge of either kind: the server does not know the address of a decoy, and the page has shown it already |
+| `POST /email-verification-code-resends` | `{challenge_id}` → 202 *challenge* without `masked_email`, for a challenge of either kind: the server does not know the address of a decoy, and the page has shown it already. 410 `CODE_REQUEST_OVER` for one that is used, older than 22 hours or unknown; today an unknown one is answered as if a code were on its way |
 | `POST /password-reset-requests` | `{email}`, human check `reset` → 202 *challenge*, for every address |
 | `POST /password-reset-codes` | new. `{challenge_id, code}` → 200 `{token, expires_at}` |
 | `POST /password-resets` | `{token, password}`, unchanged |
@@ -30,6 +30,7 @@ challenge   {challenge_id, masked_email, expires_at, resend_available_at, code_l
 | 429 | `VERIFICATION_CODE_EXHAUSTED` | the tries of this code are used up, for a decoy too |
 | 429 | `VERIFICATION_CODE_RESEND_TOO_SOON` | under 60 seconds |
 | 429 | `CODE_LIMIT_REACHED` | FR-005, for an address or a network; the answer does not say which |
+| 410 | `CODE_REQUEST_OVER` | asking again too late; the page begins with the form |
 | 503 | `EMAIL_DAY_FULL` with `resume_at` | asked before anything about the address is looked up |
 
 The statuses of the kept codes are today's; T001 compares them.
@@ -38,7 +39,8 @@ The statuses of the kept codes are today's; T001 compares them.
 
 | Method and path | Who | |
 |---|---|---|
-| `GET /sessions`, `DELETE /sessions` | also students | the list of open devices, and ending all of them, as today for admins |
+| `GET /session` | everybody | as today, with larger numbers (research R18) |
+| `GET /sessions`, `DELETE /sessions` | also students | the list of open devices, and ending all of them, as today for admins; the list with larger numbers |
 | `POST /password-changes` | also students, as today | |
 | `POST /session-confirmations` | everybody signed in | new. `{password}` → 204; the session counts as freshly signed in. A wrong one: 401 `AUTHENTICATION_FAILED`, limited like `POST /sessions` |
 
@@ -84,16 +86,18 @@ attempt    running   {state, id, series: {title, slug|null}, number, attempts, r
            graded    {state, id, series, number, attempts, submitted_at, submitted_by, *standing*,
                       points, total, percent, passed, auto: {points, of}, essays: {points, of}|null,
                       essay_marks: [{points, of, comment|null}],
-                                            review: [*reviewed*]|null, review_after: "pass_or_last"|"running"|null}
+                      review: [*reviewed*]|null, review_after: "pass_or_last"|"running"|null}
 reviewed   {kind, text, options|absent, mine: choice|text|null, right: choice|absent, explanation|null,
             points, of, comment|null}
 ```
 
 - `paper` and `reviewed` are the only two shapes with the text of a question, and `reviewed` the only one with a right
   answer. Each shape is a type of its own; T041 compares every field name with this block.
-- `POST /me/listening`: 12 a minute for an account; `PUT …/answers`: 60 a minute for an attempt, `POST …/holder` 20. Above:
-  429 with `Retry-After`, and the page waits. A limiter that does not answer lets the two routes of an attempt through: a
-  student must not lose an exam because Redis is away, and the account's own boundary stands before them.
+- **Limits** (research R18), in a minute: `POST /me/listening` 12 for an account; `PUT …/answers` 120 for an attempt, `POST
+  …/holder` and `…/submission` 20 each; everything else under `/me` 120 for an account. **None of them has a number for the
+  whole site or for a network.** Above: 429 with `Retry-After`, and the page waits. Without Redis the process counts with
+  the same numbers. When it cannot either, the routes of an attempt let through: a student must not lose an exam because a
+  counter is away, and the account's own boundary stands before them.
 - A body of answers is cut by the page: at most 30 answers and 48 KB in one request.
 - `ago` below 0 counts as 0, above ten years as ten years.
 
