@@ -57,7 +57,7 @@ async function signIn(page: Page, email: string, password: string) {
   await page.goto("/auth/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(password);
-  await page.getByRole("button", { name: "تسجيل الدخول" }).click();
+  await page.getByRole("button", { name: "دخول", exact: true }).click();
 }
 
 /**
@@ -141,12 +141,12 @@ test.describe("S13 mandatory password change", () => {
 
     await signIn(secondPage, RESTRICTED_ADMIN.email, TEMPORARY_PASSWORD);
     await expect(
-      secondPage.getByText("البريد الإلكتروني أو كلمة المرور غير صحيح."),
+      secondPage.getByText("الإيميل أو كلمة السر مش صح."),
     ).toBeVisible();
     await expect(secondPage).toHaveURL(/\/auth\/login/);
 
     await secondPage.locator("#password").fill("a brand new launch passphrase 9");
-    await secondPage.getByRole("button", { name: "تسجيل الدخول" }).click();
+    await secondPage.getByRole("button", { name: "دخول", exact: true }).click();
 
     // Asserted as a positive: leaving the sign-in screen is what proves the new
     // password authenticates. A "not on the change screen" check would have

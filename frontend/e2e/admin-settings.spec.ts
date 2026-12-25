@@ -1,34 +1,17 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { actionLinkFor, waitForMessageMatching } from "./mailpit";
+import { codeFor, codeField, fillSignUp, setNewPassword, signIn as submitSignIn } from "./accounts";
 import { ADMIN } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";
 
 /** US5 — the site's identity, its channels, and who else is an admin (T046; quickstart §6). */
 
 const MOSQUE_LINE = "دروس ومحاضرات مسجد الدفراوي";
-const NEW_PASSWORD = "chosen from the emailed link 42";
+const NEW_PASSWORD = "chosen with the emailed code 42";
 
 async function signIn(page: Page, email: string, password: string) {
-  await page.goto("/auth/login");
-  await page.locator("#email").fill(email);
-  await page.locator("#password").fill(password);
-  await page.locator('form button[type="submit"]').click();
+  await submitSignIn(page, email, password);
   await expect(page).not.toHaveURL(/auth\/login/, { timeout: 20_000 });
-}
-
-/** «هل نسيت كلمة المرور؟», the email it sends, and the page its link opens. */
-async function setNewPassword(page: Page, email: string, password: string) {
-  await page.goto("/auth/reset");
-  await page.locator("#recovery-email").fill(email);
-  await page.getByTestId("recovery-send").click();
-  const mail = await waitForMessageMatching(email, (message) => message.Text.includes("/auth/reset/confirm#"));
-  await page.goto(actionLinkFor(mail, "/auth/reset/confirm"));
-  const fields = page.locator('input[type="password"]');
-  await fields.first().fill(password);
-  await fields.last().fill(password);
-  await page.locator('form button[type="submit"]').click();
-  await expect(fields).toHaveCount(0, { timeout: 20_000 });
 }
 
 test("a new mosque line and YouTube link show in the header's menu and the footer on the next page load", async ({ context }) => {
@@ -157,24 +140,15 @@ test("a listed email becomes an admin with a new password from the emailed link,
 
   const visitor = await context.browser()!.newContext({ viewport: { width: 1440, height: 900 } });
   const theirs = await visitor.newPage();
-  await theirs.goto("/auth/signup");
-  await theirs.locator("#display-name").fill("مشرف للاختبار");
-  await theirs.locator("#email").fill(newcomer);
-  await theirs.locator("#password").fill("a long enough passphrase 42");
-  await theirs.getByRole("button", { name: "إنشاء الحساب" }).click();
-  await expect(theirs).toHaveURL(/\/auth\/verify-email/);
-  const message = await waitForMessageMatching(newcomer, (mail) => /\b\d{6}\b/.test(mail.Text));
-  const code = message.Text.match(/\b\d{6}\b/)![0];
-  await theirs.locator('input[autocomplete="one-time-code"]').first().fill(code);
-  const confirm = theirs.locator('button[type="submit"]');
-  if (await confirm.isEnabled().catch(() => false)) await confirm.click().catch(() => undefined);
-  await expect(theirs).not.toHaveURL(/verify-email/, { timeout: 20_000 });
+  await fillSignUp(theirs, { name: "مشرف جديد للاختبار", email: newcomer, password: "a long enough passphrase 42" });
+  await codeField(theirs).fill(await codeFor(newcomer, "signup"));
+  await expect(theirs.getByTestId("auth-done")).toBeVisible({ timeout: 20_000 });
 
   // The code proves the address, not the password: they are a student until they set a new one.
   await theirs.goto("/admin");
   await expect(theirs.getByRole("heading", { name: "هذه الصفحة للأدمن فقط" })).toBeVisible();
   await page.reload();
-  await expect(row).toContainText("مستني كلمة مرور جديدة");
+  await expect(row).toContainText("مستني كلمة سر جديدة");
   await setNewPassword(theirs, newcomer, NEW_PASSWORD);
   await signIn(theirs, newcomer, NEW_PASSWORD);
   await theirs.goto("/admin/settings?tab=admins");
@@ -201,8 +175,8 @@ test("a listed email becomes an admin with a new password from the emailed link,
   await expect(count).toHaveText("2 من 4");
 });
 
-// Anyone can type a future admin's address into the sign-up page and choose the password, then send
-// the owner their own link to the code screen.
+// Anyone can type a future admin's address into the sign-up page and choose the password. The code goes to the owner, who may
+// be talked into passing it on.
 test("a password that somebody else chose for a listed email never opens the admin area", async ({ context }) => {
   test.setTimeout(120_000);
   const page = await signInWithSeededSession(context, ADMIN);
@@ -216,19 +190,10 @@ test("a password that somebody else chose for a listed email never opens the adm
 
   const theirs = "picked by somebody else 77";
   const stranger = await (await context.browser()!.newContext()).newPage();
-  await stranger.goto("/auth/signup");
-  await stranger.locator("#display-name").fill("حد تاني");
-  await stranger.locator("#email").fill(owner);
-  await stranger.locator("#password").fill(theirs);
-  await stranger.getByRole("button", { name: "إنشاء الحساب" }).click();
-  await expect(stranger).toHaveURL(/\/auth\/verify-email\?.*challenge=/);
-
+  await fillSignUp(stranger, { name: "حد تاني خالص", email: owner, password: theirs });
+  await codeField(stranger).fill(await codeFor(owner, "signup"));
+  await expect(stranger.getByTestId("auth-done")).toBeVisible({ timeout: 20_000 });
   const victim = await (await context.browser()!.newContext()).newPage();
-  await victim.goto(stranger.url());
-  const mail = await waitForMessageMatching(owner, (message) => /\b\d{6}\b/.test(message.Text));
-  await victim.getByTestId("verification-code-input").fill(mail.Text.match(/\b\d{6}\b/)![0]);
-  await victim.getByTestId("verification-code-submit").click();
-  await expect(victim).not.toHaveURL(/verify-email/, { timeout: 20_000 });
 
   await signIn(stranger, owner, theirs);
   await stranger.goto("/admin");

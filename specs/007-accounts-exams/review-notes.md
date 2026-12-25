@@ -43,3 +43,27 @@ Ahmed answered Q1 to Q16 on the same day: all as proposed.
   answer was a refusal. It now says 202 first.
 - `cmd/e2e-seed` could read a code out of the outbox, for nobody. That is gone; browser tests read the email, as a person does. New
   is `-age-code <form> -by <time>`, which makes a code older and changes no count.
+- **The pages.** The code is typed in the page of the form, so the four pages of the old links are gone and `/auth/reset` takes the
+  place of `/auth/verify-email` among the addresses that `returnTo` refuses.
+- The field of the address stays `type="text"`, as it was: with `type="email"` a browser turns «masjİd» into `xn--…` before the
+  form sees it. The converted test of 001 found that I had lost it. 006's form of «اسأل الشيخ» has `type="email"`: a point for 006.
+- An admin who is signed in and opens `/auth/login` by its address still sees the form: only a student's browser has the mark, and
+  a page without the mark asks nothing (research R6). Signing in again works as before.
+- `accounts.spec.ts` does not send the right code after five wrong ones: one form may send six codes a minute. The integration
+  tests hold it (`signup_integration_test.go`).
+- What the old specs of the browser held is kept, with the new way to it: the refused addresses, the direction marks, the accepted
+  request that takes the form's place, the same words for every address, a failed second request, and in `admin-settings.spec.ts`
+  the password that somebody else chose for a listed admin.
+
+### Words that no artboard has, for Ahmed (Q16)
+
+| Where | Words |
+|---|---|
+| Name, after three words | «تمام. ده اللي هيتكتب في الشهادة أو الإجازة، ومش هيتغير بعد أول طلب إجازة.» |
+| Name, refused | «اكتب الاسم بحروف عربية بس.» «اكتب الاسم من غير تشكيل.» «اكتب الاسم كامل من غير اختصار.» «الاسم طويل. الحد 60 حرف.» |
+| Password | «لسه قصيرة: 8 حروف على الأقل.» «كلمة السر طويلة. الحد 128 حرف.» «الكلمة دي سهلة ومشهورة. اختار غيرها.» «الكلمتين مش زي بعض.» |
+| Code | «الكود 6 أرقام.» «الكود ده وقف. اطلب كود جديد.» «الكود خلص وقته. ابدأ من الأول.» «طلبنا كود جديد. الكود القديم وقف.» «الكود موصلش؟ بص في الرسايل غير المرغوبة.» |
+| Limits | «طلبت أكواد كتير النهارده. جرّب بكرة.» «وصلنا لحد الإيميلات النهارده. جرّب بعد الساعة …» |
+| After sign-up | «كمّل من مكان ما كنت» when the page before is not an exam; «كمّل للاختبار» when it is; «روح لحسابي» without one |
+| New password | «بعد الحفظ هتخرج من أي جهاز تاني كنت داخل منه.» «لسه معملتش حساب؟ اعمل حساب جديد.» |
+| Everywhere | «كلمة المرور» is «كلمة السر» now, also in the panel (Q14) |

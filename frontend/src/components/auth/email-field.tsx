@@ -32,9 +32,14 @@ export const EmailField = React.forwardRef<
         <Input
           id={id}
           ref={input}
-          type="email"
+          // Not type="email": the browser would rewrite a domain such as «masjİd» as xn--… before the form sees it, and a
+          // code would go to an address that nobody typed.
+          type="text"
           inputMode="email"
           autoComplete="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           dir="ltr"
           required
           placeholder="name@example.com"
