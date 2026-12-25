@@ -43,3 +43,57 @@ before "8.1", and so does an empty version.
 | **4K, HDR, 20 s** | works; **917 MB** was the most memory, less than half of what the worker has |
 
   The memory is more than the 665 MB of research R15, which was measured for one level without HDR.
+
+## What went (T006, T007)
+
+Lines of Go, code and tests apart:
+
+| Package | at `ea0ae06` | after T006 | after T007 |
+|---|---|---|---|
+| `internal/media`, code | 9,380 | 7,032 | 6,406 |
+| `internal/media`, tests | 12,768 | 9,250 | 8,858 |
+| `internal/storage`, code | 1,089 | 1,089 | 759 |
+| `internal/storage`, tests | 1,291 | 1,291 | 1,030 |
+
+- **Levels are stored in one place now**, `insertRenditions`, inside the transaction that makes the film `READY`. It refuses
+  when any row of that film is there already. Before, each level had its own transaction and `PLAYABLE` stood between.
+- **Tests turned round on purpose** are named in the message of the commit of T006. The rules they held are kept where they
+  still have a meaning: all levels or none, fewer levels for small originals, every row names its try, a worker whose claim
+  ran out writes nothing.
+- **Tables stay.** `media_auto_enhancement_recovery`, `media_copy_jobs` and the two of thumbnails are in `0001` and in its list
+  of tables. Nothing reads or writes them any more. Taking them out would be a migration that no task asks for.
+- **Addresses are the same as before** (T007): `PublicURL` was given Arabic names, spaces and the signs `%?#;,+=&:@$` first,
+  on the old code, and then `escapeKey` moved.
+- `golang.org/x/image` and `disintegration/imaging` left `go.mod`. `go mod tidy` wanted to change two more lines that have
+  nothing to do with 005; they are as they were.
+- **`scripts/product-guard.sh`** refuses the words of protected playback. Two files may hold them, because they are tests that
+  forbid the same words: `hls-engine.test.ts` and `test_support_test.go`. Its search was seen finding them before two
+  comments were reworded.
+
+## The schema (T008, T009)
+
+- **Every rule was seen failing once**: 19 changes were made to a copy of `0005`, one at a time, and 18 were caught by
+  `own_video_schema_test.go`. The one that was not: YouTube's length before the one of our film. Both can never be there
+  together, because a lesson with a film of ours has no YouTube number (`items_youtube_id`).
+- **"Changes no existing row"** holds for lessons, sounds, PDFs and pictures, compared as whole rows before and after, both
+  ways. One statement touches uploads of films and makes them `PUBLIC`: without it a database that went back to `0004` and
+  still holds an upload that failed could not come up again. On the site there is no such row.
+- **Going back** gives such uploads their old visibility and puts the seven new reasons and two new steps into words that
+  `0004` has, because its checks know no others. That is the only thing lost, and only of uploads that never became films.
+- **The address and the kind belong together** in the check itself: a film cannot have the address of one file, nor a sound
+  the address of a folder. data-model.md only asks for the form.
+- **Until T026 the real processor names no address**, and the last step refuses a result without one with a sentence of its
+  own. No page offers a film yet, so none arrives.
+
+## Folders (T010)
+
+- `DeletePublicFolders` takes many folders and answers which are gone **whole**, in the storage and at Cloudflare. One that is
+  not does not hold up the others. So the hourly run can clear up to 100 films with one request (FR-033).
+- It takes only `media/{id}/` and `media/{id}/hls/{24 letters}/`. A shorter name would delete the sound of every lesson.
+- `DeletePrefix` ignored the files that the storage refused to delete, because S3 answers 200 for them too. It names them now,
+  after it tried all the others.
+- **5 requests a minute** are kept by a gap of 12 seconds between two of them, inside the one client of the worker.
+- `edgecache.Store` without its own `DeletePublicFolders` lets the call through to the storage and skips Cloudflare without a
+  word: taken out once, and `TestFoldersGoFirstAndTheirCopiesAfter` failed.
+- Tried on a real storage (MinIO): a folder with more than 1,000 files, the headers of each kind of file, and the film beside
+  it that stays.
