@@ -114,6 +114,14 @@ no_films="DELETE FROM processing_attempts WHERE operation_id LIKE 'rehearsal-%';
 one="DELETE FROM media_asset_versions WHERE storage_object_version = 'rehearsal' AND id <> '$event';"
 retried="INSERT INTO outbox_events (id, event_type, schema_version, source_module, aggregate_type, aggregate_id, aggregate_revision, safe_payload, occurred_at, available_at, correlation_id)
   VALUES ('$event', 'media.rehearsal', 1, 'MEDIA_AND_ASSETS', 'MEDIA', '$event', 1, '{}', now(), now(), 'admin-retry');"
+# The part "film" of the rehearsal has prepared a film today, and on a day with a
+# film at work the others may wait. So for these faults it was two days ago.
+prepared() {
+  sql alshimy "SET session_replication_role = replica;
+    UPDATE processing_attempts SET completed_at = completed_at $1 interval '2 days';
+    UPDATE media_asset_versions SET work_claimed_at = work_claimed_at $1 interval '2 days' WHERE work_claimed_at IS NOT NULL"
+}
+prepared -
 row films-waiting "$(films VALIDATED "")" "$no_films"
 row films-waiting "$(films VALIDATED "$(attempt 25)")" "$no_films"
 row film-stuck "$(films VALIDATED "$one $(claim 25 1)")" "$no_films"
@@ -132,6 +140,7 @@ row fine "$(films PROCESS_FAILED "")" "$no_films"
 row files-not-cleared "$(films PROCESS_FAILED "UPDATE media_assets SET retired_at = now() - interval '7 hours' WHERE id = '$event';")" "$no_films"
 row files-not-cleared "$(films READY "UPDATE media_assets SET retired_at = now() - interval '31 days' WHERE id = '$event';")" "$no_films"
 row fine "$(films READY "UPDATE media_assets SET retired_at = now() - interval '7 hours' WHERE id = '$event';")" "$no_films"
+prepared +
 
 # A published lesson with a film, and a storage that answers with these headers.
 lesson="$(films READY "$one UPDATE media_asset_versions SET public_key = 'media/' || id || '/hls/' || repeat('a', 24) || '/master.m3u8' WHERE id = '$event';
