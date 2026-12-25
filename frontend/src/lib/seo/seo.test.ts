@@ -74,6 +74,14 @@ test("a lesson is a video, else a sound, else nothing", () => {
   assert.equal(recordingData(siteConfig, { ...lesson, video: null, audio: null }), null);
 });
 
+test("a film of ours has its own address and its own length, not those of a sound file by hand", () => {
+  const url = "https://media.test/media/1/hls/abc/master.m3u8";
+  const film: PublicItem["video"] = { source: "own", url, levels: [], duration_sec: 2400, sound_is_from_video: false };
+  const video = recordingData(siteConfig, { ...lesson, video: film })!;
+  assert.deepEqual([video["@type"], video.contentUrl, video.duration, video.embedUrl], ["VideoObject", url, "PT2400S", undefined]);
+  assert.equal(video.thumbnailUrl, `${siteConfig.url}${DEFAULT_IMAGE.url}`);
+});
+
 test("the way to a page is numbered", () => {
   const { itemListElement } = breadcrumbData([
     { name: "السلاسل العلمية", path: "/series" },

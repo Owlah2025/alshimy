@@ -1,7 +1,7 @@
 /**
  * What the audio player knows, without React and without the `<audio>` element (spec 003, research R8),
  * so that its rules can be tested alone. The element does the playing: its events come in here, and
- * `components/player/use-audio.ts` carries out what a press asks for.
+ * `components/player/use-media.ts` carries out what a press asks for. Our own film follows the same rules (spec 005).
  */
 
 /** The order of the speed button (Lesson artboard). */

@@ -13,8 +13,10 @@ import {
   type Track,
 } from "@/lib/player/machine";
 
-export type AudioPlayer<T extends Track = Track> = {
+export type MediaPlayer<T extends Track = Track, E extends HTMLMediaElement = HTMLMediaElement> = {
   state: PlayerState<T>;
+  /** The state as it is now, for who asks between two renders. */
+  now: () => PlayerState<T>;
   load: (track: T, position?: number) => void;
   /** Stops, and lets go of the lesson. */
   unload: () => void;
@@ -27,26 +29,57 @@ export type AudioPlayer<T extends Track = Track> = {
   setSpeed: (speed: Speed) => void;
   /** After an error: the source is asked for again, and the sound goes on from the same place. */
   retry: () => void;
-  /** Spread over the one `<audio>` element. */
-  element: React.ComponentPropsWithRef<"audio">;
+  /** Spread over the one element. */
+  element: MediaEvents<E> & { ref: React.RefCallback<E> };
+};
+
+type MediaEvents<E extends HTMLMediaElement> = Pick<
+  React.DOMAttributes<E>,
+  "onPlaying" | "onWaiting" | "onPause" | "onTimeUpdate" | "onDurationChange" | "onEnded" | "onError"
+>;
+
+/** How a lesson gets into the element. `position` is the place to go on from, whenever it is asked. */
+export type MediaSource<T extends Track, E extends HTMLMediaElement> = {
+  open: (element: E, track: T, position: () => number, onFailed: () => void) => void;
+  /** Once more after a failure, at the same place. */
+  again: (element: E, track: T, position: () => number, onFailed: () => void) => void;
+  close: (element: E) => void;
+};
+
+/** A sound file is one address. */
+export const soundFile: MediaSource<Track, HTMLAudioElement> = {
+  open(element, track, position) {
+    element.src = track.url;
+    element.currentTime = position();
+  },
+  again(element, _track, position) {
+    element.load();
+    element.currentTime = position();
+  },
+  close(element) {
+    element.removeAttribute("src");
+    element.load();
+  },
 };
 
 /**
- * One `<audio>` element and what is known about it (spec 003, research R8). The element is told what to
- * do here and nowhere else, and everything it reports goes through `reducePlayer`.
+ * One `<audio>` or `<video>` and what is known about it (spec 003, research R8). The element is told what to
+ * do here and nowhere else, and everything it reports goes through `reducePlayer`. `source` stays the same object.
  */
-export function useAudio<T extends Track>(): AudioPlayer<T> {
-  const ref = React.useRef<HTMLAudioElement>(null);
+export function useMedia<T extends Track, E extends HTMLMediaElement>(source: MediaSource<T, E>): MediaPlayer<T, E> {
+  const ref = React.useRef<E | null>(null);
   const [state, setState] = React.useState<PlayerState<T>>(initialPlayer);
   // The state as it is now, for a press that comes before the next render.
   const current = React.useRef(state);
 
   // Made once: what they need of the state they read from `current`.
-  const actions = React.useMemo<Omit<AudioPlayer<T>, "state">>(() => {
+  const actions = React.useMemo<Omit<MediaPlayer<T, E>, "state">>(() => {
     const send = (event: PlayerEvent<T>) => {
       current.current = reducePlayer(current.current, event);
       setState(current.current);
     };
+    const place = () => current.current.position;
+    const failed = () => send({ type: "failed" });
     const start = () => {
       // Only a refusal of the browser is news here: a source that cannot be played and a pause that came
       // first are both reported by the element itself.
@@ -55,16 +88,16 @@ export function useAudio<T extends Track>(): AudioPlayer<T> {
       });
     };
     const seek = (position: number) => {
-      const place = clampPosition(position, current.current.duration);
-      if (ref.current) ref.current.currentTime = place;
-      send({ type: "seek", position: place });
+      const to = clampPosition(position, current.current.duration);
+      if (ref.current) ref.current.currentTime = to;
+      send({ type: "seek", position: to });
     };
 
     const retry = () => {
-      if (!ref.current) return;
+      const { track } = current.current;
+      if (!ref.current || !track) return;
       send({ type: "retry" });
-      ref.current.load();
-      ref.current.currentTime = current.current.position;
+      source.again(ref.current, track, place, failed);
       start();
     };
     const play = () => {
@@ -81,18 +114,16 @@ export function useAudio<T extends Track>(): AudioPlayer<T> {
     };
 
     return {
+      now: () => current.current,
       load(track, position = 0) {
         const before = current.current;
         send({ type: "load", track, position });
-        if (current.current === before || !ref.current) return;
-        ref.current.src = track.url;
-        ref.current.currentTime = current.current.position;
+        if (current.current !== before && ref.current) source.open(ref.current, track, place, failed);
       },
       unload() {
         send({ type: "unload" });
         ref.current?.pause();
-        ref.current?.removeAttribute("src");
-        ref.current?.load();
+        if (ref.current) source.close(ref.current);
       },
       play,
       toggle: () => (isRunning(current.current) ? pause() : play()),
@@ -108,18 +139,21 @@ export function useAudio<T extends Track>(): AudioPlayer<T> {
       },
       retry,
       element: {
-        ref,
-        preload: "metadata",
+        // The last element stays known after it left the page: what is open in it still has to be closed.
+        ref: (element) => {
+          if (element) ref.current = element;
+        },
         onPlaying: () => send({ type: "playing" }),
         onWaiting: () => send({ type: "waiting" }),
         onPause: () => send({ type: "paused" }),
-        onTimeUpdate: (event) => send({ type: "time", position: event.currentTarget.currentTime }),
+        // An element that has just got another source stands at 0 until it knows it. That is no place of the visitor.
+        onTimeUpdate: ({ currentTarget }) => currentTarget.readyState > 0 && send({ type: "time", position: currentTarget.currentTime }),
         onDurationChange: (event) => send({ type: "duration", duration: event.currentTarget.duration }),
         onEnded: () => send({ type: "ended" }),
-        onError: () => send({ type: "failed" }),
+        onError: failed,
       },
     };
-  }, []);
+  }, [source]);
 
   return { state, ...actions };
 }

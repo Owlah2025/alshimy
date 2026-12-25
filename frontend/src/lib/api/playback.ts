@@ -10,6 +10,8 @@ type Playback = {
   /** Null while the lesson has no sound. */
   audio: PublicFile | null;
   duration_sec: number | null;
+  /** The sound was made from the film of the lesson (spec 005). */
+  sound_is_from_video: boolean;
 };
 
 /**
@@ -42,6 +44,8 @@ export async function readPlayback(id: string): Promise<LessonTrack | "gone" | n
     subtitle: lesson.subtitle,
     href: lesson.url,
     seriesID: lesson.series_id,
+    medium: "audio",
+    oneRecording: lesson.sound_is_from_video,
   };
 }
 
@@ -51,13 +55,27 @@ export async function readLessonIndex(slug: string): Promise<LessonNumber[] | nu
   return index === null || index === "gone" ? null : index.data;
 }
 
-/** The lesson after this one, to offer at its end (FR-024). Null after the last, and for one without a sound. */
-export async function readNextLesson(track: LessonTrack): Promise<LessonTrack | null> {
-  if (track.seriesID === null) return null;
-  const [, , series] = track.href.split("/");
+type InSeries = Pick<LessonTrack, "id" | "seriesID" | "href">;
+
+/** The id of the lesson after this one. Null after the last, and for a standalone item. */
+async function readNextID({ id, seriesID, href }: InSeries): Promise<string | null> {
+  if (seriesID === null) return null;
+  const [, , series] = href.split("/");
   const lessons = await readLessonIndex(decodeURIComponent(series));
-  const place = lessons?.findIndex((lesson) => lesson.id === track.id) ?? -1;
-  const next = place < 0 ? undefined : lessons?.[place + 1];
-  const playback = next ? await readPlayback(next.id) : null;
+  const place = lessons?.findIndex((lesson) => lesson.id === id) ?? -1;
+  return (place < 0 ? undefined : lessons?.[place + 1])?.id ?? null;
+}
+
+/** The lesson after this one, to offer at its end (FR-024). Null after the last, and for one without a sound. */
+export async function readNextLesson(track: InSeries): Promise<LessonTrack | null> {
+  const id = await readNextID(track);
+  const playback = id === null ? null : await readPlayback(id);
   return playback === "gone" ? null : playback;
+}
+
+/** The page of the lesson after this one, to offer at the end of a film: also of one that has no sound. */
+export async function readNextPage(track: InSeries): Promise<{ title: string; href: string } | null> {
+  const id = await readNextID(track);
+  const lesson = id === null ? null : await ask<Playback>(`/items/${encodeURIComponent(id)}/playback`);
+  return lesson === null || lesson === "gone" ? null : { title: lesson.title, href: lesson.url };
 }
