@@ -22,7 +22,7 @@ import type { SeedSet } from "../seed-set";
  * Telegram and `/#promo` with an announcement. `/admin/live#idle` and `#on` are the live screen without and with a stream by hand, and
  * `/admin/live#promo` with the form of an announcement. `/admin/series#unfound` has the question of the daily check, with its list
  * open. `#films` is the table of a series whose lessons have films of ours in every state, and `#film-…` the box «فيديو مرفوع» of one
- * lesson in the state that follows (005, D7 to D20).
+ * lesson in the state that follows (005, D7 to D20). `#own-…` is a lesson with a film of ours at a visitor's (005, D1 to D6).
  */
 export type Picture = {
   route: string;
@@ -39,11 +39,20 @@ const review = (name: string, route: string): Picture => ({ route, name, accepte
 /** Caddy shows this file while the site is closed for a release (009, D8). No address of the site leads to it. */
 export const MAINTENANCE = "maintenance.html";
 
-/** The states of the box «فيديو مرفوع» that have a picture (005). `sending` also shows the line at the bottom of the page. */
-export const FILM_STATES = ["empty", "sending", "away", "waiting", "preparing", "ready", "silent", "failed", "cancel"] as const;
+/**
+ * The states of the box «فيديو مرفوع» that have a picture (005), then the windows before something is lost, then the sound.
+ * `sending`, `stopped` and `queued` also show the line at the bottom of the page.
+ */
+export const FILM_STATES = [
+  ...["new", "empty", "sending", "stopped", "queued", "away", "theirs", "checking", "waiting", "preparing"],
+  ...["ready", "soundless", "silent", "failed", "cancel", "replace", "back", "remove", "sound"],
+] as const;
 
 /** Ahmed accepted these on 2026-12-25. The others wait for him. */
 const ACCEPTED_FILM_STATES: string[] = ["empty", "sending", "away", "waiting", "preparing", "ready", "silent", "failed"];
+
+/** The states of our film on the page of its lesson. The film is a still picture, stopped at 1:15 of five minutes. */
+export const OWN_STATES = ["closed", "playing", "audio", "quality", "resume", "ended", "broken", "unplayable", "silent"] as const;
 
 const series = `/admin/series/${SEEDED_SERIES_ID}`;
 const nawawi = `/series/${NAWAWI.slug}`;
@@ -103,6 +112,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("lesson-share", `${nawawi}/3#share`),
     accepted("lesson-resume", `${nawawi}/3#listened`),
     accepted("lesson-ended", `${nawawi}/3#ended`),
+    ...OWN_STATES.map((state) => review(`lesson-own-${state}`, `${nawawi}/3#own-${state}`)),
     accepted("series-detail-marks", `${nawawi}#listened`),
     accepted("mini-player", `/series#listened`),
     accepted("lectures", "/lectures"),

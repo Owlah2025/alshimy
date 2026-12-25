@@ -240,3 +240,59 @@ Lines of Go, code and tests apart:
 - **Seventeen changes of the code were tried**, each of a rule in "back to YouTube" and "deleting". Sixteen made a test fail at
   once. One did not, the waiting film of a lesson in the trash, which `DeleteItem` lets go of before. The line stays,
   because data-model.md asks for it, and has a test now.
+
+## Pictures (T055)
+
+Each picture exists at 390 and 1440 px, light and dark, in `screenshots/`.
+
+**Ahmed accepted on 2026-12-25**, from CI's pictures of `6b2266f`: `admin-series-films`; `admin-film-empty`, `-sending`, `-away`,
+`-waiting`, `-preparing`, `-ready`, `-silent` and `-failed`; the five pictures with the changed form of a lesson
+(`admin-series-one-lesson-4`, `admin-items-one`, `admin-series-video-gone`, `admin-series-link-check`, `admin-series-missing`); and
+`privacy`. They are baselines now. In «تلغي الفيديو ده؟» he wants «رجوع» on the other button, so `admin-film-cancel` waits with
+that word.
+
+**These wait for him.** After his yes they go into `baselines/` in a commit of their own.
+
+| Pictures | What they show |
+|---|---|
+| `lesson-own-closed`, `-playing`, `-quality`, `-audio` | a lesson with our film: before the press, playing, the list of the quality, sound only (D1 to D5) |
+| `lesson-own-resume`, `-ended` | going on from the last place, and the end with the next lesson (D6) |
+| `lesson-own-broken`, `-unplayable`, `-silent` | the storage does not answer, a browser that plays no film, a film without sound |
+| `admin-film-new`, `-stopped`, `-queued`, `-theirs`, `-checking`, `-soundless` | states of «فيديو مرفوع» that he has not seen (D7 to D13, D18, D20) |
+| `admin-film-cancel`, `-replace`, `-back`, `-remove` | the four windows before something is lost (D14) |
+| `admin-film-sound` | a sound file by hand was taken away, and the film's own is back (D16) |
+
+- **The film in the pictures is a test picture of ffmpeg** that stands still, on a lesson of the test data. The states are written
+  into the server's answer, so that a picture does not depend on how fast something is prepared.
+- **Not in a picture**: an upload that another admin overtook, each single reason of a failure (one stands for all), and the table
+  of single items (D17), which has the same badges as `admin-series-films`.
+- **Two faults that the pictures showed**, both repaired: on a desktop the list of the quality opened beside the buttons
+  (it has a line of its own now, and `own-video.spec.ts` checks that it stands under them); and in «هيترفع بعد …» the number and
+  the end of a file's name were swapped («mp4.4»).
+
+**Why two runs differed.** Both variants of both pictures were made here on purpose, with the same bytes as in CI.
+
+- `admin-film-cancel-1440-light`: the pictures were meant to be taken with reduced motion, but `playwright.config.ts` named it
+  where Playwright ignores it. So the page still scrolled smoothly when the window opened, and stopped at 42 or at 0 pixels,
+  depending on the speed of the machine. `3c74f4b` waited for the window and not for the page behind it. The setting stands in
+  `contextOptions` now, and each picture checks that the page sees it.
+- `home-promo-390-dark`: one point at the edge of one letter. The page was painted, then the day of the last lesson was written
+  over, the browser painted only that part anew, and the edges of what was there before got another shade. The same happened to
+  `lesson-own-playing` in five of six tries. The pictures are painted in whole tiles now (`--disable-partial-raster`), and that
+  one was the same five times of five. The front page also stays unpainted until the words are there.
+- `lesson-own-…`: the number in the two turning arrows was drawn before its font was there.
+
+**Time in CI.** The browser tests reached the 40 minutes of their job with every test passed, and the pictures would reach their
+60. Each is two jobs now, with the limit as it was and no test left out.
+
+## Findings on part 2, repaired with part 3
+
+- **Giving up a film that goes on and waits for its turn** takes what arrived of it from the server too. The browser knows the
+  upload from the moment the file is chosen, not only once it is its turn.
+- **Back out of the panel asks while a film is sent.** The menu of the site and signing in lead into the panel by a page load
+  now (`enter.ts`). Links inside the panel stay as they were. One way is left: from the panel to the site by «عرض الموقع»,
+  Back, a new upload, and then Forward goes on without a question. The parts that arrived are kept there too.
+- **A full disk while a film is looked at** is recorded as the storage and tried again. The words were read from the image's own
+  ffmpeg on a disk of 16 KB.
+- **Found on the way, older than 005**: `returnTo` after signing in could still name another host once the browser had taken the
+  dots out of the path. It is refused now, with a test that failed before.
