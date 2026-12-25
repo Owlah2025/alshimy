@@ -25,13 +25,18 @@ const intake = strings.inbox.intake;
 const LEAST = 1;
 const MOST = 10;
 
-type Form = Omit<QuestionSettings, "answers_by_telegram">;
-
-const questionsOf = ({ question_intake_open, question_closed_message, question_daily_limit, question_intro }: SiteSettings): Form => ({
+const questionsOf = ({
   question_intake_open,
   question_closed_message,
   question_daily_limit,
   question_intro,
+  answers_by_telegram,
+}: SiteSettings): QuestionSettings => ({
+  question_intake_open,
+  question_closed_message,
+  question_daily_limit,
+  question_intro,
+  answers_by_telegram,
 });
 
 /** الأسئلة (AdminSettings artboard; D20): saved by the button in the head, as the other tabs of the same record. */
@@ -46,10 +51,10 @@ export function QuestionSettingsForm({ initial }: { initial: SiteSettings }) {
   const { setDirty, leave, dialog } = useLeaveGuard();
 
   const saved = questionsOf(stored);
-  const dirty = (Object.keys(form) as (keyof Form)[]).some((key) => form[key] !== saved[key]);
+  const dirty = (Object.keys(form) as (keyof QuestionSettings)[]).some((key) => form[key] !== saved[key]);
   React.useEffect(() => setDirty(dirty), [dirty, setDirty]);
 
-  const edit = (change: Partial<Form>) => {
+  const edit = (change: Partial<QuestionSettings>) => {
     setForm((current) => ({ ...current, ...change }));
     setNotice(null);
   };
@@ -88,6 +93,7 @@ export function QuestionSettingsForm({ initial }: { initial: SiteSettings }) {
     );
   };
   const introHint = saved.question_intro ? undefined : words.introHidden;
+  const bot = stored.telegram_bot;
 
   return (
     <form
@@ -160,6 +166,21 @@ export function QuestionSettingsForm({ initial }: { initial: SiteSettings }) {
               <input type="checkbox" checked disabled className="size-[18px] shrink-0" />
               {words.byEmail}
             </label>
+            {/* Without a bot nothing goes there, whatever is stored, and what is stored stays as it is. */}
+            <label className="flex min-h-11 items-center gap-2.5 text-small">
+              <input
+                type="checkbox"
+                checked={bot !== null && form.answers_by_telegram}
+                disabled={bot === null}
+                aria-describedby={`${id}-bot`}
+                onChange={(event) => edit({ answers_by_telegram: event.target.checked })}
+                className="size-[18px] shrink-0"
+              />
+              {words.byTelegram}
+            </label>
+            <span id={`${id}-bot`} className="text-xs text-muted-foreground">
+              {bot ? words.bot[bot.works ? "works" : "silent"] : words.bot.none}
+            </span>
           </fieldset>
         </SettingsCard>
       </div>

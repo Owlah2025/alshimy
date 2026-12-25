@@ -134,8 +134,11 @@ func TestNoRouterTakesQuestionsWithoutTheFormProtection(t *testing.T) {
 	if err := WithQuestionFoundation(nil)(&routerOptions{}); err == nil {
 		t.Error("no foundation is accepted")
 	}
-	if _, err := NewQuestionFoundation(nil); err == nil {
+	if _, err := NewQuestionFoundation(nil, &questions.Bot{}, testWebhookSecret); err == nil {
 		t.Error("no service is accepted")
+	}
+	if _, err := NewQuestionFoundation(&questions.Service{}, nil, testWebhookSecret); err == nil {
+		t.Error("no bot is accepted")
 	}
 	questionsOnly := WithQuestionFoundation(&QuestionFoundation{service: &countingQuestions{}})
 	cfg, logger, reporter := testRouterParts(t)

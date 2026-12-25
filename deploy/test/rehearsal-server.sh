@@ -299,7 +299,7 @@ MUTE
       [ "$(allowed https://another.example)" = 0 ] || fail "another site's page may read $name"
     done
     "$(scripts)/host-check.sh" >/tmp/said 2>&1 || fail "the check of the server ended with an error"
-    if grep -q '^media-rules' /tmp/said; then fail "the check misses a rule that is there"; fi
+    if grep -qE '^media-(rules|storage)' /tmp/said; then fail "the check misses a rule or a film that is there"; fi
     seen "a film was uploaded, prepared and watched, and only the site's page may read its pieces"
     ;;
 

@@ -122,7 +122,7 @@ func (r *resend) another(links *Links) *Courier {
 	if err != nil {
 		r.Fatal(err)
 	}
-	courier, err := NewCourier(r.pool, links, &Post{Sender: sender, Renderer: renderer})
+	courier, err := NewCourier(r.pool, links, &Post{Sender: sender, Renderer: renderer}, nil)
 	if err != nil {
 		r.Fatal(err)
 	}

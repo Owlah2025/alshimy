@@ -42,7 +42,11 @@ func newQuestionDesk(t *testing.T) *questionDesk {
 	if desk.service, err = questions.NewService(desk.pool, links, desk.files); err != nil {
 		t.Fatal(err)
 	}
-	foundation, err := NewQuestionFoundation(desk.service)
+	bot, err := questions.NewBot(desk.pool, links, "https://alshimy.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundation, err := NewQuestionFoundation(desk.service, bot, testWebhookSecret)
 	if err != nil {
 		t.Fatal(err)
 	}

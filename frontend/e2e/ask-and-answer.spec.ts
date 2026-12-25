@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import type { Page } from "@playwright/test";
 import { messageCountFor, waitForMessageMatching } from "./mailpit";
 import { signedInAdmin } from "./public/admin-api";
-import { moveQuestion } from "./questions";
+import { askOnPage, moveQuestion } from "./questions";
 import { hear, INVENTED_MICROPHONE, ready, signInToRecord, speak, stop } from "./recorder";
 import { expect, test } from "./test";
 
@@ -40,28 +40,14 @@ test.afterAll(async () => {
   await admin.close();
 });
 
-/** Asks through the form, and gives the number of the question. The page is then the private one. */
-async function ask(page: Page, address: string, body: string, name: string): Promise<string> {
-  await page.goto("/ask");
-  await page.getByRole("textbox", { name: "البريد الإلكتروني" }).fill(address);
-  await page.getByRole("textbox", { name: "الاسم" }).fill(name);
-  await page.getByRole("textbox", { name: "سؤالك" }).fill(body);
-  await page.getByRole("button", { name: "إرسال السؤال" }).click();
-  await page.waitForURL(/\/ask\/track\/[\w-]{43}/);
-  const number = page.getByText(/^Q-[0-9A-Z]{5}$/).first();
-  await expect(number).toBeVisible();
-  const code = await number.innerText();
-  codes.push(code);
-  return code;
-}
-
 const address = `journey-${randomUUID().slice(0, 8)}@example.com`;
 let code = "";
 let answered = "";
 
 test("a question is answered with a text, a recording and a lesson, and one email brings its asker to all of it", async ({ browser, context, page: visitor }) => {
   test.setTimeout(120_000);
-  code = await ask(visitor, address, QUESTION, "سائل تجريبي");
+  code = await askOnPage(visitor, { email: address, name: "سائل تجريبي", body: QUESTION });
+  codes.push(code);
 
   const page = await signInToRecord(context);
   await page.goto("/admin/questions");

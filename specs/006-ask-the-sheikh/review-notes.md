@@ -199,7 +199,7 @@ into this branch. The answers of [owner-checklist.md](owner-checklist.md) are th
   answer for React, and pressing Enter in it sent the answer at first. `admin-question.spec.ts` found it.
 - **After sending** the page looks every 4 seconds for 2 minutes whether the answer is out, and then no more.
 - The page has no words of the question in its title or address.
-- The box «بوت تليجرام» of the settings comes with T047, which knows whether there is a bot. Until then the tab names the email only.
+- The box «بوت تليجرام» of the settings came with T047: part 5, "The bot".
 - **New words for Ahmed**: `strings.desk` in `frontend/src/lib/strings.ts` (the page of a question, its picker, its states), and
   `strings.settings.questions`.
 
@@ -277,11 +277,39 @@ twenty a day and the other specs of the panel ask too.
 - **New words for Ahmed**: the sentence about a recording alone, «رقم السؤال: …» under the title, «درس ليه علاقة بسؤالك: …، من الدقيقة …», and
   the preview line «تقدر تشوف الرد كله في صفحة متابعة سؤالك.»
 
+**The bot (T043–T048)**
+
+- A start connects a finished question too. Its button leads to the private page, so only the chat that came first gets it.
+- The webhook is set again after an error of the last hour, not only when the address is another one: a changed
+  `TELEGRAM_WEBHOOK_SECRET` would never be told to Telegram otherwise. `delivery.md` says so now.
+- A start is taken while Telegram is switched off in the settings too. The answer goes by email then.
+- A cut of a long answer is only made in the second half of a message. An empty line right at its beginning would leave a message with a
+  title in it and nothing else.
+- An unclear part is no failed try: `repeated` alone limits it to one more. The panel says «مش متأكدين إن الرد وصل كله» while it waits.
+- A message that Telegram does not understand (400 for a text) is in no line of the table of `delivery.md`. It ends as `service` and is
+  followed by email.
+- The last part and the end of a sending are written in one step. A lesson that is hidden between two tries makes the text shorter, and
+  the recording after it would be taken for sent otherwise.
+- What waits when the bot is gone changes its way in its own row. The panel shows one line, «اتبعت بالإيميل».
+- **The settings** read the bot's state with the record (`telegram_bot`), and no visitor's answer has it. Without a bot the box is empty and
+  what is stored stays, so the choice of before counts again when there is a bot. "There is one" is the rule of the form: it has a name.
+- **New words for Ahmed**: «رد صوتي على سؤالك …. اسمعه في صفحة المتابعة.» for who forbids recordings in Telegram, and
+  `strings.settings.questions.bot`.
+
+## Repairs of 005 that came with this branch
+
+- **A film whose picture ends before its sound** keeps its last picture until the sound ends, and a film with one picture of a thirtieth of a
+  second is taken like the others (decided on PR #10, 2026-12-25). Tried with the shipped ffmpeg: 10 seconds, one second, half a minute and
+  a thirtieth of a second of picture under 40 seconds of sound; each of the 7 pieces has its picture and its sound. A picture stream that
+  says it has no length at all is still refused with `VIDEO_FORMAT`; no program here could be made to write one.
+- **A film whose sound ends first** gets silence in its two levels, and the MP3 stays as it was. Ten minutes of 720p with 5 seconds of sound:
+  382 MB at most before, 213 MB now.
+- What is filled up is exactly the time between the two ends, so a stream that lost a part is still found too short.
+- **`host-check.sh`** says `media-storage` when the film of a published lesson answers 404 or 5xx (review of `b506293`), with a section in the
+  runbook. No answer at all still says nothing: that may be the server's own line.
+
 ## Still to do, from the reviews
 
-- **Before the site opens**: a film whose picture ends long before its sound keeps its last picture until the sound ends, and a film whose
-  only picture is very short is taken as well, or refused with a message that says what to do (decided on PR #10, 2026-12-25). In a
-  commit of its own, test first, before the review after phase 8.
-- In the same place: only the sounds of the two levels are filled with silence up to the end of the picture, so that memory does not grow
-  with a sound that ends early. And `host-check.sh` says something when a film of the site answers 404 or 5xx (review of `b506293`).
 - T058 deletes the rows of `question_counters` that are older than yesterday, with a test (review of `d2cc569`).
+- The picture `admin-film-back-1440` differed between two runs. It gets steady without a wider tolerance (reviewer, 2026-12-25).
+- T049: the look for the asker's name finds «للسيد» when the name is «السيد» (review of the plan).

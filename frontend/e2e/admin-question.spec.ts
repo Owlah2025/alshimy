@@ -335,3 +335,43 @@ test("the tab «الأسئلة» of the settings says how many a day, and holds 
   await page.reload();
   await expect(page.getByTestId("daily-limit")).toHaveText("3");
 });
+
+test("the settings offer the bot only while there is one, and without it visitors are not offered it", async ({ context }) => {
+  const page = await signIn(context);
+  await page.goto("/admin/settings?tab=questions");
+  const box = page.getByRole("checkbox", { name: "بوت تليجرام" });
+  const save = page.getByRole("button", { name: "حفظ التغييرات" });
+  await expect(page.getByRole("checkbox", { name: "الإيميل (دايمًا متاح)" })).toBeDisabled();
+  await expect(box).toBeChecked();
+  await expect(box).toHaveAccessibleDescription("متوصل · بيبعت الردود للي ضغط Start");
+  await expectAccessible(page, "the settings of the questions");
+
+  const visitor = await context.newPage();
+  await visitor.goto("/ask");
+  await expect(visitor.getByRole("radio", { name: "تليجرام" })).toBeVisible();
+  await box.uncheck();
+  await save.click();
+  await expect(said(page)).toHaveText("اتحفظت التغييرات.");
+  await visitor.reload();
+  await expect(visitor.getByRole("textbox", { name: "سؤالك" })).toBeVisible();
+  await expect(visitor.getByRole("radio", { name: "تليجرام" })).toHaveCount(0);
+
+  // What the site answers while its bot is silent, and after its token was taken away.
+  let bot: { works: boolean } | null = { works: false };
+  await page.route("**/api/v1/admin/site-settings", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), telegram_bot: bot } });
+  });
+  await box.check();
+  await save.click();
+  await expect(box).toHaveAccessibleDescription("البوت مش بيرد دلوقتي. الرد اللي ميوصلش عليه بيروح بالإيميل.");
+  await expect(box).toBeChecked();
+  bot = null;
+  await page.getByRole("button", { name: "أكتر" }).click();
+  const sent = page.waitForRequest((request) => request.method() === "PUT");
+  await save.click();
+  await expect(box).toHaveAccessibleDescription("البوت لسه مش متوصل.");
+  await expect(box).toBeDisabled();
+  await expect(box).not.toBeChecked();
+  expect((await sent).postDataJSON()).toMatchObject({ answers_by_telegram: true });
+});

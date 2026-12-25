@@ -1,7 +1,6 @@
 package questions
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"time"
@@ -36,6 +35,10 @@ const (
 	reasonEmailKey     = "email_key"
 	reasonDailyLimit   = "daily_limit"
 	reasonSlowDown     = "slow_down"
+	reasonChatGone     = "chat_gone"
+	reasonVoiceRefused = "voice_refused"
+	reasonBotRefused   = "bot_refused"
+	reasonUnclear      = "unclear"
 )
 
 // Courier brings sent answers to their askers, one at a time (FR-023). Several
@@ -44,19 +47,24 @@ type Courier struct {
 	db    *pgxpool.Pool
 	links *Links
 	post  *Post
+	chats *Chats
+	// between is the pause between two parts of one answer.
+	between time.Duration
 	// clock is PostgreSQL's, which all workers share.
 	clock func(ctx context.Context) (time.Time, error)
 }
 
-// NewCourier needs a way to bring something. Without emails, post is nil.
-func NewCourier(db *pgxpool.Pool, links *Links, post *Post) (*Courier, error) {
+// NewCourier needs a way to bring something. Without emails post is nil, and
+// without a bot chats is.
+func NewCourier(db *pgxpool.Pool, links *Links, post *Post, chats *Chats) (*Courier, error) {
 	if db == nil || links == nil {
 		return nil, errors.New("questions: a courier needs a database and the key of the links")
 	}
-	if post == nil || post.Sender == nil || post.Renderer == nil || post.DailyLimit < 0 {
+	if (post == nil && chats == nil) || (post != nil && (post.Sender == nil || post.Renderer == nil || post.DailyLimit < 0)) ||
+		(chats != nil && (chats.Bot == nil || chats.Recordings == nil || chats.PublicOrigin == "")) {
 		return nil, errors.New("questions: a courier needs a way to send")
 	}
-	return &Courier{db: db, links: links, post: post, clock: func(ctx context.Context) (time.Time, error) {
+	return &Courier{db: db, links: links, post: post, chats: chats, between: betweenParts, clock: func(ctx context.Context) (time.Time, error) {
 		var now time.Time
 		if err := db.QueryRow(ctx, "SELECT now()").Scan(&now); err != nil {
 			return time.Time{}, failed("asking for the time", err)
@@ -71,12 +79,16 @@ type sending struct {
 	revision, tries     int
 	way                 Channel
 	createdAt           time.Time
+	// done is how many parts are in the chat. begun: another one was on its way and
+	// nobody knows its end. repeated: one was sent again already.
+	done            int
+	begun, repeated bool
 }
 
-const sendingColumns = `id, question_id, claim, revision, attempts, channel, created_at`
+const sendingColumns = `id, question_id, claim, revision, attempts, channel, created_at, parts_done, part_begun_at IS NOT NULL, repeated`
 
 func (s *sending) fields() []any {
-	return []any{&s.id, &s.question, &s.claim, &s.revision, &s.tries, &s.way, &s.createdAt}
+	return []any{&s.id, &s.question, &s.claim, &s.revision, &s.tries, &s.way, &s.createdAt, &s.done, &s.begun, &s.repeated}
 }
 
 // outcome is how one try ended.
@@ -100,6 +112,12 @@ const (
 	// slowedDown and dayOver are no failures. The answer only waits (FR-026).
 	slowedDown
 	dayOver
+	// unclear: nobody knows whether the last part is in the chat.
+	unclear
+	// leftOff: the worker stops between two parts, and the next one goes on.
+	leftOff
+	// takenAway: the sending belongs to somebody else, or is over.
+	takenAway
 )
 
 // Deliver brings the oldest answer that is due, and says whether there was one.
@@ -121,10 +139,11 @@ func (c *Courier) Deliver(ctx context.Context) (bool, error) {
 	}
 	// A worker that stops does not cut the call: nobody would know whether the
 	// answer went out.
+	stopping := ctx.Done()
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), lease)
 	defer cancel()
-	end, err := c.bring(ctx, next)
-	if err != nil {
+	end, err := c.bring(ctx, stopping, next)
+	if err != nil || end.kind == takenAway {
 		return true, err
 	}
 	if now, err = c.clock(ctx); err != nil {
@@ -148,7 +167,11 @@ func (c *Courier) releaseLate(ctx context.Context, now time.Time) error {
 		return failed("looking for late sendings", err)
 	}
 	for _, one := range late {
-		if err := c.close(ctx, one, outcome{kind: tryFailed, reason: reasonTimeout}, now); err != nil {
+		end := outcome{kind: tryFailed, reason: reasonTimeout}
+		if one.begun {
+			end = outcome{kind: unclear, reason: reasonUnclear}
+		}
+		if err := c.close(ctx, one, end, now); err != nil {
 			return err
 		}
 	}
@@ -158,6 +181,16 @@ func (c *Courier) releaseLate(ctx context.Context, now time.Time) error {
 // openWays are the ways by which something can go out now.
 func (c *Courier) openWays(ctx context.Context, now time.Time) ([]string, error) {
 	var ways []string
+	bot, err := c.botOpen(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	if bot {
+		ways = append(ways, string(ByTelegram))
+	}
+	if c.post == nil {
+		return ways, nil
+	}
 	email, err := c.emailsOpen(ctx, now)
 	if err != nil {
 		return nil, err
@@ -193,17 +226,23 @@ type bringing struct {
 	lesson            *LinkedLesson
 	// track is the token of the private page.
 	track string
+	// chat is 0 without one.
+	chat        int64
+	voiceFolder string
 }
 
 // bring sends one answer. Its error is one of the database, and then the sending
 // stays this worker's until its time is over.
-func (c *Courier) bring(ctx context.Context, next sending) (outcome, error) {
+func (c *Courier) bring(ctx context.Context, stopping <-chan struct{}, next sending) (outcome, error) {
 	answer, found, err := c.read(ctx, next)
 	if err != nil {
 		return outcome{}, err
 	}
 	if !found {
 		return outcome{kind: stopped}, nil
+	}
+	if next.way == ByTelegram {
+		return c.byTelegram(ctx, stopping, next, answer)
 	}
 	return c.byEmail(ctx, next, answer), nil
 }
@@ -218,7 +257,7 @@ func (c *Courier) read(ctx context.Context, next sending) (bringing, bool, error
 		lessonTitle, seriesTitle, seriesSlug *string
 	)
 	err := c.db.QueryRow(ctx, `
-		SELECT q.code, q.email, q.track_hash, a.body, COALESCE(v.duration_sec, 0),
+		SELECT q.code, q.email, q.track_hash, COALESCE(q.telegram_chat_id, 0), a.body, COALESCE(v.duration_sec, 0), COALESCE(v.voice_folder, ''),
 		       i.title, sr.title, sr.slug, i.number, i.slug, a.item_at_sec
 		  FROM questions q
 		  JOIN answers a ON a.question_id = q.id
@@ -227,7 +266,7 @@ func (c *Courier) read(ctx context.Context, next sending) (bringing, bool, error
 		  LEFT JOIN public_series sr ON sr.id = i.series_id
 		 WHERE q.id = $1 AND q.status = 'answered' AND q.personal_deleted_at IS NULL
 		   AND a.sent_at IS NOT NULL AND a.revision = $2`, next.question, next.revision).Scan(
-		&answer.code, &answer.email, &stored, &answer.text, &answer.voiceSec,
+		&answer.code, &answer.email, &stored, &answer.chat, &answer.text, &answer.voiceSec, &answer.voiceFolder,
 		&lessonTitle, &seriesTitle, &seriesSlug, &lesson.Number, &lesson.Slug, &lesson.AtSec)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return bringing{}, false, nil
@@ -242,13 +281,8 @@ func (c *Courier) read(ctx context.Context, next sending) (bringing, bool, error
 		}
 		answer.lesson = &lesson
 	}
-	answer.track = c.links.Track(next.question)
-	// After a change of the key the computed link is another one. It is sent, so it
-	// has to open the page, and the old one ends (research R4).
-	if hash := Digest(answer.track); !bytes.Equal(hash, stored) {
-		if _, err := c.db.Exec(ctx, `UPDATE questions SET track_hash = $2 WHERE id = $1`, next.question, hash); err != nil {
-			return bringing{}, false, failed("renewing a link", err)
-		}
+	if answer.track, err = openingLink(ctx, c.db, c.links, next.question, stored); err != nil {
+		return bringing{}, false, err
 	}
 	return answer, true, nil
 }
@@ -261,6 +295,10 @@ func (c *Courier) close(ctx context.Context, held sending, end outcome, now time
 		next   = now
 		tries  int
 		sentAt *time.Time
+		// Of Telegram: the parts that arrived with this end, and one that has to be
+		// sent again.
+		parts    int
+		repeated bool
 	)
 	if end.kind == slowedDown && now.Sub(held.createdAt) >= slowAtMost {
 		end.kind = tryFailed
@@ -268,6 +306,9 @@ func (c *Courier) close(ctx context.Context, held sending, end outcome, now time
 	switch end.kind {
 	case delivered:
 		status, sentAt = DeliverySent, &now
+		if held.way == ByTelegram {
+			parts = 1
+		}
 	case stopped:
 		status = "cancelled"
 	case refusedForGood:
@@ -286,12 +327,30 @@ func (c *Courier) close(ctx context.Context, held sending, end outcome, now time
 		if err := c.pauseEmails(ctx, now, next); err != nil {
 			return err
 		}
+	case unclear:
+		// Once more, and never twice more: then an admin decides.
+		if held.repeated {
+			status = DeliveryFailed
+		} else {
+			repeated, next = true, now.Add(againAfter)
+		}
 	}
-	if _, err := c.db.Exec(ctx, `
-		UPDATE answer_deliveries
-		   SET status = $3, reason = NULLIF($4, ''), attempts = attempts + $5, next_attempt_at = $6, sent_at = $7,
-		       claim = NULL, claimed_until = NULL
-		 WHERE id = $1 AND claim = $2`, held.id, held.claim, status, end.reason, tries, next, sentAt); err != nil {
+	err := pgx.BeginFunc(ctx, c.db, func(tx pgx.Tx) error {
+		ended, err := tx.Exec(ctx, `
+			UPDATE answer_deliveries
+			   SET status = $3, reason = NULLIF($4, ''), attempts = attempts + $5, next_attempt_at = $6, sent_at = $7,
+			       claim = NULL, claimed_until = NULL, part_begun_at = NULL, parts_done = parts_done + $8, repeated = repeated OR $9
+			 WHERE id = $1 AND claim = $2`, held.id, held.claim, status, end.reason, tries, next, sentAt, parts, repeated)
+		if err != nil || ended.RowsAffected() == 0 || held.way != ByTelegram || status != DeliveryFailed || end.kind == unclear {
+			return err
+		}
+		// What Telegram did not take goes by email (FR-024).
+		_, err = tx.Exec(ctx, `
+			INSERT INTO answer_deliveries (question_id, revision, channel, next_attempt_at, created_at) VALUES ($1, $2, 'email', $3, $3)`,
+			held.question, held.revision, now)
+		return err
+	})
+	if err != nil {
 		return failed("storing how a sending ended", err)
 	}
 	if end.kind == delivered && held.way == ByEmail {

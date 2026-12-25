@@ -30,7 +30,7 @@ export async function signedInAdmin() {
   };
   /** Changes some of the settings, and returns what they were. */
   const setSettings = async (changes: Record<string, unknown>): Promise<Record<string, unknown>> => {
-    const { version, updated_at, youtube_channel, youtube_channel_problem, ...settings } = await send("GET", "/site-settings");
+    const { version, updated_at, youtube_channel, youtube_channel_problem, telegram_bot, ...settings } = await send("GET", "/site-settings");
     await send("PUT", "/site-settings", { ...settings, ...changes }, version);
     return Object.fromEntries(Object.keys(changes).map((name) => [name, settings[name]]));
   };

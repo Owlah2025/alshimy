@@ -86,11 +86,12 @@ Answers begin only below `EMAIL_DAILY_LIMIT` − 20. The API shows the same sum 
 
 ## The bot
 
-At the start of the worker, then every hour:
+At the start of the worker, then every hour, and after 5 minutes when something was wrong:
 
 1. `getMe` → username. `getWebhookInfo` → is it our address, how many wait, was there an error in the last hour.
-2. Another address or none → `setWebhook` with `url`, `secret_token`, `allowed_updates: ["message"]`, `max_connections: 5`.
-3. The row `telegram` of `service_checks`. Without a token the row is deleted, and the form offers email only.
+2. Another address, none, or an error in the last hour (Telegram may show an old secret) → `setWebhook` with `url`, `secret_token`, `allowed_updates: ["message"]`, `max_connections: 5`.
+3. The row `telegram` of `service_checks`. Without a token the row is deleted, and the form offers email only. A token that
+   Telegram refuses has no name in the row, which has the same effect.
 
 | The bot gets | It answers |
 |---|---|

@@ -12,6 +12,8 @@ export type SiteSettings = PublicSettings & {
   /** What YouTube knows of the link in `youtube_url`. Both are null until the site has looked at a new one. */
   youtube_channel: { title: string } | null;
   youtube_channel_problem: ChannelProblem | null;
+  /** The bot that brings answers (spec 006, D13), or null while there is none. */
+  telegram_bot: { works: boolean } | null;
   version: number;
   updated_at: string;
 } & QuestionSettings;
@@ -28,7 +30,7 @@ export type QuestionSettings = {
 /** What عام and القنوات send: the record without what the server keeps and what another tab changes. */
 export type SiteSettingsInput = Omit<
   SiteSettings,
-  "version" | "updated_at" | "youtube_channel" | "youtube_channel_problem" | keyof QuestionSettings
+  "version" | "updated_at" | "youtube_channel" | "youtube_channel_problem" | "telegram_bot" | keyof QuestionSettings
 >;
 
 export type AdminEntry = {

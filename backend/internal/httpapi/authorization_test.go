@@ -250,7 +250,11 @@ func productionRouter(
 	if err != nil {
 		t.Fatalf("creating question service: %v", err)
 	}
-	questionFoundation, err := NewQuestionFoundation(questionService)
+	bot, err := questions.NewBot(pool, links, "https://alshimy.example")
+	if err != nil {
+		t.Fatalf("creating the bot: %v", err)
+	}
+	questionFoundation, err := NewQuestionFoundation(questionService, bot, testWebhookSecret)
 	if err != nil {
 		t.Fatalf("creating question foundation: %v", err)
 	}
@@ -382,9 +386,11 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 	// The private page of a question. Its link is the right to see it.
 	"GET /api/v1/question-track":       {Method: http.MethodGet, Path: "/api/v1/question-track", Class: ClassAnonymous},
 	"GET /api/v1/question-track/voice": {Method: http.MethodGet, Path: "/api/v1/question-track/voice", Class: ClassAnonymous},
-	"GET /api/v1/sitemap":              {Method: http.MethodGet, Path: "/api/v1/sitemap", Class: ClassAnonymous},
-	"GET /api/v1/search":               {Method: http.MethodGet, Path: "/api/v1/search", Class: ClassAnonymous},
-	"GET /api/v1/items/:id/playback":   {Method: http.MethodGet, Path: "/api/v1/items/:id/playback", Class: ClassAnonymous},
+	// Telegram has no account. The secret in its header stands before everything (telegram_webhook_integration_test.go).
+	"POST /api/v1/telegram/webhook":  {Method: http.MethodPost, Path: "/api/v1/telegram/webhook", Class: ClassAnonymous},
+	"GET /api/v1/sitemap":            {Method: http.MethodGet, Path: "/api/v1/sitemap", Class: ClassAnonymous},
+	"GET /api/v1/search":             {Method: http.MethodGet, Path: "/api/v1/search", Class: ClassAnonymous},
+	"GET /api/v1/items/:id/playback": {Method: http.MethodGet, Path: "/api/v1/items/:id/playback", Class: ClassAnonymous},
 
 	"GET /api/v1/session":           {Method: http.MethodGet, Path: "/api/v1/session", Class: ClassAuthenticatedSessionLifecycle},
 	"POST /api/v1/session-renewals": {Method: http.MethodPost, Path: "/api/v1/session-renewals", Class: ClassAuthenticatedSessionLifecycle},
