@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/Owlah2025/alshimy/backend/internal/content"
 )
 
 // recordingFile is a recorded answer for browsers, in the folder of its version.
@@ -187,16 +189,30 @@ func (s *Service) Recording(ctx context.Context, token string) (io.ReadCloser, i
 	if !ValidTrack(token) {
 		return nil, 0, ErrNoQuestion
 	}
+	return s.play(ctx, ErrNoQuestion, `q.track_hash = $1 AND q.status = 'answered' AND a.sent_at IS NOT NULL`, Digest(token))
+}
+
+// VoiceOf opens the recording of a question for the panel, sent or not.
+func (s *Service) VoiceOf(ctx context.Context, id string) (io.ReadCloser, int64, error) {
+	key, err := uuid.Parse(id)
+	if err != nil {
+		return nil, 0, content.ErrNotFound
+	}
+	return s.play(ctx, content.ErrNotFound, `q.id = $1`, key)
+}
+
+// play opens the file for browsers of the one recording that a condition finds,
+// and says how long the file is.
+func (s *Service) play(ctx context.Context, nothing error, which string, value any) (io.ReadCloser, int64, error) {
 	var folder string
 	err := s.db.QueryRow(ctx, `
 		SELECT v.voice_folder
 		  FROM questions q
 		  JOIN answers a ON a.question_id = q.id
 		  JOIN media_asset_versions v ON v.id = a.voice_version_id
-		 WHERE q.track_hash = $1 AND q.status = 'answered' AND a.sent_at IS NOT NULL AND v.voice_folder IS NOT NULL`,
-		Digest(token)).Scan(&folder)
+		 WHERE v.voice_folder IS NOT NULL AND `+which, value).Scan(&folder)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, 0, ErrNoQuestion
+		return nil, 0, nothing
 	}
 	if err != nil {
 		return nil, 0, failed("looking for a recording", err)

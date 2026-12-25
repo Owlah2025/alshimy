@@ -22,6 +22,7 @@ func mountQuestionAdminRoutes(admin *gin.RouterGroup, foundation *QuestionFounda
 	desk.POST("/search", body[questionSearchBody](), h.search)
 	desk.POST("/close", body[closeQuestionsBody](), h.closeMany)
 	desk.GET("/:id", h.read)
+	desk.GET("/:id/voice", h.voice)
 	desk.PUT("/:id/draft", body[answerBody](), withVersion(h.saveDraft))
 	desk.POST("/:id/answer", body[answerBody](), withVersion(h.send))
 	desk.PATCH("/:id/answer", body[changedAnswerBody](), withVersion(h.change))
@@ -93,6 +94,16 @@ func (h *questionAdminHandlers) closeMany(c *gin.Context) {
 func (h *questionAdminHandlers) read(c *gin.Context) {
 	question, err := h.inbox.Get(c.Request.Context(), c.GetString(ctxUserIDKey), c.Param("id"))
 	answerQuestion(c, question, err)
+}
+
+func (h *questionAdminHandlers) voice(c *gin.Context) {
+	file, size, err := h.inbox.VoiceOf(c.Request.Context(), c.Param("id"))
+	if err != nil {
+		writeQuestionAdminProblem(c, err)
+		return
+	}
+	defer file.Close()
+	c.DataFromReader(http.StatusOK, size, "audio/mpeg", file, nil)
 }
 
 func (h *questionAdminHandlers) saveDraft(c *gin.Context, version int) {

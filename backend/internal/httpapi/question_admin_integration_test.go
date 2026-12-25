@@ -39,7 +39,7 @@ func newQuestionDesk(t *testing.T) *questionDesk {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if desk.service, err = questions.NewService(desk.pool, links, storedRecordings{}); err != nil {
+	if desk.service, err = questions.NewService(desk.pool, links, desk.files); err != nil {
 		t.Fatal(err)
 	}
 	foundation, err := NewQuestionFoundation(desk.service)
@@ -148,6 +148,7 @@ func TestAnsweringOverHTTP(t *testing.T) {
 	desk.press(http.MethodGet, "/questions/:id", &question, "", http.StatusOK, `"name":"سائل تجريبي"`)
 
 	desk.press(http.MethodPut, "/questions/:id/draft", &question, deskAnswer("[نص رد الشيخ]", "publishable"), http.StatusOK, `"self":true`)
+	desk.press(http.MethodGet, "/questions/:id/voice", &question, "", http.StatusNotFound, "NOT_FOUND")
 	desk.press(http.MethodPut, "/questions/:id/category", &question, `{"category_id":"`+desk.category+`"}`, http.StatusOK, `"name":"علم تجريبي"`)
 	desk.press(http.MethodPost, "/questions/:id/answer", &question, deskAnswer("[نص رد الشيخ]", "publishable"), http.StatusOK, `"status":"answered"`)
 	desk.press(http.MethodGet, "/attention", nil, "", http.StatusOK, `{"questions":1,"to_publish":1,"failed_deliveries":0,"lessons":0}`)

@@ -636,6 +636,11 @@ func (d *deletedObjects) DeletePublicFolders(_ context.Context, folders ...strin
 	return folders, nil
 }
 
+func (d *deletedObjects) DeletePrefix(_ context.Context, prefix string) error {
+	d.private = append(d.private, prefix)
+	return d.fail
+}
+
 func (d *deletedObjects) DeleteMultipartObject(_ context.Context, key, _ string) error {
 	if d.broken != "" && strings.Contains(key, d.broken) {
 		return errors.New("this object cannot be deleted")

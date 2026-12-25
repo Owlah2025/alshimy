@@ -170,6 +170,7 @@ GET /api/v1/admin/questions
 POST /api/v1/admin/questions/search
 POST /api/v1/admin/questions/close
 GET /api/v1/admin/questions/:id
+GET /api/v1/admin/questions/:id/voice
 PUT /api/v1/admin/questions/:id/draft
 POST /api/v1/admin/questions/:id/answer
 PATCH /api/v1/admin/questions/:id/answer

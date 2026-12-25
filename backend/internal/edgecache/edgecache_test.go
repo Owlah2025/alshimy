@@ -160,6 +160,7 @@ func (s *steps) DeletePublicFolders(_ context.Context, folders ...string) ([]str
 	return folders, nil
 }
 func (s *steps) DeleteMultipartObject(context.Context, string, string) error { return nil }
+func (s *steps) DeletePrefix(context.Context, string) error                  { return nil }
 func (s *steps) PublicURL(key string) string                                 { return storage.PublicURL(s.base, key) }
 func (s *steps) Clear(_ context.Context, address string) error {
 	s.log = append(s.log, "clear "+address)
