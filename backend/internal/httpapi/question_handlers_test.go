@@ -58,6 +58,10 @@ func (s refusingQuestions) Ask(context.Context, questions.Submission) (questions
 	return questions.Receipt{}, s.err
 }
 
+func (s refusingQuestions) Similar(context.Context, string) ([]questions.Similar, error) {
+	return nil, s.err
+}
+
 // contracts/http-api.md, the table of refusals.
 func TestTheRefusalsOfAQuestion(t *testing.T) {
 	for name, test := range map[string]struct {

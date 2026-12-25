@@ -243,6 +243,33 @@ func TestAskingOverHTTP(t *testing.T) {
 	}
 }
 
+// FR-005, FR-039: what somebody types is looked for and nothing of it stays.
+func TestSimilarQuestionsOverHTTP(t *testing.T) {
+	site := newAskSite(t, freshHTTPAdmissionPool(t), fixtureHumanCheck(t))
+	const typed = `{"text":"كلام تجريبي لم يُرسل بعد"}`
+	ask := func(body string, change func(*http.Request)) *httptest.ResponseRecorder {
+		// No human check: it would be a question to Cloudflare for every pause.
+		request := formRequest(t, site.router, "/api/v1/questions/similar", body)
+		request.Header.Del(humanCheckHeaderName)
+		if change != nil {
+			change(request)
+		}
+		response := httptest.NewRecorder()
+		site.router.ServeHTTP(response, request)
+		return response
+	}
+	site.want(ask(typed, nil), http.StatusOK, `{"questions":[]}`)
+	site.want(ask(typed, func(r *http.Request) { r.Header.Del(csrfHeaderName) }), http.StatusForbidden, "CSRF_VALIDATION_FAILED")
+	site.want(ask(`{"text":"قصير"}`, nil), http.StatusUnprocessableEntity, `{"code":"TOO_SHORT","location":"body","pointer":"#/text"}`)
+	site.want(ask(typed, func(*http.Request) { site.limits.allowed = false }), http.StatusTooManyRequests, "RATE_LIMITED")
+	if got := site.stored(); got != "0 questions, 0 counted" {
+		t.Errorf("after looking: %s", got)
+	}
+	if strings.Contains(site.log.String(), "كلام") || !strings.Contains(site.log.String(), "/api/v1/questions/similar") {
+		t.Errorf("the log: %s", site.log)
+	}
+}
+
 // 20 questions a day from one network, counted by the address that the proxy
 // gives, whatever a visitor claims.
 func TestANetworkHasItsOwnLimit(t *testing.T) {

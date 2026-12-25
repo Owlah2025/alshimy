@@ -74,7 +74,7 @@ assumed answers are built. Q1, Q5 and the 20 emails kept for codes are one const
 - [x] T012 [P] [US1] Integration tests of the counts: 20 at once from one address and 40 at once from one network, spellings of one address, midnight in Cairo, a limit that changes during the day, a closed question that still counts (FR-002, FR-003, SC-002)
 - [x] T013 [US1] `backend/internal/questions/ask.go`: one transaction with counters, question and code (tried again when taken) (FR-001, FR-002, FR-004, FR-008)
 - [x] T014 [US1] `httpapi/question_handlers.go`: `GET /ask`, `POST /questions`; action `ask` in `humancheck/` and `lib/identity/human-check.ts`; policies in `ratelimit/policy.go` with their table test (FR-003, FR-006, FR-007, FR-030)
-- [ ] T015 [US1] `questions/similar.go`, `POST /questions/similar` with tests: published ones only, words of a private question find nothing, at least 0.3, five at most, the text in no log (FR-005, FR-039)
+- [x] T015 [US1] `questions/similar.go`, `POST /questions/similar` with tests: published ones only, words of a private question find nothing, at least 0.3, five at most, the text in no log (FR-005, FR-039)
 - [ ] T016 [US1] Page `/ask` with `components/questions/ask-form.tsx`, `lib/questions/email-slip.ts` with unit tests, all cases of ui-routes.md; `/ask` opened in `navigation.ts` (menu, bottom, `askSection`) with its turned-round tests, `e2e/public/pages.ts`, the site map (FR-001, FR-005–FR-007, FR-046, D1–D5)
 - [ ] T017 [US1] Playwright: a question on a phone with the keyboard only; the third of the day keeps the text; similar questions; closed before and during; the answer of the server lost once and pressed again; the human check refuses; axe on each state (US1, SC-001)
 

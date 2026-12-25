@@ -22,6 +22,7 @@ const questionBodyLimit = 8 << 10
 type questionService interface {
 	Intake(ctx context.Context) (questions.Intake, error)
 	Ask(ctx context.Context, input questions.Submission) (questions.Receipt, error)
+	Similar(ctx context.Context, typed string) ([]questions.Similar, error)
 }
 
 // QuestionFoundation is «اسأل الشيخ» for anybody (spec 006).
@@ -64,6 +65,16 @@ func mountQuestionRoutes(v1 *gin.RouterGroup, foundation *QuestionFoundation, bo
 		noStore(),
 		h.ask,
 	)
+	// A half-typed question is private. It comes in a body, because addresses are
+	// kept by programs on the way (research R11).
+	v1.POST(
+		"/questions/similar",
+		strictJSONMiddleware(func() any { return &similarRequest{} }, questionBodyLimit),
+		boundary.security.requireAdmission(),
+		boundary.requireRateDecisionOf(ratelimit.SimilarQuestionsPolicy(), nil),
+		noStore(),
+		h.similar,
+	)
 }
 
 type questionHandlers struct{ service questionService }
@@ -105,6 +116,19 @@ func (h *questionHandlers) ask(c *gin.Context) {
 		status = http.StatusOK
 	}
 	c.JSON(status, questionReceipt{Code: receipt.Code, Track: receipt.Track, LeftToday: receipt.LeftToday})
+}
+
+type similarRequest struct {
+	Text string `json:"text"`
+}
+
+func (h *questionHandlers) similar(c *gin.Context) {
+	found, err := h.service.Similar(c.Request.Context(), bound[similarRequest](c).Text)
+	if err != nil {
+		writeQuestionProblem(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"questions": found})
 }
 
 func writeQuestionProblem(c *gin.Context, err error) {

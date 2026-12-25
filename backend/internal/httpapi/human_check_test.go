@@ -74,6 +74,10 @@ func (s *countingQuestions) Ask(_ context.Context, input questions.Submission) (
 	return questions.Receipt{Code: "Q-7K3M9", Track: "track-canary", LeftToday: 1}, nil
 }
 
+func (s *countingQuestions) Similar(context.Context, string) ([]questions.Similar, error) {
+	return nil, nil
+}
+
 // checkedSite is the five forms with everything around the check counted.
 type checkedSite struct {
 	router     *gin.Engine
@@ -404,6 +408,7 @@ func TestEveryAnonymousRouteIsInOneOfTheTwoTables(t *testing.T) {
 		"/api/v1/email-verification-codes":        `{"challenge_id":"00000000-0000-0000-0000-000000000001","code":"123456"}`,
 		"/api/v1/email-verification-code-resends": `{"challenge_id":"00000000-0000-0000-0000-000000000001"}`,
 		"/api/v1/email-verifications":             `{"token":"x"}`,
+		"/api/v1/questions/similar":               `{"text":"سؤال تجريبي"}`,
 		"/api/v1/password-resets":                 `{"token":"x","new_password":"correct horse battery staple"}`,
 	}
 	for _, form := range checkedForms {

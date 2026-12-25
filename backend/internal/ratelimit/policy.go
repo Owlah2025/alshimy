@@ -140,6 +140,21 @@ func QuestionPolicy() Policy {
 	}
 }
 
+// SimilarQuestionsPolicy limits what is looked for while somebody types a
+// question (spec 006, contracts/http-api.md). The page asks after a pause.
+func SimilarQuestionsPolicy() Policy {
+	return Policy{
+		ID:       "similar-questions-v1",
+		Category: "PUBLIC_SITE",
+		Endpoint: "similar-questions",
+		Window:   time.Minute,
+		Rules: []Rule{
+			{Dimension: DimensionSourceAddr, Limit: 30, LocalLimit: 30},
+		},
+		LocalMaxKeys: 8192,
+	}
+}
+
 // StudentPurchaseRequestsPolicy meters the authenticated purchase route.
 //
 // It is a separate policy from PurchaseRequestsPolicy because that one budgets

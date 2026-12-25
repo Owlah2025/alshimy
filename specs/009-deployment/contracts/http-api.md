@@ -26,6 +26,7 @@ session and is in neither table fails it.
 | `POST /email-verification-code-resends` | the same, with its own waiting time |
 | `POST /email-verifications` | needs the secret from an email |
 | `POST /password-resets` | the same, with the strictest limits of all |
+| `POST /questions/similar` | stores nothing and sends nothing: it looks in what everybody can read, 30 a minute for one address |
 
 ### Order on such a route
 

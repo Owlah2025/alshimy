@@ -351,9 +351,10 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 	"GET /api/v1/series/:slug/lessons/:number": {Method: http.MethodGet, Path: "/api/v1/series/:slug/lessons/:number", Class: ClassAnonymous},
 	"GET /api/v1/schedule":                     {Method: http.MethodGet, Path: "/api/v1/schedule", Class: ClassAnonymous},
 	"GET /api/v1/about":                        {Method: http.MethodGet, Path: "/api/v1/about", Class: ClassAnonymous},
-	// Asking the sheikh (spec 006). Both belong to people without an account.
+	// Asking the sheikh (spec 006). All belong to people without an account.
 	"GET /api/v1/ask":                {Method: http.MethodGet, Path: "/api/v1/ask", Class: ClassAnonymous},
 	"POST /api/v1/questions":         {Method: http.MethodPost, Path: "/api/v1/questions", Class: ClassAnonymous},
+	"POST /api/v1/questions/similar": {Method: http.MethodPost, Path: "/api/v1/questions/similar", Class: ClassAnonymous},
 	"GET /api/v1/sitemap":            {Method: http.MethodGet, Path: "/api/v1/sitemap", Class: ClassAnonymous},
 	"GET /api/v1/search":             {Method: http.MethodGet, Path: "/api/v1/search", Class: ClassAnonymous},
 	"GET /api/v1/items/:id/playback": {Method: http.MethodGet, Path: "/api/v1/items/:id/playback", Class: ClassAnonymous},
