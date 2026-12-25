@@ -135,6 +135,8 @@ as drawn. With a file by hand: as today, and after «شيل» the automatic one 
 | «إلغاء الرفع», «شيل» on its way or while it waits for an answer (D20) | «تلغي الفيديو ده؟» | «اللي اترفع هيتمسح.» | «إلغاء الفيديو» |
 | «خروج من كل الأجهزة» in الإعدادات, while something is being sent | as today | one sentence more: «وفيه فيديو لسه بيترفع هيقف. اللي اترفع منه محفوظ أسبوع، وتكمّله لما تدخل تاني.» | as today |
 
+The other button says «إلغاء», and «رجوع» in «تلغي الفيديو ده؟», where «إلغاء» would read like the first one (Ahmed, 2026-12-25).
+
 A published lesson that would be left without video and sound: the refusal of today (`BR-C3`), before the window.
 
 ## Tables (D15–D17)

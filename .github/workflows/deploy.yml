@@ -126,7 +126,7 @@ jobs:
           docker pull --quiet "ghcr.io/owlah2025/alshimy-web:$TAG"
           docker logout ghcr.io
           deploy/test/rehearsal.sh --api "ghcr.io/owlah2025/alshimy-api:$TAG" --web "ghcr.io/owlah2025/alshimy-web:$TAG" \
-            --part install --part admin --part sign-in --part upload --part crawl --part edge --part logs
+            --part install --part admin --part sign-in --part upload --part film --part crawl --part edge --part logs
 
   production:
     name: Production

@@ -100,7 +100,10 @@ export default defineConfig({
         viewport: cell.viewport,
         deviceScaleFactor: 1,
         colorScheme: cell.colorScheme,
-        reducedMotion: "reduce" as const,
+        // A part that is painted anew leaves another shade at the edges of what was painted before. Whole tiles do not.
+        launchOptions: { args: ["--disable-partial-raster"] },
+        // Written beside `colorScheme` it is ignored without a word.
+        contextOptions: { reducedMotion: "reduce" as const },
         timezoneId: "Africa/Cairo",
         locale: "ar-EG",
       },

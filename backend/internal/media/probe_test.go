@@ -308,7 +308,7 @@ func TestTheRunOfFFmpeg(t *testing.T) {
 
 	const colours = "zscale=transferin=smpte2084:primariesin=bt2020:matrixin=bt2020nc:transfer=linear:npl=100,format=gbrpf32le," +
 		"zscale=primaries=bt709,tonemap=tonemap=hable:desat=0,zscale=transfer=bt709:matrix=bt709:range=tv,"
-	const thin = "fps=fps='if(gt(source_fps,0)*lt(source_fps,30),source_fps,30)',format=yuv420p"
+	const thin = "fps=fps='if(gt(source_fps,0),clip(source_fps,10,30),30)',format=yuv420p"
 	const large = "scale=w='min(iw,1280)':h='min(ih,720)':force_original_aspect_ratio=decrease:force_divisible_by=2,"
 	const small = "scale=w='min(iw,854)':h='min(ih,480)':force_original_aspect_ratio=decrease:force_divisible_by=2"
 	const sound = "aresample=async=1:first_pts=0,aresample=48000,aformat=channel_layouts=mono,"

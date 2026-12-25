@@ -22,6 +22,7 @@
 | `email-failed` أو `email-waiting` | [الإيميلات مبتوصلش](#الإيميلات-مبتوصلش) |
 | `media-waiting` أو `files-not-cleared` | [الملفات متعطلة](#الملفات-متعطلة) |
 | `film-stuck` أو `films-waiting` | [فيديو مرفوع واقف](#فيديو-مرفوع-واقف) |
+| `media-rules` | [الفيديوهات شغالة على الآيفون بس](#الفيديوهات-شغالة-على-الآيفون-بس) |
 | `youtube-live` أو `youtube-sync` | [يوتيوب وقف](#يوتيوب-وقف) |
 | `clock` | [ساعة السيرفر غلط](#ساعة-السيرفر-غلط) |
 | `release-stopped` | [النشر وقف في النص](#النشر-وقف-في-النص) |
@@ -421,6 +422,28 @@ docker restart alshimy-worker-1 && sleep 60 && docker logs --since 2m alshimy-wo
 
 **تشوف إيه:** بعد 10 دقايق أمر الخطوة 2 بيطلع سطور جديدة. لو نفس الفيديو وقف تاني، شيله من الدرس من لوحة التحكم، والباقي
 هيكمل. ابعت السطور للي بيبني: مفيهاش أسرار.
+
+## الفيديوهات شغالة على الآيفون بس
+
+`media-rules`: قاعدة في Cloudflare ناقصة أو اتغيرت. من غيرها الفيديو المرفوع مش بيشتغل على الأندرويد والكمبيوتر. الصوت ويوتيوب
+شغالين عادي.
+
+1. افتح لوحة Cloudflare: **R2 object storage** ← `alshimy-media` ← **Settings** ← **CORS Policy** ← **Edit**. الصق محتوى الملف
+   ده كله واحفظ:
+
+   ```bash
+   cat /srv/alshimy/releases/current/r2/cors-public.json
+   ```
+
+2. في `alshimy.com` ← **Caching** ← **Configuration** ← **Purge Everything**. النسخ القديمة عند Cloudflare مفيهاش القاعدة.
+
+**تشوف إيه:** بعد دقيقتين الأمر ده ميقولش `media-rules`:
+
+```bash
+/srv/alshimy/releases/current/scripts/host-check.sh
+```
+
+والفيديو بيشتغل على كمبيوتر. لو لسه، ابعت للي بيبني صورة من صفحة **CORS Policy**.
 
 ## يوتيوب وقف
 

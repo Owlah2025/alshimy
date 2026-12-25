@@ -253,10 +253,21 @@ jobs:
         # refusal of unsigned reads of protected objects.
         run: go test -tags=integration ./internal/storage/...
 
+  # Two jobs with the same time each: together the suites came close to the limit of one.
   e2e:
-    name: End-to-end
+    name: End-to-end (${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The kept auth suites, the layout, admin and accessibility suites.
+          - suite: panel
+            command: npx playwright test --project chromium
+          # The public pages, on the public data and the production build (spec 003, research R15).
+          - suite: public
+            command: npm run test:e2e:public
     services:
       postgres:
         image: postgres:16
@@ -313,33 +324,28 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
       # The admin suites upload real files.
       - uses: ./.github/actions/minio
-      # The kept auth suites, the layout, admin and accessibility suites.
       - name: Playwright
         working-directory: frontend
         env:
           ALSHIMY_PLAYWRIGHT_HTML_DIR: ${{ runner.temp }}/playwright-report
-        run: npx playwright test --project chromium
-      # The public pages, on the public data and the production build (spec 003, research R15).
-      - name: Playwright, public pages
-        if: success() || failure()
-        working-directory: frontend
-        env:
-          ALSHIMY_PLAYWRIGHT_HTML_DIR: ${{ runner.temp }}/playwright-report-public
-        run: npm run test:e2e:public
-      - name: Upload the reports on failure
+        run: ${{ matrix.command }}
+      - name: Upload the report on failure
         if: failure()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
-          name: playwright-report-${{ github.sha }}
-          path: |
-            ${{ runner.temp }}/playwright-report
-            ${{ runner.temp }}/playwright-report-public
+          name: playwright-report-${{ matrix.suite }}-${{ github.sha }}
+          path: ${{ runner.temp }}/playwright-report
           retention-days: 14
 
+  # Two jobs with the same time each: one takes the pictures twice, the other compares the accepted ones.
   visual:
-    name: Screenshots
+    name: Screenshots (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [pictures, baselines]
     # Write access for this job only, so it can commit the review pictures to the pull request's
     # branch (last step). The token is handed to that step alone; checkout keeps no credential, so
     # the code the job builds and runs never sees it.
@@ -410,6 +416,7 @@ jobs:
       # a production build hides, available to this job only; the Lighthouse job still checks
       # that production answers 404 for it.
       - name: Take the review pictures twice
+        if: matrix.part == 'pictures'
         working-directory: frontend
         env:
           ALSHIMY_E2E_FRONTEND_MODE: production
@@ -422,6 +429,7 @@ jobs:
           done
       # The whole length of the long pages (the folder full) is for reading, not for comparing.
       - name: Compare the two runs
+        if: matrix.part == 'pictures'
         run: |
           (cd "$RUNNER_TEMP/shots-1" && find . -name '*.png' -type f -not -path '*/full/*' | sort | xargs sha256sum) > "$RUNNER_TEMP/first.sha256"
           (cd "$RUNNER_TEMP/shots-2" && find . -name '*.png' -type f -not -path '*/full/*' | sort | xargs sha256sum) > "$RUNNER_TEMP/second.sha256"
@@ -432,7 +440,7 @@ jobs:
           fi
           echo "Both runs are byte-identical."
       - name: Upload the pictures
-        if: always()
+        if: always() && matrix.part == 'pictures'
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: screenshots-${{ github.sha }}
@@ -446,7 +454,7 @@ jobs:
       # workflow run, so this cannot loop.
       - name: Commit the pictures to the pull request branch
         if: >-
-          success() && github.event_name == 'pull_request' &&
+          success() && matrix.part == 'pictures' && github.event_name == 'pull_request' &&
           github.event.pull_request.head.repo.full_name == github.repository
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -483,9 +491,10 @@ jobs:
           git -C "$work" push -q "$remote" "HEAD:refs/heads/$HEAD_REF"
           echo "Committed $(ls "$target" | wc -l) pictures to $HEAD_REF."
       # T072 (constitution II): the accepted layouts are committed baselines in
-      # frontend/e2e/visual/baselines/. Any changed pixel on a layout page fails here. The review
-      # pictures above are committed first, so a failing change can still be looked at.
+      # frontend/e2e/visual/baselines/. Any changed pixel on a layout page fails here. The other
+      # part commits the review pictures all the same, so a failing change can still be looked at.
       - name: Check the layouts against their baselines
+        if: matrix.part == 'baselines'
         working-directory: frontend
         env:
           ALSHIMY_E2E_FRONTEND_MODE: production
@@ -500,7 +509,7 @@ jobs:
           done
           exit "$status"
       - name: Upload the baseline differences
-        if: failure()
+        if: failure() && matrix.part == 'baselines'
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: baseline-diff-${{ github.sha }}

@@ -1,12 +1,14 @@
 import fs from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { expect, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 import type { Item, OwnVideo, Series, VideoUpload } from "../../src/lib/api/content";
-import { LISTENED } from "../public/pages";
+import type { OwnFilm, PublicItem } from "../../src/lib/api/public-types";
+import { stillFilm } from "../films";
+import { lessonID, LISTENED, NAWAWI } from "../public/pages";
 import { ADMIN } from "../session/principals";
 import { ADMIN_PAGE_PACE_MS, issueSession, signInWithSeededSession } from "../session/sign-in";
-import { FILM_STATES, MAINTENANCE, opensMenu, type Picture } from "./pages";
+import { FILM_STATES, MAINTENANCE, opensMenu, OWN_STATES, type Picture } from "./pages";
 
 /**
  * Shared by the review pictures (screenshots.spec.ts) and the layout baselines (baselines.spec.ts),
@@ -124,12 +126,20 @@ const onItsWay = (status: VideoUpload["status"], rest: Partial<VideoUpload> = {}
     ...rest,
   },
 });
-const READY_FILM: Partial<Item> = { video_source: "r2", youtube_url: null, own_video: OWN_FILM, sound: "video", video_duration_sec: 2534 };
+const READY_FILM: Partial<Item> = {
+  video_source: "r2",
+  youtube_url: null,
+  previous_youtube_url: "https://www.youtube.com/watch?v=testvid0001",
+  own_video: OWN_FILM,
+  sound: "video",
+  video_duration_sec: 2534,
+};
 
 /** What the server would answer about the film of the lesson whose box is photographed (005). */
-const FILMS: Record<(typeof FILM_STATES)[number], Partial<Item>> = {
-  empty: {},
-  sending: {},
+const FILMS: Record<string, Partial<Item>> = {
+  theirs: onItsWay("uploading", { mine: false }),
+  checking: onItsWay("checking"),
+  soundless: { ...READY_FILM, own_video: { ...OWN_FILM, sound_url: null }, sound: null },
   away: onItsWay("stopped", { resume: { client_request_id: "film", expires_at: "2026-12-25T07:00:00Z" } }),
   waiting: onItsWay("waiting", { before: 3 }),
   preparing: onItsWay("preparing", { percent: 42 }),
@@ -142,6 +152,14 @@ const FILMS: Record<(typeof FILM_STATES)[number], Partial<Item>> = {
   },
   failed: onItsWay("failed", { reason: "STALLED", retryable: true }),
   cancel: onItsWay("waiting", { before: 0 }),
+  replace: READY_FILM,
+  back: READY_FILM,
+  remove: READY_FILM,
+  sound: {
+    ...READY_FILM,
+    sound: "file",
+    audio: { asset_id: "sound", filename: "درس تجريبي 4.mp3", content_type: "audio/mpeg", size_bytes: 12_400_000, duration_sec: 2534, url: null },
+  },
 };
 
 /** One lesson of the table for each badge. */
@@ -184,8 +202,11 @@ async function openWithFilms(page: Page, path: string, films: (number: number) =
   await expect(page.getByTestId("lessons-table")).toBeVisible();
 }
 
-/** Three of eight parts arrive and nobody answers for the next three, so the bar stands still at 37%. */
-async function sendHalfAFilm(page: Page): Promise<void> {
+/**
+ * Three of eight parts arrive and nobody answers for the next three, so the bar stands still at 37%. With `next` a film for
+ * that lesson is chosen too, and waits for this one.
+ */
+async function sendHalfAFilm(page: Page, next?: number): Promise<void> {
   await page.route("**/api/v1/admin/uploads", (route) =>
     route.fulfill({
       status: 201,
@@ -208,6 +229,16 @@ async function sendHalfAFilm(page: Page): Promise<void> {
     await page.getByTestId("own-video").locator('input[type="file"]').setInputFiles(film);
     // 24 MB go through the test on their way, which takes a slow machine more than five seconds.
     await expect(page.getByTestId("own-video")).toContainText("37%", { timeout: 30_000 });
+    if (next) {
+      const waiting = join(folder, `درس تجريبي ${next}.mp4`);
+      fs.copyFileSync(film, waiting);
+      const row = page.getByTestId("lessons-table").getByRole("row").nth(next).getByRole("button");
+      await row.click();
+      await expect(row).toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("radio", { name: "فيديو مرفوع" }).check();
+      await page.getByTestId("own-video").locator('input[type="file"]').setInputFiles(waiting);
+      await expect(page.getByTestId("own-video")).toContainText("هيترفع بعد");
+    }
   } finally {
     fs.rmSync(folder, { recursive: true });
   }
@@ -225,6 +256,116 @@ async function animationsOver(page: Page): Promise<void> {
   );
 }
 
+const STILL = "https://media.test/still";
+const STILL_FILM: OwnFilm = {
+  source: "own",
+  url: `${STILL}/master.m3u8`,
+  levels: [
+    { lines: 720, url: `${STILL}/720p.m3u8` },
+    { lines: 480, url: `${STILL}/480p.m3u8` },
+  ],
+  duration_sec: 300,
+  sound_is_from_video: true,
+};
+
+/** The recording inside the answer for a lesson's page is our film. */
+function writeOwnFilm(value: unknown, silent: boolean): void {
+  if (value === null || typeof value !== "object") return;
+  const recording = value as Partial<{ lesson: object; video: PublicItem["video"]; audio: PublicItem["audio"] }>;
+  if (recording.lesson && "video" in recording && "audio" in recording) {
+    recording.video = STILL_FILM;
+    if (silent) recording.audio = null;
+  } else Object.values(value).forEach((inside) => writeOwnFilm(inside, silent));
+}
+
+/** Opens a lesson from its series, so that the film can be written into the answer for its page, and brings it into a state. */
+async function openOwnFilm(page: Page, path: string, state: (typeof OWN_STATES)[number]): Promise<void> {
+  const folder = stillFilm(300);
+  const given: string[] = [];
+  await page.route(`${STILL}/**`, (route) => {
+    if (state === "broken") return route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" } });
+    const file = join(folder, new URL(route.request().url()).pathname.replace("/still/", ""));
+    given.push(basename(file));
+    return route.fulfill({ path: file, headers: { "access-control-allow-origin": "*" } });
+  });
+  if (state === "resume") {
+    const listened = { [lessonID(2, 3)]: { s: NAWAWI.id, p: 0, d: 0, v: 75, w: 300, film: true, done: false, at: 1 } };
+    await page.addInitScript((entry) => window.localStorage.setItem("alshimy.listening.v1", entry), JSON.stringify(listened));
+  }
+  if (state === "unplayable") {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "MediaSource", { value: undefined });
+      Object.defineProperty(window, "ManagedMediaSource", { value: undefined });
+      HTMLVideoElement.prototype.canPlayType = () => "";
+    });
+  }
+  await page.route(/_rsc=/, async (route) => {
+    const response = await route.fetch();
+    const rows = (await response.text()).split("\n").map((row) => {
+      if (!row.includes('"video":') || !row.includes('"lesson":')) return row;
+      const start = row.indexOf(":") + 1;
+      const content: unknown = JSON.parse(row.slice(start));
+      writeOwnFilm(content, state === "silent");
+      return row.slice(0, start) + JSON.stringify(content);
+    });
+    await route.fulfill({ response, body: rows.join("\n") });
+  });
+  await page.goto(path.replace(/\/[^/]+$/, ""), { waitUntil: "networkidle" });
+  await page.evaluate((to) => (window as unknown as { next: { router: { push(path: string): void } } }).next.router.push(to), path);
+  await expect(page.getByText("مشغّل الموقع")).toBeVisible();
+  if (state === "closed") return;
+  if (state === "audio") {
+    await page.getByRole("tab", { name: "صوت فقط" }).click();
+    return expect(page.getByRole("button", { name: "تشغيل", exact: true })).toBeVisible();
+  }
+
+  await page.getByRole("button", { name: "شغّل الفيديو" }).click();
+  const panel = page.getByTestId("video-panel");
+  if (state === "unplayable") return expect(panel).toContainText("المتصفح ده مش بيشغّل الفيديو.");
+  if (state === "broken") return expect(panel.getByRole("alert")).toContainText("حاول تاني", { timeout: 60_000 });
+  const video = panel.locator("video");
+  // All of it stands in the message of a wait that fails.
+  const film = async () => ({
+    ...(await video.evaluate((element: HTMLVideoElement) => ({
+      paused: element.paused,
+      seeking: element.seeking,
+      hasPicture: element.readyState >= 2,
+      canGoOn: element.readyState >= 3,
+      at: element.currentTime,
+      loaded: Array.from({ length: element.buffered.length }, (_, part) => [element.buffered.start(part), element.buffered.end(part)]),
+    }))),
+    given: given.slice(-6),
+  });
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0);
+  if (state === "ended") {
+    await panel.getByRole("slider", { name: "مكان التشغيل" }).fill("299");
+    await expect(page.getByTestId("next-lesson")).toBeVisible({ timeout: 30_000 });
+  } else if (state === "playing") {
+    // It plays at no speed, so that its second and its picture stand still.
+    await video.evaluate((element: HTMLVideoElement) => (element.playbackRate = 0));
+    await panel.getByRole("slider", { name: "مكان التشغيل" }).fill("75");
+    await expect.poll(film).toEqual(expect.objectContaining({ paused: false, seeking: false, canGoOn: true }));
+    await expect(panel.getByRole("button", { name: "إيقاف مؤقت" })).toBeVisible();
+    await expect(panel).toContainText("1:15");
+  } else {
+    await panel.getByRole("button", { name: "إيقاف مؤقت" }).click();
+    if (state !== "resume") await panel.getByRole("slider", { name: "مكان التشغيل" }).fill("75");
+    await expect.poll(film).toEqual(expect.objectContaining({ paused: true, seeking: false, hasPicture: true }));
+    if (state === "resume") await expect(panel).toContainText("هنكمّل من");
+  }
+  if (state === "quality") await panel.getByRole("button", { name: "الجودة: تلقائي" }).click();
+  // The number in the two turning arrows is laid out anew once its font is there. Without it a few points of it differed.
+  await panel.locator("svg text").evaluateAll(async (numbers) => {
+    await document.fonts.ready;
+    for (const number of numbers as SVGTextElement[]) {
+      number.style.display = "none";
+      number.getBoundingClientRect();
+      number.style.display = "";
+    }
+  });
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
 function pathOf(route: string): string {
   return route.replace(/#.*$/, "") || "/";
 }
@@ -236,6 +377,14 @@ export function pictureName(picture: Picture, testInfo: TestInfo): string {
   const viewport = testInfo.project.use.viewport!;
   const theme = testInfo.project.use.colorScheme === "dark" ? "dark" : "light";
   return `${picture.name}-${viewport.width}-${theme}.png`;
+}
+
+/** Shows a page that was kept unpainted. */
+async function paint(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    document.adoptedStyleSheets = [];
+  });
 }
 
 /**
@@ -270,7 +419,9 @@ const LAST_LESSONS = [
  */
 async function holdLastLessonsStill(page: Page): Promise<void> {
   for (const [title, day] of LAST_LESSONS) {
-    const row = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+    // Hidden, because nothing is painted yet.
+    const heading = page.getByRole("heading", { name: title, exact: true, includeHidden: true });
+    const row = page.getByRole("listitem", { includeHidden: true }).filter({ has: heading });
     const written = await row.evaluate((element, words) => {
       // One line for a phone and one for a desktop; the page has both and shows one.
       const lines = Array.from(element.querySelectorAll("span")).filter(
@@ -308,8 +459,12 @@ export async function openForPicture(context: BrowserContext, { route, status = 
   if (route.endsWith("#asked")) {
     await page.addInitScript(() => {
       window.humanCheckPlan = { asks: true };
-      // The box comes after the page and moves what is below it. Painted before and after, the edge of one letter had
-      // another shade in 8 of 60 pictures; so nothing is painted until the box is there.
+    });
+  }
+  // The box of the check comes after the page and moves what is below it, and two pages get other words than they came with.
+  // Painted before and after, the edge of one letter had another shade in 8 of 60 pictures; so nothing is painted until then.
+  if (route.endsWith("#asked") || route === "/#promo" || path.endsWith("tab=admins")) {
+    await page.addInitScript(() => {
       const unpainted = new CSSStyleSheet();
       unpainted.replaceSync("body { visibility: hidden !important; }");
       document.adoptedStyleSheets = [unpainted];
@@ -319,8 +474,13 @@ export async function openForPicture(context: BrowserContext, { route, status = 
   if (route.endsWith("#unfound")) await page.route("**/api/v1/admin/youtube/missing", (answer) => answer.fulfill({ json: UNFOUND }));
 
   const film = FILM_STATES.find((state) => route.endsWith(`#film-${state}`));
+  const own = OWN_STATES.find((state) => route.endsWith(`#own-${state}`));
   if (route.endsWith("#films")) await openWithFilms(page, path, (number) => FILM_TABLE[number - 1] ?? {});
-  else if (film) await openWithFilms(page, path, (number) => (number === 4 ? FILMS[film] : {}));
+  else if (own) {
+    await openOwnFilm(page, path, own);
+    await animationsOver(page);
+    await page.mouse.move(0, 0);
+  } else if (film) await openWithFilms(page, path, (number) => (number === 4 ? (FILMS[film] ?? {}) : {}));
   else {
     const response = await page.goto(path, { waitUntil: "networkidle" });
     expect(response?.status(), route).toBe(status);
@@ -337,10 +497,7 @@ export async function openForPicture(context: BrowserContext, { route, status = 
   if (route.endsWith("#asked")) {
     const box = page.getByTestId("human-check").getByRole("button", { includeHidden: true });
     await box.waitFor({ state: "attached" });
-    await page.evaluate(async () => {
-      await document.fonts.ready;
-      document.adoptedStyleSheets = [];
-    });
+    await paint(page);
     await expect(box).toBeVisible();
   }
   if (route.endsWith("#audio")) {
@@ -399,22 +556,43 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await page.mouse.move(0, 0);
   }
   if (film) {
-    const box = page.getByTestId("own-video");
+    // A new lesson has no box yet, only a sentence.
+    const box = film === "new" ? page.getByText("احفظ الدرس الأول، وبعدها ارفع الفيديو.") : page.getByTestId("own-video");
+    if (film === "new") await page.getByRole("button", { name: "إضافة درس" }).click();
     await page.getByRole("radio", { name: "فيديو مرفوع" }).check();
-    if (film === "sending") await sendHalfAFilm(page);
-    await box.evaluate((element) => element.scrollIntoView({ block: "center" }));
+    if (film === "sending" || film === "stopped") await sendHalfAFilm(page);
+    if (film === "queued") await sendHalfAFilm(page, 3);
+    if (film === "stopped") {
+      await box.getByRole("button", { name: "وقّف" }).click();
+      await expect(box).toContainText("الرفع واقف عند");
+    }
     if (film === "cancel") {
       await box.getByRole("button", { name: "شيل" }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
-      await animationsOver(page);
     }
+    if (film === "replace") await box.getByRole("button", { name: "استبدال" }).click();
+    if (film === "back") await page.getByRole("radio", { name: "يوتيوب" }).check();
+    if (film === "remove") await box.getByRole("button", { name: "شيل" }).click();
+    if (film === "back" || film === "remove") await page.getByRole("button", { name: "حفظ الدرس" }).click();
+    if (film === "sound") {
+      await page.getByTestId("lesson-audio").getByRole("button", { name: "شيل" }).click();
+      await expect(page.getByTestId("lesson-audio")).toContainText("رجع الصوت المستخرج من الفيديو.");
+    }
+    if (["cancel", "replace", "back", "remove"].includes(film)) await expect(page.getByRole("dialog")).toBeVisible();
+    await animationsOver(page);
+    // With another source chosen the box is gone.
+    const middle = film === "back" || film === "remove" ? page.getByTestId("lesson-panel") : box;
+    await middle.evaluate((element) => element.scrollIntoView({ block: "center" }));
     await page.mouse.move(0, 0);
   }
   if (route.startsWith("/#live")) {
     await answerAndAsk(page, "**/api/v1/live", { live: route.endsWith("-card") ? TELEGRAM_STREAM : youTubeStream() });
     await expect(page.getByTestId("live-badge")).toBeVisible();
   }
-  if (route === "/#promo") await holdLastLessonsStill(page);
+  if (route === "/#promo") {
+    await holdLastLessonsStill(page);
+    await paint(page);
+  }
   if (path === "/admin/live") {
     await answerAndAsk(page, "**/api/v1/admin/live", liveScreen(route.endsWith("#on")));
     await expect(page.getByTestId("live-usage")).toContainText("1,820");
@@ -430,12 +608,17 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await page.getByTestId("drop-zone").locator('input[type="file"]').setInputFiles(files);
     await expect(page.getByTestId("bulk-table").getByRole("row")).toHaveCount(FILES.length + 1);
   }
-  if (path.endsWith("tab=admins")) await holdOwnSessionsStill(page);
+  if (path.endsWith("tab=admins")) {
+    await holdOwnSessionsStill(page);
+    await paint(page);
+  }
   if (route.endsWith("#own-sessions")) {
     await page.getByRole("button", { name: "خروج من كل الأجهزة" }).scrollIntoViewIfNeeded();
   }
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
+  // Without it the site scrolls smoothly, and a picture shows the place it had reached.
+  expect(await page.evaluate(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches), "motion is reduced").toBe(true);
   return page;
 }

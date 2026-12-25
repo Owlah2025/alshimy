@@ -352,6 +352,24 @@ func TestAnOriginalThatChangedIsNotLookedAt(t *testing.T) {
 	}
 }
 
+// A full disk says nothing about the film. It gets another try, and a file that
+// cannot be read does not.
+func TestAFullDiskIsNotAFaultOfTheFilm(t *testing.T) {
+	for said, want := range map[string]failureCategory{
+		"Error writing trailer: No space left on device": failureStorageUnavailable,
+		"Invalid data found when processing input":       failureVideoFormat,
+	} {
+		k := newKitchen(t, goodRun)
+		if err := os.WriteFile(k.ffmpegPath, []byte("#!/bin/sh\necho '"+said+"' >&2\nexit 1\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		_, err := k.prepare(context.Background())
+		if got := processingFailureCategory(err); got != want {
+			t.Errorf("%q is recorded as %s, want %s (%v)", said, got, want, err)
+		}
+	}
+}
+
 // The processor has no limit of its own for a film: the worker's context is the
 // only one, and it ends ffmpeg at once.
 func TestTheContextOfTheWorkerEndsFFmpeg(t *testing.T) {

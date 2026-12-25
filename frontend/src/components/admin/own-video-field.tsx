@@ -66,7 +66,9 @@ function FilmBox({ item, href, onRemove }: { item: Item; href: string; onRemove:
     void choosing.run(async () => {
       const goingOn = view.kind === "away" ? view.upload : null;
       if (goingOn && file.size !== goingOn.size_bytes) throw new OtherFile();
-      await queue.add({ itemID: item.id, href, file, requestID: goingOn?.resume?.client_request_id });
+      const requestID = goingOn?.resume?.client_request_id;
+      const goesOn = goingOn && requestID ? { requestID, assetID: goingOn.asset_id } : undefined;
+      await queue.add({ itemID: item.id, href, file, goesOn });
     });
 
   const cancel = () =>
@@ -117,7 +119,14 @@ function FilmBox({ item, href, onRemove }: { item: Item; href: string; onRemove:
         };
       case "queued": {
         const first = jobs.find((film) => film.status !== "sent" && film.status !== "failed" && film.itemID !== item.id);
-        return { text: <p className={line}>{copy.queued(first?.name ?? "")}</p>, buttons: remove(copy.cancel) };
+        return {
+          text: (
+            <p className={line}>
+              <AroundFileName text={copy.queued} name={first?.name ?? ""} />
+            </p>
+          ),
+          buttons: remove(copy.cancel),
+        };
       }
       case "sending":
         return {
@@ -312,7 +321,7 @@ function FilmBox({ item, href, onRemove }: { item: Item; href: string; onRemove:
         title={copy.cancelTitle}
         body={copy.cancelBody}
         confirmLabel={copy.cancelConfirm}
-        cancelLabel={strings.content.cancel}
+        cancelLabel={copy.cancelBack}
         busy={removal.busy}
         error={removal.error ? adminMessage(removal.error) : null}
         onConfirm={cancel}

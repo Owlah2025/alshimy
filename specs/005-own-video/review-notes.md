@@ -240,3 +240,198 @@ Lines of Go, code and tests apart:
 - **Seventeen changes of the code were tried**, each of a rule in "back to YouTube" and "deleting". Sixteen made a test fail at
   once. One did not, the waiting film of a lesson in the trash, which `DeleteItem` lets go of before. The line stays,
   because data-model.md asks for it, and has a test now.
+
+## The rules at Cloudflare, and the rehearsal (T052, T053)
+
+- **`product-guard.sh`, check 4**: names of programs and libraries that fetch from YouTube, and the address of its files, in the
+  code and in the lists of packages. Tried with four planted names (a Go module, three npm packages, a line of a
+  Dockerfile): each was found, and words that only look alike were not.
+- **The names of Cloudflare's fields** in `deploy/r2/README.md` were read from its pages on 2026-12-25. "Respect origin" of the
+  contract is called "Use cache-control header if present, use default Cloudflare caching behavior if not" there. The same
+  pages say that Cloudflare keeps a copy of its own for each `Origin`, so an iPhone's copy never reaches hls.js.
+- **`media-rules`** in `host-check.sh` asks for one published film. Without one, or without any answer, it says nothing.
+  `faults.sh` causes it twice (no header, another site's header) and shows twice that something is no fault.
+- **The rehearsal has a part `film`**, also for each release: a film drawn by the site's own image is uploaded in the browser,
+  prepared on the server, published and watched. `media.alshimy.com` answers other sites there by `cors-public.json`.
+- **Seen failing with that file emptied**, with the same Caddyfile and MinIO as in the rehearsal and hls.js in Chromium: with the file
+  the film plays, without it the browser refuses the first list. The whole rehearsal was not run twice for it. It runs in CI
+  only; it cannot run on the machine where this was built.
+- **A fault of 009 that one rehearsal showed**: `host-check.sh` by hand and the one of the timer wrote the same half-finished file,
+  and the second one stopped with an error. Each run has its own file now. `faults.sh` ends another run in the middle on
+  purpose; a small copy of the old check failed in the same way as the rehearsal, and the new one does not.
+
+## The whole on a laptop (T054)
+
+**The site while a film is prepared (SC-004).** A film of 900 seconds, 1080p, 1.68 GB, was prepared by the run's own worker. Meanwhile
+Lighthouse looked at a lesson with our film and at one from YouTube, on a phone's settings, and 200 answers of four public pages were
+asked for, four at a time. The program that prepares had two processors, as in `deploy/compose.yaml`.
+
+| | Our film | YouTube | Half of the answers | 95 of 100 | Slowest | Wrong |
+|---|---|---|---|---|---|---|
+| Before | 87 | not asked | 58 ms | 90 ms | 177 ms | 0 |
+| At 2 to 19 % | 87 | 85 | 69 ms | 108 ms | 215 ms | 0 |
+| At 19 to 27 % | 87 | 87 | 62 ms | 102 ms | 145 ms | 0 |
+| At 27 to 35 % | 86 | 86 | 61 ms | 101 ms | 135 ms | 0 |
+
+Accessibility was 100 each time. The film was ready after 328 seconds. The budget is 85 and 500 ms, so the score has little room: it is the
+same without a film being prepared, and comes from the page itself (its largest part is there after about 4 seconds on the slow line
+that Lighthouse plays).
+
+An earlier measurement, without the limit of two processors, gave **46** once, in its first round, and 85 to 88 in the six others. In that
+round the measuring browser itself had next to no processor (Lighthouse's own mark for the machine was 336 instead of about 2,000),
+and the page's own answers stayed fast (95 of 100 in 152 ms). On a visitor's phone nothing competes with the page. The number that
+counts is the server's, in T062.
+
+**Kept tests.** CI runs all of them on every push. Which tests were turned round, and why, stands in plan.md and in their commits.
+
+**What is shipped.** Everything that was added since `ea0ae06` was searched. No key, password or address of a storage. The only real
+addresses are alshimy.com and media.alshimy.com, which are public, YouTube's, and pages of documentation. "R2" is in no word that a
+screen shows (`strings.test.ts` checks it).
+
+**Size of the code**, `ea0ae06` to the end of this part, without pictures:
+
+| | Added | Taken out |
+|---|---|---|
+| `backend`, without tests | 4,443 | 4,613 |
+| Its tests | 7,669 | 6,042 |
+| `frontend/src`, without tests | 3,067 | 591 |
+| Its tests, in the browser too | 2,718 | 53 |
+| `deploy`, `scripts`, `.github` | 453 | 44 |
+
+So the server's code is smaller than before, although it can do more.
+
+## The quickstart from the first line (T057)
+
+Walked on 2026-12-25 on a new clone with a Docker stack of its own, and all of it taken away afterwards. A small program pressed
+the buttons in Chromium, so what is written here was seen and not only read.
+
+| Step | What happened |
+|---|---|
+| First stack and first admin | **two faults, both older than 005 and both repaired**: the example key for waiting emails had the wrong length, so `api` and `worker` never started (`local_stack_test.go` checks it now); and the command for the first admin did not name everything the program asks for, so it runs inside the stack now |
+| A1 | an MP3 and a PDF by hand: ready. The suites ran in the worktree and in CI, not once more in the clone |
+| A2 | the line at the bottom goes on on another page; 20 seconds without network: goes on by itself; a closed tab with 42 of about 73 parts sent: goes on after the same file is chosen; a picture called `.mp4`: a sentence and no request; giving up: the lesson is as before |
+| A3 | three films, one is prepared and two wait; an MP3 meanwhile is ready after 5 seconds; the worker was killed, and the first film began anew after 195 seconds, before the others; ready in the order 1, 2, 3 |
+| A4 | the film plays in the form of the draft; at 390 and 1440 px nothing of it is asked for before the press; keyboard only, 480, full screen, «هنكمّل من 1:00» |
+| A5 | «صوت فقط» goes on at the same second (63.9 and 64.1) and on the front page; an MP3 by hand is heard, and after «شيل» the film's own sound is back; a film without sound asks, and one with Opus is refused with its sentence |
+| A6 | **not by hand**. `admin-own-video-back.spec.ts` does the same with the fake YouTube, and the sync with a film in the lesson has an integration test |
+| A7 | folder and original are gone |
+| A8 | **not here**: the rehearsal runs in CI, with the new part `film` |
+
+## For 006, the dashboard and the emails (T056)
+
+- **"A video failed"** is an event that 006 can take from the database: a film of a lesson in `PROCESS_FAILED` whose lesson
+  still waits for it. Its reason is one of the reasons in contracts/http-api.md; the words for each are in `lib/strings.ts`
+  under the own video of a lesson. An error of ffmpeg is never a reason and must not go into an email.
+- **A film without sound that waits for a yes** is the second thing an admin may want to hear about. It is no failure.
+- **«التخزين (R2)»** on the dashboard artboard names a technical part (FR-044). Recommended: «مساحة الملفات». A test over all
+  interface words refuses "R2" as soon as somebody writes it.
+- **For a number on the storage**: the sizes are in the database (`size_bytes` of originals); the prepared films are not
+  counted there. Only the storage itself knows them.
+
+## Pictures (T055)
+
+Each picture exists at 390 and 1440 px, light and dark, in `screenshots/`.
+
+**Ahmed accepted all of them on 2026-12-25**, in two steps, and they are baselines now:
+
+- From CI's pictures of `6b2266f`: `admin-series-films`; `admin-film-empty`, `-sending`, `-away`, `-waiting`, `-preparing`,
+  `-ready`, `-silent` and `-failed`; the five pictures with the changed form of a lesson (`admin-series-one-lesson-4`,
+  `admin-items-one`, `admin-series-video-gone`, `admin-series-link-check`, `admin-series-missing`); and `privacy`. In «تلغي
+  الفيديو ده؟» he wanted «رجوع» on the other button.
+- From those of `74cf408`: everything in this table, and the styleguide, which had no baseline before.
+
+| Pictures | What they show |
+|---|---|
+| `lesson-own-closed`, `-playing`, `-quality`, `-audio` | a lesson with our film: before the press, playing, the list of the quality, sound only (D1 to D5) |
+| `lesson-own-resume`, `-ended` | going on from the last place, and the end with the next lesson (D6) |
+| `lesson-own-broken`, `-unplayable`, `-silent` | the storage does not answer, a browser that plays no film, a film without sound |
+| `admin-film-new`, `-stopped`, `-queued`, `-theirs`, `-checking`, `-soundless` | more states of «فيديو مرفوع» (D7 to D13, D18, D20) |
+| `admin-film-cancel`, `-replace`, `-back`, `-remove` | the four windows before something is lost (D14), the first one with «رجوع» |
+| `admin-film-sound` | a sound file by hand was taken away, and the film's own is back (D16) |
+
+- **The film in the pictures is a test picture of ffmpeg** that stands still, on a lesson of the test data. The states are written
+  into the server's answer, so that a picture does not depend on how fast something is prepared.
+- **Not in a picture**: an upload that another admin overtook, each single reason of a failure (one stands for all), and the table
+  of single items (D17), which has the same badges as `admin-series-films`.
+- **Two faults that the pictures showed**, both repaired: on a desktop the list of the quality opened beside the buttons
+  (it has a line of its own now, and `own-video.spec.ts` checks that it stands under them); and in «هيترفع بعد …» the number and
+  the end of a file's name were swapped («mp4.4»).
+
+**Why two runs differed.** Both variants of both pictures were made here on purpose, with the same bytes as in CI.
+
+- `admin-film-cancel-1440-light`: the pictures were meant to be taken with reduced motion, but `playwright.config.ts` named it
+  where Playwright ignores it. So the page still scrolled smoothly when the window opened, and stopped at 42 or at 0 pixels,
+  depending on the speed of the machine. `3c74f4b` waited for the window and not for the page behind it. The setting stands in
+  `contextOptions` now, and each picture checks that the page sees it.
+- `home-promo-390-dark`: one point at the edge of one letter. The page was painted, then the day of the last lesson was written
+  over, the browser painted only that part anew, and the edges of what was there before got another shade. The same happened to
+  `lesson-own-playing`, with two variants in five tries. The pictures are painted in whole tiles now
+  (`--disable-partial-raster`), and that one was the same five times of five. The front page also stays unpainted until the words are there.
+- `lesson-own-…`: the number in the two turning arrows was drawn before its font was there.
+
+**Two pictures of `admin-series-missing` are not the bytes that Ahmed accepted**, and the check is green all the same. At 1440 px 9
+points (light) and 7 points (dark) at one corner of the lesson's form have another shade, by 1 of 255. The accepted ones were painted
+in parts and CI's new ones in whole tiles: the same page without `--disable-partial-raster` gives the accepted bytes, and with it
+CI's. The other accepted pictures are the same to the byte. The check does not see it, because Playwright's comparison leaves out a
+difference in colour that is too small to notice (`threshold`, 0.2 by default). So "any changed pixel" in `baselines.spec.ts` means any
+pixel that looks different. The two baselines stay as he accepted them.
+
+**Time in CI.** The browser tests reached the 40 minutes of their job with every test passed, and the pictures would reach their
+60. Each is two jobs now, with the limit as it was and no test left out.
+
+## Findings on part 2, repaired with part 3
+
+- **Giving up a film that goes on and waits for its turn** takes what arrived of it from the server too. The browser knows the
+  upload from the moment the file is chosen, not only once it is its turn.
+- **Back out of the panel asks while a film is sent.** The menu of the site and signing in lead into the panel by a page load
+  now (`enter.ts`). Links inside the panel stay as they were. One way is left: from the panel to the site by «عرض الموقع»,
+  Back, a new upload, and then Forward goes on without a question. The parts that arrived are kept there too.
+- **A full disk while a film is looked at** is recorded as the storage and tried again. The words were read from the image's own
+  ffmpeg on a disk of 16 KB.
+- **Found on the way, older than 005**: `returnTo` after signing in could still name another host once the browser had taken the
+  dots out of the path. It is refused now, with a test that failed before.
+
+## The part that the test of a cut upload missed
+
+`admin-upload-resume.spec.ts` failed once in CI: part 8 of 8 "did not arrive". **The upload loses nothing; the test counted too
+little.** It counted the answers that a page heard. The old tab still sent the last part while it was being closed, storage took it,
+and the answer was lost with the tab. The second tab asked storage, saw the part, and rightly did not send it again. Made here on
+purpose: the same red line, storage holding part 8 at its full size, and a file that became ready.
+
+- **A file without its last part cannot become ready.** Before the parts are put together the server compares their number and
+  their sizes with what storage lists, and the worker compares the SHA-256 of the whole before it publishes. With a browser
+  that was made to forget the last part the upload ended as failed.
+- **The test now loses an answer in every run**, closes the tab while the line is cut, and takes what arrived from what
+  the server tells the second tab. It expects more than before: nothing that was answered for is gone, and each part that storage
+  lacked is sent once. Twelve runs of twelve passed, and more with two processors only.
+- `admin-own-video.spec.ts` counted the same way and would have failed one day. Both share `e2e/parts.ts`.
+
+## The place that a pause could lose
+
+Comparing the accepted pictures here showed `lesson-own-resume` twice with the bar at 0:00 under «هنكمّل من 1:15». It was no fault of
+the picture. Chrome says that a film stands at 0 when it is paused in the moment in which it goes to its first place, and plays on
+from the right place afterwards. Our player believed it: the bar went to 0:00, and the device forgot where the visitor was. The
+moment is a few thousandths of a second on a desktop, and longer on a slow phone.
+
+`use-media.ts` now knows where the element was sent, and does not take a 0 from a paused element that was sent elsewhere. The test
+in `own-video.spec.ts` pauses in exactly that moment; it failed before. The sound of 003 was tried in the same moment: Chrome names its
+place rightly.
+
+## Films of few pictures a second
+
+On `c1c8589` five pictures of one run waited until their time was over: the film was sent to 1:15 and never arrived. The run of the
+same commit beside it was green. **The pause fix `5a48ab1` is not the cause**; it only reads what the element says.
+
+- **The cause is in the test film.** It showed one picture a second. ffmpeg holds back a number of pictures before it writes them,
+  and with one a second that is many seconds, so it wrote the sound into pieces it does not belong to. Where exactly depends on the
+  machine and changes with every film: in 12 of 40 copies made here the sound of 1:15 lay in another piece than its picture. A paused
+  film then waits for that sound for ever. With such a copy the red pictures of CI were made here, with one of the good ones
+  180 tries passed. Each job draws its own film, which is why one run was red and the other green.
+- **The worker had the same fault, and that one matters.** A film with one drawing under a voice, a usual form of older lessons, was
+  refused as a file that cannot be used, because the sound filled the first piece and no picture was found in it. The worker now writes
+  at least 10 pictures a second (at most 30, as before), and shows each picture as often as that needs. Repeated pictures take next to no
+  room. `TestEachPieceHoldsTheSoundOfItsPicture` failed before. Films with 5, 25 and 30 pictures were right before too.
+- The test film has 10 pictures a second now as well: 32 copies, made with one to twelve processors, are all right. The pictures are the
+  accepted ones, and no waiting time was changed.
+- A wait for the film that fails now says where the film stands, what is loaded and which pieces were given last. With a faulty copy it
+  shows the hole in the sound at once.

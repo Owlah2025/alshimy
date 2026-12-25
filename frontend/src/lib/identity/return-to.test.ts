@@ -30,6 +30,11 @@ test("rejects destinations that leave this origin", () => {
     "javascript:alert(1)",
     "data:text/html,<script>alert(1)</script>",
     "http://evil.example",
+    // These look harmless and become "//evil.example" once their dots are taken out.
+    "/.//evil.example",
+    "/..//evil.example",
+    "/%2e//evil.example",
+    "/courses/..//evil.example",
   ]) {
     assert.equal(safeReturnTo(hostile), null, `expected null for ${hostile}`);
   }

@@ -47,17 +47,15 @@ admin.
 ```bash
 cd backend
 BOOTSTRAP_ADMIN_PASSWORD='choose-a-temporary-passphrase' \
-DATABASE_URL='postgres://alshimy:alshimy@localhost:5432/alshimy?sslmode=disable' \
-PASSWORD_SCREEN_MODE=deterministic \
-go run ./cmd/bootstrap-admin \
+docker compose exec -T -e BOOTSTRAP_ADMIN_PASSWORD api alshimy-bootstrap-admin \
   -email admin@example.com \
   -display-name "مدير الموقع" \
   -operation-id local-first-admin \
   -principal "$(whoami)@localhost"
 ```
 
-`PASSWORD_SCREEN_MODE=deterministic` is the development password screen; production uses the
-compromised-password check. The command prints `created Administrator …` and says the password
+It runs inside the API's container, which has all the settings it needs. The stack has the development password
+screen (`PASSWORD_SCREEN_MODE=deterministic`); production uses the compromised-password check. The command prints `created Administrator …` and says the password
 must be changed at first sign-in.
 
 Then open http://localhost:3000/auth/login and sign in with that email and password. The site asks

@@ -42,11 +42,17 @@ https://made-up-account.r2.cloudflarestorage.com {
 	reverse_proxy storage:9000
 }
 
+# The storage here answers other sites the same for all its buckets. R2 has a rule
+# for each, so its answer is taken away and the one of deploy/r2/cors-public.json
+# given, which world.sh writes in Caddy's words.
 https://media.alshimy.com {
 	import tls
+	import /etc/caddy/cors-public.caddy
 	rewrite * /alshimy-media{uri}
 	reverse_proxy storage:9000 {
 		header_up Host storage:9000
+		header_up -Origin
+		header_down -Access-Control-*
 	}
 }
 
