@@ -2,17 +2,18 @@ package email
 
 import (
 	"errors"
+	"fmt"
 	"net/mail"
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 )
 
-// The only transactional messages the site sends (BR-T1): the sign-up
-// verification code and the password reset. Answers to questions arrive with
-// spec 006.
+// The messages with a code or a link of an account (BR-T1). The third and last
+// message of the site is the one about an answer: RenderAnswer.
 const (
 	TemplateVerifyEmailOTP = "student-email-verification-otp-v1"
 	TemplatePasswordReset  = "account-password-reset-v1"
@@ -144,7 +145,11 @@ func (r *Renderer) Render(request RenderRequest) (Message, error) {
 	if request.Template == TemplateVerifyEmailOTP {
 		code = request.Payload.VerificationToken
 	}
-	htmlBody, err := renderHTML(request.Template, copy, actionURL, expiry, code, r.siteName)
+	htmlBody, err := r.shell(messagePage{
+		Preheader: preheaderFor(request.Template), Title: copy.Title, Body: copy.Body,
+		Action: copy.Action, ActionURL: actionURL, Footer: copy.Footer,
+		Expiry: expiry, ExpiryLabel: expiryLabelFor(code != ""), Code: code,
+	})
 	if err != nil {
 		return Message{}, errors.New("transactional email HTML rendering failed")
 	}
@@ -224,4 +229,121 @@ func (r *Renderer) actionURL(request RenderRequest) (string, error) {
 	default:
 		return "", errors.New("transactional email template is unsupported")
 	}
+}
+
+// longestAnswer is how much of an answer an email repeats (BR-N8).
+const longestAnswer = 1000
+
+// Answer is what the email about an answered question says (spec 006, BR-T3). It
+// has no place for the question, the name of the asker or the file of a recording.
+type Answer struct {
+	Recipient string
+	Code      string
+	// Text is the whole written answer, or empty.
+	Text string
+	// VoiceSec is how long the recording is, and 0 without one.
+	VoiceSec int
+	Lesson   *LinkedLesson
+	// Page is the path of the private page.
+	Page string
+}
+
+// LinkedLesson is a lesson or lecture of the site that belongs to an answer.
+type LinkedLesson struct {
+	Title string
+	Page  string
+	// AtSec is where to begin, and 0 for the beginning.
+	AtSec int
+}
+
+// Interface words. None of them is an answer.
+const (
+	lessonLabel   = "درس ليه علاقة بسؤالك:"
+	answerTitle   = "وصل الرد على سؤالك"
+	answerPreview = "تقدر تشوف الرد كله في صفحة متابعة سؤالك."
+	answerIsLong  = "الرد طويل، هتلاقيه كله في صفحة المتابعة."
+	answerAction  = "افتح الرد"
+	answerFooter  = "الرابط ده خاص بيك، احفظه."
+)
+
+// RenderAnswer makes the email about an answer, in the shell of the others.
+func (r *Renderer) RenderAnswer(answer Answer) (Message, error) {
+	switch {
+	case !ValidBareMailbox(answer.Recipient):
+		return Message{}, errors.New("transactional email destination is missing")
+	case strings.TrimSpace(answer.Code) == "" || strings.ContainsAny(answer.Code, "\r\n\x00"):
+		return Message{}, errors.New("the email about an answer needs the number of the question")
+	case !strings.HasPrefix(answer.Page, "/ask/track/"):
+		return Message{}, errors.New("the email about an answer needs the page of the question")
+	}
+	parts := r.answerParts(answer)
+	page := messagePage{
+		Preheader: answerPreview, Title: answerTitle, Body: "رقم السؤال: " + answer.Code,
+		Action: answerAction, ActionURL: r.publicOrigin + answer.Page, Footer: answerFooter, Answer: &parts,
+	}
+	htmlBody, err := r.shell(page)
+	if err != nil {
+		return Message{}, errors.New("transactional email HTML rendering failed")
+	}
+	return Message{
+		From: r.from, Recipient: answer.Recipient, ReplyTo: r.replyTo, Subject: answerTitle + " " + answer.Code,
+		Text: r.answerText(page), HTML: htmlBody,
+	}, nil
+}
+
+// answerParts are the parts of an answer as the email shows them.
+type answerParts struct {
+	// Paragraphs hold their lines.
+	Paragraphs            [][]string
+	Voice                 string
+	LessonTitle, LessonAt string
+	LessonURL             string
+}
+
+func (r *Renderer) answerParts(answer Answer) answerParts {
+	var parts answerParts
+	switch {
+	case utf8.RuneCountInString(answer.Text) > longestAnswer:
+		parts.Paragraphs = [][]string{{answerIsLong}}
+	case answer.Text != "":
+		for _, paragraph := range strings.Split(answer.Text, "\n\n") {
+			parts.Paragraphs = append(parts.Paragraphs, strings.Split(paragraph, "\n"))
+		}
+	}
+	switch {
+	case answer.VoiceSec > 0 && answer.Text == "":
+		parts.Voice = "الرد صوتي (" + clock(answer.VoiceSec) + "). اسمعه في صفحة المتابعة."
+	case answer.VoiceSec > 0:
+		parts.Voice = "فيه كمان رد صوتي (" + clock(answer.VoiceSec) + ")."
+	}
+	if answer.Lesson != nil {
+		parts.LessonTitle, parts.LessonURL = answer.Lesson.Title, r.publicOrigin+answer.Lesson.Page
+		if answer.Lesson.AtSec > 0 {
+			parts.LessonAt = "، من الدقيقة " + clock(answer.Lesson.AtSec)
+		}
+	}
+	return parts
+}
+
+func (r *Renderer) answerText(page messagePage) string {
+	blocks := []string{page.Title, page.Body}
+	for _, lines := range page.Answer.Paragraphs {
+		blocks = append(blocks, strings.Join(lines, "\n"))
+	}
+	if page.Answer.Voice != "" {
+		blocks = append(blocks, page.Answer.Voice)
+	}
+	if page.Answer.LessonTitle != "" {
+		blocks = append(blocks, lessonLabel+" "+page.Answer.LessonTitle+page.Answer.LessonAt+"\n"+page.Answer.LessonURL)
+	}
+	return strings.Join(append(blocks, page.Action+": "+page.ActionURL, page.Footer, footerLabel(r.siteName)), "\n\n")
+}
+
+// clock is a length or a place as the site writes it: 3:05, 1:02:05.
+func clock(seconds int) string {
+	minutes := seconds / 60
+	if minutes < 60 {
+		return fmt.Sprintf("%d:%02d", minutes, seconds%60)
+	}
+	return fmt.Sprintf("%d:%02d:%02d", minutes/60, minutes%60, seconds%60)
 }

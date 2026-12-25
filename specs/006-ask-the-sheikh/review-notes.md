@@ -259,3 +259,28 @@ twenty a day and the other specs of the panel ask too.
 | leaving | «تسيب التسجيل؟», «التسجيل لسه مابقاش «جاهز»، ولو سبت الصفحة هيضيع.», «سيبه», «استنى» |
 | while it plays, and when it does not | «تسجيل صوتي · 0:12 من 2:14», «التسجيل مش راضي يشتغل. حاول تاني.» |
 | the empty answer | «اكتب الرد أو سجّله أو اربطه بدرس الأول.» |
+
+## Part 5: the answer arrives (T038–T048), begun
+
+**Email (T038–T040, and T041 without the loop of the worker)**
+
+- **Not finished**: `Courier` is built and tried, but nothing in `cmd/worker` calls it yet. An answer is stored and waits.
+- `SendFailure` has the number of the provider's answer now. "401, 403" of the contract cannot be told by the names alone:
+  Resend calls a domain that ended `validation_error`, as it does a refused address.
+- When the day's emails are used up, the waiting answers say so in the panel at once, not only when Resend refused one.
+- Codes of a provider that is not used any more do not hold up the answers.
+- An answer whose only part was a lesson that is hidden now is still announced: the page says what happened.
+- A recording alone is announced with «الرد صوتي (3:05). اسمعه في صفحة المتابعة.», because «فيه كمان» needs something before it.
+- `email-preview` counts three emails now, and its test with it (BR-T1).
+- **New words for Ahmed**: the sentence about a recording alone, «رقم السؤال: …» under the title, «درس ليه علاقة بسؤالك: …، من الدقيقة …», and
+  the preview line «تقدر تشوف الرد كله في صفحة متابعة سؤالك.»
+
+## Still to do, from the reviews
+
+- **Before the site opens**: a film whose picture ends long before its sound keeps its last picture until the sound ends, and a film whose
+  only picture is very short is taken as well, or refused with a message that says what to do (decided on PR #10, 2026-12-25). In a
+  commit of its own, test first, before the review after phase 8.
+- In the same place: only the sounds of the two levels are filled with silence up to the end of the picture, so that memory does not grow
+  with a sound that ends early. And `host-check.sh` says something when a film of the site answers 404 or 5xx (review of `b506293`).
+- T058 deletes the rows of `question_counters` that are older than yesterday, with a test (review of `d2cc569`).
+- The 28 accepted pictures that changed in more than the menu wait for Ahmed: `admin-settings*`, `own-sessions`, `admin-film-back`.
