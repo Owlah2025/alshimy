@@ -56,7 +56,7 @@ out; **later** means the spec named in the notes does it.
 - Backend packages: `admin` (audit), `auth`, `config`, `db`, `email`, `health`, `httpapi`,
   `identity`, `logging`, `media`, `outbox`, `problem`, `queue`, `ratelimit`, `requestid`, `storage`.
 - Backend commands: `api`, `worker`, `migrate`, `migrate-to-version`, `bootstrap-admin`,
-  `email-preview`, `email-preflight`, `enhancement-drain`, `storage-fixture`, `e2e-seed`.
+  `email-preview`, `email-preflight`, `storage-fixture`, `e2e-seed`.
 - Frontend: `components/{auth,brand,common,layout,media,ui}`, `lib/{api,formatters,identity}`,
   `config/site.ts`, `lib/strings.ts`; routes per `specs/001-foundation-shell/contracts/ui-routes.md`.
 - Deleted: academic, access, catalog, catalogue, contact, entitlement, instructor, learning,

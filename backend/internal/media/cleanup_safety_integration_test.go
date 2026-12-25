@@ -138,7 +138,7 @@ func TestIntegrationCleanupSafety_RecoveryRefusedForReferencedPrefix(t *testing.
 	prefix := ProcessingOutputPrefix(request.AssetVersionID, operationID)
 	store.put(prefix+"/720p/playlist.m3u8", []byte("#EXTM3U"))
 
-	// Simulate that a progressive or partial rendition was persisted into PostgreSQL
+	// Simulate that a rendition of this attempt is stored in PostgreSQL
 	if _, err := f.pool.Exec(f.ctx, `
 		INSERT INTO video_renditions (asset_version_id, name, storage_object_key, width, height, bitrate_kbps, duration_ms)
 		VALUES ($1::uuid, '720p', $2, 1280, 720, 2800, 60000)

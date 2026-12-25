@@ -76,11 +76,9 @@ func mountUploadRoutes(admin *gin.RouterGroup, foundation *MediaFoundation, boun
 	uploads.DELETE("/:id/multipart", h.abortMultipartUpload)
 
 	// Re-running processing, and the two procedures of a deployment without
-	// ordinary upload, also need ADMIN_OPERATIONS, as in 001. Spec 005 uses
-	// retry-enhancements for video.
+	// ordinary upload, also need ADMIN_OPERATIONS, as in 001.
 	operations := uploads.Group("", requireCapability(boundary.principals, boundary.logger, identity.CapAdminOperations))
 	operations.POST("/:id/retry", h.retry)
-	operations.POST("/:id/retry-enhancements", h.retryEnhancements)
 	operations.POST("/:id/out-of-band-scan-evidence", strictJSONMiddleware(func() any { return &mediaOutOfBandScanBody{} }, mediaRequestBodyLimit), h.recordOutOfBandScanEvidence)
 	operations.POST("/catalogue-loads", strictJSONMiddleware(func() any { return &mediaUploadBody{} }, mediaRequestBodyLimit), h.beginCatalogueLoad)
 	operations.POST("/catalogue-loads/:id/completions", strictJSONMiddleware(func() any { return &mediaCompletionBody{} }, mediaRequestBodyLimit), h.completeCatalogueLoad)
@@ -202,16 +200,6 @@ func (h *mediaHandlers) retry(c *gin.Context) {
 	c.JSON(http.StatusAccepted, gin.H{"asset_version_id": c.Param("id"), "status": media.UploadProcessing})
 }
 
-func (h *mediaHandlers) retryEnhancements(c *gin.Context) {
-	if err := h.service.RetryEnhancements(c.Request.Context(), media.RetryRequest{
-		AssetVersionID: c.Param("id"), AdminAccountID: c.GetString(ctxUserIDKey), ActorDescriptor: c.GetString(ctxUserIDKey),
-	}); err != nil {
-		writeMediaProblem(c, err)
-		return
-	}
-	c.JSON(http.StatusAccepted, gin.H{"asset_version_id": c.Param("id"), "state": media.StatePlayable, "queued": true})
-}
-
 func requireRole(role identity.Role) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		principal, ok := principalFrom(c)
@@ -246,8 +234,6 @@ func writeMediaProblem(c *gin.Context, err error) {
 	case errors.Is(err, media.ErrNotAuthorized):
 		writeProblem(c, problem.NotAuthorized())
 	case errors.Is(err, media.ErrConflict):
-		writeProblem(c, problem.UnsupportedStateTransition())
-	case errors.Is(err, media.ErrEnhancementNotEligible), errors.Is(err, media.ErrEnhancementActive):
 		writeProblem(c, problem.UnsupportedStateTransition())
 	default:
 		writeProblem(c, problem.Internal(""))

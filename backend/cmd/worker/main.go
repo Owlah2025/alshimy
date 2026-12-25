@@ -71,9 +71,6 @@ func main() {
 			return
 		}
 	}
-	// The baseline carries the automatic enhancement recovery state.
-	autoRecoveryStateAvailable := true
-
 	storageClient, err := storage.New(ctx, storage.Options{
 		Endpoint:        cfg.S3Endpoint(),
 		PresignEndpoint: cfg.S3PresignEndpoint(),
@@ -145,17 +142,6 @@ func main() {
 				Active: observation.Active, Limit: observation.Limit, Outcome: observation.Outcome,
 			})
 		},
-		AutoRecoveryStateAvailable:     autoRecoveryStateAvailable,
-		AutoEnhancementRecoveryEnabled: cfg.MediaAutoEnhancementRecoveryEnabled(),
-		ObserveAutoRecovery: func(observation media.AutoRecoveryObservation) {
-			logger.MediaAutoRecovery(logging.MediaAutoRecoveryEvent{
-				Phase: string(observation.Phase), AssetVersionID: observation.AssetVersionID,
-				IntentID: observation.IntentID, OperationID: observation.OperationID,
-				AttemptNumber: observation.AttemptNumber, ConsecutiveFailures: observation.Failures,
-				FailureCategory:      observation.FailureCategory,
-				NextAttemptInSeconds: int(observation.NextAttemptIn / time.Second),
-			})
-		},
 	})
 	if err != nil {
 		exitWorker(logger, "media_worker_build", logging.ErrorClassOf(err))
@@ -218,7 +204,7 @@ func main() {
 	}
 	logger.WorkerLifecycle(logging.WorkerReady)
 	uploadService, err := media.NewService(media.ServiceOptions{DB: pool, Store: storageClient, Outbox: writer, Scanner: scanner,
-		UploadURLExpiry: cfg.UploadURLExpiry(), MaxUploadBytes: cfg.MaxUploadSizeBytes(), OperatingMode: media.OperatingMode(cfg.MediaOperatingMode()), AutoRecoveryStateAvailable: autoRecoveryStateAvailable})
+		UploadURLExpiry: cfg.UploadURLExpiry(), MaxUploadBytes: cfg.MaxUploadSizeBytes(), OperatingMode: media.OperatingMode(cfg.MediaOperatingMode())})
 	if err != nil {
 		exitWorker(logger, "multipart_verifier_build", logging.ErrorClassOf(err))
 		return
@@ -257,17 +243,6 @@ func main() {
 		defer close(multipartCleanupDone)
 		runMultipartCleanup(ctx, pool, storageClient, logger)
 	}()
-	// Sibling of the stale-media recovery loop above, and started ONLY when the
-	// flag and the schema both permit it. When it is not started nothing about
-	// automatic recovery runs: no candidate query, no scheduler write, no outbox
-	// intent.
-	autoRecoveryDone := make(chan struct{})
-	go func() {
-		defer close(autoRecoveryDone)
-		if worker.AutoEnhancementRecoveryEnabled() {
-			runMediaAutoEnhancementRecovery(ctx, worker, logger)
-		}
-	}()
 	emailDispatcherDone := make(chan struct{})
 	go func() {
 		defer close(emailDispatcherDone)
@@ -284,7 +259,6 @@ func main() {
 	<-multipartCleanupDone
 	<-verificationDone
 	<-mediaCopyDone
-	<-autoRecoveryDone
 	<-emailDispatcherDone
 	<-thumbnailCleanupDone
 	<-contentPurgeDone
@@ -390,33 +364,6 @@ func runMediaDispatcher(ctx context.Context, dispatcher *media.Dispatcher, logge
 		if _, err := dispatcher.DispatchPending(ctx, 50); err != nil {
 			logger.WorkerFailed(logging.WorkerFailureEvent{
 				Operation: "media_outbox_dispatch", ErrorClass: logging.ErrorClassOf(err), RetryCount: -1, MaxRetry: -1,
-			})
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
-	}
-}
-
-// runMediaAutoEnhancementRecovery is the 3C-C reconciler: a worker-local sibling
-// of runMediaRecovery, on the same interval and batch size, because the work it
-// does is the same shape — a bounded scan of durable database state that
-// converges whether one worker runs it or several do.
-//
-// It is never the source of correctness. Every decision it makes is a
-// compare-and-set against state 0045 owns, so a second reconciler on another
-// worker produces one intent rather than two, and a reconciler that dies mid-pass
-// loses nothing.
-func runMediaAutoEnhancementRecovery(ctx context.Context, worker *media.Worker, logger *logging.Logger) {
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-	for {
-		if _, err := worker.ScheduleAutoEnhancementRecovery(ctx, 25); err != nil && !errors.Is(err, context.Canceled) {
-			logger.WorkerFailed(logging.WorkerFailureEvent{
-				Operation: "media_auto_enhancement_recovery", ErrorClass: logging.ErrorClassOf(err),
-				RetryCount: -1, MaxRetry: -1,
 			})
 		}
 		select {

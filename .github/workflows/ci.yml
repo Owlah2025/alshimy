@@ -625,7 +625,7 @@ jobs:
       - name: The backend image holds the server's programs and no test program
         run: |
           got="$(docker run --rm alshimy-backend:ci sh -c 'cd /usr/local/bin && ls alshimy-* | sort | xargs')"
-          want="alshimy-api alshimy-bootstrap-admin alshimy-email-preflight alshimy-enhancement-drain alshimy-migrate alshimy-worker"
+          want="alshimy-api alshimy-bootstrap-admin alshimy-email-preflight alshimy-migrate alshimy-worker"
           if [ "$got" != "$want" ]; then
             echo "in the image: $got" >&2
             echo "expected:     $want" >&2

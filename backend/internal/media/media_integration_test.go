@@ -216,7 +216,6 @@ func newMediaFixture(t *testing.T) *mediaFixture {
 		// automatic recovery state genuinely exists. Declaring it available is the
 		// truthful configuration, and it is what lets an accepted manual request
 		// suppress automatic scheduling the way production at schema 45+ does.
-		AutoRecoveryStateAvailable: true,
 	})
 	if err != nil {
 		t.Fatalf("constructing media service: %v", err)

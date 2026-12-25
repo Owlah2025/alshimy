@@ -18,10 +18,8 @@ func TestAssetVersionStateMachineAcceptsOnlyApprovedTransitions(t *testing.T) {
 		{StateScanning, StateScanError},
 		{StateScanPassed, StateProcessing},
 		{StateScanPassed, StateReady},
-		{StateProcessing, StatePlayable},
 		{StateProcessing, StateReady},
 		{StateProcessing, StateProcessFailed},
-		{StatePlayable, StateReady},
 		{StateScanFailed, StateQuarantined},
 		{StateScanError, StateQuarantined},
 		{StateProcessFailed, StateQuarantined},
@@ -41,7 +39,7 @@ func TestAssetVersionStateMachineAcceptsOnlyApprovedTransitions(t *testing.T) {
 	every := []AssetVersionState{
 		StateUploaded, StateQuarantined, StateScanning, StateScanPassed,
 		StateScanFailed, StateScanError, StateValidated, StateProcessing,
-		StatePlayable, StateReady, StateProcessFailed,
+		StateReady, StateProcessFailed,
 	}
 	for _, from := range every {
 		for _, to := range every {
@@ -62,8 +60,7 @@ func TestAssetVersionStateMachineAcceptsOnlyApprovedTransitions(t *testing.T) {
 		t.Fatal("unknown source state was accepted")
 	}
 	if StateScanError.Deliverable() || StateProcessFailed.Deliverable() ||
-		StateProcessing.Deliverable() || StateValidated.Deliverable() ||
-		StatePlayable.Deliverable() {
+		StateProcessing.Deliverable() || StateValidated.Deliverable() {
 		t.Fatal("a non-READY state is deliverable")
 	}
 	// Trusted validation is an honest, distinct state. Nothing in the machine
@@ -85,68 +82,29 @@ func TestAssetVersionStateMachineAcceptsOnlyApprovedTransitions(t *testing.T) {
 	}
 }
 
-// TestPlayableStateMirrorsSchema40Trigger pins the Go transition table to the
-// authoritative schema-40 database trigger for every PLAYABLE edge. The trigger
-// admits exactly two: PROCESSING -> PLAYABLE and PLAYABLE -> READY. Everything
-// else touching PLAYABLE is refused by the database, so it must be refused here
-// too — a Go table that is more permissive than the trigger would let a caller
-// reason its way into a state change PostgreSQL will reject at commit.
-func TestPlayableStateMirrorsSchema40Trigger(t *testing.T) {
-	if !StatePlayable.Valid() {
-		t.Fatal("PLAYABLE must be a valid AssetVersionState")
+// A film has no state between "being prepared" and "ready" (005, research R3).
+// The database still knows the value of the earlier design, so a row that says
+// it must not be taken for a state of this machine, in either direction.
+func TestThereIsNoStateBeforeAllLevelsAreThere(t *testing.T) {
+	early := AssetVersionState("PLAYABLE")
+	if early.Valid() || early.Deliverable() {
+		t.Fatal("PLAYABLE is accepted as a state")
 	}
-	// PLAYABLE is stream-ready, not ladder-complete. Generic deliverability
-	// still means READY, and nothing about the mirror fix changes that.
-	if StatePlayable.Deliverable() {
-		t.Fatal("PLAYABLE must not be deliverable")
-	}
-
-	for _, tc := range []struct {
-		from AssetVersionState
-		to   AssetVersionState
-	}{
-		{StateProcessing, StatePlayable},
-		{StatePlayable, StateReady},
-	} {
-		if err := Transition(tc.from, tc.to); err != nil {
-			t.Errorf("schema-40 permits %q -> %q, Go refused it: %v", tc.from, tc.to, err)
-		}
-	}
-
-	// Refused by the trigger, and therefore refused here. PLAYABLE never
-	// regresses: a failed enhancement leaves the version PLAYABLE with its
-	// already-verified renditions, and there is no edge out to a failure or
-	// retry state for the worker or an operator to take.
-	for _, tc := range []struct {
-		from AssetVersionState
-		to   AssetVersionState
-	}{
-		{StateScanPassed, StatePlayable},
-		{StateValidated, StatePlayable},
-		{StateUploaded, StatePlayable},
-		{StateQuarantined, StatePlayable},
-		{StateReady, StatePlayable},
-		{StateProcessFailed, StatePlayable},
-		{StatePlayable, StateProcessFailed},
-		{StatePlayable, StateQuarantined},
-		{StatePlayable, StateProcessing},
-		{StatePlayable, StateScanning},
-		{StatePlayable, StateValidated},
-		{StatePlayable, StatePlayable},
-	} {
-		if err := Transition(tc.from, tc.to); err == nil {
-			t.Errorf("Transition(%q, %q) succeeded, want error", tc.from, tc.to)
-		}
-	}
-
-	// READY stays terminal in both representations.
-	for _, to := range []AssetVersionState{
+	every := []AssetVersionState{
 		StateUploaded, StateQuarantined, StateScanning, StateScanPassed,
 		StateScanFailed, StateScanError, StateValidated, StateProcessing,
-		StatePlayable, StateReady, StateProcessFailed,
-	} {
-		if err := Transition(StateReady, to); err == nil {
-			t.Errorf("Transition(READY, %q) succeeded, want error", to)
+		StateReady, StateProcessFailed,
+	}
+	for _, state := range every {
+		if err := Transition(state, early); err == nil {
+			t.Errorf("Transition(%q, PLAYABLE) succeeded, want error", state)
+		}
+		if err := Transition(early, state); err == nil {
+			t.Errorf("Transition(PLAYABLE, %q) succeeded, want error", state)
+		}
+		// READY stays terminal in both representations.
+		if err := Transition(StateReady, state); err == nil {
+			t.Errorf("Transition(READY, %q) succeeded, want error", state)
 		}
 	}
 }

@@ -78,8 +78,6 @@ var (
 	ErrProcessTimeout         = errors.New("media processing timeout")
 	ErrTranscodeFailed        = errors.New("media transcode failed")
 	ErrRetryScheduled         = errors.New("media retry scheduled")
-	ErrEnhancementNotEligible = errors.New("media enhancement retry is not eligible")
-	ErrEnhancementActive      = errors.New("media enhancement retry is already active")
 	// ErrAudioUnreadable means ffprobe could not read the stored file as MP3
 	// audio with a duration. It is a permanent outcome for these bytes.
 	ErrAudioUnreadable = fmt.Errorf("%w: audio unreadable", ErrInvalidMedia)
@@ -260,23 +258,6 @@ type ScanWork struct {
 	ScanWorkID     string `json:"scan_work_id"`
 }
 
-// EnhancementWork is intentionally only the immutable Asset Version identity.
-// Claim, source validation, ladder derivation, and operation identity belong to
-// worker execution rather than queue creation.
-type EnhancementWork struct {
-	AssetVersionID string `json:"asset_version_id"`
-	// AutoRecoveryIntentID is the automatic recovery intent that asked for this
-	// work, and is also the id of the outbox event that carries it.
-	//
-	// It is optional, and omitted entirely for manual work. That is what keeps
-	// the already-deployed 3C-B payload shape valid: a task carrying only
-	// asset_version_id decodes to an empty intent here and is manual by
-	// definition, which is exactly what it is. Automatic work always carries it,
-	// and the worker refuses an intent the authoritative scheduler row no longer
-	// names rather than treating an unrecognised one as manual.
-	AutoRecoveryIntentID string `json:"auto_recovery_intent_id,omitempty"`
-}
-
 type TranscodeWork struct {
 	AssetVersionID string `json:"asset_version_id"`
 	OperationID    string `json:"operation_id"`
@@ -299,36 +280,6 @@ type TranscodeResult struct {
 	ExpectedRenditions []string
 }
 
-// EnhancementProbe is the execution-time source truth used to plan recovery.
-type EnhancementProbe struct {
-	ExpectedRenditions []string
-	TrustedDurationMS  int64
-}
-
-// EnhancementProcessor is an optional extension of the normal processor. The
-// full-processing interface remains unchanged; only a processor that can
-// re-probe an exact source and encode a selected rung set may execute manual
-// enhancement recovery.
-type EnhancementProcessor interface {
-	ProbeExpected(context.Context, ObjectVersion) (EnhancementProbe, error)
-	TranscodeMissing(context.Context, ObjectVersion, []string, ProgressSink, VerifiedRenditionSink) (TranscodeResult, error)
-}
-
-// VerifiedRenditionSink receives fully verified progressive renditions as they
-// complete storage upload and HEAD verification during transcoding. Calls are
-// synchronous and block the next rendition encode until durable persistence is
-// committed. Any error aborts the transcode pipeline.
-type VerifiedRenditionSink interface {
-	PersistVerifiedRendition(ctx context.Context, rendition Rendition) error
-}
-
-// ProgressiveProcessor is the processor capability that supports synchronous
-// progressive rendition persistence as each rung finishes verification.
-type ProgressiveProcessor interface {
-	Processor
-	TranscodeProgressive(ctx context.Context, object ObjectVersion, progress ProgressSink, renditions VerifiedRenditionSink) (TranscodeResult, error)
-}
-
 // Processor is the durable worker boundary for HLS processing. It returns
 // trusted output metadata; clients never supply duration or rendition counts.
 type Processor interface {
@@ -343,16 +294,6 @@ type ServiceOptions struct {
 	UploadURLExpiry time.Duration
 	MaxUploadBytes  int64
 	OperatingMode   OperatingMode
-
-	// AutoRecoveryStateAvailable reports that the database is at schema 45 or
-	// later, so an accepted manual RetryEnhancements request can durably suppress
-	// automatic scheduling in the same transaction as its outbox event.
-	//
-	// It is a capability gate, not a feature switch: the suppression is written
-	// whenever the state exists, regardless of whether the automatic reconciler is
-	// enabled, because a queued automatic task can outlive the flag being turned
-	// off. Below schema 45 there is no scheduler state to suppress.
-	AutoRecoveryStateAvailable bool
 
 	// The per-kind file caps of spec 002 ([PROPOSAL] in the spec). Each is
 	// optional and falls back to the Default* value in limits.go; composition

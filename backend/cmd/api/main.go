@@ -425,7 +425,6 @@ func buildMediaFoundation(
 		OperatingMode: media.OperatingMode(cfg.MediaOperatingMode()),
 		// The baseline schema carries the automatic recovery state, so an
 		// accepted manual retry can always suppress automatic scheduling.
-		AutoRecoveryStateAvailable: true,
 	})
 	if err != nil {
 		return nil, err

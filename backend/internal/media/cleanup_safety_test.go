@@ -471,19 +471,14 @@ func TestCleanupSafety_CurrentFailurePathClassification(t *testing.T) {
 	}
 }
 
-// 12. NO PLAYABLE
-// Assert no Phase 3B2A path writes PLAYABLE.
-func TestCleanupSafety_NoPlayableTransitionWritten(t *testing.T) {
-	// Verify state constants and assert that StatePlayable remains inert
-	if StatePlayable != "PLAYABLE" {
-		t.Fatalf("unexpected StatePlayable constant: %s", StatePlayable)
-	}
-	// Deliverable states must NOT include StatePlayable
-	if StatePlayable.Deliverable() {
-		t.Fatal("StatePlayable must not be Deliverable in Phase 3B2A")
-	}
+// 12. NOTHING BEFORE READY
+// A film is delivered when all of it is there, and never earlier (005, R3).
+func TestCleanupSafety_OnlyReadyIsDeliverable(t *testing.T) {
 	if StateProcessing.Deliverable() {
 		t.Fatal("StateProcessing must not be Deliverable")
+	}
+	if AssetVersionState("PLAYABLE").Valid() || AssetVersionState("PLAYABLE").Deliverable() {
+		t.Fatal("the early state of a film with some of its levels is gone")
 	}
 	if !StateReady.Deliverable() {
 		t.Fatal("StateReady must be Deliverable")

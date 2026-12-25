@@ -109,77 +109,17 @@ var hlsLadder = []hlsRung{
 	{Name: "240p", Width: 426, Height: 240, VideoKbps: 400, AudioKbps: 96},
 }
 
-// Transcode runs the pipeline without reporting progress or progressive renditions.
-// It exists for callers that have nowhere to put an observation; the worker uses
-// TranscodeProgressive.
+// Transcode runs the pipeline without reporting progress. It exists for callers
+// that have nowhere to put an observation; the worker uses TranscodeWithProgress.
 func (p *FFmpegProcessor) Transcode(ctx context.Context, object ObjectVersion) (TranscodeResult, error) {
-	return p.TranscodeProgressive(ctx, object, nil, nil)
+	return p.TranscodeWithProgress(ctx, object, nil)
 }
 
-// ProbeExpected downloads and re-probes the exact source version without
-// writing storage output. Manual enhancement recovery uses this to derive the
-// current ladder before deciding between ENHANCEMENT and FINALIZATION.
-func (p *FFmpegProcessor) ProbeExpected(ctx context.Context, object ObjectVersion) (EnhancementProbe, error) {
-	if !object.valid() {
-		return EnhancementProbe{}, ErrStaleScanEvidence
-	}
-	if err := p.verifyExpectedObject(ctx, object); err != nil {
-		return EnhancementProbe{}, err
-	}
-	processingCtx, cancel := context.WithTimeout(ctx, p.processingTimeout)
-	defer cancel()
-	localPath, cleanup, err := p.store.DownloadToFileVersion(processingCtx, object.StorageObjectKey, object.StorageObjectVersion)
-	if err != nil {
-		return EnhancementProbe{}, fmt.Errorf("%w: downloading exact media object: %v", ErrStorageUnavailable, err)
-	}
-	defer cleanup()
-	probe, err := p.probe(processingCtx, localPath)
-	if err != nil {
-		return EnhancementProbe{}, classifyProcessorContext(processingCtx, err)
-	}
-	metadata, err := trustedMediaMetadata(probe)
-	if err != nil {
-		return EnhancementProbe{}, err
-	}
-	names := make([]string, 0, len(metadata.rungs))
-	for _, rung := range metadata.rungs {
-		names = append(names, rung.Name)
-	}
-	return EnhancementProbe{ExpectedRenditions: names, TrustedDurationMS: metadata.durationMS}, nil
-}
-
-// TranscodeMissing preserves the normal FFmpeg construction and validation but
-// limits storage writes to the explicitly derived missing rung set. It does
-// not upload a single-attempt master playlist because delivery renders that
-// master from canonical rows, which may span several operation prefixes.
-func (p *FFmpegProcessor) TranscodeMissing(ctx context.Context, object ObjectVersion, missing []string, sink ProgressSink, renditionSink VerifiedRenditionSink) (TranscodeResult, error) {
-	selected := make(map[string]struct{}, len(missing))
-	for _, name := range missing {
-		selected[name] = struct{}{}
-	}
-	return p.transcodeProgressive(ctx, object, sink, renditionSink, selected, false)
-}
-
-// TranscodeWithProgress is the same pipeline, reporting real measured progress
-// into sink as it goes.
-func (p *FFmpegProcessor) TranscodeWithProgress(ctx context.Context, object ObjectVersion, sink ProgressSink) (TranscodeResult, error) {
-	var renditionSink VerifiedRenditionSink
-	if rs, ok := sink.(VerifiedRenditionSink); ok {
-		renditionSink = rs
-	}
-	return p.TranscodeProgressive(ctx, object, sink, renditionSink)
-}
-
-// TranscodeProgressive executes the HLS pipeline with synchronous per-rendition
-// persistence callback. Live FFmpeg progress is reported below each rung's completion
-// boundary, durable persistence executes synchronously after local and storage
-// verification, and the exact rung progress boundary is emitted only after DB
-// commit. Master publication is uploaded last following full-tree validation.
-func (p *FFmpegProcessor) TranscodeProgressive(ctx context.Context, object ObjectVersion, sink ProgressSink, renditionSink VerifiedRenditionSink) (result TranscodeResult, err error) {
-	return p.transcodeProgressive(ctx, object, sink, renditionSink, nil, true)
-}
-
-func (p *FFmpegProcessor) transcodeProgressive(ctx context.Context, object ObjectVersion, sink ProgressSink, renditionSink VerifiedRenditionSink, selected map[string]struct{}, uploadMaster bool) (result TranscodeResult, err error) {
+// TranscodeWithProgress is the same pipeline, reporting measured progress into
+// sink as it goes. The progress of ffmpeg stays below the boundary of its level,
+// which is told only after the files of that level are checked here and in the
+// storage. The list of levels is written last, after the whole folder is checked.
+func (p *FFmpegProcessor) TranscodeWithProgress(ctx context.Context, object ObjectVersion, sink ProgressSink) (result TranscodeResult, err error) {
 	if !object.valid() || strings.TrimSpace(object.ProcessingOperationID) == "" {
 		return TranscodeResult{}, ErrStaleScanEvidence
 	}
@@ -212,22 +152,11 @@ func (p *FFmpegProcessor) transcodeProgressive(ctx context.Context, object Objec
 
 	duration := time.Duration(metadata.durationMS) * time.Millisecond
 	rungs := metadata.rungs
-	if selected != nil {
-		rungs = make([]hlsRung, 0, len(selected))
-		for _, rung := range metadata.rungs {
-			if _, ok := selected[rung.Name]; ok {
-				rungs = append(rungs, rung)
-			}
-		}
-		if len(rungs) != len(selected) {
-			return TranscodeResult{}, fmt.Errorf("%w: requested enhancement rung is not in the compiled ladder", ErrValidation)
-		}
-	}
 	count := len(rungs)
 	reportProgress(processingCtx, sink, StageTranscoding, 0)
 	verifiedRenditions := make([]Rendition, 0, count)
-	expectedRenditions := make([]string, len(metadata.rungs))
-	for i, r := range metadata.rungs {
+	expectedRenditions := make([]string, len(rungs))
+	for i, r := range rungs {
 		expectedRenditions[i] = r.Name
 	}
 
@@ -255,40 +184,33 @@ func (p *FFmpegProcessor) transcodeProgressive(ctx context.Context, object Objec
 			BitrateKbps:      rung.VideoKbps,
 			DurationMS:       metadata.durationMS,
 		}
-		if renditionSink != nil {
-			if err := renditionSink.PersistVerifiedRendition(processingCtx, rendition); err != nil {
-				return TranscodeResult{}, classifyProcessorContext(processingCtx, err)
-			}
-		}
 		verifiedRenditions = append(verifiedRenditions, rendition)
-		// Progress for this rung is emitted only after its storage upload,
-		// HEAD verification, and durable DB persistence commit are complete.
+		// Progress for this rung is emitted only after its storage upload and
+		// HEAD verification are complete.
 		reportProgress(processingCtx, sink, StageTranscoding, rungProgressPercent(index+1, count, 0, duration))
 	}
 
 	if err := processingCtx.Err(); err != nil {
 		return TranscodeResult{}, classifyProcessorContext(processingCtx, err)
 	}
-	if uploadMaster {
-		masterPath := filepath.Join(outDir, "master.m3u8")
-		if err := writeMediaMaster(masterPath, metadata.rungs); err != nil {
-			return TranscodeResult{}, err
-		}
-		files, err := walkMediaFiles(outDir)
-		if err != nil {
-			return TranscodeResult{}, fmt.Errorf("walking HLS output: %w", err)
-		}
-		if len(files) == 0 {
-			return TranscodeResult{}, fmt.Errorf("HLS processing produced no output files")
-		}
-		// Full-tree validation remains authoritative and executes before master publication.
-		if err := validateLocalHLSOutput(outDir, files); err != nil {
-			return TranscodeResult{}, err
-		}
-		reportProgress(processingCtx, sink, StagePackaging, 99)
-		if err := p.uploadVerifiedHLSObject(processingCtx, outDir, prefix, "master.m3u8"); err != nil {
-			return TranscodeResult{}, classifyProcessorContext(processingCtx, err)
-		}
+	masterPath := filepath.Join(outDir, "master.m3u8")
+	if err := writeMediaMaster(masterPath, metadata.rungs); err != nil {
+		return TranscodeResult{}, err
+	}
+	files, err := walkMediaFiles(outDir)
+	if err != nil {
+		return TranscodeResult{}, fmt.Errorf("walking HLS output: %w", err)
+	}
+	if len(files) == 0 {
+		return TranscodeResult{}, fmt.Errorf("HLS processing produced no output files")
+	}
+	// Full-tree validation remains authoritative and executes before master publication.
+	if err := validateLocalHLSOutput(outDir, files); err != nil {
+		return TranscodeResult{}, err
+	}
+	reportProgress(processingCtx, sink, StagePackaging, 99)
+	if err := p.uploadVerifiedHLSObject(processingCtx, outDir, prefix, "master.m3u8"); err != nil {
+		return TranscodeResult{}, classifyProcessorContext(processingCtx, err)
 	}
 	return TranscodeResult{
 		OutputPrefix:       prefix,
@@ -721,15 +643,6 @@ func writeMediaMaster(path string, rungs []hlsRung) error {
 		fmt.Fprintf(&builder, "#EXT-X-STREAM-INF:BANDWIDTH=%d,RESOLUTION=%dx%d\n%s/playlist.m3u8\n", hlsBandwidth(rung), rung.Width, rung.Height, rung.Name)
 	}
 	return os.WriteFile(path, []byte(builder.String()), 0o644)
-}
-
-func hlsRungByName(name string) (hlsRung, bool) {
-	for _, rung := range hlsLadder {
-		if rung.Name == name {
-			return rung, true
-		}
-	}
-	return hlsRung{}, false
 }
 
 // hlsBandwidth is the aggregate video-plus-audio rate already used by the

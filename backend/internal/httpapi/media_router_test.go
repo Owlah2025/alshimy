@@ -193,7 +193,6 @@ func TestD7ProductionMediaRoutesRequireCapabilitiesBeforeHandlers(t *testing.T) 
 		"POST /api/v1/admin/uploads/:id/multipart/completions",
 		"GET /api/v1/admin/uploads/:id",
 		"POST /api/v1/admin/uploads/:id/retry",
-		"POST /api/v1/admin/uploads/:id/retry-enhancements",
 	} {
 		if !mounted[route] {
 			t.Fatalf("production router is missing D7 media route %q", route)

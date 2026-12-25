@@ -11,7 +11,6 @@ COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-api ./cmd/api \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-worker ./cmd/worker \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-migrate ./cmd/migrate \
-    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-enhancement-drain ./cmd/enhancement-drain \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-bootstrap-admin ./cmd/bootstrap-admin \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-email-preflight ./cmd/email-preflight
 
@@ -76,9 +75,6 @@ LABEL org.opencontainers.image.revision=$ALSHIMY_REVISION
 COPY --from=build /out/alshimy-api /usr/local/bin/alshimy-api
 COPY --from=build /out/alshimy-worker /usr/local/bin/alshimy-worker
 COPY --from=build /out/alshimy-migrate /usr/local/bin/alshimy-migrate
-# The read-only enhancement drain check: it reports whether any media
-# enhancement work is still queued. It writes nothing.
-COPY --from=build /out/alshimy-enhancement-drain /usr/local/bin/alshimy-enhancement-drain
 # The first Administrator and the check of the email account are made on the
 # server itself, where PostgreSQL has no address outside the Compose network and
 # no Go is installed, so the two commands have to be in this image (009, A4).
