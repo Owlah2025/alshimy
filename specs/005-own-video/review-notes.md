@@ -292,10 +292,10 @@ screen shows (`strings.test.ts` checks it).
 
 | | Added | Taken out |
 |---|---|---|
-| `backend`, without tests | 4,436 | 4,609 |
-| Its tests | 7,626 | 6,042 |
+| `backend`, without tests | 4,443 | 4,613 |
+| Its tests | 7,669 | 6,042 |
 | `frontend/src`, without tests | 3,067 | 591 |
-| Its tests, in the browser too | 2,700 | 52 |
+| Its tests, in the browser too | 2,703 | 52 |
 | `deploy`, `scripts`, `.github` | 453 | 44 |
 
 So the server's code is smaller than before, although it can do more.
@@ -416,3 +416,20 @@ moment is a few thousandths of a second on a desktop, and longer on a slow phone
 `use-media.ts` now knows where the element was sent, and does not take a 0 from a paused element that was sent elsewhere. The test
 in `own-video.spec.ts` pauses in exactly that moment; it failed before. The sound of 003 was tried in the same moment: Chrome names its
 place rightly.
+
+## Films of few pictures a second
+
+On `c1c8589` five pictures of one run waited until their time was over: the film was sent to 1:15 and never arrived. The run of the
+same commit beside it was green. **The pause fix `5a48ab1` is not the cause**; it only reads what the element says.
+
+- **The cause is in the test film.** It showed one picture a second. ffmpeg holds back a number of pictures before it writes them,
+  and with one a second that is many seconds, so it wrote the sound into pieces it does not belong to. Where exactly depends on the
+  machine and changes with every film: in 12 of 40 copies made here the sound of 1:15 lay in another piece than its picture. A paused
+  film then waits for that sound for ever. With such a copy the red pictures of CI were made here, with one of the good ones
+  180 tries passed. Each job draws its own film, which is why one run was red and the other green.
+- **The worker had the same fault, and that one matters.** A film with one drawing under a voice, a usual form of older lessons, was
+  refused as a file that cannot be used, because the sound filled the first piece and no picture was found in it. The worker now writes
+  at least 10 pictures a second (at most 30, as before), and shows each picture as often as that needs. Repeated pictures take next to no
+  room. `TestEachPieceHoldsTheSoundOfItsPicture` failed before. Films with 5, 25 and 30 pictures were right before too.
+- The test film has 10 pictures a second now as well: 32 copies, made with one to twelve processors, are all right. The pictures are the
+  accepted ones, and no waiting time was changed.
