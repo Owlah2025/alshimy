@@ -316,6 +316,69 @@ func SessionPolicy(endpoint string) Policy {
 	}
 }
 
+// SessionReadPolicy limits who is signed in and where. A page that is loaded asks
+// the first to get its form token, so 200 students of one exam must not use it up
+// for each other, also behind one address. Without Redis each process counts with
+// the same numbers (spec 007, research R18). SessionPolicy keeps the rest, which
+// is one press of one person.
+func SessionReadPolicy(endpoint string) Policy {
+	return Policy{
+		ID:       endpoint + "-v2",
+		Category: "AUTHENTICATED_SESSION",
+		Endpoint: endpoint,
+		Window:   time.Minute,
+		Rules: []Rule{
+			{Dimension: DimensionEndpoint, Limit: 12_000, LocalLimit: 12_000},
+			{Dimension: DimensionIdentifier, Limit: 30, LocalLimit: 30},
+			{Dimension: DimensionNetwork, Limit: 3_000, LocalLimit: 3_000},
+			{Dimension: DimensionGlobal, Limit: 12_000, LocalLimit: 12_000},
+		},
+		LocalMaxKeys: 4096,
+	}
+}
+
+// SessionConfirmationPolicy limits the password that somebody signed in types
+// again. It has the numbers of ProductionLoginPolicy, with the account in the
+// place of the address: this is a second place to guess a password.
+func SessionConfirmationPolicy() Policy {
+	return Policy{
+		ID:       "session-confirmations-v1",
+		Category: "AUTHENTICATED_SESSION",
+		Endpoint: "session-confirmations",
+		Window:   time.Minute,
+		Rules: []Rule{
+			{Dimension: DimensionEndpoint, Limit: ProductionLoginSharedAttemptsPerMinute, LocalLimit: ProductionLoginSharedAttemptsPerMinute},
+			{Dimension: DimensionIdentifier, Limit: ProductionLoginIdentifierAttemptsPerMinute, LocalLimit: ProductionLoginIdentifierAttemptsPerMinute},
+			{Dimension: DimensionSourceAddr, Limit: ProductionLoginSourceAttemptsPerMinute, LocalLimit: ProductionLoginSourceAttemptsPerMinute},
+			{Dimension: DimensionGlobal, Limit: ProductionLoginSharedAttemptsPerMinute, LocalLimit: ProductionLoginSharedAttemptsPerMinute},
+		},
+		LocalMaxKeys: 8192,
+		FailClosed:   true,
+	}
+}
+
+// The numbers of the routes under /me (spec 007, research R18).
+const (
+	StudentRequestsPerMinute  int64 = 120
+	ListeningChangesPerMinute int64 = 12
+	AttemptAnswersPerMinute   int64 = 120
+	AttemptPagesPerMinute     int64 = 20
+)
+
+// StudentPolicy limits a route under /me for one account or one attempt, and for
+// nothing else: a number for the site or for a network would let the students of
+// one exam refuse each other while their time runs.
+func StudentPolicy(endpoint string, limit int64) Policy {
+	return Policy{
+		ID:           endpoint + "-v1",
+		Category:     "STUDENT",
+		Endpoint:     endpoint,
+		Window:       time.Minute,
+		Rules:        []Rule{{Dimension: DimensionIdentifier, Limit: limit, LocalLimit: limit}},
+		LocalMaxKeys: 4096,
+	}
+}
+
 // DevelopmentLoginPolicy adds the anonymous-browser layer to the keyed
 // normalized-email, network, endpoint, and global layers.
 func DevelopmentLoginPolicy() Policy {

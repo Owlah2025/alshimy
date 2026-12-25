@@ -82,19 +82,18 @@ ALLOWLIST=(
   # restriction state, Audit, and session rotation commit atomically. No
   # password plaintext is read here.
   "internal/identity/password_change.go"
-  # Argon2id credential hash and fresh action bearer cross directly into
-  # PostgreSQL and authenticated outbox encryption during atomic admission.
-  "internal/identity/admission.go"
-  # The fresh password-reset bearer crosses directly into authenticated outbox
-  # encryption inside the atomic reset-request transaction, and no further. It
-  # is never logged, never returned in a response, and never stored: only its
-  # SHA-256 digest reaches identity_action_secrets. Same boundary and same
-  # reasoning as admission.go above, for the PASSWORD_RESET purpose.
+  # The encoded Argon2id hash of a sign-up goes to PostgreSQL, where it waits
+  # beside its code until that is entered. No password plaintext is read here.
+  "internal/identity/signup.go"
+  # The encoded replacement Argon2id hash goes to PostgreSQL in the transaction
+  # that uses up the one-time token. The token itself is not read here: it leaves
+  # through session_response.go, and only its SHA-256 digest is stored.
   "internal/identity/recovery.go"
   # The password-plaintext boundary itself. See check 4.
   "internal/identity/credential.go"
   # Opaque session and CSRF plaintext cross only into the hardened cookie and
-  # no-store JSON body after their authoritative transaction has committed.
+  # no-store JSON body after their authoritative transaction has committed. So
+  # does the one-time token for a new password, into a no-store JSON body.
   "internal/auth/session_response.go"
   # The emailed verification code crosses exactly once, into the Code field of
   # outbox.VerificationCodeDelivery, and no further. That struct is the
@@ -102,8 +101,9 @@ ALLOWLIST=(
   # AES-GCM-authenticated ciphertext, so the plaintext never reaches the clear
   # SafePayload, a log line, an HTTP response, a URL, or a database column. The
   # dedicated boundary check below pins the single read and the field it lands
-  # in. Human-reviewed.
-  "internal/identity/admission_otp.go"
+  # in. Spec 007 moved the read here from admission_otp.go, which a human had
+  # reviewed; the move itself is on the list for the review of 007.
+  "internal/identity/email_codes.go"
   # IDENTITY_OTP_PEPPER is a cryptographic signer key. The plaintext is read
   # only to check its minimum length and to key HMAC-SHA256; it is never
   # returned, logged, serialized, or stored. This is the same class of boundary
@@ -132,8 +132,8 @@ REDIS_PASSWORD_BOUNDARY_EXPOSURES=2
 # outbox payload. The count is pinned rather than bounded for the same reason
 # the password boundary is — a six-digit code is low entropy, so a second
 # handling path is exactly how it would end up somewhere searchable.
-OTP_DELIVERY_BOUNDARY_FILE="internal/identity/admission_otp.go"
-OTP_DELIVERY_BOUNDARY_CALL='Code:[[:space:]]+request\.otp\.Code\.Expose\(\),'
+OTP_DELIVERY_BOUNDARY_FILE="internal/identity/email_codes.go"
+OTP_DELIVERY_BOUNDARY_CALL='Code:[[:space:]]+prepared\.code\.Expose\(\),'
 OTP_DELIVERY_BOUNDARY_EXPOSURES=1
 
 # The OTP pepper is read three times, all inside its own type: twice to check

@@ -1,0 +1,32 @@
+/** The public layout: Main, HomeDesktop, Menu and NavBar artboards. */
+export const layout = {
+  menu: "القائمة",
+  closeMenu: "إغلاق القائمة",
+  searchAria: "البحث",
+  sections: "أقسام الموقع",
+  darkMode: "الوضع الداكن",
+  admin: "لوحة التحكم",
+  adminHint: "(للأدمن)",
+  account: "حسابي",
+  askSheikh: "اسأل الشيخ",
+  items: {
+    home: "الرئيسية",
+    series: "السلاسل العلمية",
+    lecturesLong: "المحاضرات والمواعظ والخطب",
+    lectures: "المحاضرات",
+    qa: "سؤال وجواب",
+    schedule: "جدول الدروس",
+    exams: "الاختبارات",
+    about: "عن الشيخ",
+    search: "البحث",
+  },
+  footer: {
+    site: "الموقع",
+    channels: "القنوات الرسمية",
+    youtube: "يوتيوب",
+    facebook: "فيسبوك",
+    telegram: "قناة تليجرام",
+    telegramBot: "بوت الأسئلة",
+    privacy: "الخصوصية",
+  },
+};

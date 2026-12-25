@@ -194,7 +194,7 @@ func TestContentSchema(t *testing.T) {
 		if err := pool.QueryRow(ctx, `SELECT string_agg(enumlabel, ',' ORDER BY enumsortorder) FROM pg_enum WHERE enumtypid = 'audit_module'::regtype`).Scan(&modules); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.HasSuffix(modules, ",CONTENT,SETTINGS,QUESTIONS") {
+		if !strings.HasSuffix(modules, ",CONTENT,SETTINGS,QUESTIONS,EXAMS,STUDENTS") {
 			t.Fatalf("audit modules = %q", modules)
 		}
 	})

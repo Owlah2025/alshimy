@@ -1,0 +1,99 @@
+package httpapi
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/listening"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/requestid"
+)
+
+type studentHandlers struct {
+	students  *identity.Students
+	listening *listening.Store
+}
+
+type studentNameRequest struct {
+	Name string `json:"name"`
+}
+
+func (h *studentHandlers) profile(c *gin.Context) {
+	profile, err := h.students.Profile(c.Request.Context(), signedInAccount(c))
+	if err != nil {
+		writeStudentProblem(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, profile)
+}
+
+func (h *studentHandlers) rename(c *gin.Context) {
+	profile, err := h.students.Rename(c.Request.Context(), signedInAccount(c),
+		bound[studentNameRequest](c).Name, requestid.FromContext(c.Request.Context()))
+	if err != nil {
+		writeStudentProblem(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, profile)
+}
+
+// series is «أكمل الاستماع» of «حسابي».
+func (h *studentHandlers) series(c *gin.Context) {
+	series, err := h.listening.Series(c.Request.Context(), signedInAccount(c))
+	if err != nil {
+		writeStudentProblem(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": series})
+}
+
+type listeningRequest struct {
+	Changes []listening.Change `json:"changes"`
+}
+
+// places is what the account knows, for a device that has just been signed in.
+func (h *studentHandlers) places(c *gin.Context) {
+	places, err := h.listening.Places(c.Request.Context(), signedInAccount(c))
+	if err != nil {
+		writeStudentProblem(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": places})
+}
+
+func (h *studentHandlers) listen(c *gin.Context) {
+	if err := h.listening.Write(c.Request.Context(), signedInAccount(c), bound[listeningRequest](c).Changes); err != nil {
+		writeStudentProblem(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func writeStudentProblem(c *gin.Context, err error) {
+	var name identity.NameError
+	switch {
+	case errors.As(err, &name):
+		writeProblem(c, nameProblem(name, "name"))
+	case errors.Is(err, identity.ErrNameLocked):
+		writeProblem(c, problem.NameLocked())
+	case errors.Is(err, listening.ErrChanges):
+		writeProblem(c, problem.ValidationFailed().WithViolations(problem.Violation{
+			Code: "INVALID_VALUE", Detail: "The changes do not fit.", Location: problem.LocationBody, Pointer: "#/changes",
+		}))
+	case errors.Is(err, identity.ErrAccountNotFound), errors.Is(err, listening.ErrNoStudent):
+		// The account ended between the door and here.
+		writeProblem(c, problem.NotFound())
+	default:
+		writeProblem(c, problem.Internal(requestid.FromContext(c.Request.Context())))
+	}
+}
+
+// nameProblem says what BR-A2 misses in a name, and not the name.
+func nameProblem(refused identity.NameError, field string) problem.Problem {
+	return problem.ValidationFailed().WithViolations(problem.Violation{
+		Code: string(refused), Detail: "The full name does not fit.", Location: problem.LocationBody, Pointer: "#/" + field,
+	})
+}

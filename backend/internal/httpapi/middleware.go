@@ -38,7 +38,18 @@ func requireCapability(
 	logger *logging.Logger,
 	capability identity.Capability,
 ) gin.HandlerFunc {
+	return requireAnyCapability(resolver, logger, capability)
+}
+
+// requireAnyCapability is requireCapability for a route that belongs to more than
+// one kind of account. The log names the last one that was asked for.
+func requireAnyCapability(
+	resolver identity.PrincipalResolver,
+	logger *logging.Logger,
+	capabilities ...identity.Capability,
+) gin.HandlerFunc {
 	return func(c *gin.Context) {
+		capability := capabilities[0]
 		accountID := c.GetString(ctxUserIDKey)
 
 		principal, err := resolver.ResolvePrincipal(c.Request.Context(), accountID)
@@ -68,7 +79,12 @@ func requireCapability(
 			return
 		}
 
-		decision := identity.Authorize(principal, capability)
+		var decision identity.Decision
+		for _, capability = range capabilities {
+			if decision = identity.Authorize(principal, capability); decision.Allowed {
+				break
+			}
+		}
 		if !decision.Allowed {
 			logger.AuthorizationDenied(logging.AuthorizationEvent{
 				RequestID:     requestid.FromContext(c.Request.Context()),
@@ -84,6 +100,13 @@ func requireCapability(
 		c.Set(ctxPrincipalKey, principal)
 		c.Next()
 	}
+}
+
+// requireOwnAccount lets in who looks after an account of their own: an active
+// student or an active admin. Whoever must change the password first, and a
+// stopped or deleted account, is refused as everywhere.
+func requireOwnAccount(resolver identity.PrincipalResolver, logger *logging.Logger) gin.HandlerFunc {
+	return requireAnyCapability(resolver, logger, identity.CapOwnLearning, identity.CapAdminOperations)
 }
 
 // principalFrom returns the Principal established by requireCapability.

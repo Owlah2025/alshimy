@@ -25,14 +25,13 @@ const (
 	defaultPublicOrigin = "http://localhost:3000"
 	fixtureDestination  = "preview.student@example.invalid"
 	fixtureCode         = "000000"
-	fixtureResetToken   = "preview-reset-token"
 )
 
 var supportedLocales = []string{"ar"}
 
 var supportedContracts = []string{
 	email.TemplateVerifyEmailOTP,
-	email.TemplatePasswordReset,
+	email.TemplatePasswordResetOTP,
 	answerContract,
 }
 
@@ -142,15 +141,15 @@ func renderFixture(renderer *email.Renderer, contract, locale string) (email.Mes
 			Locale:           locale,
 			TemplateContract: contract,
 			ExpiresAt:        time.Date(2030, time.January, 2, 15, 4, 0, 0, time.UTC),
+
+			VerificationToken: fixtureCode,
 		},
 	}
 	switch contract {
 	case email.TemplateVerifyEmailOTP:
 		request.Event.Type = "identity.email_verification_code_requested"
-		request.Payload.VerificationToken = fixtureCode
-	case email.TemplatePasswordReset:
+	case email.TemplatePasswordResetOTP:
 		request.Event.Type = "identity.password_reset_requested"
-		request.Payload.VerificationToken = fixtureResetToken
 	default:
 		return email.Message{}, fmt.Errorf("unsupported preview contract %q", contract)
 	}

@@ -53,7 +53,11 @@ type Visitor = { requested: string; cookieHeader: string };
 
 /** The visitor's cookies and the page they asked for. One with no session goes to sign in unasked. */
 async function currentVisitor(): Promise<Visitor> {
-  const requested = (await headers()).get(pathnameHeader) ?? "/admin";
+  return visitorOf((await headers()).get(pathnameHeader) ?? "/admin");
+}
+
+/** The same for a page that knows its own address. */
+export async function visitorOf(requested: string): Promise<Visitor> {
   const jar = (await cookies()).getAll();
   if (!carriesSession(jar.map((cookie) => cookie.name))) redirect(withReturnTo(signInPath, requested));
   return { requested, cookieHeader: jar.map((cookie) => `${cookie.name}=${cookie.value}`).join("; ") };

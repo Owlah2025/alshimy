@@ -89,20 +89,34 @@
 - **BR-A1** [DECIDED] Signup: **full name (الاسم الثلاثي)**, email, password.
   - The email is verified with a **6-digit code** before the account becomes active.
   - Code validity 10 min, max 5 tries, resend after 60 s [PROPOSAL].
+  - [PROPOSAL, 007] The account is made **by the code**, with the name and the password of the form this code was sent for.
+    Before that nothing is stored but the form, for less than 24 hours. Whoever fills in the form for somebody else's address
+    gets nothing by it, and the owner of the address loses nothing.
+  - [ACCEPTED 2026-12-25, 007 Q9] In 24 hours: 6 codes for one address, 4 of them asked for from one network, and 30 from one
+    network to all addresses. Sign-up and a new password are counted apart for the address and together for the network.
 - **BR-A2** [DECIDED + PROPOSAL validation] The full name is exactly what appears on certificates and ijazahs.
   - Validation: **at least three words**, Arabic letters and spaces only, 6–60 characters.
   - The form warns: "الاسم ده هو اللي هيتكتب في الشهادة أو الإجازة".
 - **BR-A3** [PROPOSAL] **Name lock:** students may edit their name until their first award request or issue.
   - After that, only an admin can change it (audit-logged).
+  - `007` builds the lock and the refusal; `008` sets the lock, because there is no award before it.
+  - An account whose name is shorter than `BR-A2` allows is asked for the full name before its first exam, not when signing in.
   - Issued awards keep the name snapshot they were issued with.
 - **BR-A4** [DECIDED 2026-12-18] Password reset uses a 6-digit email code.
-  - **Open for `007`** (recorded 2026-12-22): «نسيت كلمة المرور» sends nothing to an account whose email was never verified. A person whose address somebody else registered first must ask for a verification code before a reset can reach them, and no screen tells them so. `007` must settle this without revealing whether an account exists.
+  - **Settled by `007`** (open since 2026-12-22): an account whose email was never proved does not exist any more, because the
+    code makes the account (`BR-A1`). So nobody can register somebody else's address first. Every answer is the same whether or
+    not there is an account: an address that cannot get a code is asked for one all the same, with the same tries and the same
+    limits, and the page tells everybody what to do in either case.
+  - [ACCEPTED 2026-12-25, 007 Q9] The code for a new password allows **3 tries**, not 5: it opens an account that exists.
+  - After the code the new password must be set within 15 minutes. All devices are signed out, and nobody is signed in by it.
 - **BR-A5** [PROPOSAL] Students may link Telegram from their profile (bot deep link) to receive notifications.
+  - The link works once, for ten minutes, in a private chat only. The student can disconnect at any time. When Telegram refuses a
+    message because the bot was blocked, the connection ends and the profile says so (007).
 - **BR-A6** [DECIDED] **Two account types only: `admin` and `student`.**
   - An admin is the sheikh, a supervisor acting for him, or Ahmed. All admins have the **same full permissions**.
   - **Max 4 admins:** Ahmed alone until handover, then 3 more emails.
   - [PROPOSAL] An existing admin adds an email to the admin list. That person signs up with the normal code flow, unless they already have a student account.
-  - [DECIDED 2026-12-22] **A password chosen before the mailbox was proved never becomes an admin's password.** After being listed, the new admin sets a new password from the link emailed to them ("forgot password"), and only then do the admin rights start. Entering the sign-up code, signing in, or being added with a verified account gives no rights by itself: somebody else may have registered the address first.
+  - [DECIDED 2026-12-22] **A password chosen before the mailbox was proved never becomes an admin's password.** After being listed, the new admin sets a new password from the code emailed to them ("forgot password"), and only then do the admin rights start. Entering the sign-up code, signing in, or being added with a verified account gives no rights by itself: somebody else may have registered the address first.
   - [PROPOSAL] Any admin can remove another admin, but the last admin can't be removed. Every change is audit-logged.
 - **BR-A7** [DECIDED 2026-12-22] **An email address with any character outside ASCII is refused**, before it is lowercased.
   - It holds for sign-up, sign-in, the verification code, «نسيت كلمة المرور», adding an admin, and the first admin.
@@ -170,6 +184,8 @@
 - **BR-E6** [PROPOSAL] **Server-enforced timer:** `deadline = started_at + duration`.
   - Answers autosave.
   - After the deadline (+30 s grace), the attempt is auto-submitted with the saved answers.
+  - No clock of a device decides anything. The 30 seconds are for answers that are on their way; the page itself stops at the
+    end (007).
 - **BR-E7** [PROPOSAL] An attempt counts once started. Leaving the page doesn't pause the timer.
 - **BR-E8** [PROPOSAL] Score = points earned ÷ total points, in %.
   - Without essay questions, the attempt is graded on submit.
@@ -177,11 +193,17 @@
   - The **best graded attempt** decides pass status and award eligibility.
 - **BR-E9** [DECIDED + ASSUMPTION OQ-6] Students **see the correct answers** (and explanations) after submitting. For essay questions they see their points and the grader's comment, never the model-answer notes. With multiple attempts the default is to reveal **after the student passes or uses the last attempt**; a per-exam setting can reveal after every attempt.
 - **BR-E10** [PROPOSAL] Once an exam has attempts, only typo fixes edit it in place. Structural changes (add/remove a question, change a correct answer, change an essay's points) create a new exam version; old attempts keep their scores.
+  - When only wording changed, the admin chooses «تصليح كتابة» or a new version, because no program can tell a correction from
+    another meaning. A corrected text also shows in old attempts; their points do not move (007).
+  - Settings (duration, attempts, pass mark, shuffle, right answers) are no part of a version. They hold from the next start on.
 - **BR-E11** [PROPOSAL] **Grading essay answers:**
   - Any admin can grade. Each essay answer gets a whole-number score from 0 to its points, and an optional comment shown to the student.
   - The result is released only when every essay answer in the attempt has a score and the admin presses **"اعتماد النتيجة"**.
   - The release shows in `/me` and goes to Telegram if linked (`BR-T1`: no email; decided 2026-12-18).
-  - The grader and time are stored and audit-logged.
+  - The grader and time are stored and audit-logged. The student does not see who graded [ACCEPTED 2026-12-25, 007 Q11].
+  - An essay without an answer has 0 chosen beforehand; the admin still releases [ACCEPTED 2026-12-25, 007 Q15].
+  - Nobody grades, releases, takes back or deletes an attempt of their own.
+  - After a release was taken back, the attempt waits for grading again (`BR-E12`), and the exam does not count as passed by it.
   - An admin can reopen a graded attempt for regrading only while no award was issued from it; otherwise revoke the award first (`BR-W10`).
 - **BR-E12** [DECIDED 2026-12-18] While an attempt is `pending_grading`, the student can't start another attempt. The timer rules (`BR-E6`) apply to essay answers too; they autosave.
 
@@ -249,4 +271,10 @@ All admins are equal (`BR-A6`). The audit log records which admin did what.
   - The chat with the bot goes with them. A question that still waits keeps its details, because the answer could not be delivered without them, and «الخصوصية» says so (006 Q1).
   - What counts the questions of a day holds a keyed hash of the address and of the network, for two days.
 - **BR-D2** [PROPOSAL] Students can request account deletion. Issued awards stay in the registry (name, serial, series) so verification keeps working; other personal data is removed.
+  - [ACCEPTED 2026-12-25, 007 Q2] The student deletes the account alone, at once, with the password, and without a way back: name,
+    email, listening, Telegram, attempts and results. An admin can do the same for a student. The address can be used for a new
+    account at once. An account that nobody uses stays until its owner deletes it.
+  - What stays: encrypted backups for up to 8 weeks, the encrypted address of a code for up to 7 days, and lines without a name
+    in the audit log. **One exception:** the address of somebody who was ever on the list of admins stays in the audit log,
+    because who gave the rights to whom must stay readable. «الخصوصية» says all of this.
 - **BR-D3** [PROPOSAL] No ad-based third-party analytics. Simple server-side play and view counters only.

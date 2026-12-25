@@ -1,0 +1,115 @@
+# Notes for the reviewer: 007 Accounts and Exams
+
+Part A of [tasks.md](tasks.md) is built in four parts, each with a review of its own:
+
+1. Foundation, sign-up and a new password, «حسابي» (T001–T022)
+2. Listening on several devices; building, finding and taking an exam (T023–T047)
+3. Grading, the result on Telegram (T048–T055)
+4. Students, leaving, the finish (T056–T069)
+
+Built on the branch of 006 before that one is finished, as Ahmed asked on 2026-12-25; it is merged in again before each review.
+Ahmed answered Q1 to Q16 on the same day: all as proposed.
+
+## Before any code
+
+- **T001, 005 and 006 as they are built, against `ad61b42`.** The next migration is `0007`. A1 does not hold: 005 and 006 are not
+  merged into `main` yet, and of 006 only questions, tracking, the inbox, answers and part of the recording are there. What of A6 is
+  missing, and who fills the gap:
+  - The **webhook, the bot and the loop of deliveries** (006, T038–T048) do not exist. `internal/telegram` has the client and the
+    fake, so T054 waits for them or brings only what is not theirs.
+  - The **count of the day's emails** is not written, but `EMAIL_DAILY_LIMIT` is read (`config/questions.go`), and
+    `answer_deliveries` and `service_checks` are tables of `0006`. FR-005 counts in them directly and needs nothing more.
+  - The **dashboard** has only `GET /admin/attention`. T058 adds to what is there when it is built.
+  - `internal/email` still sends one kind of content; 006 adds a second one there (its T041), so this feature changes only the two
+    texts of its own.
+- The statuses of the kept codes are as [contracts/http-api.md](contracts/http-api.md) has them, except that an unknown challenge
+  that asks for its code again gets 202 today; that is the change the contract names.
+- `MaskEmail` still trimmed with `strings.TrimSpace` and not like `NormalizeEmail`, an open note of 002's review. Repaired with
+  T015; the test failed with the broken characters before.
+- **T002, T003.** One `[DECIDED]` rule changed one word, `BR-A6`, with Ahmed's yes. No other did.
+
+## Sign-up and a new password (T010-T017)
+
+- **`scripts/expose-guard.sh` changed, please confirm it.** Its list of files that may read a secret names the files that the work
+  moved to: `admission.go` is `signup.go`, `admission_otp.go` is `email_codes.go`. The pinned read of the code is another line of
+  another file. No count moved: one read of the code, three of the pepper, two of a password.
+- `POST /email-verification-requests` and `POST /email-verifications` are gone with their form of the human check and
+  `VERIFICATION_TOKEN_TTL`. 001's list and both tables of 009 say so. Two tables of a test were right about more than before: 009's
+  now asks `/session-confirmations` with a body that fits, which it did not.
+- `PASSWORD_RESET_TOKEN_TTL` is 15 minutes instead of 30: it now runs from the right code to the new password.
+- `TestConcurrentPasswordResetRequests...` and `TestConcurrentVerificationResends...` sent 16 requests at once for one address from
+  one network. FR-005 lets four through, so they hold that number now, on the real clock.
+- `TestAdmissionResponsesExcludeRequestCanaries` never tested an accepted form: its password held the word of the address, so each
+  answer was a refusal. It now says 202 first.
+- `cmd/e2e-seed` could read a code out of the outbox, for nobody. That is gone; browser tests read the email, as a person does. New
+  is `-age-code <form> -by <time>`, which makes a code older and changes no count.
+- **The pages.** The code is typed in the page of the form, so the four pages of the old links are gone and `/auth/reset` takes the
+  place of `/auth/verify-email` among the addresses that `returnTo` refuses.
+- The field of the address stays `type="text"`, as it was: with `type="email"` a browser turns «masjİd» into `xn--…` before the
+  form sees it. The converted test of 001 found that I had lost it. 006's form of «اسأل الشيخ» has `type="email"`: a point for 006.
+- An admin who is signed in and opens `/auth/login` by its address still sees the form: only a student's browser has the mark, and
+  a page without the mark asks nothing (research R6). Signing in again works as before.
+- `accounts.spec.ts` does not send the right code after five wrong ones: one form may send six codes a minute. The integration
+  tests hold it (`signup_integration_test.go`).
+- What the old specs of the browser held is kept, with the new way to it: the refused addresses, the direction marks, the accepted
+  request that takes the form's place, the same words for every address, a failed second request, and in `admin-settings.spec.ts`
+  the password that somebody else chose for a listed admin.
+
+### Words that no artboard has, for Ahmed (Q16)
+
+| Where | Words |
+|---|---|
+| Name, after three words | «تمام. ده اللي هيتكتب في الشهادة أو الإجازة، ومش هيتغير بعد أول طلب إجازة.» |
+| Name, refused | «اكتب الاسم بحروف عربية بس.» «اكتب الاسم من غير تشكيل.» «اكتب الاسم كامل من غير اختصار.» «الاسم طويل. الحد 60 حرف.» |
+| Password | «لسه قصيرة: 8 حروف على الأقل.» «كلمة السر طويلة. الحد 128 حرف.» «الكلمة دي سهلة ومشهورة. اختار غيرها.» «الكلمتين مش زي بعض.» |
+| Code | «الكود 6 أرقام.» «الكود ده وقف. اطلب كود جديد.» «الكود خلص وقته. ابدأ من الأول.» «طلبنا كود جديد. الكود القديم وقف.» «الكود موصلش؟ بص في الرسايل غير المرغوبة.» |
+| Limits | «طلبت أكواد كتير النهارده. جرّب بكرة.» «وصلنا لحد الإيميلات النهارده. جرّب بعد الساعة …» |
+| After sign-up | «كمّل من مكان ما كنت» when the page before is not an exam; «كمّل للاختبار» when it is; «روح لحسابي» without one |
+| New password | «بعد الحفظ هتخرج من أي جهاز تاني كنت داخل منه.» «لسه معملتش حساب؟ اعمل حساب جديد.» |
+| Everywhere | «كلمة المرور» is «كلمة السر» now, also in the panel (Q14) |
+
+## «حسابي» (T018-T022)
+
+- **`GET /me/exams` and its section wait for the exams (phase 7).** Before them the route could only answer an empty list, and
+  FR-010 wants no empty place for what is not built. The same holds for «امسح حسابي» (phase 12) and Telegram (phase 10).
+- `GET /me/series` is in a new package, `internal/listening`, which gets the two routes of phase 5.
+- The gate of the page is the read itself: `studentRead` asks `/me`, and the API checks the session and the role there. No route
+  "am I a student" was added, and the page asks for the rest only after the first answer.
+- The question who is signed in left `session-rehydrator.tsx` for `session-question.ts`, so its pauses can be tested without a
+  browser. The panel and «غيّر كلمة السر» ask once, as before; `/me` asks until there is an answer (research R6).
+- A page for signing in now takes the mark away when the API says 401 to a browser that has it. Without this the menu led a
+  student whose session had ended to `/me` and back at every press.
+- `sessions` of the panel and «حسابي» draw the same list (`components/account/session-list.tsx`). It has only times, as in
+  009 (D9): no kind of device and no place are kept.
+- «حسابي» is in the menu and in the header of a desktop again, so the pictures that Ahmed accepted with either of them no longer
+  match. I changed none of them and set none back to waiting: **the job "Screenshots (baselines …)" stays red until he says yes to
+  the new ones** (T067).
+
+| Where | Words that no artboard has (Q16) |
+|---|---|
+| Name | «عدّل الاسم» «احفظ الاسم» «بيتحفظ…» «الاسم اتحفظ.» |
+| Nothing heard | «شوف السلاسل» under the sentence of ui-routes.md |
+
+## Every page is lighter (Lighthouse)
+
+`/admin/series` got 84 of 85 on this branch and on 006's `81344d1`, and other pages stood at 85 to 87. The limit stays. Every page
+downloaded all the words of the site, because they were one object. `lib/strings.ts` now only names the areas, and each area has a
+file in `lib/strings/`. Nothing else changed: 1,332 texts before and after, compared one by one, and no page imports differently.
+
+| First load | Before | After |
+|---|---|---|
+| `/` | 173 kB | 158 kB |
+| `/series/[slug]/[number]` | 183 kB | 168 kB |
+| `/admin/series` | 175 kB | 164 kB |
+| `/me` | 163 kB | 157 kB |
+
+A word that 006 still adds to the old file goes into its area when 006 is merged in here.
+
+## Listening on several devices, the server (T024, T025)
+
+- A place that was cleared is 0 of 0 with its time, not empty: an older change that arrives late must still lose against it.
+- Taking a mark back is three changes of one moment (the mark and both places), and each wins or loses by itself, so the order of
+  arriving does not matter.
+- The film is also the last one used when the sound has no place at all; data-model.md says so now.
+- A write holds the account's row (`FOR SHARE`) and asks for an active student. **Deleting an account (phase 12) has to change that
+  row first and delete the rest after it**; then a late tab brings nothing back.

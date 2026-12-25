@@ -9,6 +9,7 @@ package problem
 import (
 	"encoding/json"
 	"net/http"
+	"time"
 )
 
 // ContentType is the media type every error response carries.
@@ -65,6 +66,8 @@ type Problem struct {
 	Message string `json:"message,omitempty"`
 	// Limit is how many questions QUESTION_LIMIT_EMAIL allows in a day.
 	Limit int `json:"limit,omitempty"`
+	// ResumeAt is when EMAIL_DAY_FULL ends.
+	ResumeAt *time.Time `json:"resume_at,omitempty"`
 }
 
 // New builds a problem whose `type` URI and uppercase `code` are generated
@@ -339,6 +342,14 @@ func LastAdmin() Problem {
 		"The site needs at least one active admin.")
 }
 
+// NameLocked refuses a student's new name after the first request for an award
+// (BR-A3).
+func NameLocked() Problem {
+	return New(http.StatusConflict, "name-locked",
+		"The name is locked",
+		"Only an admin can change this name now.")
+}
+
 // IntakeClosed refuses a question while no new ones are taken (BR-Q6).
 func IntakeClosed(message string) Problem {
 	p := New(http.StatusConflict, "intake-closed",
@@ -604,6 +615,33 @@ func VerificationCodeResendTooSoon() Problem {
 	return New(http.StatusTooManyRequests, "verification-code-resend-too-soon",
 		"Code already sent",
 		"A verification code was sent recently. Wait before requesting another.")
+}
+
+// CodeLimitReached refuses a further code (spec 007, FR-005). It does not say
+// whether the address or the network used them up, because the first would tell a
+// stranger that somebody else asked for one.
+func CodeLimitReached() Problem {
+	return New(http.StatusTooManyRequests, "code-limit-reached",
+		"No further code for now",
+		"Too many codes were requested. Try again later.")
+}
+
+// CodeRequestOver refuses a new code for a form that is used, older than 22 hours or
+// unknown.
+func CodeRequestOver() Problem {
+	return New(http.StatusGone, "code-request-over",
+		"The request is over",
+		"Start again from the form.")
+}
+
+// EmailDayFull refuses every form that sends a code while no email can go out.
+func EmailDayFull(resumeAt time.Time) Problem {
+	p := New(http.StatusServiceUnavailable, "email-day-full",
+		"No emails for now",
+		"The site cannot send more emails at the moment.")
+	at := resumeAt.UTC()
+	p.ResumeAt = &at
+	return p
 }
 
 // Student trusted-device and protected-playback problems.

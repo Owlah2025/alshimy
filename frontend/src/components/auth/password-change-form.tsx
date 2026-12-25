@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { AuthPage } from "@/components/auth/auth-page";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -12,7 +13,8 @@ import { ProblemError } from "@/lib/api/problem";
 import { enter } from "@/lib/identity/enter";
 import { passwordMaximum, passwordMinimum, validPassword } from "@/lib/identity/validation";
 import { postPasswordChangeDestination, roleRoot } from "@/lib/identity/return-to";
-import { setSession } from "@/lib/identity/session";
+import { enterSession } from "@/lib/identity/session";
+import { useReturnTo } from "@/lib/identity/use-return-to";
 import { useSessionView } from "@/lib/identity/use-session";
 import { strings } from "@/lib/strings";
 
@@ -48,7 +50,7 @@ type ChangeErrorKey =
  */
 export function PasswordChangeForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  const returnTo = useReturnTo();
   const session = useSessionView();
   const [fields, setFields] = React.useState({
     current: "",
@@ -113,11 +115,11 @@ export function PasswordChangeForm() {
       clearEntry();
       // The replacement session, including its new CSRF token, before any
       // navigation. The credential this form authenticated with is superseded.
-      setSession(rotated);
+      enterSession(rotated);
       enter(
         postPasswordChangeDestination(
           rotated.role,
-          searchParams.get("returnTo"),
+          returnTo,
         ),
         router,
       );
@@ -141,121 +143,126 @@ export function PasswordChangeForm() {
   // deliberately given none: leaving is the thing the server refuses.
   const escape = session ? roleRoot(session.role) : null;
 
+  // The same page serves two visitors: one whom the server refuses everything else until this is done, and one who wants it.
+  // Only the first is told that the account cannot go on without it.
+  const words = strings.auth.passwordChange;
   return (
-    <form className="space-y-5" onSubmit={submit} noValidate>
-      {/* Only when a change actually is required. A signed-in visitor who came
-          here deliberately used to be told their account could not continue
-          without one, which was simply not true of them. */}
-      {required ? (
-        <Alert tone="info" title={strings.auth.passwordChange.requiredTitle}>
-          {strings.auth.passwordChange.requiredBody}
-        </Alert>
-      ) : null}
-      {/* The shared Alert takes only its own props, so the test handle lives on
-          a wrapper rather than widening that component's contract. */}
-      {error && errorField === null ? (
-        <div data-testid="password-change-error">
-          <Alert tone="error" title={strings.auth.passwordChange[error]} />
-        </div>
-      ) : null}
+    <AuthPage heading={required ? words.title : words.voluntaryTitle} intro={required ? words.intro : words.voluntaryIntro}>
+      <form className="space-y-5" onSubmit={submit} noValidate>
+        {/* Only when a change actually is required. A signed-in visitor who came
+            here deliberately used to be told their account could not continue
+            without one, which was simply not true of them. */}
+        {required ? (
+          <Alert tone="info" title={strings.auth.passwordChange.requiredTitle}>
+            {strings.auth.passwordChange.requiredBody}
+          </Alert>
+        ) : null}
+        {/* The shared Alert takes only its own props, so the test handle lives on
+            a wrapper rather than widening that component's contract. */}
+        {error && errorField === null ? (
+          <div data-testid="password-change-error">
+            <Alert tone="error" title={strings.auth.passwordChange[error]} />
+          </div>
+        ) : null}
 
-      <Field
-        label={strings.auth.passwordChange.current}
-        htmlFor="password-change-current"
-      >
-        <PasswordInput
-          id="password-change-current"
-          data-testid="password-change-current"
-          ref={currentRef}
-          autoComplete="current-password"
-          maxLength={passwordMaximum}
-          value={fields.current}
-          onChange={(event) =>
-            setFields({ ...fields, current: event.target.value })
-          }
-        />
-      </Field>
+        <Field
+          label={strings.auth.passwordChange.current}
+          htmlFor="password-change-current"
+        >
+          <PasswordInput
+            id="password-change-current"
+            data-testid="password-change-current"
+            ref={currentRef}
+            autoComplete="current-password"
+            maxLength={passwordMaximum}
+            value={fields.current}
+            onChange={(event) =>
+              setFields({ ...fields, current: event.target.value })
+            }
+          />
+        </Field>
 
-      <Field
-        label={strings.auth.passwordChange.next}
-        htmlFor="password-change-new"
-        hint={strings.auth.common.passwordRule}
-        error={errorField === "next" && error ? strings.auth.passwordChange[error] : undefined}
-      >
-        <PasswordInput
-          id="password-change-new"
-          data-testid="password-change-new"
-          ref={nextRef}
-          autoComplete="new-password"
-          minLength={passwordMinimum}
-          maxLength={passwordMaximum}
-          value={fields.next}
-          onChange={(event) =>
-            setFields({ ...fields, next: event.target.value })
-          }
-          aria-invalid={errorField === "next"}
-          aria-describedby={
-            errorField === "next"
-              ? "password-change-new-error"
-              : "password-change-new-hint"
-          }
-        />
-      </Field>
+        <Field
+          label={strings.auth.passwordChange.next}
+          htmlFor="password-change-new"
+          hint={strings.auth.common.passwordRule}
+          error={errorField === "next" && error ? strings.auth.passwordChange[error] : undefined}
+        >
+          <PasswordInput
+            id="password-change-new"
+            data-testid="password-change-new"
+            ref={nextRef}
+            autoComplete="new-password"
+            minLength={passwordMinimum}
+            maxLength={passwordMaximum}
+            value={fields.next}
+            onChange={(event) =>
+              setFields({ ...fields, next: event.target.value })
+            }
+            aria-invalid={errorField === "next"}
+            aria-describedby={
+              errorField === "next"
+                ? "password-change-new-error"
+                : "password-change-new-hint"
+            }
+          />
+        </Field>
 
-      <Field
-        label={strings.auth.passwordChange.confirm}
-        htmlFor="password-change-confirm"
-        error={
-          errorField === "confirmation" && error
-            ? strings.auth.passwordChange[error]
-            : undefined
-        }
-      >
-        <PasswordInput
-          id="password-change-confirm"
-          data-testid="password-change-confirm"
-          ref={confirmationRef}
-          autoComplete="new-password"
-          maxLength={passwordMaximum}
-          value={fields.confirmation}
-          onChange={(event) =>
-            setFields({ ...fields, confirmation: event.target.value })
-          }
-          aria-invalid={errorField === "confirmation"}
-          aria-describedby={
-            errorField === "confirmation"
-              ? "password-change-confirm-error"
+        <Field
+          label={strings.auth.passwordChange.confirm}
+          htmlFor="password-change-confirm"
+          error={
+            errorField === "confirmation" && error
+              ? strings.auth.passwordChange[error]
               : undefined
           }
-        />
-      </Field>
+        >
+          <PasswordInput
+            id="password-change-confirm"
+            data-testid="password-change-confirm"
+            ref={confirmationRef}
+            autoComplete="new-password"
+            maxLength={passwordMaximum}
+            value={fields.confirmation}
+            onChange={(event) =>
+              setFields({ ...fields, confirmation: event.target.value })
+            }
+            aria-invalid={errorField === "confirmation"}
+            aria-describedby={
+              errorField === "confirmation"
+                ? "password-change-confirm-error"
+                : undefined
+            }
+          />
+        </Field>
 
-      <Button
-        type="submit"
-        className="w-full"
-        size="lg"
-        disabled={submitting}
-        data-testid="password-change-submit"
-      >
-        {submitting
-          ? strings.auth.passwordChange.submitting
-          : strings.auth.passwordChange.submit}
-      </Button>
+        <Button
+          type="submit"
+          className="w-full"
+          size="lg"
+          disabled={submitting}
+          data-testid="password-change-submit"
+        >
+          {submitting
+            ? strings.auth.passwordChange.submitting
+            : strings.auth.passwordChange.submit}
+        </Button>
 
-      {!required && escape ? (
-        <p className="text-center text-sm">
-          <Link className="underline" href={escape}>
-            {strings.auth.passwordChange.cancel}
-          </Link>
-        </p>
-      ) : null}
+        {!required && escape ? (
+          <p className="text-center text-sm">
+            <Link className="underline" href={escape}>
+              {strings.auth.passwordChange.cancel}
+            </Link>
+          </p>
+        ) : null}
 
-      {session ? (
-        <p className="text-center text-sm text-muted-foreground">
-          {strings.auth.passwordChange.signedInAs} {session.display_name}
-        </p>
-      ) : null}
-    </form>
+        {session ? (
+          <p className="text-center text-sm text-muted-foreground">
+            {strings.auth.passwordChange.signedInAs} {session.display_name}
+          </p>
+        ) : null}
+      </form>
+    </AuthPage>
   );
 }
 

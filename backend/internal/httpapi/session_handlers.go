@@ -26,6 +26,10 @@ type sessionLoginRequest struct {
 	Password string `json:"password"`
 }
 
+type sessionConfirmationRequest struct {
+	Password string `json:"password"`
+}
+
 // passwordChangeRequest is the mandatory and voluntary change body.
 //
 // Both fields are required at the boundary. The confirmation field the form
@@ -126,6 +130,19 @@ func (h *sessionHandlers) logoutAll(c *gin.Context) {
 		return
 	}
 	auth.ClearSessionCookie(c.Writer)
+	c.Header("Cache-Control", "no-store")
+	c.Status(http.StatusNoContent)
+}
+
+// confirm checks the password of the session's own account once more.
+func (h *sessionHandlers) confirm(c *gin.Context) {
+	request := c.MustGet(strictJSONBodyContextKey).(*sessionConfirmationRequest)
+	if err := h.repository.Confirm(c.Request.Context(), identity.SessionConfirmation{
+		SessionMutation: sessionMutationFrom(c), Password: config.NewSecret(request.Password),
+	}); err != nil {
+		writeSessionError(c, err)
+		return
+	}
 	c.Header("Cache-Control", "no-store")
 	c.Status(http.StatusNoContent)
 }

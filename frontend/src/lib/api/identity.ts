@@ -1,112 +1,37 @@
 import { authenticatedRequest, postJSON } from "./http";
 import { currentCSRFToken, setSession, type AuthenticatedSession } from "../identity/session";
 
-export type StudentRegistrationInput = {
-  display_name: string;
-  email: string;
-  password: string;
-  /** The site is Arabic only; the registration contract still names the account's language. */
-  locale: "ar";
-};
+export type SignUpInput = { full_name: string; email: string; password: string };
 
 /**
- * What the verification screen may know without holding the code.
- *
- * None of it is a secret. `challenge_id` names a challenge and authenticates
- * nobody — presenting it without the code is exactly as useful as presenting
- * nothing. `masked_email` is derived from an address the visitor has already
- * typed. The timestamps describe metering the server applies regardless, and
- * having them is what lets the screen render a truthful countdown instead of
- * guessing.
+ * What a page may know of a code that was asked for. None of it is a secret: the id opens nothing without the code, and the
+ * masked address comes from one the visitor typed. After "send again" it is not there. It is the same for every address, so
+ * it does not say whether one has an account (FR-004).
  */
 export type VerificationChallenge = {
   challenge_id: string;
-  masked_email: string;
+  masked_email?: string;
   expires_at: string;
   resend_available_at: string;
   code_length: number;
   maximum_attempts: number;
 };
 
-export type RegistrationAccepted = {
-  code: "REGISTRATION_REQUEST_ACCEPTED";
-  verification: VerificationChallenge;
-};
+type CodeAsked = { verification: VerificationChallenge };
 
-export type VerificationRequestAccepted = {
-  code: "VERIFICATION_REQUEST_ACCEPTED";
-  verification: VerificationChallenge;
-};
-
-/** `humanCheck` is the token of a check made for this form, here and in the three calls like it. */
-export function registerStudent(input: StudentRegistrationInput, humanCheck: string) {
-  return postJSON<RegistrationAccepted>(
-    "/student-registrations",
-    input,
-    humanCheck,
-  );
+/** `humanCheck` is the token of a check made for this form, here and in the calls like it. */
+export async function signUp(input: SignUpInput, humanCheck: string): Promise<VerificationChallenge> {
+  return (await postJSON<CodeAsked>("/student-registrations", input, humanCheck)).verification;
 }
 
-/**
- * The address-addressed recovery path, for a visitor who no longer holds a
- * challenge.
- *
- * It answers identically for a registered, unknown, or already-verified
- * address — a challenge in every case — so the response cannot be read as
- * "this address has an account".
- */
-export function requestEmailVerification(
-  email: string,
-  humanCheck: string
-) {
-  return postJSON<VerificationRequestAccepted>(
-    "/email-verification-requests",
-    { email },
-    humanCheck
-  );
+/** Sends another code for a form, of an account or of a new password. The one before stops working. */
+export async function askForAnotherCode(challengeID: string): Promise<VerificationChallenge> {
+  return (await postJSON<CodeAsked>("/email-verification-code-resends", { challenge_id: challengeID })).verification;
 }
 
-/** Replaces the code behind a challenge. The previous code stops working. */
-export function resendEmailVerificationCode(
-  challengeId: string
-) {
-  return postJSON<VerificationRequestAccepted>(
-    "/email-verification-code-resends",
-    { challenge_id: challengeId }
-  );
-}
-
-/**
- * Proves a code and returns the authenticated session it creates.
- *
- * The Student is signed in by this call. Asking for the password again
- * immediately after they proved control of the mailbox would be a step that
- * establishes nothing the code has not already established.
- */
-export function verifyEmailCode(
-  challengeId: string,
-  code: string
-) {
-  return postJSON<AuthenticatedSession>(
-    "/email-verification-codes",
-    { challenge_id: challengeId, code }
-  );
-}
-
-/**
- * Consumes a pre-OTP verification link.
- *
- * Retained for the migration window only: links delivered before the code flow
- * shipped stay usable until they expire. It activates the Account and returns
- * no session, exactly as it always did.
- */
-export function consumeEmailVerification(
-  token: string
-) {
-  return postJSON<{ status: "VERIFIED" }>(
-    "/email-verifications",
-    { token }
-  );
+/** Proves the code of a sign-up: only now there is an account, and this browser is signed in to it. */
+export function proveSignUpCode(challengeID: string, code: string) {
+  return postJSON<AuthenticatedSession>("/email-verification-codes", { challenge_id: challengeID, code });
 }
 
 /**
@@ -174,6 +99,25 @@ export type OwnSession = {
   ends_at: string;
 };
 
+/** The student's own account, as `GET /me` has it. */
+export type StudentProfile = {
+  name: string;
+  /** Three words, as an exam asks for. An account of before may have fewer. */
+  name_complete: boolean;
+  name_locked: boolean;
+  email: string;
+  /** Null while the site has no bot. */
+  telegram: { linked: boolean; dropped: boolean } | null;
+};
+
+/** One series that the student began (`GET /me/series`). */
+export type BegunSeries = { title: string; slug: string; image: string | null; heard: number; lessons: number; at: string | null };
+
+/** Corrects the student's own name, while it is open (BR-A3). */
+export function renameStudent(name: string, csrf: string) {
+  return authenticatedRequest<StudentProfile>("/me", "PATCH", csrf, { name }) as Promise<StudentProfile>;
+}
+
 /** Ends every session of the account, this one too, then clears the cookie. */
 export function deleteAllSessions(csrf: string) {
   return authenticatedRequest<null>("/sessions", "DELETE", csrf);
@@ -202,33 +146,17 @@ export function changePassword(
   ) as Promise<AuthenticatedSession>;
 }
 
-/**
- * Requests a password reset link.
- *
- * The response is deliberately uninformative: the server answers identically
- * for unknown, unverified, suspended, and eligible addresses, so callers must
- * not branch on it to say whether an account exists.
- */
-export function requestPasswordReset(email: string, humanCheck: string) {
-  return postJSON<{ code: "PASSWORD_RESET_REQUEST_ACCEPTED" }>(
-    "/password-reset-requests",
-    { email },
-    humanCheck
-  );
+/** Asks for the code of a new password. The answer is the same for every address, whoever it belongs to. */
+export async function requestPasswordReset(email: string, humanCheck: string): Promise<VerificationChallenge> {
+  return (await postJSON<CodeAsked>("/password-reset-requests", { email }, humanCheck)).verification;
 }
 
-/**
- * Consumes a reset link and replaces the password.
- *
- * No session is returned. Every family is invalidated server-side, so the
- * caller must sign in normally afterwards.
- */
-export function completePasswordReset(
-  token: string,
-  password: string
-) {
-  return postJSON<{ status: "PASSWORD_RESET" }>(
-    "/password-resets",
-    { token, password }
-  );
+/** Proves that code. The token it brings can change the password once, for 15 minutes, and stays in the page's memory. */
+export function proveResetCode(challengeID: string, code: string) {
+  return postJSON<{ token: string; expires_at: string }>("/password-reset-codes", { challenge_id: challengeID, code });
+}
+
+/** Sets the new password and ends every session of the account. Nobody is signed in by it. */
+export function completePasswordReset(token: string, password: string) {
+  return postJSON<{ status: "PASSWORD_RESET" }>("/password-resets", { token, password });
 }

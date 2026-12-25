@@ -107,7 +107,7 @@ func TestGoTestOwnFlagsAreNotToolFlags(t *testing.T) {
 		"issue-loadtest-sessions",
 		"loadtest",
 		"query-progress",
-		"query-email-verification-token",
+		"age-code",
 		"query-credential-state",
 		"access-mutation",
 		"email",

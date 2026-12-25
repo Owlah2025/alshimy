@@ -9,7 +9,7 @@ const PHONE = { width: 390, height: 844 };
 const DESKTOP = { width: 1440, height: 900 };
 
 /** Sections whose features are not built: no link and no page (spec 009, FR-008). */
-const unbuiltRoutes = ["/qa", "/exams", "/me"];
+const unbuiltRoutes = ["/qa", "/exams"];
 
 async function activeBottomItem(page: Page): Promise<string | null> {
   const active = page.getByTestId("bottom-nav").locator('[aria-current="page"]');
@@ -53,9 +53,11 @@ test.describe("on a phone", () => {
 
     await trigger.click();
     await expect(drawer).toBeVisible();
-    // The six open sections and, in the same list, the admin entry. Under it the button «اسأل الشيخ».
+    // The six open sections and, in the same list, the admin entry. Under it the buttons «حسابي» and «اسأل الشيخ».
     await expect(drawer.getByRole("navigation", { name: "أقسام الموقع" }).getByRole("link")).toHaveCount(7);
-    await expect(drawer.getByRole("link")).toHaveCount(8);
+    await expect(drawer.getByRole("link")).toHaveCount(9);
+    // Nobody has signed in on this device, so the way to an account is the way in (007, R6).
+    await expect(drawer.getByRole("link", { name: "حسابي" })).toHaveAttribute("href", "/auth/login");
     await expect(drawer.getByRole("link", { name: "اسأل الشيخ" })).toHaveAttribute("href", "/ask");
     await expect(drawer.getByRole("switch", { name: "الوضع الداكن" })).toBeVisible();
     await expect(drawer.getByRole("link", { name: /لوحة التحكم/ })).toBeVisible();
@@ -114,6 +116,7 @@ test.describe("on a desktop", () => {
     await expect(header.getByRole("navigation").getByRole("link")).toHaveCount(5);
     await expect(header.locator('[aria-current="page"]')).toHaveText("الرئيسية");
     await expect(header.getByRole("link", { name: "اسأل الشيخ" })).toHaveAttribute("href", "/ask");
+    await expect(header.getByRole("link", { name: "حسابي" })).toHaveAttribute("href", "/auth/login");
 
     await page.goto("/about");
     await expect(page.getByTestId("desktop-header").locator('[aria-current="page"]')).toHaveText("عن الشيخ");

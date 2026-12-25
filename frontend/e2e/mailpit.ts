@@ -1,12 +1,12 @@
 /**
  * Reads the transactional mail the product actually sent.
  *
- * A verification code or a reset link is a credential the recipient only ever receives by email.
- * A test that reads the token out of PostgreSQL and builds its own URL proves the row exists; it
+ * A code is a credential the recipient only ever receives by email.
+ * A test that reads something out of PostgreSQL proves the row exists; it
  * does not prove the person can act on it. So the browser journey consumes the message the same way
  * the recipient does — from the message Mailpit received over SMTP from the worker.
  *
- * The token is held in process memory and returned to the caller. It is never logged, never written
+ * The code is held in process memory and returned to the caller. It is never logged, never written
  * to a file, and never placed in a test title or an assertion message.
  */
 
@@ -73,8 +73,8 @@ export async function waitForMessageTo(
  * `waitForMessageTo` takes whatever the search returns first, which is right
  * when an address receives exactly one message in its lifetime. Mailpit is a
  * shared development instance and is not reset between runs, so an address that
- * receives more than one kind of message over time — a verification code today,
- * a reset link an hour ago — needs the caller to say which one it means.
+ * receives more than one kind of message over time — a code for an account today,
+ * one for a new password an hour ago — needs the caller to say which one it means.
  * Taking the wrong one produces a failure that looks like the product not
  * sending anything.
  */
@@ -123,21 +123,4 @@ export async function messageCountFor(recipient: string): Promise<number> {
   return (search.messages ?? []).filter((message) =>
     (message.To ?? []).some((to) => to.Address.toLowerCase() === recipient.toLowerCase()),
   ).length;
-}
-
-/**
- * Extracts the user-visible action link for `pathname` from a delivered message.
- *
- * The returned string carries the one-time secret in its fragment, exactly as the
- * recipient's mail client would hand it to their browser. Callers must keep it in memory only.
- */
-export function actionLinkFor(message: MailpitMessage, pathname: string): string {
-  const body = `${message.Text ?? ""}\n${message.HTML ?? ""}`;
-  const pattern = new RegExp(`https?://[^\\s"'<>]*${pathname.replace(/\//g, "\\/")}#[^\\s"'<>]+`, "g");
-  const found = body.match(pattern);
-  if (!found || found.length === 0) {
-    throw new Error(`The delivered message contains no ${pathname} action link.`);
-  }
-  // Decoded because the HTML body escapes `&` and may wrap the URL in an attribute.
-  return found[0].replace(/&amp;/g, "&");
 }

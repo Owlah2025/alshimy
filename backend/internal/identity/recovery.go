@@ -4,231 +4,126 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
-	"sync"
+	"net/netip"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
-	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 )
 
-const (
-	passwordResetTemplateContract = "account-password-reset-v1"
-
-	// minimumPasswordResetRequestDuration floors how long a reset request takes
-	// regardless of outcome. Non-enumeration is not achieved by returning the
-	// same body: an unknown address skips secret supersession, an insert, an
-	// event append, and an outbox write, so without a floor the response time
-	// alone separates real accounts from absent ones.
-	minimumPasswordResetRequestDuration = 75 * time.Millisecond
-)
-
-// RecoveryService owns password reset request and reset-secret consumption.
-//
-// It is separate from AdmissionService because the two answer different
-// questions about an Account — admission decides whether one may exist, and
-// recovery acts on one that already does — but it deliberately reuses the same
-// identity_action_secrets machinery rather than introducing a parallel secret
-// store with its own expiry and single-use rules to get wrong.
+// RecoveryService is a new password with a code by email (spec 007, US2; BR-A4), in
+// three steps: the address, the code, the password. The code gives a one-time token,
+// and only the token replaces a password.
 type RecoveryService struct {
+	codes       *EmailCodes
 	pool        *pgxpool.Pool
-	outbox      *outbox.Writer
 	compromised CompromisedRangeSource
 	resetTTL    time.Duration
 	now         func() time.Time
-	random      io.Reader
-	randomMu    sync.Mutex
 }
 
 type RecoveryServiceOptions struct {
-	Pool        *pgxpool.Pool
-	Outbox      *outbox.Writer
+	Codes       *EmailCodes
 	Compromised CompromisedRangeSource
-	ResetTTL    time.Duration
-	Now         func() time.Time
-	Random      io.Reader
+	// ResetTTL is the life of the token between the code and the new password.
+	ResetTTL time.Duration
 }
 
 func NewRecoveryService(options RecoveryServiceOptions) (*RecoveryService, error) {
-	if options.Pool == nil || options.Outbox == nil || options.Compromised == nil {
-		return nil, errors.New("recovery service dependencies are required")
+	if options.Codes == nil || options.Compromised == nil {
+		return nil, errors.New("a new password needs the codes and the check of passwords")
 	}
-	if options.ResetTTL <= 0 || options.Now == nil || options.Random == nil {
-		return nil, errors.New("recovery clock, randomness, and reset TTL are required")
+	if options.ResetTTL <= 0 {
+		return nil, errors.New("the life of the token for a new password must be set")
 	}
 	return &RecoveryService{
-		pool:        options.Pool,
-		outbox:      options.Outbox,
-		compromised: options.Compromised,
-		resetTTL:    options.ResetTTL,
-		now:         options.Now,
-		random:      options.Random,
+		codes: options.Codes, pool: options.Codes.pool, compromised: options.Compromised, resetTTL: options.ResetTTL, now: options.Codes.now,
 	}, nil
 }
 
 // PasswordResetRequest is the anonymous request to begin recovery.
 type PasswordResetRequest struct {
 	Email     string
+	Network   netip.Addr
 	RequestID string
 }
 
-// RequestPasswordReset issues a single-use reset secret for an eligible
-// Account and reports nothing about whether one existed.
-//
-// Every outcome — unknown address, unverified Account, suspended Account, or
-// success — returns a nil error after the same minimum duration. The caller
-// therefore has exactly one response to render and cannot leak Account
-// existence by branching on this result.
-func (s *RecoveryService) RequestPasswordReset(
-	ctx context.Context,
-	request PasswordResetRequest,
-) error {
-	normalizedEmail, err := NormalizeEmail(request.Email)
+// RequestPasswordReset sends a code. The answer for an address without an account,
+// or with one that is stopped or deleted, is the same (FR-004); only no email goes
+// out. An address that no mail can reach is refused for what was typed.
+func (s *RecoveryService) RequestPasswordReset(ctx context.Context, request PasswordResetRequest) (VerificationChallenge, error) {
+	email := TrimEmail(request.Email)
+	normalizedEmail, err := NormalizeEmail(email)
 	if err != nil {
-		// A malformed address cannot identify an Account, but reporting that
-		// distinctly would still separate "no such address" from "not a valid
-		// address" for an enumerating caller. Absorb it on the same path.
-		return s.floorRequest(time.Now())
+		return VerificationChallenge{}, err
 	}
 	requestID, err := validateRequestID(request.RequestID)
 	if err != nil {
-		return err
+		return VerificationChallenge{}, err
 	}
-	replacement, err := s.issueResetSecret()
-	if err != nil {
-		return fmt.Errorf("%w: reset-secret generation", ErrAdmissionUnavailable)
-	}
-	reservation, err := s.outbox.ReserveProtectedPayload(ctx)
-	if err != nil {
-		return fmt.Errorf("%w: protected payload reservation", ErrDeliveryUnavailable)
-	}
-
-	started := time.Now()
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		return fmt.Errorf("beginning password reset request: %w", err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-
-	account, eligible, err := lockRecoverableAccountByEmail(ctx, tx, normalizedEmail)
-	if err != nil {
-		return err
-	}
-	if !eligible {
-		return commitPasswordResetRequest(ctx, tx, started)
-	}
-	if err := supersedeLiveResetSecret(ctx, tx, account.id, replacement); err != nil {
-		return err
-	}
-	if err := insertActionSecret(ctx, tx, account.id, replacement); err != nil {
-		return err
-	}
-	if err := appendIdentitySecurityEvent(
-		ctx, tx, securityEventAppend{
-			eventType:      "PASSWORD_RESET_REQUESTED",
-			accountID:      account.id,
-			actionSecretID: replacement.ID,
-			revision:       account.revision,
-			requestID:      requestID,
-			evidence: map[string]any{
-				"schema_version": 1,
-				"outcome_class":  "ELIGIBLE",
-			},
-		},
-	); err != nil {
-		return err
-	}
-	if err := s.appendResetOutbox(ctx, tx, resetOutboxRequest{
-		accountID: account.id, revision: account.revision, email: account.email,
-		locale: account.locale, secret: replacement, requestID: requestID,
-		reservation: reservation,
-	}); err != nil {
-		return err
-	}
-	return commitPasswordResetRequest(ctx, tx, started)
+	return s.codes.ask(ctx, codeForm{purpose: resetCode, normalizedEmail: normalizedEmail, email: email, network: request.Network, requestID: requestID})
 }
 
-func (s *RecoveryService) issueResetSecret() (IssuedActionSecret, error) {
-	s.randomMu.Lock()
-	defer s.randomMu.Unlock()
-	return newActionSecret(actionSecretOptions{
-		Purpose: ActionPasswordReset,
-		Now:     s.now().UTC(), TTL: s.resetTTL, Random: s.random,
+// AskAgain sends a new code for a form of either kind. It is here and not with
+// signing up, because recovery stays open while sign-up is closed.
+func (s *RecoveryService) AskAgain(ctx context.Context, challengeID string, network netip.Addr, requestID string) (VerificationChallenge, error) {
+	return s.codes.AskAgain(ctx, challengeID, network, requestID)
+}
+
+// EmailUntil says from when codes are sent again, or nil while they are.
+func (s *RecoveryService) EmailUntil(ctx context.Context) (*time.Time, error) {
+	return s.codes.Until(ctx)
+}
+
+// ResetGrant is the right to choose a new password, once.
+type ResetGrant struct {
+	Token     config.Secret
+	ExpiresAt time.Time
+}
+
+// ProvePasswordReset exchanges the code for the token. The right code of an account
+// that was stopped or deleted since is answered like a wrong one.
+func (s *RecoveryService) ProvePasswordReset(ctx context.Context, challengeID, code, requestID string) (ResetGrant, error) {
+	requestID, err := validateRequestID(requestID)
+	if err != nil {
+		return ResetGrant{}, err
+	}
+	var secret IssuedActionSecret
+	err = s.codes.prove(ctx, resetCode, challengeID, code, requestID, func(ctx context.Context, tx pgx.Tx, form provenForm, now time.Time) (bool, error) {
+		if form.accountID == nil {
+			return false, nil
+		}
+		account, eligible, err := recoverable(ctx, tx, `a.id = $1::uuid`, *form.accountID, "FOR UPDATE OF a")
+		if err != nil || !eligible {
+			return false, err
+		}
+		if secret, err = newActionSecret(actionSecretOptions{Purpose: ActionPasswordReset, Now: now, TTL: s.resetTTL}); err != nil {
+			return false, fmt.Errorf("%w: making a token", ErrAdmissionUnavailable)
+		}
+		if err := supersedeLiveResetSecret(ctx, tx, *account.id, secret); err != nil {
+			return false, err
+		}
+		if err := insertActionSecret(ctx, tx, *account.id, secret); err != nil {
+			return false, err
+		}
+		return true, useForm(ctx, tx, form.id, now)
 	})
-}
-
-// floorRequest spends the same minimum duration as a real request without
-// touching the database, for inputs rejected before any lookup happens.
-func (s *RecoveryService) floorRequest(started time.Time) error {
-	if remaining := time.Until(started.Add(minimumPasswordResetRequestDuration)); remaining > 0 {
-		time.Sleep(remaining)
-	}
-	return nil
-}
-
-func commitPasswordResetRequest(ctx context.Context, tx pgx.Tx, started time.Time) error {
-	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("committing password reset request: %w", err)
-	}
-	if remaining := time.Until(started.Add(minimumPasswordResetRequestDuration)); remaining > 0 {
-		time.Sleep(remaining)
-	}
-	return nil
-}
-
-type recoverableAccount struct {
-	id       string
-	email    string
-	locale   Locale
-	revision int
-}
-
-// lockRecoverableAccountByEmail locks the Account row and reports eligibility.
-//
-// Eligibility follows the authoritative Account and password-credential
-// lifecycle, not today's journey. Role is deliberately not part of the
-// predicate: restricting recovery to Students would leave an Admin with no
-// self-service path, and role is not a property recovery needs to know.
-//
-// A credential in CHANGE_REQUIRED is still recoverable. That state means the
-// holder must set a new password, which is exactly what recovery does, so
-// excluding it would strip the recovery path from the accounts most likely to
-// need one.
-//
-// An Account with no password_credentials row has nothing to reset, so it is
-// ineligible however active it looks.
-func lockRecoverableAccountByEmail(
-	ctx context.Context,
-	tx pgx.Tx,
-	normalizedEmail string,
-) (recoverableAccount, bool, error) {
-	var account recoverableAccount
-	var status string
-	var emailVerifiedAt *time.Time
-	var credentialState *string
-	err := tx.QueryRow(ctx,
-		`SELECT a.id::text, a.email, a.locale, a.revision, a.status,
-		        a.email_verified_at, c.state::text
-		   FROM accounts a
-		   LEFT JOIN password_credentials c ON c.account_id = a.id
-		  WHERE a.normalized_email = $1
-		  FOR UPDATE OF a`,
-		normalizedEmail,
-	).Scan(
-		&account.id, &account.email, &account.locale,
-		&account.revision, &status, &emailVerifiedAt, &credentialState,
-	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return recoverableAccount{}, false, nil
-	}
 	if err != nil {
-		return recoverableAccount{}, false, fmt.Errorf("locking recoverable Account: %w", err)
+		return ResetGrant{}, err
 	}
-	eligible := status == "ACTIVE" && emailVerifiedAt != nil && credentialState != nil
-	return account, eligible, nil
+	return ResetGrant{Token: secret.Bearer, ExpiresAt: secret.ExpiresAt}, nil
+}
+
+func insertActionSecret(ctx context.Context, tx pgx.Tx, accountID string, secret IssuedActionSecret) error {
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO identity_action_secrets (id, account_id, purpose, secret_digest, issued_at, expires_at, created_at)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $5)`,
+		secret.ID, accountID, secret.Purpose, secret.Digest, secret.IssuedAt, secret.ExpiresAt); err != nil {
+		return unnamed("writing a token for a new password", err)
+	}
+	return nil
 }
 
 func supersedeLiveResetSecret(
@@ -278,57 +173,6 @@ func supersedeLiveResetSecret(
 		replacement.ID, currentID,
 	); err != nil {
 		return fmt.Errorf("superseding reset secret: %w", err)
-	}
-	return nil
-}
-
-type resetOutboxRequest struct {
-	accountID   string
-	revision    int
-	email       string
-	locale      Locale
-	secret      IssuedActionSecret
-	requestID   string
-	reservation outbox.ProtectedPayloadReservation
-}
-
-// appendResetOutbox reuses outbox.VerificationDelivery because the protected
-// shape recovery needs is identical — destination, locale, template contract,
-// one-time token, expiry. The template contract, not the Go type, is what
-// distinguishes a reset message from a verification message downstream.
-func (s *RecoveryService) appendResetOutbox(
-	ctx context.Context,
-	tx pgx.Tx,
-	request resetOutboxRequest,
-) error {
-	_, err := s.outbox.AppendReserved(ctx, tx, outbox.ReservedAppend{
-		Event: outbox.Event{
-			Type:              "identity.password_reset_requested",
-			SchemaVersion:     1,
-			SourceModule:      "IDENTITY_AND_ACCESS",
-			AggregateType:     "ACCOUNT",
-			AggregateID:       request.accountID,
-			AggregateRevision: request.revision,
-			CorrelationID:     request.requestID,
-			SafePayload: map[string]any{
-				"purpose":           request.secret.Purpose,
-				"action_secret_id":  request.secret.ID,
-				"locale":            request.locale,
-				"template_contract": passwordResetTemplateContract,
-				"secret_expires_at": request.secret.ExpiresAt,
-			},
-		},
-		Protected: outbox.VerificationDelivery{
-			Destination:       request.email,
-			Locale:            string(request.locale),
-			TemplateContract:  passwordResetTemplateContract,
-			VerificationToken: request.secret.Bearer.Expose(),
-			ExpiresAt:         request.secret.ExpiresAt,
-		},
-		Reservation: request.reservation,
-	})
-	if err != nil {
-		return fmt.Errorf("%w: %v", ErrDeliveryUnavailable, err)
 	}
 	return nil
 }
@@ -462,7 +306,7 @@ func (s *RecoveryService) CompletePasswordReset(
 	if !secretValid {
 		return ErrTokenInvalid
 	}
-	_, eligible, err := lockRecoverableAccountByID(ctx, tx, accountID)
+	_, eligible, err := recoverable(ctx, tx, `a.id = $1::uuid`, accountID, "FOR UPDATE OF a")
 	if err != nil {
 		return err
 	}
@@ -510,39 +354,6 @@ func (s *RecoveryService) CompletePasswordReset(
 		return fmt.Errorf("committing password reset: %w", err)
 	}
 	return nil
-}
-
-// lockRecoverableAccountByID re-checks eligibility against the locked row at
-// completion time, using the Account the secret itself names.
-func lockRecoverableAccountByID(
-	ctx context.Context,
-	tx pgx.Tx,
-	accountID string,
-) (recoverableAccount, bool, error) {
-	var account recoverableAccount
-	var status string
-	var emailVerifiedAt *time.Time
-	var credentialState *string
-	err := tx.QueryRow(ctx,
-		`SELECT a.id::text, a.email, a.locale, a.revision, a.status,
-		        a.email_verified_at, c.state::text
-		   FROM accounts a
-		   LEFT JOIN password_credentials c ON c.account_id = a.id
-		  WHERE a.id = $1::uuid
-		  FOR UPDATE OF a`,
-		accountID,
-	).Scan(
-		&account.id, &account.email, &account.locale,
-		&account.revision, &status, &emailVerifiedAt, &credentialState,
-	)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return recoverableAccount{}, false, nil
-	}
-	if err != nil {
-		return recoverableAccount{}, false, fmt.Errorf("locking recovered Account: %w", err)
-	}
-	eligible := status == "ACTIVE" && emailVerifiedAt != nil && credentialState != nil
-	return account, eligible, nil
 }
 
 func replaceRecoveredCredential(

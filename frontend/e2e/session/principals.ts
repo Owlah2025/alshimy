@@ -1,6 +1,4 @@
-/**
- * The accounts the e2e seeder creates (`backend/cmd/e2e-seed`, T016): one admin and one student.
- */
+/** The accounts that the e2e seeder creates (`backend/cmd/e2e-seed`). */
 export type SeededPrincipal = {
   email: string;
   accountID: string;
@@ -15,6 +13,13 @@ export const STUDENT: SeededPrincipal = {
   email: "student@example.test",
   accountID: "a7000000-0000-0000-0000-000000000001",
 };
+
+/** Heard the first lessons of two series («شرح كتاب التوحيد» only in the public data) and stopped in the next one. */
+export const LISTENER: SeededPrincipal = { email: "listener@example.test", accountID: "a7000000-0000-0000-0000-000000000002" };
+/** Asked for an ijazah already, so the name is locked (BR-A3). */
+export const LOCKED_STUDENT: SeededPrincipal = { email: "locked@example.test", accountID: "a7000000-0000-0000-0000-000000000003" };
+/** One of before, with two words for a name. `me.spec.ts` corrects it. */
+export const SHORT_STUDENT: SeededPrincipal = { email: "short@example.test", accountID: "a7000000-0000-0000-0000-000000000004" };
 
 /** The prototype's sample series and one standalone item, seeded beside the accounts. */
 export const SEEDED_SERIES_ID = "5e000000-0000-0000-0000-000000000001";

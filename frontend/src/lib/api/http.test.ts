@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { humanCheckSiteKey, postJSON } from "./http";
+import { humanCheckSiteKey, postJSON, readJSONResponse, serverNow } from "./http";
 
 test("postJSON refreshes an anonymous CSRF token once after a stale-token rejection", async () => {
   const originalFetch = globalThis.fetch;
@@ -65,4 +65,14 @@ test("postJSON keeps the human check for its one repeat, and sends no empty head
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("the time of the server comes from its last answer, whatever the device says", async () => {
+  const answer = (date: string | null) => new Response("{}", { headers: date === null ? {} : { Date: date } });
+  await readJSONResponse(answer(new Date(Date.now() - 600_000).toUTCString()));
+  assert.ok(Math.abs(serverNow() - (Date.now() - 600_000)) < 2_000);
+  await readJSONResponse(answer(null));
+  assert.ok(Math.abs(serverNow() - (Date.now() - 600_000)) < 2_000, "an answer without a time changes nothing");
+  await readJSONResponse(answer(new Date().toUTCString()));
+  assert.ok(Math.abs(serverNow() - Date.now()) < 2_000);
 });

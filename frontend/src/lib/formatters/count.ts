@@ -26,6 +26,8 @@ const nouns = {
   video: { zero: "0 فيديو", one: "فيديو واحد", two: "2 فيديو", few: "فيديو", many: "فيديو", other: "فيديو" },
   // «اسأل الشيخ» speaks the dialect too: «الحد سؤالين في اليوم» (BR-Q3).
   question: { zero: "0 سؤال", one: "سؤال واحد", two: "سؤالين", few: "أسئلة", many: "سؤال", other: "سؤال" },
+  // «باقي لك 4 محاولات»
+  attempt: { zero: "0 محاولة", one: "محاولة واحدة", two: "محاولتين", few: "محاولات", many: "محاولة", other: "محاولة" },
   // The last seconds of a recording: «باقي 30 ثانية».
   second: { zero: "0 ثانية", one: "ثانية واحدة", two: "ثانيتين", few: "ثواني", many: "ثانية", other: "ثانية" },
   result: { zero: "لا نتائج", one: "نتيجة واحدة", two: "نتيجتان", few: "نتائج", many: "نتيجة", other: "نتيجة" },

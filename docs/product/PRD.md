@@ -69,6 +69,7 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
   - Paginated at 50 per page [PROPOSAL].
   - Ascending by number, with a toggle for newest first.
 - **Exam card** (`BR-E2`): shown when the exam is open. It displays the award type (شهادة / إجازة / بدون), duration, pass mark and attempts left, with the button **"ادخل الاختبار"**.
+  - After signing in the card also says what is left, runs, waits or was passed (`007`). It names the award that comes with the exam and has no button for it until `008`.
   - If an exam exists but the series is still ongoing, show "الاختبار متاح بعد اكتمال السلسلة" [PROPOSAL].
 
 ### 4.4 Lesson page — `/series/{slug}/{number}`
@@ -79,7 +80,7 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
   - Audio-only lessons show the audio player directly.
 - **Audio player:**
   - play/pause, ±15 s, speed 0.75–2×
-  - resume position and listening marks: for everyone, kept on the device and never sent to the server [DECIDED 2026-12-22]; `007` also syncs them for students
+  - resume position and listening marks: for everyone, kept on the device and never sent to the server [DECIDED 2026-12-22]; `007` also syncs them for students: two places for each lesson, one in the sound and one in our film, and the mark. The newest wins. What the device had before is added to the account at signing in, and leaves the device at signing out [ACCEPTED 2026-12-25, 007 Q4]
   - background play and lock-screen controls (Media Session API)
   - **download MP3**
 - **Meta:** series link, lesson number, date, duration, description, attachments (PDF).
@@ -124,12 +125,15 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
 - Item page: the edited question, the sheikh's answer (text / voice / linked lesson), date, related Q&As. Its address `/qa/{number}-{title}` keeps its number for ever; nothing public names the code of the question.
 
 ### 4.9 Exams — `/exams/{seriesSlug}`
-- **Landing:** rules, duration, attempts left, pass mark, award type. Login required.
+- **List** `/exams`: the open exams, the newest first (`007`).
+- **Landing:** rules, duration, attempts left, pass mark, award type. The rules are public; starting needs an account.
 - **Taking:**
   - questions paginated, visible countdown, answers autosaved
   - essay questions: a text box with a character counter (`BR-E5`)
   - "submit" with a confirmation
   - auto-submit at the deadline (`BR-E6`)
+  - one page at a time: a second one takes over, and the first one says so and stops taking answers (`007`)
+  - what was typed and not stored yet is said, sent again by itself, and kept through a reload
 - **Result:** score and pass/fail. Correct answers and explanations follow `BR-E9`.
   - **With essay questions:** the screen says **"اتسلّم، وبانتظار التصحيح"**, shows the auto-graded points, and notes that a new attempt waits for grading (`BR-E8`, `BR-E12`). The final result appears in `/me` (and on Telegram if linked) once an admin releases it.
 - **Next step:**
@@ -139,6 +143,7 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
 ### 4.10 Student account — `/me`
 - **Profile:** full three-part name (locked per `BR-A3`), email, Telegram link.
 - Progress per series; exam attempts and best score.
+- Open devices with "sign out everywhere", changing the password, deleting the account (`BR-D2`, `007`).
 - **Awards:** certificates and ijazahs with status (قيد المراجعة / مقبولة / مرفوضة + note). For issued awards: **"اطبع الإجازة" / "اطبع الشهادة"** downloads a PDF.
 
 ### 4.11 Schedule — `/schedule`
@@ -157,13 +162,16 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
 - Public confirmation of an award: name, type, series, issue date, status (صالحة / ملغاة). Linked from the QR code on each PDF.
 
 ### 4.15 Auth
-- **Signup:** full three-part name (`BR-A2`), email, password, Turnstile → 6-digit email code → account active.
-- **Login.**
-- **Password reset** by email code [DECIDED 2026-12-18].
+- **Signup:** full three-part name (`BR-A2`), email, password, Turnstile → 6-digit email code → the account is made and signed in (`BR-A1`).
+- **Login.** One sentence for a wrong password, an unknown address and a stopped account.
+- **Password reset** by email code [DECIDED 2026-12-18]: address → code → new password.
+- When the day's emails are used up, sign-up and reset say from when codes are sent again (`007`).
+- The pages and both emails say «كلمة السر» [ACCEPTED 2026-12-25, 007 Q14].
 - Optional: link Telegram from the profile.
 
 ### 4.16 Privacy — `/privacy` [DECIDED 2026-12-23, 004 Q10]
 - What the site stores and what stays on the visitor's device, that it uses YouTube API Services, links to YouTube's terms and Google's privacy policy, and the address to write to (`EMAIL_REPLY_TO`). YouTube requires it. Linked from the footer of every public page.
+- `007` adds the account: what is kept, what deleting removes at once, and what stays for how long (`BR-D2`).
 - Facts only, in the site's words and not the sheikh's. A feature that stores something new about people adds its line here.
 
 ## 5. Admin panel — لوحة التحكم (MVP)
@@ -177,6 +185,7 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 - Recent activity feed.
 - **Service health:** YouTube sync and daily quota used, emails sent today vs. the plan cap, Telegram bot, R2 storage and estimated cost, media jobs, last backup.
 - `006` builds it without new accounts and exams, which come with `007`, and without ijazah requests, which come with `008` (006 Q12). Plays are a number for each lesson and day, with nothing about the listener. The number of new questions stands beside «الأسئلة» on every page of the panel; no email tells the admins (006 Q11).
+- `007` adds essays that wait for grading, new accounts, and exams that were submitted and passed. The activity has no student's name.
 - **What 004 left ready for it** (`006` needs no new table for these):
   - live status pill: `live` of `GET /live`; when it is null, the promo that `hero` of `GET /home` names;
   - "محتاج منك": lessons with a `review_reason` (`needs_review` of each series in `GET /admin/series`), series with `missing_held_at`, and the question of `GET /admin/youtube/missing`. All lead to السلاسل والدروس (`BR-Y3`);
@@ -224,7 +233,8 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
   - essay: points, max length, private model-answer notes
   - totals: total points and the points needed to pass
 - **Settings:** duration (min), max attempts, pass mark %, shuffle, reveal policy (`BR-E4`, `BR-E9`). Publish / unpublish.
-- **Attempts:** list per exam, CSV export.
+- **Attempts:** list per exam, CSV export with name and email of the student and without answers [ACCEPTED 2026-12-25, 007 Q8]. An admin can delete an attempt that is over, for example after a power cut; it then does not count [ACCEPTED 2026-12-25, 007 Q7].
+- 1 to 20 attempts, and two choices for the right answers: after passing or the last attempt, or after every attempt [ACCEPTED 2026-12-25, 007 Q5, Q6]. Whoever passed cannot take the exam again [ACCEPTED 2026-12-25, 007 Q3].
 - **Grading queue (تصحيح المقالي)** (`BR-E11`): attempts waiting for grading, oldest first. For each attempt: the student's name, exam, attempt number, auto-graded points; each essay answer with the model-answer notes, a 0…max score picker and an optional comment; a live total with the pass/fail it will release; **"اعتماد النتيجة"**.
 
 ### 5.6 Awards
@@ -238,7 +248,7 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 ### 5.7 Other
 - Schedule CRUD: the tab «الجدول» of the settings (`003`).
 - About page content.
-- **Users:** students list, edit a locked name, deactivate. **Admins list:** add an email, remove (max 4; you can't remove yourself; the last admin can't be removed; `BR-A6`). An added email gets admin rights once its owner has an account and sets a new password from the emailed link; signing up or logging in is not enough. No invitation email (`BR-T1`).
+- **Users:** students list (tab «الطلاب» of the settings), edit a locked name, deactivate and open again, delete. Stopping, opening and deleting ask for the admin's password again. **Admins list:** add an email, remove (max 4; you can't remove yourself; the last admin can't be removed; `BR-A6`). An added email gets admin rights once its owner has an account and sets a new password with the emailed code; signing up or logging in is not enough. No invitation email (`BR-T1`).
 - **Site settings** (tabs: عام · المديرين · القنوات · الأسئلة · الجدول): site name, domain (read-only), mosque, about text, sheikh photo and logo; admins; YouTube channel, Facebook page, Telegram channel, Telegram bot; question intake toggle, daily limit per email, closed message, answer channels.
   - Built in 002: names, mosque line, about text, domain, admins, and the four links. Automatic YouTube and bot connections come with their specs, and the questions tab with 006.
   - Added in 003: mosque name, mosque address, map link, and the line under the sheikh's name on `/about`. All four start empty, are filled by an admin only, and hide their part of the site while they are empty [DECIDED 2026-12-22].

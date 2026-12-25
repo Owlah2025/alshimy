@@ -2,7 +2,6 @@ package identity
 
 import (
 	"crypto/hmac"
-	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/binary"
@@ -10,8 +9,6 @@ import (
 	"io"
 	"strings"
 	"time"
-
-	"github.com/google/uuid"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
@@ -98,21 +95,16 @@ func NewEmailOTPPepper(secret config.Secret) (EmailOTPPepper, error) {
 
 func (p EmailOTPPepper) usable() bool { return len(p.key.Expose()) >= emailOTPPepperMinimumBytes }
 
-// digest derives the stored value for one code under one challenge.
+// digestFor derives the stored value for one code under one challenge and one
+// purpose.
 //
 // Length-prefixing each field keeps the concatenation unambiguous: without it
 // a challenge id ending in a digit and a code missing one would hash to the
 // same input as the honest pair.
-func (p EmailOTPPepper) digest(challengeID, code string) ([]byte, error) {
-	return p.digestFor(emailOTPDomain, challengeID, code)
-}
-
-// digestFor is the same derivation under an explicit purpose domain.
 //
 // A code issued under one purpose domain never validates under another, so a
-// later consumer (the password-reset code of spec 007) can share the pepper,
-// TTL, attempt budget and storage without a code recovered from one purpose
-// being worth anything in the other.
+// sign-up and a new password can share the pepper, the life of a code and the
+// storage without a code of one purpose being worth anything in the other.
 func (p EmailOTPPepper) digestFor(domain, challengeID, code string) ([]byte, error) {
 	if !p.usable() {
 		return nil, ErrOTPUnavailable
@@ -120,79 +112,24 @@ func (p EmailOTPPepper) digestFor(domain, challengeID, code string) ([]byte, err
 	if domain == "" || challengeID == "" || code == "" {
 		return nil, ErrOTPInvalid
 	}
+	return p.sum(domain, challengeID, code)
+}
+
+// sum is the one place that signs with the pepper. The codes use it, and the keys
+// by which their limits find an address and a network again without knowing it.
+// Every use begins with a domain of its own.
+func (p EmailOTPPepper) sum(fields ...string) ([]byte, error) {
+	if !p.usable() {
+		return nil, ErrOTPUnavailable
+	}
 	mac := hmac.New(sha256.New, []byte(p.key.Expose()))
-	for _, field := range []string{domain, challengeID, code} {
+	for _, field := range fields {
 		var length [4]byte
 		binary.BigEndian.PutUint32(length[:], uint32(len(field)))
 		mac.Write(length[:])
 		mac.Write([]byte(field))
 	}
 	return mac.Sum(nil), nil
-}
-
-// IssuedEmailOTP is one freshly minted challenge.
-//
-// Code is a config.Secret for the same reason the session credential is: the
-// plaintext exists for exactly as long as it takes to hand it to the encrypted
-// outbox payload, and no log line, error, or struct dump may reproduce it.
-type IssuedEmailOTP struct {
-	ChallengeID string
-	Code        config.Secret
-	Digest      []byte
-	IssuedAt    time.Time
-	ExpiresAt   time.Time
-}
-
-// ResendAvailableAt is the earliest moment a replacement may be requested.
-func (o IssuedEmailOTP) ResendAvailableAt() time.Time {
-	return o.IssuedAt.Add(EmailOTPResendCooldown)
-}
-
-type emailOTPOptions struct {
-	Pepper EmailOTPPepper
-	Now    time.Time
-	TTL    time.Duration
-	Random io.Reader
-	// Domain selects the purpose this code may ever validate against. Empty
-	// means the original email-verification domain, so existing callers keep
-	// their exact behavior.
-	Domain string
-}
-
-func newEmailOTP(options emailOTPOptions) (IssuedEmailOTP, error) {
-	if !options.Pepper.usable() {
-		return IssuedEmailOTP{}, ErrOTPUnavailable
-	}
-	if options.Now.IsZero() {
-		return IssuedEmailOTP{}, errors.New("email OTP clock is required")
-	}
-	if options.TTL <= 0 {
-		return IssuedEmailOTP{}, errors.New("email OTP TTL must be positive")
-	}
-	source := options.Random
-	if source == nil {
-		source = rand.Reader
-	}
-	code, err := randomNumericCode(source, emailOTPDigits)
-	if err != nil {
-		return IssuedEmailOTP{}, err
-	}
-	challengeID := uuid.NewString()
-	domain := options.Domain
-	if domain == "" {
-		domain = emailOTPDomain
-	}
-	digest, err := options.Pepper.digestFor(domain, challengeID, code)
-	if err != nil {
-		return IssuedEmailOTP{}, err
-	}
-	return IssuedEmailOTP{
-		ChallengeID: challengeID,
-		Code:        config.NewSecret(code),
-		Digest:      digest,
-		IssuedAt:    options.Now,
-		ExpiresAt:   options.Now.Add(options.TTL),
-	}, nil
 }
 
 // randomNumericCode draws a uniform decimal string of the requested length.
@@ -240,13 +177,9 @@ func NormalizeEmailOTPInput(raw string) (string, bool) {
 	return code, true
 }
 
-// MatchesEmailOTP compares a presented code against a stored digest in
-// constant time. A derivation failure answers "no match" rather than
-// distinguishing itself from a wrong code.
-func (p EmailOTPPepper) MatchesEmailOTP(challengeID, code string, storedDigest []byte) bool {
-	return p.matches(emailOTPDomain, challengeID, code, storedDigest)
-}
-
+// matches compares a presented code against a stored digest in constant time. A
+// derivation failure answers "no match" rather than distinguishing itself from a
+// wrong code.
 func (p EmailOTPPepper) matches(domain, challengeID, code string, storedDigest []byte) bool {
 	candidate, err := p.digestFor(domain, challengeID, code)
 	if err != nil {
@@ -264,7 +197,7 @@ func MaskEmail(address string) string {
 	// mask, or the response echoes the caller's own casing back as a
 	// distinguishing feature — and comparing the eligible and hidden paths for
 	// equivalence is exactly how that becomes an account-existence signal.
-	trimmed := strings.ToLower(strings.TrimSpace(address))
+	trimmed := strings.ToLower(TrimEmail(address))
 	at := strings.LastIndex(trimmed, "@")
 	if at <= 0 || at == len(trimmed)-1 {
 		return "***"

@@ -4,17 +4,17 @@ student@example.com
 ----
 support@alshimy.example
 ----
-رمز التحقق من بريدك الإلكتروني
+كود تأكيد حسابك
 ----
-تحقق من عنوان بريدك الإلكتروني
+كود تأكيد حسابك
 
-أدخل هذا الرمز في شاشة التحقق لإكمال إنشاء حسابك.
+اكتب الكود ده في صفحة التسجيل. صالح 10 دقائق.
 
 482913
 
 تنتهي صلاحية الرمز: 2026-08-10 12:00 UTC
 
-إذا لم تنشئ هذا الحساب، يمكنك تجاهل هذه الرسالة. لن يطلب منك أحد هذا الرمز أبدًا.
+لو مش إنت اللي بتعمل الحساب، سيب الرسالة ومتبعتش الكود لحد.
 
 هذه رسالة آلية من موقع الشيخ.
 ----
@@ -25,7 +25,7 @@ support@alshimy.example
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light">
     <meta name="supported-color-schemes" content="light">
-    <title>تحقق من عنوان بريدك الإلكتروني</title>
+    <title>كود تأكيد حسابك</title>
     <style>
       @media screen and (max-width: 620px) {
         .email-gutter { padding: 20px 10px !important; }
@@ -50,8 +50,8 @@ support@alshimy.example
             </tr>
             <tr>
               <td class="email-content" align="right" bgcolor="#ffffff" style="padding:36px 42px 32px;background:#ffffff;text-align:right;">
-                <h1 class="email-heading" style="margin:0 0 18px;color:#13263D;font-family:'Amiri','Times New Roman',serif;font-size:28px;font-weight:700;line-height:1.4;">تحقق من عنوان بريدك الإلكتروني</h1>
-                <p style="margin:0;color:#4E5868;font-size:16px;line-height:1.8;">أدخل هذا الرمز في شاشة التحقق لإكمال إنشاء حسابك.</p>
+                <h1 class="email-heading" style="margin:0 0 18px;color:#13263D;font-family:'Amiri','Times New Roman',serif;font-size:28px;font-weight:700;line-height:1.4;">كود تأكيد حسابك</h1>
+                <p style="margin:0;color:#4E5868;font-size:16px;line-height:1.8;">اكتب الكود ده في صفحة التسجيل. صالح 10 دقائق.</p>
                 
                 <table role="presentation" dir="ltr" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:28px auto 24px;border-collapse:collapse;direction:ltr;">
                   <tr>
@@ -65,7 +65,7 @@ support@alshimy.example
                 <p style="margin:16px 0 24px;color:#4E5868;font-size:14px;line-height:1.7;"><strong>تنتهي صلاحية الرمز:</strong> <span dir="ltr" style="direction:ltr;unicode-bidi:isolate;">2026-08-10 12:00 UTC</span></p>
                 
                 
-                <p style="margin:0;padding-top:20px;border-top:1px solid #E6E0D4;color:#4E5868;font-size:14px;line-height:1.7;">إذا لم تنشئ هذا الحساب، يمكنك تجاهل هذه الرسالة. لن يطلب منك أحد هذا الرمز أبدًا.</p>
+                <p style="margin:0;padding-top:20px;border-top:1px solid #E6E0D4;color:#4E5868;font-size:14px;line-height:1.7;">لو مش إنت اللي بتعمل الحساب، سيب الرسالة ومتبعتش الكود لحد.</p>
               </td>
             </tr>
             <tr>

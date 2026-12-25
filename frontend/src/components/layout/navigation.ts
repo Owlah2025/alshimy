@@ -82,7 +82,7 @@ export const footerItems: Omit<NavItem, "icon">[] = [
 ];
 
 /** The two buttons of the menu and the desktop header; `/about` names the second one too. */
-export const accountSection: Section = { href: "/me", opensIn: "007" };
+export const accountSection: Section = { href: "/me" };
 export const askSection: Section = { href: "/ask" };
 /** The published answers, where «اسأل الشيخ» leads to them. */
 export const answersSection: Section = { href: "/qa", opensIn: "006" };

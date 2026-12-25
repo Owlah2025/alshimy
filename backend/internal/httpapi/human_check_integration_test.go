@@ -58,7 +58,7 @@ func TestFormsWithoutTheCheckCostNothing(t *testing.T) {
 		}
 	})
 	mountSessionRoutes(signIn.Group("/api/v1"), sessions, sessions.authenticator, identity.NewDBPrincipalResolver(pool),
-		logging.New(io.Discard, "alshimy-api-test", "development", logging.LevelFromString("info")))
+		logging.New(io.Discard, "alshimy-api-test", "development", logging.LevelFromString("info")), nil)
 	forms := realAdmissionRouterWithCheck(t, pool, admissionRateStore{allowed: true}, check)
 	asking := newAskSite(t, pool, check)
 
@@ -70,7 +70,7 @@ func TestFormsWithoutTheCheckCostNothing(t *testing.T) {
 		case "/api/v1/sessions":
 			router, body = signIn, `{"email":"`+email+`","password":"a wrong passphrase 1"}`
 		case "/api/v1/student-registrations":
-			body = `{"display_name":"Nora Ahmed","email":"` + email + `","password":"correct horse battery staple","locale":"ar"}`
+			body = `{"full_name":"نورة أحمد محمود","email":"` + email + `","password":"correct horse battery staple"}`
 		case "/api/v1/questions":
 			router, body = asking.router, questionForm(map[string]any{"email": email})
 		}
@@ -105,7 +105,8 @@ func TestFormsWithoutTheCheckCostNothing(t *testing.T) {
 			t.Errorf("%s tells a known address from an unknown one: %v", form.path, answers)
 		}
 	}
-	if compared != 0 || rows("outbox_events") != 0 || rows("accounts") != accounts || rows("questions") != 0 || rows("question_counters") != 0 {
+	if compared != 0 || rows("outbox_events") != 0 || rows("accounts") != accounts || rows("questions") != 0 || rows("question_counters") != 0 ||
+		rows("email_codes") != 0 || rows("email_code_requests") != 0 {
 		t.Errorf("without a check: %d passwords compared, %d emails queued, %d new accounts, %d questions, %d counts",
 			compared, rows("outbox_events"), rows("accounts")-accounts, rows("questions"), rows("question_counters"))
 	}

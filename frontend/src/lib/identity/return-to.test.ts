@@ -56,8 +56,8 @@ test("rejects non-strings and empty values", () => {
 test("refuses to loop back into admission or the API surface", () => {
   assert.equal(safeReturnTo("/auth/login"), null);
   assert.equal(safeReturnTo("/auth/signup"), null);
-  assert.equal(safeReturnTo("/auth/verify-email"), null);
-  assert.equal(safeReturnTo("/auth/verify-email/result"), null);
+  assert.equal(safeReturnTo("/auth/reset"), null);
+  assert.equal(safeReturnTo("/auth/reset/confirm"), null);
   assert.equal(safeReturnTo("/api/v1/session"), null);
 });
 
@@ -74,14 +74,14 @@ test("prefers a safe destination and falls back to the role root", () => {
 });
 
 test("maps every role to its home surface", () => {
-  assert.equal(roleRoot("STUDENT"), "/");
+  assert.equal(roleRoot("STUDENT"), "/me");
   assert.equal(roleRoot("ADMIN"), "/admin");
 });
 
 test("carries a validated destination across an admission hop", () => {
   assert.equal(
-    withReturnTo("/auth/verify-email", "/courses/kuwait-101"),
-    "/auth/verify-email?returnTo=%2Fcourses%2Fkuwait-101",
+    withReturnTo("/auth/reset", "/courses/kuwait-101"),
+    "/auth/reset?returnTo=%2Fcourses%2Fkuwait-101",
   );
   assert.equal(
     withReturnTo("/auth/login", "/courses?page=2"),
@@ -104,7 +104,7 @@ test("drops a hostile destination at every admission hop", () => {
     "/courses\u0000",
     "/courses\nSet-Cookie: a=b",
   ];
-  for (const step of ["/auth/login", "/auth/signup", "/auth/verify-email", "/auth/reset"]) {
+  for (const step of ["/auth/login", "/auth/signup", "/auth/reset"]) {
     for (const value of hostile) {
       assert.equal(
         withReturnTo(step, value),
@@ -121,10 +121,10 @@ test("does not let an admission step become its own destination", () => {
   for (const looping of [
     "/auth/login",
     "/auth/signup",
-    "/auth/verify-email",
+    "/auth/reset",
     "/api/v1/session",
   ]) {
-    assert.equal(withReturnTo("/auth/verify-email", looping), "/auth/verify-email");
+    assert.equal(withReturnTo("/auth/reset", looping), "/auth/reset");
   }
 });
 
@@ -164,7 +164,7 @@ test("recovery drops a hostile destination and falls back to the student's home"
   const destination = new URL(recoveryStep, "https://alshimy.test").searchParams.get("returnTo");
 
   assert.equal(recoveryStep, "/auth/reset");
-  assert.equal(postAuthenticationDestination("STUDENT", destination, false), "/");
+  assert.equal(postAuthenticationDestination("STUDENT", destination, false), "/me");
 });
 
 test("the password-change screen is never an accepted destination", () => {
@@ -201,7 +201,7 @@ function namesARoleSurface(path: string): boolean {
 }
 
 test("every known role still resolves to its own surface", () => {
-  assert.equal(roleRoot("STUDENT"), "/");
+  assert.equal(roleRoot("STUDENT"), "/me");
   assert.equal(roleRoot("ADMIN"), "/admin");
 });
 

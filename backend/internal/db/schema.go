@@ -38,13 +38,17 @@ const (
 	// their deliveries, the view of the published ones, recorded answers, and the
 	// tables of the dashboard.
 	QuestionsSchemaVersion = 6
+	// AccountsExamsSchemaVersion is 0007_accounts_exams (spec 007): forms that wait
+	// for their emailed code, deleted accounts, listening on several devices, exams
+	// with their versions, attempts and results, and the view of the published ones.
+	AccountsExamsSchemaVersion = 7
 
 	MinSchemaVersion = BaselineSchemaVersion
 	// APIRequiredSchemaVersion is the readiness floor for the API and worker.
 	// Migration tooling and readiness share this authority. The API and the
-	// worker read and write the tables of 0006.
-	APIRequiredSchemaVersion = QuestionsSchemaVersion
-	MaxSchemaVersion         = QuestionsSchemaVersion
+	// worker read and write the tables of 0007.
+	APIRequiredSchemaVersion = AccountsExamsSchemaVersion
+	MaxSchemaVersion         = AccountsExamsSchemaVersion
 )
 
 // BaselineTables is the exact table list of 0001_baseline (data-model.md),
@@ -117,12 +121,26 @@ var QuestionTables = []string{
 	"service_checks",
 }
 
+// AccountsExamsTables are the tables 0007_accounts_exams adds, sorted by name. Its
+// view is not a table and is not listed.
+var AccountsExamsTables = []string{
+	"attempt_answers",
+	"email_code_requests",
+	"email_codes",
+	"exam_attempts",
+	"exam_notices",
+	"exam_versions",
+	"exams",
+	"listening_progress",
+}
+
 // AllTables is every table at MaxSchemaVersion, sorted by name.
 func AllTables() []string {
 	tables := append(append([]string(nil), BaselineTables...), ContentTables...)
 	tables = append(tables, PublicSiteTables...)
 	tables = append(tables, YouTubeTables...)
 	tables = append(tables, QuestionTables...)
+	tables = append(tables, AccountsExamsTables...)
 	sort.Strings(tables)
 	return tables
 }

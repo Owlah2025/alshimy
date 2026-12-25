@@ -8,6 +8,7 @@ import { ChevronLeft, Lock, Menu, Moon, UserRound, X } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { accountSection, askSection, isOpen, menuItems, openItems } from "@/components/layout/navigation";
 import { useSite } from "@/components/site-provider";
+import { useAccountHref } from "@/lib/identity/use-account-href";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +26,7 @@ const tileClass = "flex size-9 shrink-0 items-center justify-center rounded-md [
  */
 export function MenuDrawer() {
   const site = useSite();
+  const account = useAccountHref(accountSection.href);
   const [open, setOpen] = React.useState(false);
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = React.useState(false);
@@ -108,7 +110,7 @@ export function MenuDrawer() {
             <div className="flex gap-2.5 border-t border-border px-5 pb-[18px] pt-[14px]">
               {isOpen(accountSection) ? (
                 <Link
-                  href={accountSection.href}
+                  href={account}
                   onClick={close}
                   className="flex h-[46px] flex-1 items-center justify-center gap-2 rounded-md bg-primary text-[15px] font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >

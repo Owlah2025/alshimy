@@ -3,7 +3,11 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
+	"net/netip"
+	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -16,21 +20,14 @@ import (
 
 const (
 	registrationBodyLimit            int64 = 2048
-	verificationRequestBodyLimit     int64 = 512
-	verificationConsumptionBodyLimit int64 = 512
+	codeBodyLimit                    int64 = 512
 	passwordResetRequestBodyLimit    int64 = 512
 	passwordResetCompletionBodyLimit int64 = 2048
 )
 
 type admissionCommands interface {
 	RegisterStudent(context.Context, identity.StudentRegistration) (identity.VerificationChallenge, error)
-	RequestEmailVerification(context.Context, identity.VerificationRequest) (identity.VerificationChallenge, error)
-	ResendEmailVerificationOTP(ctx context.Context, challengeID, requestID string) (identity.VerificationChallenge, error)
 	VerifyEmailOTP(ctx context.Context, challengeID, code, requestID string) (identity.SessionGrant, error)
-	// VerifyEmail consumes a pre-OTP emailed link. It stays on this interface
-	// because links issued before the code flow keep working until they expire
-	// on their own.
-	VerifyEmail(context.Context, string, string) error
 }
 
 // recoveryCommands is the recovery surface reachable over HTTP.
@@ -42,8 +39,11 @@ type admissionCommands interface {
 // burn a reset secret without replacing a password and strand the Account.
 // CompletePasswordReset now satisfies that whole contract, so it is routable.
 type recoveryCommands interface {
-	RequestPasswordReset(context.Context, identity.PasswordResetRequest) error
+	RequestPasswordReset(context.Context, identity.PasswordResetRequest) (identity.VerificationChallenge, error)
+	ProvePasswordReset(ctx context.Context, challengeID, code, requestID string) (identity.ResetGrant, error)
 	CompletePasswordReset(context.Context, identity.PasswordResetCompletion) error
+	AskAgain(ctx context.Context, challengeID string, network netip.Addr, requestID string) (identity.VerificationChallenge, error)
+	EmailUntil(context.Context) (*time.Time, error)
 }
 
 type identityHandlers struct {
@@ -52,26 +52,18 @@ type identityHandlers struct {
 }
 
 type studentRegistrationRequest struct {
-	DisplayName string `json:"display_name" binding:"required"`
-	Email       string `json:"email" binding:"required"`
-	Password    string `json:"password" binding:"required"`
-	Locale      string `json:"locale" binding:"required"`
+	FullName string `json:"full_name" binding:"required"`
+	Email    string `json:"email" binding:"required"`
+	Password string `json:"password" binding:"required"`
 }
 
-type verificationRequestBody struct {
-	Email string `json:"email" binding:"required"`
-}
-
-type verificationConsumptionBody struct {
-	Token string `json:"token" binding:"required"`
-}
-
-type verificationCodeBody struct {
+// codeBody is a typed code, of a sign-up or for a new password.
+type codeBody struct {
 	ChallengeID string `json:"challenge_id" binding:"required"`
 	Code        string `json:"code" binding:"required"`
 }
 
-type verificationResendBody struct {
+type codeResendBody struct {
 	ChallengeID string `json:"challenge_id" binding:"required"`
 }
 
@@ -89,29 +81,38 @@ type passwordResetCompletionBody struct {
 //
 // Nothing here authenticates: challenge_id names a challenge and proves
 // nothing about who is asking, and masked_email is built from an address the
-// caller has already typed. The two timestamps exist so the screen can render a
-// truthful countdown rather than guessing at server policy.
+// caller has already typed. It is left out when somebody asks again: the server
+// does not know the address of a decoy. The two timestamps exist so the screen can
+// render a truthful countdown rather than guessing at server policy.
 func verificationContext(challenge identity.VerificationChallenge) gin.H {
-	return gin.H{
+	context := gin.H{
 		"challenge_id":        challenge.ChallengeID,
-		"masked_email":        challenge.MaskedEmail,
 		"expires_at":          challenge.ExpiresAt.UTC(),
 		"resend_available_at": challenge.ResendAvailableAt.UTC(),
 		"code_length":         6,
-		"maximum_attempts":    identity.EmailOTPMaxAttempts,
+		"maximum_attempts":    challenge.MaximumAttempts,
 	}
+	if challenge.MaskedEmail != "" {
+		context["masked_email"] = challenge.MaskedEmail
+	}
+	return context
 }
 
-func (h *identityHandlers) registerStudent(
-	c *gin.Context,
-	request *studentRegistrationRequest,
-) {
+// networkOf is the network that a request comes from. The limits of the codes
+// count it, so a request without one gets none (EmailCodes.networkKey).
+func networkOf(c *gin.Context) netip.Addr {
+	address, _ := netip.ParseAddr(c.ClientIP())
+	return address
+}
+
+func (h *identityHandlers) registerStudent(c *gin.Context) {
+	request := bound[studentRegistrationRequest](c)
 	challenge, err := h.service.RegisterStudent(c.Request.Context(), identity.StudentRegistration{
-		DisplayName: request.DisplayName,
-		Email:       request.Email,
-		Password:    config.NewSecret(request.Password),
-		Locale:      identity.Locale(request.Locale),
-		RequestID:   requestid.FromContext(c.Request.Context()),
+		FullName:  request.FullName,
+		Email:     request.Email,
+		Password:  config.NewSecret(request.Password),
+		Network:   networkOf(c),
+		RequestID: requestid.FromContext(c.Request.Context()),
 	})
 	if err != nil {
 		h.writeAdmissionError(c, err)
@@ -126,38 +127,11 @@ func (h *identityHandlers) registerStudent(
 	})
 }
 
-func (h *identityHandlers) registerBoundStudent(c *gin.Context) {
-	request := c.MustGet(strictJSONBodyContextKey).(*studentRegistrationRequest)
-	h.registerStudent(c, request)
-}
-
-func (h *identityHandlers) requestVerification(
-	c *gin.Context,
-	request *verificationRequestBody,
-) {
-	challenge, err := h.service.RequestEmailVerification(
+func (h *identityHandlers) resendCode(c *gin.Context) {
+	challenge, err := h.recovery.AskAgain(
 		c.Request.Context(),
-		identity.VerificationRequest{
-			Email: request.Email, RequestID: requestid.FromContext(c.Request.Context()),
-		},
-	)
-	if err != nil {
-		h.writeAdmissionError(c, err)
-		return
-	}
-	writeAdmissionSuccess(c, http.StatusAccepted, gin.H{
-		"code":         "VERIFICATION_REQUEST_ACCEPTED",
-		"verification": verificationContext(challenge),
-	})
-}
-
-func (h *identityHandlers) resendVerificationCode(
-	c *gin.Context,
-	request *verificationResendBody,
-) {
-	challenge, err := h.service.ResendEmailVerificationOTP(
-		c.Request.Context(),
-		request.ChallengeID,
+		bound[codeResendBody](c).ChallengeID,
+		networkOf(c),
 		requestid.FromContext(c.Request.Context()),
 	)
 	if err != nil {
@@ -170,11 +144,6 @@ func (h *identityHandlers) resendVerificationCode(
 	})
 }
 
-func (h *identityHandlers) resendBoundVerificationCode(c *gin.Context) {
-	request := c.MustGet(strictJSONBodyContextKey).(*verificationResendBody)
-	h.resendVerificationCode(c, request)
-}
-
 // consumeVerificationCode proves a code and returns an authenticated session.
 //
 // The session is written only after the domain transaction that activated the
@@ -185,10 +154,8 @@ func (h *identityHandlers) resendBoundVerificationCode(c *gin.Context) {
 // The anonymous admission cookie is cleared for the same reason login clears
 // it: the browser has stopped being anonymous, and leaving the old cookie
 // behind keeps a second, weaker identity alongside the new session.
-func (h *identityHandlers) consumeVerificationCode(
-	c *gin.Context,
-	request *verificationCodeBody,
-) {
+func (h *identityHandlers) consumeVerificationCode(c *gin.Context) {
+	request := bound[codeBody](c)
 	grant, err := h.service.VerifyEmailOTP(
 		c.Request.Context(),
 		request.ChallengeID,
@@ -205,51 +172,18 @@ func (h *identityHandlers) consumeVerificationCode(
 	)
 }
 
-func (h *identityHandlers) consumeBoundVerificationCode(c *gin.Context) {
-	request := c.MustGet(strictJSONBodyContextKey).(*verificationCodeBody)
-	h.consumeVerificationCode(c, request)
-}
-
-func (h *identityHandlers) requestBoundVerification(c *gin.Context) {
-	request := c.MustGet(strictJSONBodyContextKey).(*verificationRequestBody)
-	h.requestVerification(c, request)
-}
-
-func (h *identityHandlers) consumeVerification(
-	c *gin.Context,
-	request *verificationConsumptionBody,
-) {
-	err := h.service.VerifyEmail(
-		c.Request.Context(),
-		request.Token,
-		requestid.FromContext(c.Request.Context()),
-	)
-	if err != nil {
-		h.writeAdmissionError(c, err)
-		return
-	}
-	writeAdmissionSuccess(c, http.StatusOK, gin.H{"status": "VERIFIED"})
-}
-
-func (h *identityHandlers) consumeBoundVerification(c *gin.Context) {
-	request := c.MustGet(strictJSONBodyContextKey).(*verificationConsumptionBody)
-	h.consumeVerification(c, request)
-}
-
 // requestPasswordReset answers identically for every Account state.
 //
-// The single success response is written unconditionally on a nil error, and
-// the service returns nil for unknown, unverified, suspended, and eligible
-// addresses alike. Only infrastructure faults branch, and those are states of
-// the system rather than facts about an Account.
-func (h *identityHandlers) requestPasswordReset(
-	c *gin.Context,
-	request *passwordResetRequestBody,
-) {
-	err := h.recovery.RequestPasswordReset(
+// The single success response is written unconditionally on a nil error, and the
+// service returns a challenge for unknown, stopped, deleted and eligible addresses
+// alike. Only infrastructure faults and what was typed branch, and those are no
+// facts about an Account.
+func (h *identityHandlers) requestPasswordReset(c *gin.Context) {
+	challenge, err := h.recovery.RequestPasswordReset(
 		c.Request.Context(),
 		identity.PasswordResetRequest{
-			Email:     request.Email,
+			Email:     bound[passwordResetRequestBody](c).Email,
+			Network:   networkOf(c),
 			RequestID: requestid.FromContext(c.Request.Context()),
 		},
 	)
@@ -258,13 +192,26 @@ func (h *identityHandlers) requestPasswordReset(
 		return
 	}
 	writeAdmissionSuccess(c, http.StatusAccepted, gin.H{
-		"code": "PASSWORD_RESET_REQUEST_ACCEPTED",
+		"code":         "PASSWORD_RESET_REQUEST_ACCEPTED",
+		"verification": verificationContext(challenge),
 	})
 }
 
-func (h *identityHandlers) requestBoundPasswordReset(c *gin.Context) {
-	request := c.MustGet(strictJSONBodyContextKey).(*passwordResetRequestBody)
-	h.requestPasswordReset(c, request)
+// provePasswordReset exchanges the code for the right to choose a new password. It
+// gives no session: the code opens nothing but the next step.
+func (h *identityHandlers) provePasswordReset(c *gin.Context) {
+	request := bound[codeBody](c)
+	grant, err := h.recovery.ProvePasswordReset(
+		c.Request.Context(),
+		request.ChallengeID,
+		request.Code,
+		requestid.FromContext(c.Request.Context()),
+	)
+	if err != nil {
+		h.writeAdmissionError(c, err)
+		return
+	}
+	_ = auth.WriteResetGrant(c.Writer, http.StatusOK, grant)
 }
 
 // completePasswordReset returns no session on success.
@@ -272,10 +219,8 @@ func (h *identityHandlers) requestBoundPasswordReset(c *gin.Context) {
 // The 200 body says only that the password was replaced. A caller must sign in
 // normally afterwards, so reaching the mailbox cannot be converted directly
 // into an authenticated browser session.
-func (h *identityHandlers) completePasswordReset(
-	c *gin.Context,
-	request *passwordResetCompletionBody,
-) {
+func (h *identityHandlers) completePasswordReset(c *gin.Context) {
+	request := bound[passwordResetCompletionBody](c)
 	err := h.recovery.CompletePasswordReset(
 		c.Request.Context(),
 		identity.PasswordResetCompletion{
@@ -291,11 +236,6 @@ func (h *identityHandlers) completePasswordReset(
 	writeAdmissionSuccess(c, http.StatusOK, gin.H{"status": "PASSWORD_RESET"})
 }
 
-func (h *identityHandlers) completeBoundPasswordReset(c *gin.Context) {
-	request := c.MustGet(strictJSONBodyContextKey).(*passwordResetCompletionBody)
-	h.completePasswordReset(c, request)
-}
-
 func writeAdmissionSuccess(c *gin.Context, status int, body gin.H) {
 	c.Header("Cache-Control", "no-store")
 	c.JSON(status, body)
@@ -304,7 +244,15 @@ func writeAdmissionSuccess(c *gin.Context, status int, body gin.H) {
 func (h *identityHandlers) writeAdmissionError(c *gin.Context, err error) {
 	c.Header("Cache-Control", "no-store")
 	setAdmissionFailureStage(c, admissionFailureStageDomain)
+	var full *identity.EmailDayFullError
 	switch {
+	case errors.As(err, &full):
+		c.Header("Retry-After", strconv.Itoa(max(1, int(math.Ceil(time.Until(full.ResumeAt).Seconds())))))
+		writeProblem(c, problem.EmailDayFull(full.ResumeAt))
+	case errors.Is(err, identity.ErrCodeLimitReached):
+		writeProblem(c, problem.CodeLimitReached())
+	case errors.Is(err, identity.ErrCodeRequestOver):
+		writeProblem(c, problem.CodeRequestOver())
 	case errors.Is(err, identity.ErrTokenInvalid):
 		writeProblem(c, problem.TokenInvalid())
 	case errors.Is(err, identity.ErrOTPInvalid):
@@ -332,13 +280,12 @@ func (h *identityHandlers) writeAdmissionError(c *gin.Context, err error) {
 }
 
 func admissionValidationProblem(err error) problem.Problem {
+	var name identity.NameError
+	if errors.As(err, &name) {
+		return nameProblem(name, "full_name")
+	}
 	field := "email"
-	switch {
-	case errors.Is(err, identity.ErrInvalidDisplayName):
-		field = "display_name"
-	case errors.Is(err, identity.ErrInvalidLocale):
-		field = "locale"
-	case errors.Is(err, identity.ErrPasswordPolicy):
+	if errors.Is(err, identity.ErrPasswordPolicy) {
 		field = "password"
 	}
 	return problem.ValidationFailed().WithViolations(problem.Violation{
@@ -348,8 +295,8 @@ func admissionValidationProblem(err error) problem.Problem {
 }
 
 func isAdmissionValidation(err error) bool {
-	return errors.Is(err, identity.ErrInvalidDisplayName) ||
+	var name identity.NameError
+	return errors.As(err, &name) ||
 		errors.Is(err, identity.ErrInvalidEmail) ||
-		errors.Is(err, identity.ErrInvalidLocale) ||
 		errors.Is(err, identity.ErrPasswordPolicy)
 }

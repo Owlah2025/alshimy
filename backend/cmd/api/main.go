@@ -22,6 +22,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/httpapi"
 	"github.com/Owlah2025/alshimy/backend/internal/humancheck"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/listening"
 	"github.com/Owlah2025/alshimy/backend/internal/live"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
@@ -180,7 +181,14 @@ func main() {
 	if err != nil {
 		log.Fatalf("building dashboard foundation: %v", err)
 	}
+	studentRedis := redisConnection.NewRedisClient()
+	defer studentRedis.Close()
+	studentFoundation, err := buildStudentFoundation(cfg, pool, studentRedis, storageClient.PublicURL)
+	if err != nil {
+		log.Fatalf("building student foundation: %v", err)
+	}
 	routerOptions = append(routerOptions,
+		httpapi.WithStudentFoundation(studentFoundation),
 		httpapi.WithDashboardFoundation(dashboardFoundation),
 		httpapi.WithMediaFoundation(mediaFoundation),
 		httpapi.WithContentFoundation(contentFoundation),
@@ -361,12 +369,14 @@ func buildSessionFoundation(
 
 	endpointPolicies := sessionPolicies(cfg.Environment())
 	for endpoint, policy := range map[string]ratelimit.Policy{
-		"session-resolution": ratelimit.SessionPolicy("session-resolution"),
-		"session-renewals":   ratelimit.SessionPolicy("session-renewals"),
-		"session-logout":     ratelimit.SessionPolicy("session-logout"),
-		"password-changes":   ratelimit.SessionPolicy("password-changes"),
-		"session-list":       ratelimit.SessionPolicy("session-list"),
-		"session-end-all":    ratelimit.SessionPolicy("session-end-all"),
+		"session-resolution":    ratelimit.SessionReadPolicy("session-resolution"),
+		"admin-ping":            ratelimit.SessionPolicy("admin-ping"),
+		"session-confirmations": ratelimit.SessionConfirmationPolicy(),
+		"session-renewals":      ratelimit.SessionPolicy("session-renewals"),
+		"session-logout":        ratelimit.SessionPolicy("session-logout"),
+		"password-changes":      ratelimit.SessionPolicy("password-changes"),
+		"session-list":          ratelimit.SessionReadPolicy("session-list"),
+		"session-end-all":       ratelimit.SessionPolicy("session-end-all"),
 	} {
 		endpointPolicies[endpoint] = policy
 	}
@@ -387,6 +397,28 @@ func buildSessionFoundation(
 		return nil, nil, nil, err
 	}
 	return foundation, repository, redisClient, nil
+}
+
+// buildStudentFoundation composes everything under /me, with a limiter of its own
+// (spec 007, research R18).
+func buildStudentFoundation(cfg *config.Config, pool *pgxpool.Pool, redisClient *redis.Client, publicURL func(key string) string) (*httpapi.StudentFoundation, error) {
+	limiter, err := ratelimit.New(
+		ratelimit.NewRedisStore(redisClient),
+		[]byte(cfg.Admission().LimiterHMACKey().Expose()),
+		cfg.Admission().RateLimitTimeout(),
+	)
+	if err != nil {
+		return nil, err
+	}
+	students, err := identity.NewStudents(pool)
+	if err != nil {
+		return nil, err
+	}
+	progress, err := listening.NewStore(pool, publicURL)
+	if err != nil {
+		return nil, err
+	}
+	return httpapi.NewStudentFoundation(httpapi.StudentFoundationOptions{Students: students, Listening: progress, Limiter: limiter})
 }
 
 func sessionPolicies(environment config.Environment) map[string]ratelimit.Policy {
@@ -449,8 +481,8 @@ func buildAdmissionFoundation(
 	humanCheck *httpapi.HumanCheck,
 ) (*httpapi.AdmissionFoundation, *httpapi.RecoveryFoundation, *redis.Client, error) {
 	admission := cfg.Admission()
-	// Email verification now authenticates the Student it verifies, so public
-	// Student registration cannot be composed without the session authority.
+	// The code signs in the Student whose Account it makes, so public Student
+	// registration cannot be composed without the session authority.
 	// Failing here is the point: a deployment that accepts registrations it
 	// cannot complete would strand every new Student at the code screen.
 	if sessions == nil {
@@ -462,15 +494,6 @@ func buildAdmissionFoundation(
 		return nil, nil, nil, err
 	}
 
-	// These are deliberate signer/encryption boundaries. The values go
-	// directly from redacting config wrappers into their owning primitives.
-	writer, err := outbox.NewWriter(
-		admission.ProtectedPayloadKeyVersion(),
-		[]byte(admission.ProtectedPayloadKey().Expose()),
-	)
-	if err != nil {
-		return nil, nil, nil, err
-	}
 	redisClient := redisConnection.NewRedisClient()
 	limiter, err := ratelimit.New(
 		ratelimit.NewRedisStore(redisClient),
@@ -484,11 +507,10 @@ func buildAdmissionFoundation(
 
 	endpoints := []string{
 		"student-registrations",
-		"email-verification-requests",
-		"email-verifications",
 		"email-verification-codes",
 		"email-verification-code-resends",
 		"password-reset-requests",
+		"password-reset-codes",
 	}
 	endpointPolicies := make(map[string]ratelimit.Policy, len(endpoints)+2)
 	for _, endpoint := range endpoints {
@@ -499,29 +521,20 @@ func buildAdmissionFoundation(
 	endpointPolicies["password-resets"] = ratelimit.PasswordResetCompletionPolicy()
 	endpointPolicies["session-bootstrap"] = sessionPolicies(cfg.Environment())["session-bootstrap"]
 
+	codes, err := buildEmailCodes(cfg, pool)
+	if err != nil {
+		_ = redisClient.Close()
+		return nil, nil, nil, err
+	}
 	service, err := identity.NewAdmissionService(identity.AdmissionServiceOptions{
-		Pool:            pool,
-		Compromised:     compromisedSource,
-		Outbox:          writer,
-		Sessions:        sessions,
-		VerificationTTL: admission.VerificationTokenTTL(),
-		EmailOTPTTL:     admission.EmailOTPTTL(),
-		EmailOTPPepper:  admission.EmailOTPPepper(),
-		Now:             time.Now,
-		Random:          rand.Reader,
+		Codes: codes, Compromised: compromisedSource, Sessions: sessions,
 	})
 	if err != nil {
 		_ = redisClient.Close()
 		return nil, nil, nil, err
 	}
-
 	recovery, err := identity.NewRecoveryService(identity.RecoveryServiceOptions{
-		Pool:        pool,
-		Outbox:      writer,
-		Compromised: compromisedSource,
-		ResetTTL:    admission.PasswordResetTokenTTL(),
-		Now:         time.Now,
-		Random:      rand.Reader,
+		Codes: codes, Compromised: compromisedSource, ResetTTL: admission.PasswordResetTokenTTL(),
 	})
 	if err != nil {
 		_ = redisClient.Close()
@@ -568,13 +581,6 @@ func buildRecoveryOnlyFoundation(
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	writer, err := outbox.NewWriter(
-		admission.ProtectedPayloadKeyVersion(),
-		[]byte(admission.ProtectedPayloadKey().Expose()),
-	)
-	if err != nil {
-		return nil, nil, nil, err
-	}
 	redisClient := redisConnection.NewRedisClient()
 	limiter, err := ratelimit.New(
 		ratelimit.NewRedisStore(redisClient),
@@ -586,9 +592,11 @@ func buildRecoveryOnlyFoundation(
 		return nil, nil, nil, err
 	}
 	endpointPolicies := map[string]ratelimit.Policy{
-		"password-reset-requests": ratelimit.AdmissionPolicy("password-reset-requests"),
-		"password-resets":         ratelimit.PasswordResetCompletionPolicy(),
-		"session-bootstrap":       sessionPolicies(cfg.Environment())["session-bootstrap"],
+		"password-reset-requests":         ratelimit.AdmissionPolicy("password-reset-requests"),
+		"password-reset-codes":            ratelimit.AdmissionPolicy("password-reset-codes"),
+		"email-verification-code-resends": ratelimit.AdmissionPolicy("email-verification-code-resends"),
+		"password-resets":                 ratelimit.PasswordResetCompletionPolicy(),
+		"session-bootstrap":               sessionPolicies(cfg.Environment())["session-bootstrap"],
 	}
 	foundation, err := httpapi.NewAnonymousBoundaryFoundation(httpapi.AnonymousBoundaryOptions{
 		PublicOrigin:        cfg.PublicOrigin(),
@@ -603,13 +611,13 @@ func buildRecoveryOnlyFoundation(
 		_ = redisClient.Close()
 		return nil, nil, nil, err
 	}
+	codes, err := buildEmailCodes(cfg, pool)
+	if err != nil {
+		_ = redisClient.Close()
+		return nil, nil, nil, err
+	}
 	recovery, err := identity.NewRecoveryService(identity.RecoveryServiceOptions{
-		Pool:        pool,
-		Outbox:      writer,
-		Compromised: compromisedSource,
-		ResetTTL:    admission.PasswordResetTokenTTL(),
-		Now:         time.Now,
-		Random:      rand.Reader,
+		Codes: codes, Compromised: compromisedSource, ResetTTL: admission.PasswordResetTokenTTL(),
 	})
 	if err != nil {
 		_ = redisClient.Close()
@@ -623,6 +631,23 @@ func buildRecoveryOnlyFoundation(
 		return nil, nil, nil, err
 	}
 	return foundation, recoveryFoundation, redisClient, nil
+}
+
+// buildEmailCodes composes the codes by email of signing up and of a new password.
+// The day's emails are counted with the answers of the questions, so both parts of
+// the site read one limit (spec 007, FR-005).
+func buildEmailCodes(cfg *config.Config, pool *pgxpool.Pool) (*identity.EmailCodes, error) {
+	admission := cfg.Admission()
+	// A deliberate encryption boundary: the key goes directly from its redacting
+	// wrapper into the primitive that owns it.
+	writer, err := outbox.NewWriter(admission.ProtectedPayloadKeyVersion(), []byte(admission.ProtectedPayloadKey().Expose()))
+	if err != nil {
+		return nil, err
+	}
+	return identity.NewEmailCodes(identity.EmailCodesOptions{
+		Pool: pool, Outbox: writer, Pepper: admission.EmailOTPPepper(), TTL: admission.EmailOTPTTL(),
+		DailyLimit: cfg.Questions().EmailDailyLimit(), Now: time.Now, Random: rand.Reader,
+	})
 }
 
 func buildCompromisedPasswordSource(cfg *config.Config) (identity.CompromisedRangeSource, error) {

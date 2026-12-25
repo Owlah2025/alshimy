@@ -15,7 +15,7 @@ async function signIn(page: Page, password: string) {
   await page.goto("/auth/login");
   await page.locator("#email").fill(EMAIL);
   await page.locator("#password").fill(password);
-  await page.getByRole("button", { name: "تسجيل الدخول" }).click();
+  await page.getByRole("button", { name: "دخول", exact: true }).click();
 }
 
 test("sign-in: the first sign-in asks for a new password, and only the new one works then", async ({ page }) => {

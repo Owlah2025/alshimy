@@ -58,6 +58,10 @@ nothing is added for one.
 
 Plus the **domain ≈ $11 / year**.
 
+Accounts (007): every new account needs one email, and so does every new password, so the free plan carries about 100 new accounts a
+day, fewer when many questions are answered. When the day is used up, the forms say from when codes are sent again. **Nothing is bought
+now** [DECIDED 2026-12-25]; the $20 plan is for the month in which an exam is announced (007 Q10).
+
 Answers to questions (006) change nothing here: Telegram is free, and the free plan of Resend carries 80 answers a day, because 20
 of its 100 emails are kept for codes. What is over waits for the next day. Pro ($20 a month) is needed only when that happens every
 day.

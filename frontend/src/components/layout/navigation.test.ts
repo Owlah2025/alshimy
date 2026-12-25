@@ -67,6 +67,7 @@ test("visitors and admins see the sections that are built, and no other", () => 
   assert.deepEqual(ids(desktopItems), ["home", "series", "lectures", "schedule", "about"]);
   assert.deepEqual(ids(bottomItems), ["home", "series", "ask", "search"]);
   assert.equal(isOpen(askSection), true);
+  assert.equal(isOpen(accountSection), true);
   assert.equal(isOpen(answersSection), false);
   assert.deepEqual(ids(footerItems), ["series", "schedule", "privacy"]);
   assert.deepEqual(ids(adminItems), ["series", "import", "questions", "live", "settings"]);

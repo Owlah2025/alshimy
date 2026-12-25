@@ -79,19 +79,29 @@ func NewRouter(
 	}
 
 	v1 := r.Group("/api/v1")
+	var until emailUntil
+	if routerConfig.recovery != nil {
+		until = routerConfig.recovery.recovery.EmailUntil
+	}
 	if routerConfig.sessions != nil {
-		mountSessionRoutes(v1, routerConfig.sessions, authenticator, principals, logger)
+		mountSessionRoutes(v1, routerConfig.sessions, authenticator, principals, logger, until)
+	} else if routerConfig.recovery != nil || routerConfig.admission != nil && routerConfig.mountAdmissionRoutes {
+		mountAnonymousBootstrap(v1, routerConfig.admission, until)
 	}
 	if routerConfig.admission != nil && routerConfig.mountAdmissionRoutes {
-		mountStudentAdmissionRoutesWithBootstrap(
-			v1, routerConfig.admission, routerConfig.sessions == nil,
-		)
+		mountStudentAdmissionRoutes(v1, routerConfig.admission)
 	}
 	if routerConfig.recovery != nil {
-		mountRecoveryRoutes(v1, routerConfig.recovery, routerConfig.sessions == nil && !routerConfig.mountAdmissionRoutes)
+		mountRecoveryRoutes(v1, routerConfig.recovery)
 	}
 	if routerConfig.sessions != nil {
 		mountAdminPingRoute(v1, routerConfig.sessions, authenticator, principals, logger)
+
+		if routerConfig.students != nil {
+			mountStudentRoutes(v1, routerConfig.students, studentBoundary{
+				sessions: routerConfig.sessions, authenticator: authenticator, principals: principals, logger: logger,
+			})
+		}
 
 		// Every other admin route goes through the boundary. Without a session
 		// foundation there is no session to check, so none of them is mounted.
@@ -138,94 +148,68 @@ func mountStudentAdmissionRoutes(
 	v1 *gin.RouterGroup,
 	foundation *AdmissionFoundation,
 ) {
-	mountStudentAdmissionRoutesWithBootstrap(v1, foundation, true)
-}
-
-func mountStudentAdmissionRoutesWithBootstrap(
-	v1 *gin.RouterGroup,
-	foundation *AdmissionFoundation,
-	includeBootstrap bool,
-) {
 	handlers := &identityHandlers{service: foundation.service}
-	if includeBootstrap {
-		v1.GET(
-			"/session/bootstrap",
-			foundation.requireRateDecision("session-bootstrap", nil),
-			foundation.security.bootstrapHandler(foundation.humanCheck),
-		)
-	}
 	v1.POST(
 		"/student-registrations",
 		strictJSONMiddleware(func() any { return &studentRegistrationRequest{} }, registrationBodyLimit),
 		foundation.security.requireAdmission(),
 		foundation.humanCheck.require(humancheck.ActionSignUp),
 		foundation.requireRateDecision("student-registrations", registrationIdentifier),
-		handlers.registerBoundStudent,
+		handlers.registerStudent,
 	)
-	v1.POST(
-		"/email-verification-requests",
-		strictJSONMiddleware(func() any { return &verificationRequestBody{} }, verificationRequestBodyLimit),
-		foundation.security.requireAdmission(),
-		foundation.humanCheck.require(humancheck.ActionVerify),
-		foundation.requireRateDecision("email-verification-requests", verificationRequestIdentifier),
-		handlers.requestBoundVerification,
-	)
-	// The canonical verification route. Proving a code activates the Account
-	// and returns an authenticated session in the same response.
+	// The code makes the Account and returns an authenticated session in the same
+	// response.
 	v1.POST(
 		"/email-verification-codes",
-		strictJSONMiddleware(func() any { return &verificationCodeBody{} }, verificationConsumptionBodyLimit),
+		strictJSONMiddleware(func() any { return &codeBody{} }, codeBodyLimit),
 		foundation.security.requireAdmission(),
-		foundation.requireRateDecision("email-verification-codes", verificationCodeIdentifier),
-		handlers.consumeBoundVerificationCode,
-	)
-	v1.POST(
-		"/email-verification-code-resends",
-		strictJSONMiddleware(func() any { return &verificationResendBody{} }, verificationRequestBodyLimit),
-		foundation.security.requireAdmission(),
-		foundation.requireRateDecision("email-verification-code-resends", verificationResendIdentifier),
-		handlers.resendBoundVerificationCode,
-	)
-	// Legacy link consumption. Retained for the lifetime of verification links
-	// that were already delivered when the code flow shipped; it activates the
-	// Account and returns no session, exactly as it did before.
-	v1.POST(
-		"/email-verifications",
-		strictJSONMiddleware(func() any { return &verificationConsumptionBody{} }, verificationConsumptionBodyLimit),
-		foundation.security.requireAdmission(),
-		foundation.requireRateDecision("email-verifications", verificationTokenIdentifier),
-		handlers.consumeBoundVerification,
+		foundation.requireRateDecision("email-verification-codes", codeIdentifier),
+		handlers.consumeVerificationCode,
 	)
 }
 
-func mountRecoveryRoutes(
-	v1 *gin.RouterGroup,
-	foundation *RecoveryFoundation,
-	includeBootstrap bool,
-) {
+// mountAnonymousBootstrap mounts what every form asks for first, for a site without
+// session routes. Those mount it themselves.
+func mountAnonymousBootstrap(v1 *gin.RouterGroup, boundary *AdmissionFoundation, until emailUntil) {
+	v1.GET(
+		"/session/bootstrap",
+		boundary.requireRateDecision("session-bootstrap", nil),
+		boundary.security.bootstrapHandler(boundary.humanCheck, until),
+	)
+}
+
+func mountRecoveryRoutes(v1 *gin.RouterGroup, foundation *RecoveryFoundation) {
 	handlers := &identityHandlers{recovery: foundation.recovery}
 	boundary := foundation.admission
-	if includeBootstrap {
-		v1.GET(
-			"/session/bootstrap",
-			boundary.requireRateDecision("session-bootstrap", nil),
-			boundary.security.bootstrapHandler(boundary.humanCheck),
-		)
-	}
 	v1.POST(
 		"/password-reset-requests",
 		strictJSONMiddleware(func() any { return &passwordResetRequestBody{} }, passwordResetRequestBodyLimit),
 		boundary.security.requireAdmission(),
 		boundary.humanCheck.require(humancheck.ActionReset),
 		boundary.requireRateDecision("password-reset-requests", passwordResetIdentifier),
-		handlers.requestBoundPasswordReset,
+		handlers.requestPasswordReset,
+	)
+	v1.POST(
+		"/password-reset-codes",
+		strictJSONMiddleware(func() any { return &codeBody{} }, codeBodyLimit),
+		boundary.security.requireAdmission(),
+		boundary.requireRateDecision("password-reset-codes", codeIdentifier),
+		handlers.provePasswordReset,
 	)
 	v1.POST(
 		"/password-resets",
 		strictJSONMiddleware(func() any { return &passwordResetCompletionBody{} }, passwordResetCompletionBodyLimit),
 		boundary.security.requireAdmission(),
 		boundary.requireRateDecision("password-resets", passwordResetTokenIdentifier),
-		handlers.completeBoundPasswordReset,
+		handlers.completePasswordReset,
+	)
+	// For a form of either kind, so it is open while signing up is closed.
+	v1.POST(
+		"/email-verification-code-resends",
+		strictJSONMiddleware(func() any { return &codeResendBody{} }, codeBodyLimit),
+		boundary.security.requireAdmission(),
+		boundary.requireRateDecision("email-verification-code-resends", codeResendIdentifier),
+		handlers.resendCode,
 	)
 }
 
@@ -242,6 +226,7 @@ type routerOptions struct {
 	public               *PublicFoundation
 	questions            *QuestionFoundation
 	dashboard            *DashboardFoundation
+	students             *StudentFoundation
 }
 
 // RouterOption adds a validated optional product boundary to the router.
@@ -316,6 +301,7 @@ func mountSessionRoutes(
 	authenticator auth.Authenticator,
 	principals identity.PrincipalResolver,
 	logger *logging.Logger,
+	until emailUntil,
 ) {
 	handlers := &sessionHandlers{
 		repository: foundation.repository, authenticator: foundation.authenticator,
@@ -324,7 +310,7 @@ func mountSessionRoutes(
 	v1.GET(
 		"/session/bootstrap",
 		foundation.requireSessionRateDecision("session-bootstrap", nil),
-		foundation.security.bootstrapHandler(foundation.humanCheck),
+		foundation.security.bootstrapHandler(foundation.humanCheck, until),
 	)
 	v1.POST(
 		"/sessions",
@@ -375,15 +361,28 @@ func mountSessionRoutes(
 		handlers.changePassword,
 	)
 
+	// The password once more, before something that cannot be undone (spec 007).
+	// The limit counts for the account and not for the session, or every new
+	// sign-in would bring new tries.
+	v1.POST(
+		"/session-confirmations",
+		foundation.loginAdmission(),
+		strictJSONMiddleware(func() any { return &sessionConfirmationRequest{} }, sessionLoginBodyLimit),
+		foundation.requireSessionMutationSecurity(),
+		foundation.requireMatchingSessionCSRF(),
+		requireAuth(authenticator),
+		requireCapability(principals, logger, identity.CapPasswordChange),
+		foundation.requireSessionRateDecision("session-confirmations", signedInAccount),
+		handlers.confirm,
+	)
+
 	// Where the caller's own account is signed in, and ending all of it (spec
-	// 009, US8). For admins only while the admin panel is the one screen that
-	// asks; 007 can open both to students.
+	// 009, US8; spec 007, FR-009).
 	v1.GET(
 		"/sessions",
 		foundation.requireSessionRateDecision("session-list", sessionRateIdentifier),
 		requireAuth(authenticator),
-		requireCapability(principals, logger, identity.CapAdminOperations),
-		requireRole(identity.RoleAdmin),
+		requireOwnAccount(principals, logger),
 		noStore(),
 		handlers.listOwn,
 	)
@@ -393,8 +392,7 @@ func mountSessionRoutes(
 		foundation.requireSessionRateDecision("session-end-all", sessionRateIdentifier),
 		foundation.requireMatchingSessionCSRF(),
 		requireAuth(authenticator),
-		requireCapability(principals, logger, identity.CapAdminOperations),
-		requireRole(identity.RoleAdmin),
+		requireOwnAccount(principals, logger),
 		handlers.logoutAll,
 	)
 }
@@ -412,7 +410,7 @@ func mountAdminPingRoute(
 ) {
 	v1.GET(
 		"/admin/ping",
-		foundation.requireSessionRateDecision("session-resolution", sessionRateIdentifier),
+		foundation.requireSessionRateDecision("admin-ping", sessionRateIdentifier),
 		requireAuth(authenticator),
 		requireCapability(principals, logger, identity.CapAdminOperations),
 		requireRole(identity.RoleAdmin),
