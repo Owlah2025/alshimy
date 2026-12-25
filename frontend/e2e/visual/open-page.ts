@@ -642,7 +642,11 @@ export async function openForPicture(context: BrowserContext, { route, status = 
       await expect(page.getByRole("dialog")).toBeVisible();
     }
     if (film === "replace") await box.getByRole("button", { name: "استبدال" }).click();
-    if (film === "back") await page.getByRole("radio", { name: "يوتيوب" }).check();
+    if (film === "back") {
+      await page.getByRole("radio", { name: "يوتيوب" }).check();
+      // Half a second later the server says whether the video plays, and the line under its address changes.
+      await expect(page.getByTestId("link-check")).toContainText("التضمين متاح");
+    }
     if (film === "remove") await box.getByRole("button", { name: "شيل" }).click();
     if (film === "back" || film === "remove") await page.getByRole("button", { name: "حفظ الدرس" }).click();
     if (film === "sound") {

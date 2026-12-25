@@ -43,6 +43,17 @@ var htmlMessageTemplate = template.Must(template.New("email").Parse(`<!doctype h
               <td class="email-content" align="right" bgcolor="#ffffff" style="padding:36px 42px 32px;background:#ffffff;text-align:right;">
                 <h1 class="email-heading" style="margin:0 0 18px;color:#13263D;font-family:'Amiri','Times New Roman',serif;font-size:28px;font-weight:700;line-height:1.4;">{{.Title}}</h1>
                 <p style="margin:0;color:#4E5868;font-size:16px;line-height:1.8;">{{.Body}}</p>
+                {{- with .Answer}}{{if .Paragraphs}}
+                <div style="margin:22px 0 0;padding:4px 18px 16px;background:#F6F4EF;border-right:3px solid #B8935A;border-radius:8px;">
+                  {{- range .Paragraphs}}
+                  <p style="margin:12px 0 0;color:#1A2230;font-size:17px;line-height:1.9;">{{range $line, $text := .}}{{if $line}}<br>{{end}}{{$text}}{{end}}</p>
+                  {{- end}}
+                </div>
+                {{- end}}{{if .Voice}}
+                <p style="margin:18px 0 0;color:#1A2230;font-size:16px;line-height:1.8;">{{.Voice}}</p>
+                {{- end}}{{if .LessonTitle}}
+                <p style="margin:18px 0 0;color:#1A2230;font-size:16px;line-height:1.8;">{{$.LessonLabel}} <a href="{{.LessonURL}}" style="color:#1F3B5C;font-weight:bold;">{{.LessonTitle}}</a>{{.LessonAt}}</p>
+                {{- end}}{{end}}
                 {{if .Code}}
                 <table role="presentation" dir="ltr" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:28px auto 24px;border-collapse:collapse;direction:ltr;">
                   <tr>
@@ -63,7 +74,9 @@ var htmlMessageTemplate = template.Must(template.New("email").Parse(`<!doctype h
                     </td>
                   </tr>
                 </table>
-                {{end}}
+                {{end}}{{if .Answer}}
+                <p dir="ltr" style="margin:0 0 20px;color:#4E5868;font-size:13px;line-height:1.6;text-align:center;word-break:break-all;direction:ltr;">{{.ActionURL}}</p>
+                {{- end}}
                 <p style="margin:0;padding-top:20px;border-top:1px solid #E6E0D4;color:#4E5868;font-size:14px;line-height:1.7;">{{.Footer}}</p>
               </td>
             </tr>
@@ -77,25 +90,21 @@ var htmlMessageTemplate = template.Must(template.New("email").Parse(`<!doctype h
   </body>
 </html>`))
 
-func renderHTML(templateContract string, copy localizedTemplate, actionURL, expiry, code, siteName string) (string, error) {
-	data := struct {
-		SiteName, Preheader                                                            string
-		Title, Body, Action, ActionURL, Footer, FooterLabel, Expiry, ExpiryLabel, Code string
-	}{
-		SiteName:    siteName,
-		Preheader:   preheaderFor(templateContract),
-		Title:       copy.Title,
-		Body:        copy.Body,
-		Action:      copy.Action,
-		ActionURL:   actionURL,
-		Footer:      copy.Footer,
-		FooterLabel: footerLabel(siteName),
-		Expiry:      expiry,
-		ExpiryLabel: expiryLabelFor(code != ""),
-		Code:        code,
-	}
+// messagePage is what stands in the shell. A field without a value leaves nothing
+// behind, not even an empty line.
+type messagePage struct {
+	Preheader                              string
+	Title, Body, Action, ActionURL, Footer string
+	Expiry, ExpiryLabel, Code              string
+	Answer                                 *answerParts
+}
+
+func (r *Renderer) shell(page messagePage) (string, error) {
 	var buffer bytes.Buffer
-	if err := htmlMessageTemplate.Execute(&buffer, data); err != nil {
+	if err := htmlMessageTemplate.Execute(&buffer, struct {
+		messagePage
+		SiteName, FooterLabel, LessonLabel string
+	}{page, r.siteName, footerLabel(r.siteName), lessonLabel}); err != nil {
 		return "", err
 	}
 	return buffer.String(), nil

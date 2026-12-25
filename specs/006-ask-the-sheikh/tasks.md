@@ -121,9 +121,9 @@ assumed answers are built. Q1, Q5 and the 20 emails kept for codes are one const
 
 ## Phase 7: User Story 5 - The answer arrives by email (P1)
 
-- [ ] T038 [P] [US5] Integration tests of the ledger: one delivery for each sending; the pauses with a moved clock; `email_refused` at once; a changed answer stops the running one and is delivered; a late worker changes nothing; a reason is always from the list (FR-023, FR-024)
-- [ ] T039 [P] [US5] Integration tests with a worker that is killed before the call, during it, after it and before storing: 100 times each, one email each, against a sender that remembers keys as Resend does; a lesson that gets another title between two tries: still one, `sent`; the same after 23 hours (FR-025, SC-006)
-- [ ] T040 [P] [US5] Integration tests of the day: 79, 80 and 81 answers with a limit of 100, codes in between, `daily_quota_exceeded` in the middle, one call and not one for each waiting row, midnight UTC, order kept, no failed try counted (FR-026, SC-007)
+- [x] T038 [P] [US5] Integration tests of the ledger: one delivery for each sending; the pauses with a moved clock; `email_refused` at once; a changed answer stops the running one and is delivered; a late worker changes nothing; a reason is always from the list (FR-023, FR-024)
+- [x] T039 [P] [US5] Integration tests with a worker that is killed before the call, during it, after it and before storing: 100 times each, one email each, against a sender that remembers keys as Resend does; a lesson that gets another title between two tries: still one, `sent`; the same after 23 hours (FR-025, SC-006)
+- [x] T040 [P] [US5] Integration tests of the day: 79, 80 and 81 answers with a limit of 100, codes in between, `daily_quota_exceeded` in the middle, one call and not one for each waiting row, midnight UTC, order kept, no failed try counted (FR-026, SC-007)
 - [ ] T041 [US5] `questions/delivery.go`, `email.go`, the second kind of content in `email/renderer.go` and `template.go`, the loop in `cmd/worker/questions.go`; `cmd/email-preview` shows the new email; the two code emails are byte for byte the same (FR-023–FR-027, D22)
 - [ ] T042 [US5] Playwright with Mailpit, the first half of the constitution's journey: ask, answer with text, a recording and a lesson, one email with the link and without question, name and recording, open it, hear it. In the panel «اتبعت بالإيميل»; a failed one with «ابعته تاني» (US5, FR-024, FR-027)
 
