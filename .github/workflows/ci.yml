@@ -164,6 +164,8 @@ jobs:
           ANONYMOUS_COOKIE_SIGNING_KEY: ci-anonymous-cookie-key-for-the-refusal-check
           ANONYMOUS_CSRF_KEY: ci-anonymous-csrf-key-for-the-refusal-check-only
           ADMISSION_LIMITER_HMAC_KEY: ci-admission-limiter-key-for-the-refusal-check
+          QUESTION_KEY: c100000000000000000000000000000000000000000000000000000000000001
+          TELEGRAM_WEBHOOK_SECRET: ci-telegram-webhook-secret-for-the-refusal-check
         run: |
           if go run ./cmd/migrate down 1; then
             echo "A production down migration was permitted." >&2
@@ -672,6 +674,8 @@ jobs:
           ./scripts/deploy-guard-test.sh
       - name: The secrets of the server
         run: ./deploy/test/make-secrets_test.sh
+      - name: The database's log shows no row
+        run: ./deploy/test/postgres-log_test.sh
 
   rehearsal:
     name: Rehearsal

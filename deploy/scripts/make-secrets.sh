@@ -57,7 +57,8 @@ random() { openssl rand -hex 32; }
 add POSTGRES_PASSWORD "$(random)"
 add DATABASE_URL "postgres://alshimy:$(env_value "$GENERATED" POSTGRES_PASSWORD)@postgres:5432/alshimy?sslmode=disable"
 add REDIS_PASSWORD "$(random)"
-for name in SESSION_CSRF_KEY ANONYMOUS_COOKIE_SIGNING_KEY ANONYMOUS_CSRF_KEY IDENTITY_OTP_PEPPER ADMISSION_LIMITER_HMAC_KEY; do
+for name in SESSION_CSRF_KEY ANONYMOUS_COOKIE_SIGNING_KEY ANONYMOUS_CSRF_KEY IDENTITY_OTP_PEPPER ADMISSION_LIMITER_HMAC_KEY \
+  QUESTION_KEY TELEGRAM_WEBHOOK_SECRET; do
   add "$name" "$(random)"
 done
 # This one is used as it stands and has to be 32 characters long

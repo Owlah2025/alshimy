@@ -690,10 +690,10 @@ HEADERS
     grep -q '"READY"' /srv/world/log/containers.log || fail "the logs of the containers are not there"
     : >/tmp/secrets
     for name in POSTGRES_PASSWORD DATABASE_URL REDIS_PASSWORD SESSION_CSRF_KEY ANONYMOUS_COOKIE_SIGNING_KEY ANONYMOUS_CSRF_KEY IDENTITY_OTP_PEPPER \
-      ADMISSION_LIMITER_HMAC_KEY OUTBOX_PROTECTED_PAYLOAD_KEY; do
+      ADMISSION_LIMITER_HMAC_KEY OUTBOX_PROTECTED_PAYLOAD_KEY QUESTION_KEY TELEGRAM_WEBHOOK_SECRET; do
       echo "$name $(env_value "$ROOT/env/generated.env" "$name")" >>/tmp/secrets
     done
-    for name in S3_SECRET_KEY EMAIL_API_KEY HUMAN_CHECK_SECRET_KEY CLOUDFLARE_PURGE_TOKEN YOUTUBE_API_KEY; do echo "$name $(env_value "$ROOT/env/providers.env" "$name")" >>/tmp/secrets; done
+    for name in S3_SECRET_KEY EMAIL_API_KEY HUMAN_CHECK_SECRET_KEY CLOUDFLARE_PURGE_TOKEN YOUTUBE_API_KEY TELEGRAM_BOT_TOKEN; do echo "$name $(env_value "$ROOT/env/providers.env" "$name")" >>/tmp/secrets; done
     echo "BACKUP_SECRET_KEY $(env_value "$ROOT/env/backup.env" BACKUP_SECRET_KEY)" >>/tmp/secrets
     echo "backup.key $(grep '^AGE-SECRET-KEY' "$ROOT/env/backup.key")" >>/tmp/secrets
     echo "first-password $REHEARSAL_FIRST_PASSWORD" >>/tmp/secrets

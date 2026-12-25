@@ -52,6 +52,9 @@ x-backend-environment: &backend-environment
   # this file: YOUTUBE_API_KEY=… docker compose up
   YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
   OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION: dev-v1
+  # 64 of 0-9 and a-f; the zeros are refused outside development.
+  QUESTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+  TELEGRAM_WEBHOOK_SECRET: changeme-telegram-webhook-secret-for-local-development
   SESSION_CSRF_KEY: changeme-session-csrf-key-for-local-development-only
   ANONYMOUS_COOKIE_SIGNING_KEY: changeme-anonymous-cookie-key-for-local-development
   ANONYMOUS_CSRF_KEY: changeme-anonymous-csrf-key-for-local-development-only
@@ -62,6 +65,8 @@ x-backend-environment: &backend-environment
 services:
   postgres:
     image: postgres:16-alpine
+    # As on the server: the log shows no row that breaks a rule.
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     environment:
       POSTGRES_USER: alshimy
       POSTGRES_PASSWORD: alshimy

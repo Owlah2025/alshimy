@@ -35,7 +35,8 @@ fill providers.env \
   EMAIL_API_KEY=re_made-up-key \
   HUMAN_CHECK_SECRET_KEY=0x4AAAAAAAmade-up-secret \
   CLOUDFLARE_PURGE_TOKEN=made-up-token \
-  YOUTUBE_API_KEY=made-up-youtube-key
+  YOUTUBE_API_KEY=made-up-youtube-key \
+  TELEGRAM_BOT_TOKEN=100000000:made-up-telegram-token-of-no-bot
 fill backup.env \
   BACKUP_S3_ENDPOINT=https://made-up-account.r2.cloudflarestorage.com \
   BACKUP_BUCKET=alshimy-backups \
