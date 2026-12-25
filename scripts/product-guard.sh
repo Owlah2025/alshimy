@@ -19,6 +19,10 @@
 #      spec 005). Everything on the site is free and open; an upload is still
 #      sent to a signed address. Two tests hold these words to refuse them: the
 #      player's, and the list of what no answer of the server may contain.
+#   4. Nothing fetches a video from YouTube (BR-C8, FR-024 of spec 005): neither
+#      the known programs and libraries for it, nor the address of its files. The
+#      lists of packages are read too, because that is where one would come in.
+#      One test holds the address to answer it itself.
 #
 # USAGE
 #   scripts/product-guard.sh [repo-root]
@@ -90,6 +94,27 @@ if protected_hits=$(rg --hidden -n -i "${protected[@]}" \
     backend frontend scripts .github); then
   echo "product-guard: something protects the playing of a video; everything here is open:" >&2
   echo "$protected_hits" >&2
+  fail=1
+fi
+
+# --- 4. videos from YouTube -------------------------------------------------------
+fetchers=(
+  -e 'yt[-_]?dlp?'
+  -e 'youtube[-_]?dlp?'
+  -e 'youtubei\.js'
+  -e 'pytube'
+  -e 'you-get'
+  -e 'kkdai/youtube'
+  -e 'streamlink'
+  -e 'googlevideo'
+)
+if fetch_hits=$(rg --hidden -n -i "${fetchers[@]}" \
+    --glob '!**/node_modules/**' \
+    --glob '!scripts/product-guard.sh' \
+    --glob '!frontend/e2e/public/listen.spec.ts' \
+    backend frontend scripts deploy .github); then
+  echo "product-guard: something fetches a video from YouTube; an admin uploads the original file:" >&2
+  echo "$fetch_hits" >&2
   fail=1
 fi
 
