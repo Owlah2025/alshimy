@@ -260,7 +260,7 @@ func TestStudentAdmissionSchemaInvariants(t *testing.T) {
 	var accountID string
 	if err := pool.QueryRow(ctx,
 		`INSERT INTO accounts (normalized_email, email, role, status, display_name)
-		 VALUES ('student@example.com', 'Student@Example.com', 'STUDENT', 'PENDING_VERIFICATION', 'Student Name')
+		 VALUES ('student@example.com', 'Student@Example.com', 'STUDENT', 'ACTIVE', 'Student Name')
 		 RETURNING id::text`,
 	).Scan(&accountID); err != nil {
 		t.Fatalf("creating Account fixture: %v", err)

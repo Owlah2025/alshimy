@@ -24,14 +24,17 @@ func (r Role) Valid() bool {
 type AccountStatus string
 
 const (
-	StatusPendingVerification AccountStatus = "PENDING_VERIFICATION"
-	StatusActive              AccountStatus = "ACTIVE"
-	StatusSuspended           AccountStatus = "SUSPENDED"
+	StatusActive    AccountStatus = "ACTIVE"
+	StatusSuspended AccountStatus = "SUSPENDED"
+	// StatusDeleted is a row that is left because the audit log and the security
+	// events name it. It has no address, no name and no password (BR-D2). There is
+	// no state for an account that waits for its code: the code makes the account.
+	StatusDeleted AccountStatus = "DELETED"
 )
 
 func (s AccountStatus) Valid() bool {
 	switch s {
-	case StatusPendingVerification, StatusActive, StatusSuspended:
+	case StatusActive, StatusSuspended, StatusDeleted:
 		return true
 	}
 	return false

@@ -207,7 +207,7 @@ One message about one release (contracts/attempts.md): `attempt_id` (deleted wit
 The only thing that `internal/publicsite` may read about exams.
 
 - **Rows**: exams with `published_at`, of a series in `public_series`.
-- **Columns**: `series_id`, `questions`, `essays`, `points`, `duration_min`, `max_attempts`, `pass_pct`, `open` (the series is
+- **Columns**: `series_id`, `question_count`, `essay_count` (not `questions`: the guard of 006 refuses that word), `points`, `duration_min`, `max_attempts`, `pass_pct`, `open` (the series is
   `completed`), `published_at`. A test compares the list letter for letter.
 - **Not in it**: ids of exam and version, content, draft, admins.
 

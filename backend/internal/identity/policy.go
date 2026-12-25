@@ -21,6 +21,10 @@ const (
 	CapAdminOperations    Capability = "ADMIN_OPERATIONS"
 	CapSecurityOperations Capability = "SECURITY_OPERATIONS"
 	CapContentManagement  Capability = "CONTENT_MANAGEMENT"
+
+	// CapOwnLearning is what stands under /me: a student's own profile, listening
+	// and exams. An admin has none of it (spec 007).
+	CapOwnLearning Capability = "OWN_LEARNING"
 )
 
 // AllCapabilities is the closed set, used by tests to prove the policy is total
@@ -32,6 +36,7 @@ var AllCapabilities = []Capability{
 	CapAdminOperations,
 	CapSecurityOperations,
 	CapContentManagement,
+	CapOwnLearning,
 }
 
 // DenyReason is the typed reason a decision was negative.
@@ -46,7 +51,7 @@ const (
 	DenyNone                   DenyReason = ""
 	DenyIncoherentPrincipal    DenyReason = "INCOHERENT_PRINCIPAL"
 	DenyAccountSuspended       DenyReason = "ACCOUNT_SUSPENDED"
-	DenyAccountUnverified      DenyReason = "ACCOUNT_UNVERIFIED"
+	DenyAccountDeleted         DenyReason = "ACCOUNT_DELETED"
 	DenyPasswordChangeRequired DenyReason = "PASSWORD_CHANGE_REQUIRED"
 	DenyRoleLacksCapability    DenyReason = "ROLE_LACKS_CAPABILITY"
 	DenyUnknownCapability      DenyReason = "UNKNOWN_CAPABILITY"
@@ -72,17 +77,16 @@ func deny(r DenyReason) Decision { return Decision{Allowed: false, Reason: r} }
 // Precedence matters and is deliberate:
 //
 //  1. An incoherent principal is denied outright.
-//  2. Suspension overrides everything, including the restricted principal's own
-//     password-change permission. A suspended Account must not be able to act.
+//  2. A deleted or suspended Account may do nothing. This overrides everything,
+//     including the restricted principal's own password-change permission.
 //  3. The restricted (PASSWORD_CHANGE_REQUIRED) state overrides role. This is
 //     rule: until the password is changed, the bootstrap Admin has no Admin,
 //     security or content-management capability, regardless of carrying the
 //     ADMIN role.
-//  4. An unverified Account may only change its password or end its session.
-//  5. Only then does role grant anything.
+//  4. Only then does role grant anything.
 //
 // Reordering 2 and 3 would let a suspended bootstrap Account change its
-// password; reordering 3 and 5 would give the bootstrap Admin full Admin
+// password; reordering 3 and 4 would give the bootstrap Admin full Admin
 // authority the moment it authenticated, which is the exact defect the
 // restricted state exists to prevent.
 func Authorize(p Principal, c Capability) Decision {
@@ -93,7 +97,10 @@ func Authorize(p Principal, c Capability) Decision {
 		return deny(DenyUnknownCapability)
 	}
 
-	if p.Status == StatusSuspended {
+	switch p.Status {
+	case StatusDeleted:
+		return deny(DenyAccountDeleted)
+	case StatusSuspended:
 		return deny(DenyAccountSuspended)
 	}
 
@@ -103,15 +110,6 @@ func Authorize(p Principal, c Capability) Decision {
 			return allow()
 		default:
 			return deny(DenyPasswordChangeRequired)
-		}
-	}
-
-	if p.Status == StatusPendingVerification {
-		switch c {
-		case CapPasswordChange, CapSessionTerminate:
-			return allow()
-		default:
-			return deny(DenyAccountUnverified)
 		}
 	}
 
@@ -131,7 +129,9 @@ func Authorize(p Principal, c Capability) Decision {
 		return deny(DenyRoleLacksCapability)
 
 	case RoleStudent:
-		// A student holds no capability beyond its own credential and session.
+		if c == CapOwnLearning {
+			return allow()
+		}
 		return deny(DenyRoleLacksCapability)
 	}
 
