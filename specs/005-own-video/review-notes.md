@@ -259,6 +259,11 @@ Lines of Go, code and tests apart:
 - **A fault of 009 that one rehearsal showed**: `host-check.sh` by hand and the one of the timer wrote the same half-finished file,
   and the second one stopped with an error. Each run has its own file now. `faults.sh` ends another run in the middle on
   purpose; a small copy of the old check failed in the same way as the rehearsal, and the new one does not.
+- **The part `film` broke the part `faults`**, which both rehearsals of `855a9cb` showed: they ran together there for the first time.
+  "Films wait for a day in which none was at work" cannot happen on a day on which the rehearsal itself prepared one, so `host-check.sh`
+  rightly said "fine". `faults.sh` now makes that film two days old for these rows and today's again after them. The check did not
+  change. Its queries and all rows about emails, files and films were run here against a database with such a film: the old test stops
+  where CI did, the new one goes through its 21 looks.
 
 ## The whole on a laptop (T054)
 
