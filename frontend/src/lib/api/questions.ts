@@ -82,8 +82,10 @@ function trackedFetch(path: string, token: string, signal?: AbortSignal): Promis
 export async function readTracked(token: string): Promise<Tracked | "unknown" | null> {
   try {
     const response = await trackedFetch("", token);
+    // Read in every case: an answer that nobody reads keeps its connection.
+    const body: unknown = await response.json();
     if (response.status === 404) return "unknown";
-    return response.ok ? ((await response.json()) as Tracked) : null;
+    return response.ok ? (body as Tracked) : null;
   } catch {
     return null;
   }
