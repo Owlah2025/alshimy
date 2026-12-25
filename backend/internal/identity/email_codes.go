@@ -409,14 +409,14 @@ func makeDecoys(ctx context.Context, tx pgx.Tx, where string, args ...any) error
 	return nil
 }
 
-// Clean deletes forms after 23 hours and the lines that the limits count after 24.
-// A form can ask again for 22 hours, so no code that still works goes with it.
-func (c *EmailCodes) Clean(ctx context.Context) error {
-	now := c.now().UTC()
-	if _, err := c.pool.Exec(ctx, `DELETE FROM email_codes WHERE created_at <= $1`, now.Add(-codeFormKeptFor)); err != nil {
+// CleanEmailCodes deletes forms after 23 hours and the lines that the limits count
+// after 24. A form can ask again for 22 hours, so no code that still works goes
+// with it. The worker does this every hour, without the key of the codes.
+func CleanEmailCodes(ctx context.Context, pool *pgxpool.Pool, now time.Time) error {
+	if _, err := pool.Exec(ctx, `DELETE FROM email_codes WHERE created_at <= $1`, now.Add(-codeFormKeptFor)); err != nil {
 		return unnamed("deleting old forms", err)
 	}
-	if _, err := c.pool.Exec(ctx, `DELETE FROM email_code_requests WHERE asked_at <= $1`, now.Add(-codesCountedFor)); err != nil {
+	if _, err := pool.Exec(ctx, `DELETE FROM email_code_requests WHERE asked_at <= $1`, now.Add(-codesCountedFor)); err != nil {
 		return unnamed("deleting old lines of codes", err)
 	}
 	return nil

@@ -602,7 +602,7 @@ func TestAFormAcrossTheBorderOfADay(t *testing.T) {
 			}
 			// Its last code works for its whole ten minutes, also over the hourly job.
 			d.at(start.Add(22*time.Hour + 8*time.Minute + 59*time.Second))
-			if err := d.codes.Clean(context.Background()); err != nil {
+			if err := CleanEmailCodes(context.Background(), d.pool, d.now()); err != nil {
 				t.Fatal(err)
 			}
 			if n := d.count(`SELECT count(*) FROM email_codes`); n != 1 {
@@ -614,7 +614,7 @@ func TestAFormAcrossTheBorderOfADay(t *testing.T) {
 				}
 			}
 			d.at(start.Add(23 * time.Hour))
-			if err := d.codes.Clean(context.Background()); err != nil {
+			if err := CleanEmailCodes(context.Background(), d.pool, d.now()); err != nil {
 				t.Fatal(err)
 			}
 			if n := d.count(`SELECT count(*) FROM email_codes`); n != 0 {
@@ -631,7 +631,7 @@ func TestAFormAcrossTheBorderOfADay(t *testing.T) {
 				t.Errorf("the seventh code in 24 hours: %v", err)
 			}
 			d.at(start.Add(24 * time.Hour))
-			if err := d.codes.Clean(context.Background()); err != nil {
+			if err := CleanEmailCodes(context.Background(), d.pool, d.now()); err != nil {
 				t.Fatal(err)
 			}
 			d.mustAsk(signUpCode, "one@example.com", place(9))
@@ -681,7 +681,7 @@ func TestNoOrderGivesOneCodeMore(t *testing.T) {
 				step.purpose, step.address = form.purpose, form.address
 				_, err = d.again(form.id, place(step.network))
 			default:
-				err = errors.Join(errors.New("the job"), d.codes.Clean(ctx))
+				err = errors.Join(errors.New("the job"), CleanEmailCodes(ctx, d.pool, d.now()))
 			}
 			if err == nil {
 				step.at = d.now()

@@ -262,6 +262,8 @@ func main() {
 		runUploadChecks(ctx, "film_verification", uploadService.VerifyPendingFilm, logger)
 	}()
 
+	accountsDone := make(chan struct{})
+	go func() { defer close(accountsDone); runEvery(ctx, time.Hour, logger, accountJobs(pool)) }()
 	contentPurgeDone := make(chan struct{})
 	go func() {
 		defer close(contentPurgeDone)
@@ -340,6 +342,7 @@ func main() {
 	<-filmCheckDone
 	<-emailDispatcherDone
 	<-answersDone
+	<-accountsDone
 	<-contentPurgeDone
 	<-youTubeSyncDone
 	<-youTubeVideosDone
