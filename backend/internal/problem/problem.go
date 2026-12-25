@@ -372,6 +372,21 @@ func RequestIDReused() Problem {
 		"This request id belongs to another submission.")
 }
 
+// AnswerEmpty refuses an answer without text, recording and lesson (BR-N2).
+func AnswerEmpty() Problem {
+	return New(http.StatusUnprocessableEntity, "answer-empty",
+		"The answer is empty",
+		"An answer needs a text, a recording or a lesson.")
+}
+
+// PrivateStaysPrivate refuses to open an answer for everybody that was sent to
+// its asker alone (BR-N4).
+func PrivateStaysPrivate() Problem {
+	return New(http.StatusUnprocessableEntity, "private-stays-private",
+		"A private answer stays private",
+		"This answer was sent to its asker alone and cannot be published.")
+}
+
 // NoPlayableMedia refuses a published lesson or item with neither a video nor
 // an audio file (BR-C3).
 func NoPlayableMedia() Problem {

@@ -87,6 +87,7 @@ func TestOnlyWorkIsActivity(t *testing.T) {
 		{http.MethodGet, "/api/v1/admin/uploads/1", false},
 		{http.MethodGet, "/api/v1/admin/video-uploads", false},
 		{http.MethodGet, "/api/v1/admin/live", false},
+		{http.MethodGet, "/api/v1/admin/attention", false},
 		{http.MethodGet, "/api/v1/session", false},
 	} {
 		request := httptest.NewRequest(test.method, test.path, nil)

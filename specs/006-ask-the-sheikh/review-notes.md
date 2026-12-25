@@ -157,3 +157,11 @@ into this branch. The answers of [owner-checklist.md](owner-checklist.md) are th
 - **Search in the panel** finds a code, or questions that have every word in question, title or answer, in every spelling of 003.
   A name or an address finds nothing. `SearchWords` moved from `publicsite` to `content`, unchanged, because both use it.
 - `KindVoice` exists as a name, because the draft can hold a recording. No upload accepts it before T033 and T034.
+
+**The routes (T027)**
+
+- They are under `adminBoundary`, so the kept sweeps (signed out, student, restricted admin, form protection) walk them by themselves.
+- `TestAnsweringOverHTTP` walks every route of the questions that the frozen list has and looks for the address, the chat and the
+  network of the asker in every answer. A route that is added later and not walked there makes it fail.
+- `GET /admin/attention` stands in `internal/dashboard/`, which T060 completes. `auth.AskedByItself` has it, with its test.
+- The switch of the intake needs `CONTENT_MANAGEMENT`, as every route of the inbox; the settings still need their own capability.

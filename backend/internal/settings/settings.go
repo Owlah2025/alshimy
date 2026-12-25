@@ -233,6 +233,42 @@ func (s *Service) Update(ctx context.Context, actor content.Actor, version int, 
 	return saved, err
 }
 
+// Intake is the switch of «اسأل الشيخ» as the inbox shows it.
+type Intake struct {
+	Open    bool   `json:"open"`
+	Message string `json:"message"`
+}
+
+// SetIntake opens or closes the intake for everybody at once (FR-006). It asks for
+// no version, because closing it must not wait for a page to be loaded again; an
+// open form of the settings learns of it as of any other change.
+func (s *Service) SetIntake(ctx context.Context, actor content.Actor, wanted Intake) (Intake, error) {
+	wanted.Message = strings.TrimSpace(wanted.Message)
+	if len([]rune(wanted.Message)) > maxClosedMessage {
+		return Intake{}, &content.FieldError{Field: "message", Code: content.CodeTooLong}
+	}
+	return wanted, pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		before, err := read(ctx, tx, "FOR UPDATE OF g")
+		if err != nil {
+			return err
+		}
+		after := before
+		after.IntakeOpen, after.ClosedMessage = wanted.Open, wanted.Message
+		diff := changesBetween(before, after)
+		if len(diff) == 0 {
+			return nil
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE site_settings SET question_intake_open = $1, question_closed_message = $2,
+			       version = version + 1, updated_by = $3::uuid, updated_at = $4
+			 WHERE id = 1`, wanted.Open, wanted.Message, actor.AccountID, s.now().UTC()); err != nil {
+			return fmt.Errorf("saving the intake: %w", err)
+		}
+		version := before.Version + 1
+		return audit(ctx, tx, actor, "SETTINGS_UPDATED", "SITE_SETTINGS", "1", &version, diff)
+	})
+}
+
 func (in Input) validate() (Settings, error) {
 	var v Settings
 	for _, text := range []struct {

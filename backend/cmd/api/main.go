@@ -16,6 +16,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/auth"
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/content"
+	"github.com/Owlah2025/alshimy/backend/internal/dashboard"
 	"github.com/Owlah2025/alshimy/backend/internal/db"
 	"github.com/Owlah2025/alshimy/backend/internal/health"
 	"github.com/Owlah2025/alshimy/backend/internal/httpapi"
@@ -171,7 +172,16 @@ func main() {
 	if err != nil {
 		log.Fatalf("building public foundation: %v", err)
 	}
+	dashboardService, err := dashboard.NewService(pool, contentService)
+	if err != nil {
+		log.Fatalf("building the dashboard: %v", err)
+	}
+	dashboardFoundation, err := httpapi.NewDashboardFoundation(dashboardService)
+	if err != nil {
+		log.Fatalf("building dashboard foundation: %v", err)
+	}
 	routerOptions = append(routerOptions,
+		httpapi.WithDashboardFoundation(dashboardFoundation),
 		httpapi.WithMediaFoundation(mediaFoundation),
 		httpapi.WithContentFoundation(contentFoundation),
 		httpapi.WithSettingsFoundation(settingsFoundation),

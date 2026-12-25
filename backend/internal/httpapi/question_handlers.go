@@ -32,14 +32,18 @@ type questionService interface {
 	Recording(ctx context.Context, token string) (io.ReadCloser, int64, error)
 }
 
-// QuestionFoundation is «اسأل الشيخ» for anybody (spec 006).
-type QuestionFoundation struct{ service questionService }
+// QuestionFoundation is «اسأل الشيخ» for anybody, and its inbox for the admins
+// (spec 006).
+type QuestionFoundation struct {
+	service questionService
+	inbox   *questions.Service
+}
 
 func NewQuestionFoundation(service *questions.Service) (*QuestionFoundation, error) {
 	if service == nil {
 		return nil, errors.New("the service of the questions is required")
 	}
-	return &QuestionFoundation{service: service}, nil
+	return &QuestionFoundation{service: service, inbox: service}, nil
 }
 
 // WithQuestionFoundation mounts the routes about questions. NewRouter asks for
@@ -170,17 +174,22 @@ func (h *questionHandlers) recording(c *gin.Context) {
 	c.DataFromReader(http.StatusOK, size, "audio/mpeg", file, nil)
 }
 
+// writeRefusedFields names every refused field of a form at once.
+func writeRefusedFields(c *gin.Context, fields questions.FieldErrors) {
+	violations := make([]problem.Violation, len(fields))
+	for i, field := range fields {
+		violations[i] = problem.Violation{Code: field.Code, Location: problem.LocationBody, Pointer: "#/" + field.Field}
+	}
+	writeProblem(c, problem.ValidationFailed().WithViolations(violations...))
+}
+
 func writeQuestionProblem(c *gin.Context, err error) {
 	var fields questions.FieldErrors
 	var closed *questions.ClosedError
 	var limit *questions.LimitError
 	switch {
 	case errors.As(err, &fields):
-		violations := make([]problem.Violation, len(fields))
-		for i, field := range fields {
-			violations[i] = problem.Violation{Code: field.Code, Location: problem.LocationBody, Pointer: "#/" + field.Field}
-		}
-		writeProblem(c, problem.ValidationFailed().WithViolations(violations...))
+		writeRefusedFields(c, fields)
 	case errors.As(err, &closed):
 		writeProblem(c, problem.IntakeClosed(closed.Message))
 	case errors.As(err, &limit) && limit.Kind == questions.LimitEmail:

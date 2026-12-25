@@ -114,6 +114,12 @@ func NewRouter(
 		if routerConfig.live != nil {
 			mountLiveRoutes(admin, routerConfig.live, boundary)
 		}
+		if routerConfig.questions != nil {
+			mountQuestionAdminRoutes(admin, routerConfig.questions, boundary)
+		}
+		if routerConfig.dashboard != nil {
+			mountDashboardRoutes(admin, routerConfig.dashboard, boundary)
+		}
 	}
 	if routerConfig.settings != nil {
 		mountPublicSettingsRoute(v1, routerConfig.settings)
@@ -235,6 +241,7 @@ type routerOptions struct {
 	live                 *LiveFoundation
 	public               *PublicFoundation
 	questions            *QuestionFoundation
+	dashboard            *DashboardFoundation
 }
 
 // RouterOption adds a validated optional product boundary to the router.

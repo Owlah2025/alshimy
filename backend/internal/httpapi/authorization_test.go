@@ -18,6 +18,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/auth"
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/content"
+	"github.com/Owlah2025/alshimy/backend/internal/dashboard"
 	"github.com/Owlah2025/alshimy/backend/internal/health"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/live"
@@ -254,6 +255,15 @@ func productionRouter(
 		t.Fatalf("creating question foundation: %v", err)
 	}
 
+	dashboardService, err := dashboard.NewService(pool, contentService)
+	if err != nil {
+		t.Fatalf("creating the dashboard: %v", err)
+	}
+	dashboardFoundation, err := NewDashboardFoundation(dashboardService)
+	if err != nil {
+		t.Fatalf("creating dashboard foundation: %v", err)
+	}
+
 	var routeAuthenticator auth.Authenticator = sessionFoundation.authenticator
 	if authenticator != nil {
 		routeAuthenticator = authenticator
@@ -269,6 +279,7 @@ func productionRouter(
 		WithLiveFoundation(liveFoundation),
 		WithPublicFoundation(publicFoundation),
 		WithQuestionFoundation(questionFoundation),
+		WithDashboardFoundation(dashboardFoundation),
 	)
 	if err != nil {
 		t.Fatalf("router: %v", err)

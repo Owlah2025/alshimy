@@ -97,9 +97,9 @@ through the kept `withVersion`; another one is 409 `EDIT_CONFLICT`.
 | **V** `DELETE /admin/questions/:id/publication` | takes it back |
 | **V** `PUT /admin/questions/:id/featured` | `{featured}` |
 | `GET /admin/questions/:id/voice` | the MP3 of the draft or the answer |
-| `PUT /admin/question-intake` | `{open, message}`: the switch of the inbox. Same audit action as the settings |
+| `PUT /admin/question-intake` | `{open, message}` → the same: the switch of the inbox. Same audit action as the settings, and one version more of them. It asks for no version itself, because closing must not wait for a page |
 | `GET /admin/dashboard` | below. In `auth.AskedByItself` |
-| `GET /admin/attention` | `{questions, to_publish, failed_deliveries, lessons}`. In `auth.AskedByItself` |
+| `GET /admin/attention` | `{questions, to_publish, failed_deliveries, lessons}`. In `auth.AskedByItself`. `questions` are those that nobody began, `failed_deliveries` answers whose last sending failed |
 | `GET`, `PUT /admin/settings` | gain the five fields of [data-model.md](../data-model.md) |
 | `POST /admin/uploads` | `kind` also `VOICE`: up to 30 MB, `audio/mpeg`, `audio/mp4`, `audio/ogg`, `audio/webm`. `item_id` with it is 422 |
 | `GET /admin/uploads/:id` | for `VOICE`: `ready` with `duration_sec`, or `failed` with `VOICE_FORMAT`, `VOICE_TOO_LONG`, `VOICE_SILENT` |
