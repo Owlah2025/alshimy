@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { expect, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 import type { Item, OwnVideo, Series, VideoUpload } from "../../src/lib/api/content";
 import type { OwnFilm, PublicItem } from "../../src/lib/api/public-types";
@@ -281,9 +281,11 @@ function writeOwnFilm(value: unknown, silent: boolean): void {
 /** Opens a lesson from its series, so that the film can be written into the answer for its page, and brings it into a state. */
 async function openOwnFilm(page: Page, path: string, state: (typeof OWN_STATES)[number]): Promise<void> {
   const folder = stillFilm(300);
+  const given: string[] = [];
   await page.route(`${STILL}/**`, (route) => {
     if (state === "broken") return route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" } });
     const file = join(folder, new URL(route.request().url()).pathname.replace("/still/", ""));
+    given.push(basename(file));
     return route.fulfill({ path: file, headers: { "access-control-allow-origin": "*" } });
   });
   if (state === "resume") {
@@ -322,6 +324,18 @@ async function openOwnFilm(page: Page, path: string, state: (typeof OWN_STATES)[
   if (state === "unplayable") return expect(panel).toContainText("المتصفح ده مش بيشغّل الفيديو.");
   if (state === "broken") return expect(panel.getByRole("alert")).toContainText("حاول تاني", { timeout: 60_000 });
   const video = panel.locator("video");
+  // All of it stands in the message of a wait that fails.
+  const film = async () => ({
+    ...(await video.evaluate((element: HTMLVideoElement) => ({
+      paused: element.paused,
+      seeking: element.seeking,
+      hasPicture: element.readyState >= 2,
+      canGoOn: element.readyState >= 3,
+      at: element.currentTime,
+      loaded: Array.from({ length: element.buffered.length }, (_, part) => [element.buffered.start(part), element.buffered.end(part)]),
+    }))),
+    given: given.slice(-6),
+  });
   await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeGreaterThan(0);
   if (state === "ended") {
     await panel.getByRole("slider", { name: "مكان التشغيل" }).fill("299");
@@ -330,13 +344,13 @@ async function openOwnFilm(page: Page, path: string, state: (typeof OWN_STATES)[
     // It plays at no speed, so that its second and its picture stand still.
     await video.evaluate((element: HTMLVideoElement) => (element.playbackRate = 0));
     await panel.getByRole("slider", { name: "مكان التشغيل" }).fill("75");
-    await expect.poll(() => video.evaluate((element: HTMLVideoElement) => !element.paused && !element.seeking && element.readyState >= 3)).toBe(true);
+    await expect.poll(film).toEqual(expect.objectContaining({ paused: false, seeking: false, canGoOn: true }));
     await expect(panel.getByRole("button", { name: "إيقاف مؤقت" })).toBeVisible();
     await expect(panel).toContainText("1:15");
   } else {
     await panel.getByRole("button", { name: "إيقاف مؤقت" }).click();
     if (state !== "resume") await panel.getByRole("slider", { name: "مكان التشغيل" }).fill("75");
-    await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.paused && !element.seeking && element.readyState >= 2)).toBe(true);
+    await expect.poll(film).toEqual(expect.objectContaining({ paused: true, seeking: false, hasPicture: true }));
     if (state === "resume") await expect(panel).toContainText("هنكمّل من");
   }
   if (state === "quality") await panel.getByRole("button", { name: "الجودة: تلقائي" }).click();
