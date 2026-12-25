@@ -69,10 +69,10 @@ assumed answers are built. Q1, Q5 and the 20 emails kept for codes are one const
 
 **Independent test**: [quickstart.md](quickstart.md) A2.
 
-- [ ] T010 [P] [US1] Unit tests: what counts as a character, invisible marks taken out, 15 and 1,500, name, unknown علم, `telegram` without a bot; the day in Cairo at both changes of the clock (FR-001, FR-002)
+- [x] T010 [P] [US1] Unit tests: what counts as a character, invisible marks taken out, 15 and 1,500, name, unknown علم, `telegram` without a bot; the day in Cairo at both changes of the clock (FR-001, FR-002)
 - [ ] T011 [P] [US1] Integration tests of `POST /questions`: order of the refusals (form protection before the human check, check before the limit), closed intake in the moment of sending, the same `request_id` with the same and with other content, twice in the same moment, and after the intake was closed, a token of another form, 8 KB, no row and no count after any refusal (FR-003, FR-004, FR-006)
-- [ ] T012 [P] [US1] Integration tests of the counts: 20 at once from one address and 40 at once from one network, spellings of one address, midnight in Cairo, a limit that changes during the day, a closed question that still counts (FR-002, FR-003, SC-002)
-- [ ] T013 [US1] `backend/internal/questions/ask.go`: one transaction with counters, question and code (tried again when taken) (FR-001, FR-002, FR-004, FR-008)
+- [x] T012 [P] [US1] Integration tests of the counts: 20 at once from one address and 40 at once from one network, spellings of one address, midnight in Cairo, a limit that changes during the day, a closed question that still counts (FR-002, FR-003, SC-002)
+- [x] T013 [US1] `backend/internal/questions/ask.go`: one transaction with counters, question and code (tried again when taken) (FR-001, FR-002, FR-004, FR-008)
 - [ ] T014 [US1] `httpapi/question_handlers.go`: `GET /ask`, `POST /questions`; action `ask` in `humancheck/` and `lib/identity/human-check.ts`; policies in `ratelimit/policy.go` with their table test (FR-003, FR-006, FR-007, FR-030)
 - [ ] T015 [US1] `questions/similar.go`, `POST /questions/similar` with tests: published ones only, words of a private question find nothing, at least 0.3, five at most, the text in no log (FR-005, FR-039)
 - [ ] T016 [US1] Page `/ask` with `components/questions/ask-form.tsx`, `lib/questions/email-slip.ts` with unit tests, all cases of ui-routes.md; `/ask` opened in `navigation.ts` (menu, bottom, `askSection`) with its turned-round tests, `e2e/public/pages.ts`, the site map (FR-001, FR-005–FR-007, FR-046, D1–D5)
