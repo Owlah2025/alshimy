@@ -21,6 +21,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/dashboard"
 	"github.com/Owlah2025/alshimy/backend/internal/health"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/listening"
 	"github.com/Owlah2025/alshimy/backend/internal/live"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
@@ -267,7 +268,11 @@ func productionRouter(
 	if err != nil {
 		t.Fatalf("creating the students: %v", err)
 	}
-	studentFoundation, err := NewStudentFoundation(StudentFoundationOptions{Students: students, Limiter: limiter})
+	progress, err := listening.NewStore(pool, publicURL)
+	if err != nil {
+		t.Fatalf("creating the listening: %v", err)
+	}
+	studentFoundation, err := NewStudentFoundation(StudentFoundationOptions{Students: students, Listening: progress, Limiter: limiter})
 	if err != nil {
 		t.Fatalf("creating student foundation: %v", err)
 	}

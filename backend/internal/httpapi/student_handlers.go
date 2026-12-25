@@ -7,12 +7,14 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/listening"
 	"github.com/Owlah2025/alshimy/backend/internal/problem"
 	"github.com/Owlah2025/alshimy/backend/internal/requestid"
 )
 
 type studentHandlers struct {
-	students *identity.Students
+	students  *identity.Students
+	listening *listening.Store
 }
 
 type studentNameRequest struct {
@@ -36,6 +38,16 @@ func (h *studentHandlers) rename(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, profile)
+}
+
+// series is «أكمل الاستماع» of «حسابي».
+func (h *studentHandlers) series(c *gin.Context) {
+	series, err := h.listening.Series(c.Request.Context(), signedInAccount(c))
+	if err != nil {
+		writeStudentProblem(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": series})
 }
 
 func writeStudentProblem(c *gin.Context, err error) {

@@ -22,6 +22,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/httpapi"
 	"github.com/Owlah2025/alshimy/backend/internal/humancheck"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/listening"
 	"github.com/Owlah2025/alshimy/backend/internal/live"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
@@ -182,7 +183,7 @@ func main() {
 	}
 	studentRedis := redisConnection.NewRedisClient()
 	defer studentRedis.Close()
-	studentFoundation, err := buildStudentFoundation(cfg, pool, studentRedis)
+	studentFoundation, err := buildStudentFoundation(cfg, pool, studentRedis, storageClient.PublicURL)
 	if err != nil {
 		log.Fatalf("building student foundation: %v", err)
 	}
@@ -400,7 +401,7 @@ func buildSessionFoundation(
 
 // buildStudentFoundation composes everything under /me, with a limiter of its own
 // (spec 007, research R18).
-func buildStudentFoundation(cfg *config.Config, pool *pgxpool.Pool, redisClient *redis.Client) (*httpapi.StudentFoundation, error) {
+func buildStudentFoundation(cfg *config.Config, pool *pgxpool.Pool, redisClient *redis.Client, publicURL func(key string) string) (*httpapi.StudentFoundation, error) {
 	limiter, err := ratelimit.New(
 		ratelimit.NewRedisStore(redisClient),
 		[]byte(cfg.Admission().LimiterHMACKey().Expose()),
@@ -413,7 +414,11 @@ func buildStudentFoundation(cfg *config.Config, pool *pgxpool.Pool, redisClient 
 	if err != nil {
 		return nil, err
 	}
-	return httpapi.NewStudentFoundation(httpapi.StudentFoundationOptions{Students: students, Limiter: limiter})
+	progress, err := listening.NewStore(pool, publicURL)
+	if err != nil {
+		return nil, err
+	}
+	return httpapi.NewStudentFoundation(httpapi.StudentFoundationOptions{Students: students, Listening: progress, Limiter: limiter})
 }
 
 func sessionPolicies(environment config.Environment) map[string]ratelimit.Policy {

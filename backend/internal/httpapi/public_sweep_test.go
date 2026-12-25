@@ -24,7 +24,7 @@ var publicSweepExceptions = map[string]bool{
 	"/readyz":                   true,
 	"/api/v1/session":           true,
 	"/api/v1/session/bootstrap": true,
-	// The caller's own sessions, for admins: the permission sweeps refuse everybody else.
+	// The caller's own sessions: the permission sweeps refuse whoever is not signed in.
 	"/api/v1/sessions": true,
 }
 

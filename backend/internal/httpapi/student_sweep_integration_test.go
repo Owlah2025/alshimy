@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/listening"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 )
@@ -39,7 +40,11 @@ func newStudentSite(t *testing.T) *studentSite {
 	if err != nil {
 		t.Fatal(err)
 	}
-	foundation, err := NewStudentFoundation(StudentFoundationOptions{Students: students, Limiter: limiter})
+	progress, err := listening.NewStore(pool, func(key string) string { return "https://media.example/" + key })
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundation, err := NewStudentFoundation(StudentFoundationOptions{Students: students, Listening: progress, Limiter: limiter})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,6 +107,15 @@ func TestNothingUnderMeShowsAnotherStudent(t *testing.T) {
 	const theirs, mine = "منى سعيد إبراهيم", "سارة أحمد محمود"
 	first := site.student("first@example.com", theirs)
 	second := site.student("second@example.com", mine)
+	const heard = "سلسلة سمعها طالب تاني"
+	site.exec(`INSERT INTO categories (name, slug) VALUES ('فقه', 'فقه')`)
+	site.exec(`WITH heard AS (
+			INSERT INTO series (title, slug, category_id, status, state, published_at)
+			SELECT $1, 'heard', id, 'ongoing', 'published', now() FROM categories WHERE slug = 'فقه' RETURNING id),
+		lesson AS (
+			INSERT INTO items (series_id, number, title, recorded_at, duration_sec, video_source, youtube_video_id, state, published_at)
+			SELECT id, 1, 'درس 1', '2026-01-01', 60, 'youtube', 'abcdefghijk', 'published', now() FROM heard RETURNING id)
+		INSERT INTO listening_progress (account_id, item_id, heard, heard_at) SELECT $2::uuid, id, true, now() FROM lesson`, heard, first.account)
 	for _, route := range studentRoutes(t, site.router) {
 		if route.foreign != ownAccountOnly {
 			continue
@@ -110,7 +124,7 @@ func TestNothingUnderMeShowsAnotherStudent(t *testing.T) {
 		if rec.Code >= http.StatusBadRequest {
 			t.Errorf("%s = %d: %s", route.key, rec.Code, rec.Body.String())
 		}
-		for _, secret := range []string{theirs, "first@example.com", first.account} {
+		for _, secret := range []string{theirs, heard, "first@example.com", first.account} {
 			if strings.Contains(rec.Body.String(), secret) {
 				t.Errorf("%s shows another student", route.key)
 			}
@@ -118,6 +132,13 @@ func TestNothingUnderMeShowsAnotherStudent(t *testing.T) {
 	}
 	if rec := first.ask(http.MethodGet, "/me", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), theirs) {
 		t.Errorf("after the second student's requests the first one has %s", rec.Body.String())
+	}
+	if rec := first.ask(http.MethodGet, "/me/series", ""); rec.Code != http.StatusOK ||
+		!strings.Contains(rec.Body.String(), `{"data":[{"title":"`+heard+`","slug":"heard","image":null,"heard":1,"lessons":1,"at":"`) {
+		t.Errorf("the first student's series = %d: %s", rec.Code, rec.Body.String())
+	}
+	if rec := second.ask(http.MethodGet, "/me/series", ""); rec.Body.String() != `{"data":[]}` {
+		t.Errorf("a student who heard nothing has %s", rec.Body.String())
 	}
 }
 
@@ -150,5 +171,29 @@ func TestMyAccountOverHTTP(t *testing.T) {
 	site.exec(`UPDATE accounts SET status = 'SUSPENDED' WHERE id = $1::uuid`, me.account)
 	if rec := me.ask(http.MethodGet, "/me", ""); rec.Code != http.StatusUnauthorized && rec.Code != http.StatusForbidden {
 		t.Errorf("a stopped account = %d", rec.Code)
+	}
+}
+
+// FR-009: a student sees the own open devices, and ends all of them at once.
+func TestAStudentsOwnDevices(t *testing.T) {
+	site := newStudentSite(t)
+	phone := site.student("student@example.com", "سارة أحمد محمود")
+	laptop := site.signIn(phone.account, "student@example.com")
+	other := site.student("other@example.com", "منى سعيد إبراهيم")
+	rec := phone.ask(http.MethodGet, "/sessions", "")
+	if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-store" || strings.Count(rec.Body.String(), `"id"`) != 2 ||
+		strings.Count(rec.Body.String(), `"current":true`) != 1 {
+		t.Fatalf("the open devices = %d, %q: %s", rec.Code, rec.Header().Get("Cache-Control"), rec.Body.String())
+	}
+	if rec := phone.ask(http.MethodDelete, "/sessions", ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("ending all = %d: %s", rec.Code, rec.Body.String())
+	}
+	for name, gone := range map[string]*browser{"this device": phone, "the other device": laptop} {
+		if rec := gone.ask(http.MethodGet, "/me", ""); rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s after ending all = %d", name, rec.Code)
+		}
+	}
+	if rec := other.ask(http.MethodGet, "/me", ""); rec.Code != http.StatusOK {
+		t.Errorf("another student was signed out as well: %d", rec.Code)
 	}
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Owlah2025/alshimy/backend/internal/auth"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/listening"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/problem"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
@@ -21,20 +22,22 @@ import (
 // made-up sessions must not fill the list in which attempts are counted
 // (research R18).
 type StudentFoundation struct {
-	students *identity.Students
-	limiter  *ratelimit.Limiter
+	students  *identity.Students
+	listening *listening.Store
+	limiter   *ratelimit.Limiter
 }
 
 type StudentFoundationOptions struct {
-	Students *identity.Students
-	Limiter  *ratelimit.Limiter
+	Students  *identity.Students
+	Listening *listening.Store
+	Limiter   *ratelimit.Limiter
 }
 
 func NewStudentFoundation(options StudentFoundationOptions) (*StudentFoundation, error) {
-	if options.Students == nil || options.Limiter == nil {
-		return nil, errors.New("the students and a rate limiter of their own are required")
+	if options.Students == nil || options.Listening == nil || options.Limiter == nil {
+		return nil, errors.New("the students, their listening and a rate limiter of their own are required")
 	}
-	return &StudentFoundation{students: options.Students, limiter: options.Limiter}, nil
+	return &StudentFoundation{students: options.Students, listening: options.Listening, limiter: options.Limiter}, nil
 }
 
 // WithStudentFoundation mounts the routes under /me. They need the sessions.
@@ -75,10 +78,11 @@ type studentRoute struct {
 }
 
 func (f *StudentFoundation) routes() []studentRoute {
-	h := &studentHandlers{students: f.students}
+	h := &studentHandlers{students: f.students, listening: f.listening}
 	return []studentRoute{
 		{method: http.MethodGet, path: "", limit: everythingElse, handle: h.profile},
 		{method: http.MethodPatch, path: "", limit: everythingElse, body: func() any { return &studentNameRequest{} }, handle: h.rename},
+		{method: http.MethodGet, path: "/series", limit: everythingElse, handle: h.series},
 	}
 }
 

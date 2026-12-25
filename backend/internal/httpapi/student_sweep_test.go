@@ -28,8 +28,9 @@ type studentCase struct {
 const ownAccountOnly = "no id in the request: the account is the session's (TestNothingUnderMeShowsAnotherStudent)"
 
 var studentCases = map[string]studentCase{
-	"GET /api/v1/me":   {foreign: ownAccountOnly},
-	"PATCH /api/v1/me": {body: `{"name":"سارة أحمد محمود"}`, foreign: ownAccountOnly},
+	"GET /api/v1/me":        {foreign: ownAccountOnly},
+	"GET /api/v1/me/series": {foreign: ownAccountOnly},
+	"PATCH /api/v1/me":      {body: `{"name":"سارة أحمد محمود"}`, foreign: ownAccountOnly},
 }
 
 var activeStudent = identity.Principal{
