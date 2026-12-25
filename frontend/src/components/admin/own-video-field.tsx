@@ -117,7 +117,14 @@ function FilmBox({ item, href, onRemove }: { item: Item; href: string; onRemove:
         };
       case "queued": {
         const first = jobs.find((film) => film.status !== "sent" && film.status !== "failed" && film.itemID !== item.id);
-        return { text: <p className={line}>{copy.queued(first?.name ?? "")}</p>, buttons: remove(copy.cancel) };
+        return {
+          text: (
+            <p className={line}>
+              <AroundFileName text={copy.queued} name={first?.name ?? ""} />
+            </p>
+          ),
+          buttons: remove(copy.cancel),
+        };
       }
       case "sending":
         return {
