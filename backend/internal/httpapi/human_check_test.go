@@ -63,19 +63,14 @@ func (s *countingAdmissions) RequestEmailVerification(ctx context.Context, r ide
 	return s.fakeAdmissionService.RequestEmailVerification(ctx, r)
 }
 
-type countingQuestions struct{ asked []questions.Submission }
-
-func (s *countingQuestions) Intake(context.Context) (questions.Intake, error) {
-	return questions.Intake{}, nil
+type countingQuestions struct {
+	refusingQuestions
+	asked []questions.Submission
 }
 
 func (s *countingQuestions) Ask(_ context.Context, input questions.Submission) (questions.Receipt, error) {
 	s.asked = append(s.asked, input)
 	return questions.Receipt{Code: "Q-7K3M9", Track: "track-canary", LeftToday: 1}, nil
-}
-
-func (s *countingQuestions) Similar(context.Context, string) ([]questions.Similar, error) {
-	return nil, nil
 }
 
 // checkedSite is the five forms with everything around the check counted.

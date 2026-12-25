@@ -20,20 +20,25 @@ func (f *fixture) publish(asked, title string, afterwards ...string) {
 	f.Helper()
 	input := from(uuid.NewString() + "@example.com")
 	input.Body = asked
-	receipt := f.ask(input)
-	statements := append([]string{
+	f.change(f.ask(input).Code, append([]string{
 		`INSERT INTO answers (question_id, drafted_by, body, visibility, sent_by, sent_at)
-			SELECT id, id, '[نص رد الشيخ]', 'publishable', id, now() FROM questions WHERE code = '` + receipt.Code + `'`,
+			SELECT id, id, '[نص رد الشيخ]', 'publishable', id, now() FROM questions WHERE code = $code`,
 		`UPDATE questions SET status = 'answered', finished_at = now(), public_title = '` + title + `', published_at = now(), published_by = id,
-			public_number = nextval('question_public_numbers') WHERE code = '` + receipt.Code + `'`,
-	}, afterwards...)
+			public_number = nextval('question_public_numbers') WHERE code = $code`,
+	}, afterwards...)...)
+}
+
+// change runs statements about one question in one transaction. Nothing checks who
+// did it or where a file came from, so neither accounts nor uploads are made.
+func (f *fixture) change(code string, statements ...string) {
+	f.Helper()
 	tx, err := f.pool.Begin(f.ctx)
 	if err != nil {
 		f.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback(f.ctx) }()
 	for _, statement := range append([]string{"SET LOCAL session_replication_role = replica"}, statements...) {
-		if _, err := tx.Exec(f.ctx, strings.ReplaceAll(statement, "$code", "'"+receipt.Code+"'")); err != nil {
+		if _, err := tx.Exec(f.ctx, strings.ReplaceAll(statement, "$code", "'"+code+"'")); err != nil {
 			f.Fatalf("%s: %v", statement, err)
 		}
 	}

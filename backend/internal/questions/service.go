@@ -13,22 +13,23 @@ import (
 
 // Service applies the rules about questions.
 type Service struct {
-	db    *pgxpool.Pool
-	links *Links
-	cairo *time.Location
-	now   func() time.Time
-	code  func() (string, error)
+	db         *pgxpool.Pool
+	links      *Links
+	recordings Recordings
+	cairo      *time.Location
+	now        func() time.Time
+	code       func() (string, error)
 }
 
-func NewService(db *pgxpool.Pool, links *Links) (*Service, error) {
-	if db == nil || links == nil {
-		return nil, errors.New("questions: a database and the key of the links are required")
+func NewService(db *pgxpool.Pool, links *Links, recordings Recordings) (*Service, error) {
+	if db == nil || links == nil || recordings == nil {
+		return nil, errors.New("questions: a database, the key of the links and the storage are required")
 	}
 	cairo, err := time.LoadLocation("Africa/Cairo")
 	if err != nil {
 		return nil, fmt.Errorf("questions: no time zone for Cairo: %w", err)
 	}
-	return &Service{db: db, links: links, cairo: cairo, now: time.Now, code: newCode}, nil
+	return &Service{db: db, links: links, recordings: recordings, cairo: cairo, now: time.Now, code: newCode}, nil
 }
 
 // dayIn is the date there, as the counts have it.

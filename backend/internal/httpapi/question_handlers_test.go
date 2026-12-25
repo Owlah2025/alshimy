@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -60,6 +61,14 @@ func (s refusingQuestions) Ask(context.Context, questions.Submission) (questions
 
 func (s refusingQuestions) Similar(context.Context, string) ([]questions.Similar, error) {
 	return nil, s.err
+}
+
+func (s refusingQuestions) Track(context.Context, string) (questions.Tracked, error) {
+	return questions.Tracked{}, s.err
+}
+
+func (s refusingQuestions) Recording(context.Context, string) (io.ReadCloser, int64, error) {
+	return nil, 0, s.err
 }
 
 // contracts/http-api.md, the table of refusals.

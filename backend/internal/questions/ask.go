@@ -185,20 +185,54 @@ type Intake struct {
 	DailyLimit int     `json:"daily_limit"`
 	Telegram   bool    `json:"telegram"`
 	BotName    *string `json:"bot_name"`
+	// Categories are the علوم that a visitor can already see on the site, in the
+	// admins' order. A name that is only prepared is not public.
+	Categories []Category `json:"categories"`
 }
 
-func (s *Service) Intake(ctx context.Context) (Intake, error) { return readIntake(ctx, s.db) }
+// Category is a علم that a question can be put in.
+type Category struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
 
-// readIntake offers Telegram only when the admins allow it and the worker, which
-// alone has the bot's token, got its name from Telegram (FR-030).
+// publicCategory is a علم c that a visitor can already see on the site.
+const publicCategory = `(
+	EXISTS (SELECT 1 FROM public_series s JOIN public_items i ON i.series_id = s.id WHERE s.category_id = c.id)
+	OR EXISTS (SELECT 1 FROM public_items i WHERE i.series_id IS NULL AND i.category_id = c.id))`
+
+// botName is the bot's name in links, of a row of site_settings. There is one only
+// when the admins allow Telegram and the worker, which alone has the bot's token,
+// got the name from Telegram (FR-030).
+const botName = `CASE WHEN answers_by_telegram THEN
+	(SELECT NULLIF(detail->>'username', '') FROM service_checks WHERE name = 'telegram') END`
+
+// Intake is what the page of the form needs.
+func (s *Service) Intake(ctx context.Context) (Intake, error) {
+	intake, err := readIntake(ctx, s.db)
+	if err != nil {
+		return Intake{}, err
+	}
+	rows, err := s.db.Query(ctx, `
+		SELECT c.id::text, c.name FROM categories c
+		 WHERE `+publicCategory+`
+		 ORDER BY c.sort_order, c.name, c.id`)
+	if err != nil {
+		return Intake{}, failed("reading the categories", err)
+	}
+	if intake.Categories, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Category]); err != nil {
+		return Intake{}, failed("reading the categories", err)
+	}
+	return intake, nil
+}
+
 func readIntake(ctx context.Context, db queryer) (Intake, error) {
 	var intake Intake
 	err := db.QueryRow(ctx, `
 		SELECT question_intake_open,
 		       CASE WHEN NOT question_intake_open THEN NULLIF(question_closed_message, '') END,
 		       NULLIF(question_intro, ''), question_daily_limit,
-		       CASE WHEN answers_by_telegram THEN
-		            (SELECT NULLIF(detail->>'username', '') FROM service_checks WHERE name = 'telegram') END
+		       `+botName+`
 		  FROM site_settings WHERE id = 1`).Scan(&intake.Open, &intake.Message, &intake.Intro, &intake.DailyLimit, &intake.BotName)
 	if err != nil {
 		return Intake{}, failed("reading the intake", err)

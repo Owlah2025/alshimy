@@ -28,15 +28,16 @@ import (
 // the database are real, and the intake is open.
 type askSite struct {
 	*testing.T
-	router *gin.Engine
-	pool   *pgxpool.Pool
-	log    *syncBuffer
-	limits *countingStore
+	router     *gin.Engine
+	pool       *pgxpool.Pool
+	log        *syncBuffer
+	limits     *countingStore
+	recordings storedRecordings
 }
 
 func newAskSite(t *testing.T, pool *pgxpool.Pool, check *HumanCheck) *askSite {
 	t.Helper()
-	site := &askSite{T: t, pool: pool, log: &syncBuffer{}, limits: &countingStore{allowed: true}}
+	site := &askSite{T: t, pool: pool, log: &syncBuffer{}, limits: &countingStore{allowed: true}, recordings: storedRecordings{}}
 	limiter, err := ratelimit.New(site.limits, bytes.Repeat([]byte{0x31}, 32), time.Second)
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +54,7 @@ func newAskSite(t *testing.T, pool *pgxpool.Pool, check *HumanCheck) *askSite {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := questions.NewService(pool, links)
+	service, err := questions.NewService(pool, links, site.recordings)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +206,7 @@ func TestAskingOverHTTP(t *testing.T) {
 		}
 		return response.Body.String()
 	}
-	if got, want := read(), `{"open":true,"message":null,"intro":null,"daily_limit":2,"telegram":false,"bot_name":null}`; got != want {
+	if got, want := read(), `{"open":true,"message":null,"intro":null,"daily_limit":2,"telegram":false,"bot_name":null,"categories":[]}`; got != want {
 		t.Errorf("GET /ask = %s", got)
 	}
 

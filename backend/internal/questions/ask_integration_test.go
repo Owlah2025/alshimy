@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/netip"
 	"path/filepath"
 	"runtime"
@@ -37,6 +38,18 @@ type fixture struct {
 	service *Service
 	links   *Links
 	now     time.Time
+	// stored are the files of the private storage.
+	stored storedFiles
+}
+
+type storedFiles map[string]string
+
+func (files storedFiles) OpenObject(_ context.Context, key string) (io.ReadCloser, int64, error) {
+	file, found := files[key]
+	if !found {
+		return nil, 0, fmt.Errorf("no file %q", key)
+	}
+	return io.NopCloser(strings.NewReader(file)), int64(len(file)), nil
 }
 
 // newFixture is the migrated database with an open intake, at noon in Cairo.
@@ -79,11 +92,12 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := NewService(pool, links)
+	stored := storedFiles{}
+	service, err := NewService(pool, links, stored)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fixture{T: t, ctx: ctx, pool: pool, service: service, links: links, now: time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC)}
+	f := &fixture{T: t, ctx: ctx, pool: pool, service: service, links: links, now: time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC), stored: stored}
 	service.now = func() time.Time { return f.now }
 	f.set("question_intake_open = true")
 	return f
@@ -513,6 +527,9 @@ func TestTheIntakeAsVisitorsSeeIt(t *testing.T) {
 		}
 	}
 	want("true|-|-|2|false|-")
+	if intake, err := f.service.Intake(f.ctx); err != nil || intake.Categories == nil || len(intake.Categories) != 0 {
+		t.Errorf("without content: %+v, %v", intake.Categories, err)
+	}
 	f.set("question_closed_message = 'رسالة تجريبية', question_intro = '[نص الشيخ]', question_daily_limit = 5")
 	f.exec(`INSERT INTO service_checks (name, ok, detail) VALUES ('telegram', true, '{"username": "alshimy_example_bot"}')`)
 	want("true|-|[نص الشيخ]|5|true|alshimy_example_bot")
@@ -520,4 +537,39 @@ func TestTheIntakeAsVisitorsSeeIt(t *testing.T) {
 	want("false|رسالة تجريبية|[نص الشيخ]|5|true|alshimy_example_bot")
 	f.set("question_closed_message = '', answers_by_telegram = false")
 	want("false|-|[نص الشيخ]|5|false|-")
+}
+
+// A علم is offered when a visitor can already see it: one that only holds a
+// draft is not public, not even by name.
+func TestTheFormOffersThePublicCategories(t *testing.T) {
+	f := newFixture(t)
+	f.exec(`INSERT INTO categories (name, slug, sort_order) VALUES
+		('علم بسلسلة', 'c-series', 2), ('علم بمحاضرة', 'c-item', 1), ('علم بمسودة', 'c-draft', 3), ('علم بسلسلة فاضية', 'c-empty', 4), ('علم فاضي', 'c-none', 5)`)
+	f.exec(`INSERT INTO item_types (name, slug) VALUES ('نوع تجريبي', 'type')`)
+	f.exec(`INSERT INTO series (title, slug, category_id, state, published_at)
+		SELECT 'سلسلة تجريبية', 's-' || slug, id, CASE slug WHEN 'c-draft' THEN 'draft' ELSE 'published' END, CASE slug WHEN 'c-draft' THEN NULL ELSE now() END
+		  FROM categories WHERE slug IN ('c-series', 'c-draft', 'c-empty')`)
+	f.exec(`INSERT INTO items (series_id, number, title, recorded_at, video_source, youtube_video_id, state, published_at)
+		SELECT id, 1, 'درس تجريبي', '2026-12-01', 'youtube', 'AAAAAAAAAA' || row_number() OVER (ORDER BY slug), 'published', now()
+		  FROM series WHERE slug <> 's-c-empty'`)
+	f.exec(`INSERT INTO items (item_type_id, category_id, slug, title, recorded_at, video_source, youtube_video_id, state, published_at)
+		SELECT t.id, c.id, 'item', 'محاضرة تجريبية', '2026-12-01', 'youtube', 'BBBBBBBBBB1', 'published', now()
+		  FROM item_types t, categories c WHERE t.slug = 'type' AND c.slug = 'c-item'`)
+
+	intake, err := f.service.Intake(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, category := range intake.Categories {
+		names = append(names, category.Name)
+	}
+	if want := []string{"علم بمحاضرة", "علم بسلسلة"}; !slices.Equal(names, want) {
+		t.Fatalf("offered %q, want %q", names, want)
+	}
+	input := from("asker@example.com")
+	input.CategoryID = &intake.Categories[0].ID
+	if _, err := f.service.Ask(f.ctx, input); err != nil {
+		t.Errorf("a question with an offered علم: %v", err)
+	}
 }

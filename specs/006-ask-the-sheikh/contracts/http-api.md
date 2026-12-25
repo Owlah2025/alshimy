@@ -13,7 +13,7 @@ Mounted with `publicRead`: no header and no cookie reaches the reading, nothing 
 | `GET /public-questions` `?category=slug&page=n` | `{data: [*public question*], total, page, page_size, categories: [{name, slug, count}]}`, 20 on a page, the newest first. `categories` counts published answers only |
 | `GET /public-questions/search` `?q=&category=` | the same, without pages, at most 30; limited like `/search`, asked by the browser |
 | `GET /public-questions/:number` | *public question* with `related`: up to four others, same علم first, then the most similar title |
-| `GET /ask` | `{open, message, intro, daily_limit, telegram, bot_name}`; `message` only when closed |
+| `GET /ask` | `{open, message, intro, daily_limit, telegram, bot_name, categories: [{id, name}]}`; `message` only when closed. `categories` for the form: the علوم that `GET /categories` lists, so one that has only drafts is not named |
 | `GET /home` | gains `questions`: up to three, those put first by an admin at the top |
 | `GET /search` | gains `questions: {total, data}`, up to 10 |
 | `GET /sitemap` | gains the addresses of published answers |
@@ -47,13 +47,14 @@ tracked question    {code, status, received_at, question, category|null, channel
                      delivery: {channel, state: "waiting"|"sent"|"failed"}|null}
 ```
 
-- The three routes of the tracking page are outside `publicRead`, because they need a header. They have a sweep of their
+- The two routes of the tracking page are outside `publicRead`, because they need a header. They have a sweep of their
   own: a wrong, a cut, an empty and a deleted token get the same 404, byte for byte. `Cache-Control: private, no-store`,
   `X-Robots-Tag: noindex, nofollow`. 60 a minute for each address, 20 at once.
 - `telegram` is null when email was chosen or no bot is there. `url` is `https://t.me/{bot}?start={start}`, only while it is
   not connected and the question has its details.
 - `lesson_gone`: a lesson was linked and is not public now.
-- `delivery.channel` can be `email` although Telegram was chosen.
+- `delivery.channel` can be `email` although Telegram was chosen. It is the last sending that was not cancelled.
+- `category` is null for a علم that visitors cannot see yet, as everywhere.
 
 | Status | `code` | When |
 |---|---|---|

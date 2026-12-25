@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -66,6 +68,17 @@ func testHumanCheck(t *testing.T) *HumanCheck {
 		t.Fatalf("constructing human check: %v", err)
 	}
 	return check
+}
+
+// storedRecordings are recorded answers in a private storage of memory.
+type storedRecordings map[string]string
+
+func (files storedRecordings) OpenObject(_ context.Context, key string) (io.ReadCloser, int64, error) {
+	file, found := files[key]
+	if !found {
+		return nil, 0, errors.New("no such file")
+	}
+	return io.NopCloser(strings.NewReader(file)), int64(len(file)), nil
 }
 
 // countingChecker answers every check with one outcome and remembers what it

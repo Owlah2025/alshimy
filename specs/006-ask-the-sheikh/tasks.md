@@ -75,8 +75,8 @@ assumed answers are built. Q1, Q5 and the 20 emails kept for codes are one const
 - [x] T013 [US1] `backend/internal/questions/ask.go`: one transaction with counters, question and code (tried again when taken) (FR-001, FR-002, FR-004, FR-008)
 - [x] T014 [US1] `httpapi/question_handlers.go`: `GET /ask`, `POST /questions`; action `ask` in `humancheck/` and `lib/identity/human-check.ts`; policies in `ratelimit/policy.go` with their table test (FR-003, FR-006, FR-007, FR-030)
 - [x] T015 [US1] `questions/similar.go`, `POST /questions/similar` with tests: published ones only, words of a private question find nothing, at least 0.3, five at most, the text in no log (FR-005, FR-039)
-- [ ] T016 [US1] Page `/ask` with `components/questions/ask-form.tsx`, `lib/questions/email-slip.ts` with unit tests, all cases of ui-routes.md; `/ask` opened in `navigation.ts` (menu, bottom, `askSection`) with its turned-round tests, `e2e/public/pages.ts`, the site map (FR-001, FR-005–FR-007, FR-046, D1–D5)
-- [ ] T017 [US1] Playwright: a question on a phone with the keyboard only; the third of the day keeps the text; similar questions; closed before and during; the answer of the server lost once and pressed again; the human check refuses; axe on each state (US1, SC-001)
+- [x] T016 [US1] Page `/ask` with `components/questions/ask-form.tsx`, `lib/questions/email-slip.ts` with unit tests, all cases of ui-routes.md; `/ask` opened in `navigation.ts` (menu, bottom, `askSection`) with its turned-round tests, `e2e/public/pages.ts`, the site map (FR-001, FR-005–FR-007, FR-046, D1–D5)
+- [x] T017 [US1] Playwright: a question on a phone with the keyboard only; the third of the day keeps the text; similar questions; closed before and during; the answer of the server lost once and pressed again; the human check refuses; axe on each state (US1, SC-001)
 
 **Checkpoint**: questions can be asked on a laptop. On the site the intake is closed.
 
@@ -84,9 +84,9 @@ assumed answers are built. Q1, Q5 and the 20 emails kept for codes are one const
 
 ## Phase 4: User Story 2 - Follow the question (P1)
 
-- [ ] T018 [P] [US2] Integration tests of `GET /question-track` and its recording: each state; never email or name; a lesson that was hidden; `telegram.url` only while it can be used; wrong, cut, empty, deleted token: the same bytes (FR-008, FR-010)
-- [ ] T019 [P] [US2] A sweep of its own for the routes that take the token, in `httpapi/`: a new route with this header fails until it is in the list; the token as a query or in the address is not read; the log of each request has the pattern only (FR-009, FR-039)
-- [ ] T020 [US2] `questions/track.go` and its routes with headers and policy (FR-008–FR-010)
+- [x] T018 [P] [US2] Integration tests of `GET /question-track` and its recording: each state; never email or name; a lesson that was hidden; `telegram.url` only while it can be used; wrong, cut, empty, deleted token: the same bytes (FR-008, FR-010)
+- [x] T019 [P] [US2] A sweep of its own for the routes that take the token, in `httpapi/`: a new route with this header fails until it is in the list; the token as a query or in the address is not read; the log of each request has the pattern only (FR-009, FR-039)
+- [x] T020 [US2] `questions/track.go` and its routes with headers and policy (FR-008–FR-010)
 - [ ] T021 [US2] Page `/ask/track/[token]` with `#left=`, code, link, steps, answer and the answer player (`components/questions/answer-player.tsx`, taking the turn through the existing owner); frame without content; headers in Next and in `deploy/caddy/Caddyfile`: no-referrer, noindex, no storing; in the same file the log of research R4 without headers, private links and search words, and 009's `edge.md` says so (FR-009, FR-010, FR-039, D2, D6–D8)
 - [ ] T022 [US2] Playwright: through all states with the page open; copy; an unknown link; the HTML of the server has no word of the question; after sending, the page was really loaded, has its headers and nothing of Cloudflare's script; a click on a link leaves without a referrer; a lesson that plays stops when the answer starts; axe (US2, FR-009, FR-010)
 

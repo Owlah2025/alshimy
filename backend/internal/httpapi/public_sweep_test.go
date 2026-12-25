@@ -12,8 +12,9 @@ import (
 )
 
 // The visibility sweep (spec 003, FR-006, research R2). Every address that can
-// be read and is not under the admin area either has a case here, or is one of
-// four exceptions. public_sweep_integration_test.go asks every case about
+// be read and is not under the admin area either has a case here, or is opened by
+// a private link and has one in question_track_sweep_test.go, or is one of the
+// exceptions. public_sweep_integration_test.go asks every case about
 // records in every state and fails when a secret one gets out.
 
 // publicSweepExceptions answer nothing an admin wrote. The list is kept by hand
@@ -164,7 +165,7 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 		return []sweepRequest{{path: "/api/v1/about", says: `{"about_text":null,"sheikh_role_line":null,"mosque":null}`}}
 	},
 	"/api/v1/ask": func(sweepRecords) []sweepRequest {
-		return []sweepRequest{{path: "/api/v1/ask", says: `{"open":false,"message":null,"intro":null,"daily_limit":2,"telegram":false,"bot_name":null}`}}
+		return []sweepRequest{{path: "/api/v1/ask", says: `{"open":false,"message":null,"intro":null,"daily_limit":2,"telegram":false,"bot_name":null,"categories":[{"id":"`}, {path: "/api/v1/ask", says: `","name":"PUBLIC-علم"}]}`}}
 	},
 	"/api/v1/sitemap": func(sweepRecords) []sweepRequest {
 		escaped := func(path string) string { return `"path":"` + path + `"` }
@@ -212,7 +213,7 @@ func unsweptReads(r *gin.Engine) []string {
 		if route.Method != http.MethodGet || isAdminRoute(route.Path) || publicSweepExceptions[route.Path] {
 			continue
 		}
-		if publicSweepCases[route.Path] == nil {
+		if publicSweepCases[route.Path] == nil && trackingReads[route.Path] == nil {
 			unswept = append(unswept, route.Path)
 		}
 	}

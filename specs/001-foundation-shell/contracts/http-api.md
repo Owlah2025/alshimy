@@ -77,6 +77,8 @@ POST /api/v1/password-resets
 GET /api/v1/ask
 POST /api/v1/questions
 POST /api/v1/questions/similar
+GET /api/v1/question-track
+GET /api/v1/question-track/voice
 GET /api/v1/admin/ping
 POST /api/v1/admin/uploads
 GET /api/v1/admin/uploads/multipart/requests/:requestID

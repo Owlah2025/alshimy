@@ -155,6 +155,22 @@ func SimilarQuestionsPolicy() Policy {
 	}
 }
 
+// QuestionTrackPolicy limits what is asked with a private link (spec 006,
+// contracts/http-api.md). A page that waits for the bot asks twelve times a
+// minute, and several people can share an address.
+func QuestionTrackPolicy() Policy {
+	return Policy{
+		ID:       "question-track-v1",
+		Category: "PUBLIC_SITE",
+		Endpoint: "question-track",
+		Window:   time.Minute,
+		Rules: []Rule{
+			{Dimension: DimensionSourceAddr, Limit: 60, LocalLimit: 60, Burst: 20},
+		},
+		LocalMaxKeys: 8192,
+	}
+}
+
 // StudentPurchaseRequestsPolicy meters the authenticated purchase route.
 //
 // It is a separate policy from PurchaseRequestsPolicy because that one budgets

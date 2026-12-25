@@ -35,6 +35,7 @@ into this branch. The answers of [owner-checklist.md](owner-checklist.md) are th
 | `internal/db`: `content_schema_test.go`, `own_video_schema_test.go`, `schema_test.go` | the kinds, the audit modules and the newest migration are others now; where 0005 was meant, it is said |
 | `internal/config`, `cmd/api`, `cmd/bootstrap-admin`, `internal/queue` | outside development two new keys are required, so their complete environments have them |
 | `cmd/migrate`: "6 6" | the schema's number |
+| `cmd/api`: `TestRequiredSchemaVersionIsTheQuestionsSchema`; `internal/content`: `TestSyncGoesOnAfterTheMigrationWasTakenBack` | both took 0005 for the newest migration |
 | `internal/publicsite/source_guard_test.go` | stricter: no public query may read `questions` or `answers`, only the view |
 
 **More than the plan says**
@@ -53,3 +54,62 @@ into this branch. The answers of [owner-checklist.md](owner-checklist.md) are th
 - The texts in `aboutTheChat` are how Telegram says it today, and they are on none of its pages (O3 of analysis.md). An unknown
   one becomes `Refused` or `VoiceRefused`, never `ChatGone`.
 - The Telegram in memory runs in every end-to-end run from now on, although no spec uses it yet.
+
+## Part 2: ask and follow (T010–T022)
+
+**Kept tests that were turned round or extended**
+
+| Test | Why |
+|---|---|
+| `internal/httpapi`: the frozen list, the matrix of routes, the public sweep, `checkedForms` and the table of actions | five new routes, one of them with the human check |
+| `internal/httpapi`: `unsweptReads` | an address may also stand in the sweep of the private links |
+| `internal/ratelimit`: `search_policy_test.go` | the same checks for a second policy with a burst |
+| `navigation.test.ts`, `e2e/layout.spec.ts`, `e2e/public/about.spec.ts` | «اسأل الشيخ» is open: in the bottom bar, the menu, the header of the computer, and in the note on `/about` |
+| `e2e/public/pages.ts`, so every spec that walks the public pages | `/ask` is a public page: no session, no other host and no stored copy before somebody uses it |
+
+**Where the code differs from the documents**
+
+- **The same press twice** (FR-004): the presses with one `request_id` wait for each other with an advisory lock, and the second
+  finds the row of the first before it meets any rule. Research R2 lets the second one run into the unique id, which would have
+  happened after the counting.
+- **`GET /ask` also gives `categories`** (`id` and `name`): the form needs the ids, and no public route had them. It names only
+  the علوم that visitors can already see on the site (003: a name that is only prepared is not public). So «أخرى» of the artboard
+  is offered when such a علم exists and has content; who finds none leaves the field empty. Asked in the pull request.
+- **An unknown field in the form** is 400 `MALFORMED_JSON`, as in every other form, not 422.
+- **The index `questions_public_title`** cannot serve "the title inside the typed text" (`word_similarity(title, typed)`), so
+  similar questions read the whole view, as research R11 tried it. T064 measures it with 5,000.
+- **The limits of requests** count one visitor's network address and all together. Nothing that is made from an email address
+  goes into Redis; the two of a day are counted in PostgreSQL.
+
+**The private link (T018–T020)**
+
+- `trackingReads` in `question_track_sweep_test.go` is the list. A test reads the source of the package: every function that
+  names the header must be the handler of a route in the list. A helper or a middleware that reads it fails as well.
+- "The same bytes" leaves out the id of the request, as the sweep of 003 does: every answer of the API has its own.
+- `lesson_gone` is also true for a lesson that was deleted for good and left nothing in the row: its minute stays, and an answer
+  without any part cannot have been sent.
+- `telegram.url` is computed and compared with the stored hash, so after a change of the key no link is offered that the bot
+  would not know (research R4).
+- The recording is read whole, without `Range`: the page plays it from memory (ui-routes.md).
+
+**The form (T016)**
+
+- Nothing is asked of Cloudflare and no session begins before the form gets the focus: `useHumanCheck` can begin later now.
+- The fields have no `name`. A form that is sent before the page is ready would otherwise write an address and a question into the
+  page's own address.
+- The refusal of the day's limit and of a closed intake stands above the form, because "what was typed stays in the form" (US1).
+  The artboard shows the card alone.
+- Leaving asks for every link of the page (`useLeaveGuard` with `links`; the hook moved to `components/common/`) and when the tab is
+  closed. **The browser's "back" does not ask**, as in the forms of the panel.
+- Telegram is chosen at first, as drawn. Without a connection the answer goes by email (delivery.md).
+- The bot is called «بوت الشيخ الشيمي», with the short name of the settings, as on `/about`. `bot_name` is its name in links.
+- `/qa` opens with T055. Until then its three links («الأجوبة», «تصفّح سؤال وجواب» twice) are not shown, by themselves.
+
+**New words for Ahmed**, beside those of [contracts/ui-routes.md](contracts/ui-routes.md):
+
+| Where | Words |
+|---|---|
+| name too long | «الاسم طويل. الحد 80 حرف.» |
+| a علم that was deleted meanwhile | «العلم ده مابقاش موجود. اختار غيره أو سيبه فاضي.» |
+| the bot was switched off meanwhile | «الرد على تليجرام مش متاح دلوقتي. ابعت السؤال والرد يوصلك بالإيميل.» |
+| leaving with a text | «سؤالك لسه ما اتبعتش», «لو خرجت دلوقتي، اللي كتبته هيضيع.», «اخرج», «كمّل كتابة» |

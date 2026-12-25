@@ -290,6 +290,23 @@ func (c *Client) OpenObjectVersion(ctx context.Context, key, objectVersion strin
 	return out.Body, nil
 }
 
+// OpenObject reads an object of the private storage whole, and says how long it
+// is. It is for files that are written once under a random name.
+func (c *Client) OpenObject(ctx context.Context, key string) (io.ReadCloser, int64, error) {
+	out, err := c.s3.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(c.bucket), Key: aws.String(key)})
+	if err != nil {
+		if objectGone(err) {
+			return nil, 0, fmt.Errorf("%w: %q: %v", ErrObjectGone, key, err)
+		}
+		return nil, 0, fmt.Errorf("reading object %q: %w", key, err)
+	}
+	if out.ContentLength == nil {
+		out.Body.Close()
+		return nil, 0, fmt.Errorf("reading object %q: the storage did not say how long it is", key)
+	}
+	return out.Body, *out.ContentLength, nil
+}
+
 // HashObjectVersion computes evidence over the exact stored object identity rather
 // than accepting a client-provided digest as proof of the bytes received.
 func (c *Client) HashObjectVersion(ctx context.Context, key, objectVersion string) (string, error) {

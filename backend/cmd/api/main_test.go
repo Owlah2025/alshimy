@@ -108,6 +108,18 @@ func developmentAPIConfig(t *testing.T, registration bool) *config.Config {
 	return cfg
 }
 
+func apiStorage(t *testing.T, cfg *config.Config) *storage.Client {
+	t.Helper()
+	client, err := storage.New(context.Background(), storage.Options{
+		Endpoint: cfg.S3Endpoint(), AccessKey: cfg.S3AccessKey().Expose(), SecretKey: cfg.S3SecretKey().Expose(),
+		Bucket: cfg.S3Bucket(), Region: cfg.S3Region(), UsePathStyle: cfg.S3UsePathStyle(),
+	})
+	if err != nil {
+		t.Fatalf("building test storage client: %v", err)
+	}
+	return client
+}
+
 func TestProductionRegistrationFoundationsStartWithHIBP(t *testing.T) {
 	freshAPISchema(t)
 	pool, _ := apiPool(t)
@@ -116,7 +128,7 @@ func TestProductionRegistrationFoundationsStartWithHIBP(t *testing.T) {
 	if err != nil {
 		t.Fatalf("building production Redis configuration: %v", err)
 	}
-	foundations, err := buildProductionFoundations(cfg, pool, redisConnection)
+	foundations, err := buildProductionFoundations(cfg, pool, redisConnection, apiStorage(t, cfg))
 	if err != nil {
 		t.Fatalf("production registration composition did not start: %v", err)
 	}
@@ -139,7 +151,7 @@ func TestRecoveryMountsWithoutStudentRegistration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Redis connection configuration: %v", err)
 	}
-	pf, err := buildProductionFoundations(cfg, pool, redisConnection)
+	pf, err := buildProductionFoundations(cfg, pool, redisConnection, apiStorage(t, cfg))
 	if err != nil {
 		t.Fatalf("buildProductionFoundations: %v", err)
 	}
@@ -193,19 +205,12 @@ func TestProductionRouterWiringAndMutationSecurity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Redis connection configuration: %v", err)
 	}
-	pf, err := buildProductionFoundations(cfg, pool, redisConnection)
+	pf, err := buildProductionFoundations(cfg, pool, redisConnection, apiStorage(t, cfg))
 	if err != nil {
 		t.Fatalf("buildProductionFoundations: %v", err)
 	}
 	defer pf.Close()
-	storageClient, err := storage.New(context.Background(), storage.Options{
-		Endpoint: cfg.S3Endpoint(), AccessKey: cfg.S3AccessKey().Expose(), SecretKey: cfg.S3SecretKey().Expose(),
-		Bucket: cfg.S3Bucket(), Region: cfg.S3Region(), UsePathStyle: cfg.S3UsePathStyle(),
-	})
-	if err != nil {
-		t.Fatalf("building test storage client: %v", err)
-	}
-	mediaFoundation, err := buildMediaFoundation(context.Background(), cfg, pool, storageClient)
+	mediaFoundation, err := buildMediaFoundation(context.Background(), cfg, pool, apiStorage(t, cfg))
 	if err != nil {
 		t.Fatalf("building test media foundation: %v", err)
 	}

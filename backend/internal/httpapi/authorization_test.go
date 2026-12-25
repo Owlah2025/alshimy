@@ -245,7 +245,7 @@ func productionRouter(
 	if err != nil {
 		t.Fatalf("creating the links of questions: %v", err)
 	}
-	questionService, err := questions.NewService(pool, links)
+	questionService, err := questions.NewService(pool, links, storedRecordings{})
 	if err != nil {
 		t.Fatalf("creating question service: %v", err)
 	}
@@ -355,9 +355,12 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 	"GET /api/v1/ask":                {Method: http.MethodGet, Path: "/api/v1/ask", Class: ClassAnonymous},
 	"POST /api/v1/questions":         {Method: http.MethodPost, Path: "/api/v1/questions", Class: ClassAnonymous},
 	"POST /api/v1/questions/similar": {Method: http.MethodPost, Path: "/api/v1/questions/similar", Class: ClassAnonymous},
-	"GET /api/v1/sitemap":            {Method: http.MethodGet, Path: "/api/v1/sitemap", Class: ClassAnonymous},
-	"GET /api/v1/search":             {Method: http.MethodGet, Path: "/api/v1/search", Class: ClassAnonymous},
-	"GET /api/v1/items/:id/playback": {Method: http.MethodGet, Path: "/api/v1/items/:id/playback", Class: ClassAnonymous},
+	// The private page of a question. Its link is the right to see it.
+	"GET /api/v1/question-track":       {Method: http.MethodGet, Path: "/api/v1/question-track", Class: ClassAnonymous},
+	"GET /api/v1/question-track/voice": {Method: http.MethodGet, Path: "/api/v1/question-track/voice", Class: ClassAnonymous},
+	"GET /api/v1/sitemap":              {Method: http.MethodGet, Path: "/api/v1/sitemap", Class: ClassAnonymous},
+	"GET /api/v1/search":               {Method: http.MethodGet, Path: "/api/v1/search", Class: ClassAnonymous},
+	"GET /api/v1/items/:id/playback":   {Method: http.MethodGet, Path: "/api/v1/items/:id/playback", Class: ClassAnonymous},
 
 	"GET /api/v1/session":           {Method: http.MethodGet, Path: "/api/v1/session", Class: ClassAuthenticatedSessionLifecycle},
 	"POST /api/v1/session-renewals": {Method: http.MethodPost, Path: "/api/v1/session-renewals", Class: ClassAuthenticatedSessionLifecycle},

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/netip"
 
@@ -19,10 +20,16 @@ import (
 // questionBodyLimit fits 1,500 characters of four bytes, a name and an address.
 const questionBodyLimit = 8 << 10
 
+// trackingTokenHeader brings the token of a private link. It is never part of an
+// address, because addresses are kept by programs on the way (FR-009).
+const trackingTokenHeader = "X-Tracking-Token"
+
 type questionService interface {
 	Intake(ctx context.Context) (questions.Intake, error)
 	Ask(ctx context.Context, input questions.Submission) (questions.Receipt, error)
 	Similar(ctx context.Context, typed string) ([]questions.Similar, error)
+	Track(ctx context.Context, token string) (questions.Tracked, error)
+	Recording(ctx context.Context, token string) (io.ReadCloser, int64, error)
 }
 
 // QuestionFoundation is «اسأل الشيخ» for anybody (spec 006).
@@ -75,6 +82,19 @@ func mountQuestionRoutes(v1 *gin.RouterGroup, foundation *QuestionFoundation, bo
 		noStore(),
 		h.similar,
 	)
+	mountTrackingRoutes(v1, h, boundary)
+}
+
+// mountTrackingRoutes mounts what a private link opens. The token is a secret and
+// comes in a header, so these are not among the public reads, which get none. They
+// have a sweep of their own (question_track_sweep_test.go).
+func mountTrackingRoutes(v1 gin.IRouter, h *questionHandlers, boundary *AdmissionFoundation) {
+	private := v1.Group("", boundary.requireRateDecisionOf(ratelimit.QuestionTrackPolicy(), nil), func(c *gin.Context) {
+		c.Header("Cache-Control", "private, no-store")
+		c.Header("X-Robots-Tag", "noindex, nofollow")
+	})
+	private.GET("/question-track", h.track)
+	private.GET("/question-track/voice", h.recording)
 }
 
 type questionHandlers struct{ service questionService }
@@ -131,6 +151,25 @@ func (h *questionHandlers) similar(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"questions": found})
 }
 
+func (h *questionHandlers) track(c *gin.Context) {
+	question, err := h.service.Track(c.Request.Context(), c.GetHeader(trackingTokenHeader))
+	if err != nil {
+		writeQuestionProblem(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, question)
+}
+
+func (h *questionHandlers) recording(c *gin.Context) {
+	file, size, err := h.service.Recording(c.Request.Context(), c.GetHeader(trackingTokenHeader))
+	if err != nil {
+		writeQuestionProblem(c, err)
+		return
+	}
+	defer file.Close()
+	c.DataFromReader(http.StatusOK, size, "audio/mpeg", file, nil)
+}
+
 func writeQuestionProblem(c *gin.Context, err error) {
 	var fields questions.FieldErrors
 	var closed *questions.ClosedError
@@ -148,6 +187,8 @@ func writeQuestionProblem(c *gin.Context, err error) {
 		writeProblem(c, problem.QuestionLimitEmail(limit.Limit))
 	case errors.As(err, &limit):
 		writeProblem(c, problem.QuestionLimitNetwork())
+	case errors.Is(err, questions.ErrNoQuestion):
+		writeProblem(c, problem.NotFound())
 	case errors.Is(err, questions.ErrPressReused):
 		writeProblem(c, problem.RequestIDReused())
 	default:
