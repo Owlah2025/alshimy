@@ -3,7 +3,6 @@
 package identity
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"sync"
@@ -14,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
-	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 )
 
 func recoveryService(
@@ -24,21 +22,13 @@ func recoveryService(
 	randomByte byte,
 ) *RecoveryService {
 	t.Helper()
-	writer, err := outbox.NewWriter("test-v1", bytes.Repeat([]byte{0x51}, 32))
-	if err != nil {
-		t.Fatalf("constructing outbox writer: %v", err)
-	}
-	randomness := make([]byte, 0, 32*8)
-	for offset := byte(0); offset < 8; offset++ {
-		randomness = append(randomness, bytes.Repeat([]byte{randomByte + offset}, 32)...)
-	}
+	return recoveryServiceScreening(t, pool, now, randomByte, clearCompromisedSource())
+}
+
+func recoveryServiceScreening(t *testing.T, pool *pgxpool.Pool, now time.Time, randomByte byte, compromised CompromisedRangeSource) *RecoveryService {
+	t.Helper()
 	service, err := NewRecoveryService(RecoveryServiceOptions{
-		Pool:        pool,
-		Outbox:      writer,
-		Compromised: clearCompromisedSource(),
-		ResetTTL:    time.Hour,
-		Now:         func() time.Time { return now },
-		Random:      bytes.NewReader(randomness),
+		Codes: testCodes(t, pool, now, deterministicCodeSource(randomByte)), Compromised: compromised, ResetTTL: 15 * time.Minute,
 	})
 	if err != nil {
 		t.Fatalf("constructing recovery service: %v", err)
@@ -111,77 +101,119 @@ func attemptConsumption(pool *pgxpool.Pool, digest []byte, now time.Time) (bool,
 	return true, tx.Commit(ctx)
 }
 
-// TestPasswordResetRequestIsUniformAcrossAccountStates is the non-enumeration
-// proof. Every state returns the same nil result over the same floor, and only
-// the eligible Account gains a secret.
+// TestPasswordResetRequestIsUniformAcrossAccountStates: every state of an address
+// gets the same answer, and only an account that may sign in gets an email. The code
+// alone gives a token; the request gives none.
 func TestPasswordResetRequestIsUniformAcrossAccountStates(t *testing.T) {
-	tests := []struct {
-		scenario   string
-		email      string
-		setup      func(t *testing.T, pool *pgxpool.Pool)
-		wantSecret int
+	const email = "one@example.com"
+	for scenario, test := range map[string]struct {
+		setup func(d *codeDesk)
+		mails int
 	}{
-		{
-			scenario:   "unknown address",
-			email:      "absent.person@example.com",
-			setup:      func(*testing.T, *pgxpool.Pool) {},
-			wantSecret: 0,
-		},
-		{
-			scenario: "registered but unverified",
-			email:    studentRegistration().Email,
-			setup: func(t *testing.T, pool *pgxpool.Pool) {
-				admission := admissionService(t, pool, time.Now().UTC(), 0x61)
-				if _, err := admission.RegisterStudent(
-					context.Background(), studentRegistration(),
-				); err != nil {
-					t.Fatalf("registering: %v", err)
-				}
-			},
-			wantSecret: 0,
-		},
-		{
-			scenario: "active and verified",
-			email:    studentRegistration().Email,
-			setup: func(t *testing.T, pool *pgxpool.Pool) {
-				activeStudent(t, pool, 0x62)
-			},
-			wantSecret: 1,
-		},
-		{
-			scenario:   "malformed address",
-			email:      "not-an-address",
-			setup:      func(*testing.T, *pgxpool.Pool) {},
-			wantSecret: 0,
-		},
-	}
-
-	for _, test := range tests {
-		t.Run(test.scenario, func(t *testing.T) {
-			pool := admissionPool(t)
-			test.setup(t, pool)
-			service := recoveryService(t, pool, time.Now().UTC(), 0x70)
-
+		"unknown address": {func(*codeDesk) {}, 0},
+		"a form is open":  {func(d *codeDesk) { d.mustAsk(signUpCode, email, place(1)) }, 0},
+		"active":          {func(d *codeDesk) { insertSessionAccount(d.T, d.pool, email, StatusActive, true) }, 1},
+		"stopped":         {func(d *codeDesk) { insertSessionAccount(d.T, d.pool, email, StatusSuspended, true) }, 0},
+		"never proved":    {func(d *codeDesk) { insertSessionAccount(d.T, d.pool, email, StatusActive, false) }, 0},
+	} {
+		t.Run(scenario, func(t *testing.T) {
+			d := newCodeDesk(t, 0)
+			d.codes.floor = codeAnswerFloor
+			test.setup(d)
 			started := time.Now()
-			err := service.RequestPasswordReset(context.Background(), PasswordResetRequest{
-				Email:     test.email,
-				RequestID: "request-reset-1",
-			})
-			elapsed := time.Since(started)
-
-			if err != nil {
-				t.Fatalf("reset request returned %v, want nil for every Account state", err)
+			challenge, err := d.ask(resetCode, email, place(2))
+			if elapsed := time.Since(started); err != nil || elapsed < codeAnswerFloor {
+				t.Fatalf("answered %v after %s", err, elapsed)
 			}
-			if elapsed < minimumPasswordResetRequestDuration {
-				t.Fatalf(
-					"reset request took %s, below the %s floor that hides Account existence",
-					elapsed, minimumPasswordResetRequestDuration,
-				)
+			if challenge.MaskedEmail != "on***@e***.com" || challenge.MaximumAttempts != PasswordResetMaxAttempts || challenge.ChallengeID == "" {
+				t.Fatalf("answered %+v", challenge)
 			}
-			if live := countLiveResetSecrets(t, pool); live != test.wantSecret {
-				t.Fatalf("live reset secrets = %d, want %d", live, test.wantSecret)
+			if mails := mailsOf(t, d.pool, challenge.ChallengeID); len(mails) != test.mails {
+				t.Fatalf("%d emails, want %d", len(mails), test.mails)
+			}
+			if live := countLiveResetSecrets(t, d.pool); live != 0 {
+				t.Fatalf("the request alone gave %d tokens", live)
 			}
 		})
+	}
+	d := newCodeDesk(t, 0)
+	if _, err := d.ask(resetCode, "not-an-address", place(1)); !errors.Is(err, ErrInvalidEmail) {
+		t.Fatalf("an address no mail can reach was answered %v", err)
+	}
+}
+
+// FR-006: the token lives 15 minutes from the code, and the password that it sets
+// signs in where the old one did.
+func TestTheThreeStepsOfANewPassword(t *testing.T) {
+	d := newCodeDesk(t, 0)
+	insertSessionAccount(t, d.pool, "one@example.com", StatusActive, true)
+	complete := func(token string) error {
+		return d.recovery.CompletePasswordReset(context.Background(), PasswordResetCompletion{
+			Token: token, Password: config.NewSecret("another invented passphrase 91"), RequestID: "request-complete",
+		})
+	}
+	grantFor := func() ResetGrant {
+		form := d.mustAsk(resetCode, "one@example.com", place(1))
+		grant, err := d.recovery.ProvePasswordReset(context.Background(), form.ChallengeID, d.code(form.ChallengeID), "request-code")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := d.try(resetCode, form.ChallengeID, d.code(form.ChallengeID)); !errors.Is(err, ErrOTPInvalid) {
+			t.Fatalf("a code entered twice = %v", err)
+		}
+		return grant
+	}
+	late := grantFor()
+	if !late.ExpiresAt.Equal(d.now().Add(15 * time.Minute)) {
+		t.Fatalf("the token ends at %s", late.ExpiresAt)
+	}
+	d.after(15 * time.Minute)
+	if err := complete(late.Token.Expose()); !errors.Is(err, ErrTokenInvalid) {
+		t.Fatalf("a token after 15 minutes = %v", err)
+	}
+	if role := loginRole(t, d.pool, "one@example.com", sessionTestPassword); role != RoleStudent {
+		t.Fatalf("the old password signs in as %q after a refusal", role)
+	}
+	first, second := grantFor(), grantFor()
+	d.after(14*time.Minute + 59*time.Second)
+	if err := complete(first.Token.Expose()); !errors.Is(err, ErrTokenInvalid) {
+		t.Fatalf("an older token beside a newer one = %v", err)
+	}
+	if err := complete(second.Token.Expose()); err != nil {
+		t.Fatal(err)
+	}
+	if err := complete(second.Token.Expose()); !errors.Is(err, ErrTokenInvalid) {
+		t.Fatalf("a token used twice = %v", err)
+	}
+	if n := d.count(`SELECT count(*) FROM sessions WHERE state = 'ACTIVE'`); n != 0 {
+		t.Fatalf("%d sessions are alive after a new password", n)
+	}
+	if role := loginRole(t, d.pool, "one@example.com", sessionTestPassword); role != "" {
+		t.Fatalf("the old password signs in as %q", role)
+	}
+	if role := loginRole(t, d.pool, "one@example.com", "another invented passphrase 91"); role != RoleStudent {
+		t.Fatalf("the new password signs in as %q", role)
+	}
+}
+
+// FR-006: a stopped account stays stopped, whichever step it is stopped at.
+func TestAStoppedAccountGetsNoNewPassword(t *testing.T) {
+	d := newCodeDesk(t, 0)
+	insertSessionAccount(t, d.pool, "one@example.com", StatusActive, true)
+	form := d.mustAsk(resetCode, "one@example.com", place(1))
+	d.exec(`UPDATE accounts SET status = 'SUSPENDED'`)
+	if err := d.try(resetCode, form.ChallengeID, d.code(form.ChallengeID)); !errors.Is(err, ErrOTPInvalid) {
+		t.Fatalf("the right code of a stopped account = %v", err)
+	}
+	if d.count(`SELECT tries FROM email_codes`) != 1 || countLiveResetSecrets(t, d.pool) != 0 {
+		t.Fatal("it did not cost a try, or gave a token")
+	}
+	d.after(time.Minute)
+	if _, err := d.again(form.ChallengeID, place(1)); err != nil {
+		t.Fatal(err)
+	}
+	if mails := mailsOf(t, d.pool, form.ChallengeID); len(mails) != 1 {
+		t.Fatalf("a stopped account got %d emails", len(mails))
 	}
 }
 
@@ -192,12 +224,7 @@ func TestConcurrentResetConsumptionHasExactlyOneWinner(t *testing.T) {
 	activeStudent(t, pool, 0x63)
 	now := time.Now().UTC()
 	service := recoveryService(t, pool, now, 0x71)
-	if err := service.RequestPasswordReset(context.Background(), PasswordResetRequest{
-		Email: studentRegistration().Email, RequestID: "request-reset-1",
-	}); err != nil {
-		t.Fatalf("requesting reset: %v", err)
-	}
-	digest, err := DigestActionSecret(deterministicBearer(0x71))
+	digest, err := DigestActionSecret(issuedResetBearer(t, pool, service))
 	if err != nil {
 		t.Fatalf("digesting bearer: %v", err)
 	}
@@ -240,12 +267,7 @@ func TestResetSecretRefusesExpiredReplayedAndWrongPurpose(t *testing.T) {
 		activeStudent(t, pool, 0x64)
 		now := time.Now().UTC()
 		service := recoveryService(t, pool, now, 0x72)
-		if err := service.RequestPasswordReset(context.Background(), PasswordResetRequest{
-			Email: studentRegistration().Email, RequestID: "request-reset-1",
-		}); err != nil {
-			t.Fatalf("requesting reset: %v", err)
-		}
-		digest, err := DigestActionSecret(deterministicBearer(0x72))
+		digest, err := DigestActionSecret(issuedResetBearer(t, pool, service))
 		if err != nil {
 			t.Fatalf("digesting bearer: %v", err)
 		}
@@ -267,16 +289,11 @@ func TestResetSecretRefusesExpiredReplayedAndWrongPurpose(t *testing.T) {
 		activeStudent(t, pool, 0x65)
 		issuedAt := time.Now().UTC()
 		service := recoveryService(t, pool, issuedAt, 0x73)
-		if err := service.RequestPasswordReset(context.Background(), PasswordResetRequest{
-			Email: studentRegistration().Email, RequestID: "request-reset-1",
-		}); err != nil {
-			t.Fatalf("requesting reset: %v", err)
-		}
-		digest, err := DigestActionSecret(deterministicBearer(0x73))
+		digest, err := DigestActionSecret(issuedResetBearer(t, pool, service))
 		if err != nil {
 			t.Fatalf("digesting bearer: %v", err)
 		}
-		// The service issued a one-hour secret; present it two hours later.
+		// The service issued a secret for 15 minutes; present it two hours later.
 		consumed, err := attemptConsumption(pool, digest, issuedAt.Add(2*time.Hour))
 		if err != nil {
 			t.Fatalf("expired consumption: %v", err)
@@ -288,22 +305,10 @@ func TestResetSecretRefusesExpiredReplayedAndWrongPurpose(t *testing.T) {
 
 	t.Run("wrong purpose", func(t *testing.T) {
 		pool := admissionPool(t)
-		// Register only, leaving a live EMAIL_VERIFICATION secret and no reset
-		// secret at all.
-		admission := admissionService(t, pool, time.Now().UTC(), 0x66)
-		if _, err := admission.RegisterStudent(
-			context.Background(), studentRegistration(),
-		); err != nil {
-			t.Fatalf("registering: %v", err)
-		}
-		// A verification challenge is now an OTP row, so the wrong-purpose
-		// probe needs a legacy link to aim at. Inserting one directly is also
-		// the honest shape: this asserts the consumption query refuses a
-		// purpose it does not own, not that anything still issues links.
-		insertLegacyVerificationLink(
-			t, pool, onlyAccountID(t, pool), deterministicBearer(0x66),
-			time.Now().UTC().Add(-time.Minute), time.Hour,
-		)
+		// Nothing issues a link to prove an address any more. One that a database of
+		// before still holds must open nothing here.
+		accountID := insertSessionAccount(t, pool, "one@example.com", StatusActive, true)
+		insertOldLink(t, pool, accountID, deterministicBearer(0x66))
 		digest, err := DigestActionSecret(deterministicBearer(0x66))
 		if err != nil {
 			t.Fatalf("digesting bearer: %v", err)
@@ -318,25 +323,31 @@ func TestResetSecretRefusesExpiredReplayedAndWrongPurpose(t *testing.T) {
 	})
 }
 
-// TestResetRequestSupersedesPreviousLiveSecret proves a reissue invalidates the
-// earlier secret rather than leaving two usable paths into one Account.
+// insertOldLink writes what the emailed link of before 007 was.
+func insertOldLink(t *testing.T, pool *pgxpool.Pool, accountID, bearer string) {
+	t.Helper()
+	digest, err := DigestActionSecret(bearer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(context.Background(), `
+		INSERT INTO identity_action_secrets (account_id, purpose, secret_digest, issued_at, expires_at, created_at)
+		VALUES ($1::uuid, 'EMAIL_VERIFICATION', $2, now() - interval '1 minute', now() + interval '1 hour', now() - interval '1 minute')`,
+		accountID, digest); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestResetRequestSupersedesPreviousLiveSecret proves a second code invalidates the
+// token of the first rather than leaving two usable paths into one Account.
 func TestResetRequestSupersedesPreviousLiveSecret(t *testing.T) {
 	pool := admissionPool(t)
 	activeStudent(t, pool, 0x67)
 	now := time.Now().UTC()
 	service := recoveryService(t, pool, now, 0x74)
-	for _, requestID := range []string{"request-reset-1", "request-reset-2"} {
-		if err := service.RequestPasswordReset(context.Background(), PasswordResetRequest{
-			Email: studentRegistration().Email, RequestID: requestID,
-		}); err != nil {
-			t.Fatalf("requesting reset %s: %v", requestID, err)
-		}
-	}
-	if live := countLiveResetSecrets(t, pool); live != 1 {
-		t.Fatalf("live reset secrets after reissue = %d, want 1", live)
-	}
-
-	firstDigest, err := DigestActionSecret(deterministicBearer(0x74))
+	first := issuedResetBearer(t, pool, service)
+	issuedResetBearer(t, pool, service)
+	firstDigest, err := DigestActionSecret(first)
 	if err != nil {
 		t.Fatalf("digesting first bearer: %v", err)
 	}
@@ -377,17 +388,44 @@ func accountFacts(t *testing.T, pool *pgxpool.Pool) (id string, revision int, ep
 	return id, revision, epoch, hash
 }
 
-func issuedResetBearer(t *testing.T, pool *pgxpool.Pool, service *RecoveryService, fill byte) string {
+func issuedResetBearer(t *testing.T, pool *pgxpool.Pool, service *RecoveryService) string {
 	t.Helper()
-	if err := service.RequestPasswordReset(context.Background(), PasswordResetRequest{
-		Email: studentRegistration().Email, RequestID: "request-reset-1",
-	}); err != nil {
-		t.Fatalf("requesting reset: %v", err)
-	}
+	bearer := tokenFor(t, pool, service, studentRegistration().Email)
 	if live := countLiveResetSecrets(t, pool); live != 1 {
-		t.Fatalf("live reset secrets after request = %d, want 1", live)
+		t.Fatalf("live reset secrets after the code = %d, want 1", live)
 	}
-	return deterministicBearer(fill)
+	return bearer
+}
+
+// resetForm asks for a code. Each form comes from a network of its own, so that a
+// limit does not end a test about something else.
+func resetForm(t *testing.T, pool *pgxpool.Pool, service *RecoveryService, email string) VerificationChallenge {
+	t.Helper()
+	var forms int
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM email_code_requests`).Scan(&forms); err != nil {
+		t.Fatal(err)
+	}
+	challenge, err := service.RequestPasswordReset(context.Background(), PasswordResetRequest{Email: email, Network: place(500 + forms), RequestID: "request-reset"})
+	if err != nil {
+		t.Fatalf("asking for a code: %v", err)
+	}
+	return challenge
+}
+
+// tokenFor goes the first two steps with the mailbox of an address: the code, and
+// the token that it gives.
+func tokenFor(t *testing.T, pool *pgxpool.Pool, service *RecoveryService, email string) string {
+	t.Helper()
+	challenge := resetForm(t, pool, service, email)
+	mails := mailsOf(t, pool, challenge.ChallengeID)
+	if len(mails) != 1 {
+		t.Fatalf("%d emails for a new password", len(mails))
+	}
+	grant, err := service.ProvePasswordReset(context.Background(), challenge.ChallengeID, mails[0].code, "request-code")
+	if err != nil {
+		t.Fatalf("entering the code: %v", err)
+	}
+	return grant.Token.Expose()
 }
 
 // TestCompletePasswordResetIsAtomicAndInvalidatesEverySession is the Must 3
@@ -410,7 +448,7 @@ func TestCompletePasswordResetIsAtomicAndInvalidatesEverySession(t *testing.T) {
 	if familiesBefore < 4 {
 		t.Fatalf("fixture produced %d session families, want the planted three plus the verification session", familiesBefore)
 	}
-	bearer := issuedResetBearer(t, pool, service, 0x91)
+	bearer := issuedResetBearer(t, pool, service)
 
 	if err := service.CompletePasswordReset(context.Background(), PasswordResetCompletion{
 		Token:     bearer,
@@ -499,7 +537,7 @@ func TestCompletedResetSecretCannotBeReplayed(t *testing.T) {
 	activeStudent(t, pool, 0x82)
 	now := time.Now().UTC()
 	service := recoveryService(t, pool, now, 0x92)
-	bearer := issuedResetBearer(t, pool, service, 0x92)
+	bearer := issuedResetBearer(t, pool, service)
 
 	completion := PasswordResetCompletion{
 		Token:     bearer,
@@ -534,7 +572,7 @@ func TestSuspensionBetweenRequestAndCompletionBlocksRecovery(t *testing.T) {
 	activeStudent(t, pool, 0x83)
 	now := time.Now().UTC()
 	service := recoveryService(t, pool, now, 0x93)
-	bearer := issuedResetBearer(t, pool, service, 0x93)
+	bearer := issuedResetBearer(t, pool, service)
 
 	accountID, _, _, hashBefore := accountFacts(t, pool)
 	if _, err := pool.Exec(context.Background(),
@@ -561,13 +599,13 @@ func TestSuspensionBetweenRequestAndCompletionBlocksRecovery(t *testing.T) {
 
 // TestWeakRecoveryPasswordIsRefusedWithoutConsumingTheSecret proves password
 // policy runs before anything is spent, so a rejected password leaves the user
-// able to try again with the same link.
+// able to try again with the same token.
 func TestWeakRecoveryPasswordIsRefusedWithoutConsumingTheSecret(t *testing.T) {
 	pool := admissionPool(t)
 	activeStudent(t, pool, 0x84)
 	now := time.Now().UTC()
 	service := recoveryService(t, pool, now, 0x94)
-	bearer := issuedResetBearer(t, pool, service, 0x94)
+	bearer := issuedResetBearer(t, pool, service)
 
 	if err := service.CompletePasswordReset(context.Background(), PasswordResetCompletion{
 		Token:     bearer,
@@ -642,15 +680,16 @@ func TestRefusedResetTokensNeverReachPasswordHashing(t *testing.T) {
 		{
 			scenario: "wrong purpose",
 			token: func(t *testing.T, pool *pgxpool.Pool, _ *RecoveryService) string {
-				// A live EMAIL_VERIFICATION secret exists for this Account from
-				// registration; present it to the recovery endpoint.
+				// A live link of before 007 belongs to this Account; present it to the
+				// recovery endpoint.
+				insertOldLink(t, pool, onlyAccountID(t, pool), deterministicBearer(0x86))
 				return deterministicBearer(0x86)
 			},
 		},
 		{
 			scenario: "consumed",
 			token: func(t *testing.T, pool *pgxpool.Pool, service *RecoveryService) string {
-				bearer := issuedResetBearer(t, pool, service, 0x96)
+				bearer := issuedResetBearer(t, pool, service)
 				digest, err := DigestActionSecret(bearer)
 				if err != nil {
 					t.Fatalf("digesting bearer: %v", err)
@@ -665,15 +704,9 @@ func TestRefusedResetTokensNeverReachPasswordHashing(t *testing.T) {
 		{
 			scenario: "superseded",
 			token: func(t *testing.T, pool *pgxpool.Pool, service *RecoveryService) string {
-				first := issuedResetBearer(t, pool, service, 0x96)
-				// A second request supersedes the first.
-				if err := service.RequestPasswordReset(
-					context.Background(), PasswordResetRequest{
-						Email: studentRegistration().Email, RequestID: "request-reset-2",
-					},
-				); err != nil {
-					t.Fatalf("reissuing reset: %v", err)
-				}
+				first := issuedResetBearer(t, pool, service)
+				// A second code supersedes the first token.
+				issuedResetBearer(t, pool, service)
 				return first
 			},
 		},
@@ -681,9 +714,9 @@ func TestRefusedResetTokensNeverReachPasswordHashing(t *testing.T) {
 			scenario: "expired",
 			token: func(t *testing.T, pool *pgxpool.Pool, service *RecoveryService) string {
 				// Expiry is reached by moving the completing service's clock
-				// past the one-hour TTL, not by rewriting the row: the schema
+				// past the 15 minutes, not by rewriting the row: the schema
 				// refuses that, because action-secret issuance is immutable.
-				return issuedResetBearer(t, pool, service, 0x96)
+				return issuedResetBearer(t, pool, service)
 			},
 		},
 	}
@@ -698,21 +731,9 @@ func TestRefusedResetTokensNeverReachPasswordHashing(t *testing.T) {
 			bearer := test.token(t, pool, issuer)
 
 			screener := &countingCompromisedSource{inner: clearCompromisedSource()}
-			writer, err := outbox.NewWriter("test-v1", bytes.Repeat([]byte{0x51}, 32))
-			if err != nil {
-				t.Fatalf("constructing outbox writer: %v", err)
-			}
-			guarded, err := NewRecoveryService(RecoveryServiceOptions{
-				Pool: pool, Outbox: writer, Compromised: screener,
-				ResetTTL: time.Hour,
-				// Far enough ahead that an expired secret is unambiguously past
-				// its window at completion time.
-				Now:    func() time.Time { return time.Now().UTC().Add(2 * time.Hour) },
-				Random: bytes.NewReader(bytes.Repeat([]byte{0xC1}, 32*8)),
-			})
-			if err != nil {
-				t.Fatalf("constructing guarded recovery service: %v", err)
-			}
+			// Far enough ahead that an expired secret is unambiguously past its
+			// window at completion time.
+			guarded := recoveryServiceScreening(t, pool, time.Now().UTC().Add(2*time.Hour), 0xC1, screener)
 
 			if err := guarded.CompletePasswordReset(
 				context.Background(), PasswordResetCompletion{
@@ -740,21 +761,10 @@ func TestAcceptedResetReachesPasswordHashing(t *testing.T) {
 	activeStudent(t, pool, 0x87)
 	now := time.Now().UTC()
 	issuer := recoveryService(t, pool, now, 0x97)
-	bearer := issuedResetBearer(t, pool, issuer, 0x97)
+	bearer := issuedResetBearer(t, pool, issuer)
 
 	screener := &countingCompromisedSource{inner: clearCompromisedSource()}
-	writer, err := outbox.NewWriter("test-v1", bytes.Repeat([]byte{0x51}, 32))
-	if err != nil {
-		t.Fatalf("constructing outbox writer: %v", err)
-	}
-	guarded, err := NewRecoveryService(RecoveryServiceOptions{
-		Pool: pool, Outbox: writer, Compromised: screener,
-		ResetTTL: time.Hour, Now: func() time.Time { return now },
-		Random: bytes.NewReader(bytes.Repeat([]byte{0xC2}, 32*8)),
-	})
-	if err != nil {
-		t.Fatalf("constructing guarded recovery service: %v", err)
-	}
+	guarded := recoveryServiceScreening(t, pool, now, 0xC2, screener)
 
 	if err := guarded.CompletePasswordReset(context.Background(), PasswordResetCompletion{
 		Token:     bearer,
@@ -806,17 +816,13 @@ func TestBootstrapAdminRecoveryRotatesWithoutGrantingAccess(t *testing.T) {
 
 	now := time.Now().UTC()
 	service := recoveryService(t, pool, now, 0x98)
-	if err := service.RequestPasswordReset(ctx, PasswordResetRequest{
-		Email: "Admin@Alshimy.Example", RequestID: "request-admin-reset-1",
-	}); err != nil {
-		t.Fatalf("requesting Admin reset: %v", err)
-	}
+	token := tokenFor(t, pool, service, "Admin@Alshimy.Example")
 	if live := countLiveResetSecrets(t, pool); live != 1 {
 		t.Fatalf("live reset secrets = %d, want 1; recovery must reach a restricted Admin", live)
 	}
 
 	if err := service.CompletePasswordReset(ctx, PasswordResetCompletion{
-		Token:     deterministicBearer(0x98),
+		Token:     token,
 		Password:  config.NewSecret("quiet lantern beside seventeen rivers"),
 		RequestID: "request-admin-reset-2",
 	}); err != nil {

@@ -5,11 +5,14 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -19,6 +22,7 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/postgres"
 	_ "github.com/golang-migrate/migrate/v4/source/file"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
@@ -88,15 +92,7 @@ func realAdmissionRouterWithCheck(
 	if err != nil {
 		t.Fatalf("constructing password source: %v", err)
 	}
-	writer, err := outbox.NewWriter("test-v1", bytes.Repeat([]byte{0x42}, 32))
-	if err != nil {
-		t.Fatalf("constructing outbox writer: %v", err)
-	}
-	randomness := make([]byte, 0, 32*16)
-	for offset := byte(0); offset < 16; offset++ {
-		randomness = append(randomness, bytes.Repeat([]byte{0x71 + offset}, 32)...)
-	}
-	// Verification now mints a session, so the admission service cannot be
+	// The code signs the student in, so the admission service cannot be
 	// composed without the session authority.
 	privacyConfig, err := config.LoadFrom(config.MapLookup(map[string]string{
 		"APP_ENV": "development", "REDIS_ADDR": "localhost:6379",
@@ -114,28 +110,15 @@ func realAdmissionRouterWithCheck(
 	if err != nil {
 		t.Fatalf("constructing session repository: %v", err)
 	}
+	codes := realEmailCodes(t, pool)
 	service, err := identity.NewAdmissionService(identity.AdmissionServiceOptions{
-		Pool: pool, Compromised: compromised, Outbox: writer,
-		Sessions:        sessions,
-		VerificationTTL: time.Hour,
-		EmailOTPTTL:     10 * time.Minute,
-		EmailOTPPepper:  config.NewSecret(strings.Repeat("p", 32)),
-		Now:             time.Now,
-		Random:          bytes.NewReader(randomness),
+		Codes: codes, Compromised: compromised, Sessions: sessions,
 	})
 	if err != nil {
 		t.Fatalf("constructing admission service: %v", err)
 	}
-	recoveryRandomness := make([]byte, 0, 32*16)
-	for offset := byte(0); offset < 16; offset++ {
-		recoveryRandomness = append(
-			recoveryRandomness, bytes.Repeat([]byte{0xA1 + offset}, 32)...,
-		)
-	}
 	recovery, err := identity.NewRecoveryService(identity.RecoveryServiceOptions{
-		Pool: pool, Outbox: writer, Compromised: compromised,
-		ResetTTL: time.Hour, Now: time.Now,
-		Random: bytes.NewReader(recoveryRandomness),
+		Codes: codes, Compromised: compromised, ResetTTL: 15 * time.Minute,
 	})
 	if err != nil {
 		t.Fatalf("constructing recovery service: %v", err)
@@ -148,9 +131,8 @@ func realAdmissionRouterWithCheck(
 	}
 	endpointPolicies := make(map[string]ratelimit.Policy)
 	for _, endpoint := range []string{
-		"student-registrations", "email-verification-requests", "email-verifications",
-		"email-verification-codes", "email-verification-code-resends",
-		"password-reset-requests", "password-resets",
+		"student-registrations", "email-verification-codes", "email-verification-code-resends",
+		"password-reset-requests", "password-reset-codes", "password-resets",
 	} {
 		endpointPolicies[endpoint] = ratelimit.AdmissionPolicy(endpoint)
 	}
@@ -175,9 +157,70 @@ func realAdmissionRouterWithCheck(
 	router := gin.New()
 	router.Use(requestIDMiddleware())
 	v1 := router.Group("/api/v1")
+	mountAnonymousBootstrap(v1, foundation, recovery.EmailUntil)
 	mountStudentAdmissionRoutes(v1, foundation)
-	mountRecoveryRoutes(v1, recoveryFoundation, false)
+	mountRecoveryRoutes(v1, recoveryFoundation)
 	return router
+}
+
+func realEmailCodes(t *testing.T, pool *pgxpool.Pool) *identity.EmailCodes {
+	t.Helper()
+	codes, err := identity.NewEmailCodes(identity.EmailCodesOptions{
+		Pool: pool, Outbox: mailWriter(t), Pepper: config.NewSecret(strings.Repeat("p", 32)), TTL: 10 * time.Minute,
+		Now: time.Now, Random: rand.Reader,
+	})
+	if err != nil {
+		t.Fatalf("constructing codes: %v", err)
+	}
+	return codes
+}
+
+func mailWriter(t *testing.T) *outbox.Writer {
+	t.Helper()
+	writer, err := outbox.NewWriter("test-v1", bytes.Repeat([]byte{0x42}, 32))
+	if err != nil {
+		t.Fatalf("constructing outbox writer: %v", err)
+	}
+	return writer
+}
+
+// mailedCode is what the mailbox of a form got, or empty when nothing was sent.
+func mailedCode(t *testing.T, pool *pgxpool.Pool, challenge string) string {
+	t.Helper()
+	var event outbox.Event
+	var stored outbox.StoredProtectedPayload
+	err := pool.QueryRow(context.Background(), `
+		SELECT e.id::text, e.event_type, e.schema_version, e.source_module, e.aggregate_type, e.aggregate_id::text, e.aggregate_revision,
+		       p.key_version, p.nonce, p.ciphertext
+		  FROM outbox_events e JOIN outbox_protected_payloads p ON p.event_id = e.id
+		 WHERE e.aggregate_type = 'EMAIL_CODE' AND e.aggregate_id = $1::uuid ORDER BY e.aggregate_revision DESC LIMIT 1`, challenge,
+	).Scan(&event.ID, &event.Type, &event.SchemaVersion, &event.SourceModule, &event.AggregateType, &event.AggregateID,
+		&event.AggregateRevision, &stored.KeyVersion, &stored.Nonce, &stored.Ciphertext)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ""
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload outbox.VerificationCodeDelivery
+	if err := mailWriter(t).OpenProtectedPayload(context.Background(), event, stored, &payload); err != nil {
+		t.Fatal(err)
+	}
+	return payload.Code
+}
+
+// challengeOf is the id that an answer names its form with.
+func challengeOf(t *testing.T, response privacyResponse) string {
+	t.Helper()
+	var body struct {
+		Verification struct {
+			ID string `json:"challenge_id"`
+		} `json:"verification"`
+	}
+	if err := json.Unmarshal([]byte(response.body), &body); err != nil || body.Verification.ID == "" {
+		t.Fatalf("%d %s names no form (%v)", response.status, response.body, err)
+	}
+	return body.Verification.ID
 }
 
 // realRecoveryOnlyRouter composes the production-shaped anonymous boundary
@@ -193,17 +236,8 @@ func realRecoveryOnlyRouter(
 	if err != nil {
 		t.Fatalf("constructing password source: %v", err)
 	}
-	writer, err := outbox.NewWriter("test-v1", bytes.Repeat([]byte{0x42}, 32))
-	if err != nil {
-		t.Fatalf("constructing outbox writer: %v", err)
-	}
-	randomness := make([]byte, 0, 32*4)
-	for fill := byte(0xA1); fill < 0xA5; fill++ {
-		randomness = append(randomness, bytes.Repeat([]byte{fill}, 32)...)
-	}
 	recovery, err := identity.NewRecoveryService(identity.RecoveryServiceOptions{
-		Pool: pool, Outbox: writer, Compromised: compromised,
-		ResetTTL: time.Hour, Now: time.Now, Random: bytes.NewReader(randomness),
+		Codes: realEmailCodes(t, pool), Compromised: compromised, ResetTTL: 15 * time.Minute,
 	})
 	if err != nil {
 		t.Fatalf("constructing recovery service: %v", err)
@@ -213,9 +247,11 @@ func realRecoveryOnlyRouter(
 		t.Fatalf("constructing limiter: %v", err)
 	}
 	policies := map[string]ratelimit.Policy{
-		"password-reset-requests": ratelimit.AdmissionPolicy("password-reset-requests"),
-		"password-resets":         ratelimit.PasswordResetCompletionPolicy(),
-		"session-bootstrap":       ratelimit.DevelopmentAnonymousBootstrapPolicy(),
+		"password-reset-requests":         ratelimit.AdmissionPolicy("password-reset-requests"),
+		"password-reset-codes":            ratelimit.AdmissionPolicy("password-reset-codes"),
+		"email-verification-code-resends": ratelimit.AdmissionPolicy("email-verification-code-resends"),
+		"password-resets":                 ratelimit.PasswordResetCompletionPolicy(),
+		"session-bootstrap":               ratelimit.DevelopmentAnonymousBootstrapPolicy(),
 	}
 	boundary, err := NewAnonymousBoundaryFoundation(AnonymousBoundaryOptions{
 		HumanCheck:   testHumanCheck(t),
@@ -234,7 +270,9 @@ func realRecoveryOnlyRouter(
 	}
 	router := gin.New()
 	router.Use(requestIDMiddleware())
-	mountRecoveryRoutes(router.Group("/api/v1"), foundation, true)
+	v1 := router.Group("/api/v1")
+	mountAnonymousBootstrap(v1, boundary, recovery.EmailUntil)
+	mountRecoveryRoutes(v1, foundation)
 	return router
 }
 
@@ -272,20 +310,27 @@ func TestRecoveryFoundationWorksForEligibleRolesWithRegistrationDisabled(t *test
 	}
 
 	cookie, csrf := bootstrapAdmissionBrowser(t, router)
+	// All three steps, for the Admin's account last: that proves route mounting, the
+	// exchange of the code, token consumption, password screening, and credential
+	// replacement without reopening registration.
+	var adminToken string
 	for _, email := range []string{
-		"recovery-admin@example.com",
 		"recovery-student@example.com",
+		"recovery-admin@example.com",
 	} {
 		response := postAdmission(router, "/api/v1/password-reset-requests", `{"email":"`+email+`"}`, cookie, csrf)
 		if response.status != http.StatusAccepted {
 			t.Fatalf("recovery request for %s = %d: %s", email, response.status, response.body)
 		}
+		challenge := challengeOf(t, response)
+		proof := postAdmission(router, "/api/v1/password-reset-codes",
+			`{"challenge_id":"`+challenge+`","code":"`+mailedCode(t, pool, challenge)+`"}`, cookie, csrf)
+		var grant struct{ Token string }
+		if err := json.Unmarshal([]byte(proof.body), &grant); err != nil || proof.status != http.StatusOK || grant.Token == "" || proof.setCookie != "" {
+			t.Fatalf("the code for %s = %d with the cookie %q (%v)", email, proof.status, proof.setCookie, err)
+		}
+		adminToken = grant.Token
 	}
-
-	// The first deterministic secret belongs to the Admin. Completing it through
-	// the recovery-only router proves route mounting, token consumption, password
-	// screening, and credential replacement without reopening registration.
-	adminToken := "oaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaE"
 	completion := postAdmission(
 		router,
 		"/api/v1/password-resets",
@@ -452,41 +497,53 @@ func TestAdmissionHiddenOutcomesAreHTTPEquivalent(t *testing.T) {
 	pool := freshHTTPAdmissionPool(t)
 	router := realAdmissionRouter(t, pool, admissionRateStore{allowed: true})
 	cookie, csrf := bootstrapAdmissionBrowser(t, router)
-	registration := `{"display_name":"Nora Ahmed","email":"Student@Example.com",` +
-		`"password":"correct horse battery staple","locale":"ar"}`
-	first := postAdmission(
-		router, "/api/v1/student-registrations", registration, cookie, csrf,
-	)
-	duplicate := postAdmission(
-		router,
-		"/api/v1/student-registrations",
-		strings.Replace(registration, "Student@Example.com", "student@example.com", 1),
-		cookie,
-		csrf,
-	)
-	assertPrivacyEquivalent(t, first, duplicate)
-	assertSameTimingClass(t, first.duration, duplicate.duration)
-	if first.status != http.StatusAccepted || first.cacheControl != "no-store" {
-		t.Fatalf("registration acknowledgment = %+v", first)
+	seedRecoverableRole(t, pool, "known@example.com", identity.RoleStudent)
+	registration := func(email string) string {
+		return `{"full_name":"نورة أحمد محمود","email":"` + email + `","password":"correct horse battery staple"}`
 	}
-
-	eligible := postAdmission(
-		router,
-		"/api/v1/email-verification-requests",
-		`{"email":"student@example.com"}`,
-		cookie,
-		csrf,
-	)
-	unknown := postAdmission(
-		router,
-		"/api/v1/email-verification-requests",
-		`{"email":"unknown@example.com"}`,
-		cookie,
-		csrf,
-	)
-	assertPrivacyEquivalent(t, eligible, unknown)
-	assertSameTimingClass(t, eligible.duration, unknown.duration)
+	for _, form := range []struct {
+		path, prove string
+		body        func(string) string
+	}{
+		{"/api/v1/student-registrations", "/api/v1/email-verification-codes", registration},
+		{"/api/v1/password-reset-requests", "/api/v1/password-reset-codes", func(email string) string { return `{"email":"` + email + `"}` }},
+	} {
+		known := postAdmission(router, form.path, form.body("Known@Example.com"), cookie, csrf)
+		unknown := postAdmission(router, form.path, form.body("Nobodys@Example.com"), cookie, csrf)
+		assertPrivacyEquivalent(t, known, unknown)
+		assertSameTimingClass(t, known.duration, unknown.duration)
+		if known.status != http.StatusAccepted || known.cacheControl != "no-store" {
+			t.Fatalf("%s acknowledgment = %+v", form.path, known)
+		}
+		// Of the two only one got an email, so the equivalence hides a difference.
+		knownForm, unknownForm := challengeOf(t, known), challengeOf(t, unknown)
+		if (mailedCode(t, pool, knownForm) == "") == (mailedCode(t, pool, unknownForm) == "") {
+			t.Fatalf("%s sent both addresses an email, or none", form.path)
+		}
+		for try := 1; try <= 6; try++ {
+			answers := map[string]privacyResponse{}
+			for name, challenge := range map[string]string{"known": knownForm, "unknown": unknownForm} {
+				answers[name] = postAdmission(router, form.prove, `{"challenge_id":"`+challenge+`","code":"`+wrongCode(mailedCode(t, pool, challenge))+`"}`, cookie, csrf)
+			}
+			first, second := answers["known"], answers["unknown"]
+			first.body, second.body = withoutItsRequest(first.body), withoutItsRequest(second.body)
+			assertPrivacyEquivalent(t, first, second)
+			assertSameTimingClass(t, first.duration, second.duration)
+		}
+	}
 }
+
+// wrongCode is a code that is not this one.
+func wrongCode(code string) string {
+	if strings.HasPrefix(code, "1") {
+		return "200000"
+	}
+	return "100000"
+}
+
+var ofOneRequest = regexp.MustCompile(`"(request_id|instance)":"[^"]*",?`)
+
+func withoutItsRequest(body string) string { return ofOneRequest.ReplaceAllString(body, "") }
 
 func assertResponseExcludesCanaries(
 	t *testing.T,
@@ -507,53 +564,50 @@ func TestAdmissionResponsesExcludeRequestCanaries(t *testing.T) {
 	cookie, csrf := bootstrapAdmissionBrowser(t, router)
 	const (
 		email    = "transport-canary@example.com"
-		password = "Transport canary password 908172"
+		password = "a transport canary phrase 908172"
 	)
 	registration := postAdmission(
 		router,
 		"/api/v1/student-registrations",
-		`{"display_name":"Transport Canary","email":"`+email+`",`+
-			`"password":"`+password+`","locale":"en",`+
-			`"policy_set_id":"registration-v1"}`,
+		`{"full_name":"نورة أحمد محمود","email":"`+email+`","password":"`+password+`"}`,
 		cookie,
 		csrf,
 	)
-	assertResponseExcludesCanaries(t, registration, email, password)
+	if registration.status != http.StatusAccepted {
+		t.Fatalf("registration = %d %s", registration.status, registration.body)
+	}
+	challenge := challengeOf(t, registration)
+	assertResponseExcludesCanaries(t, registration, email, password, "نورة", mailedCode(t, pool, challenge))
 
 	duplicate := postAdmission(
 		router,
 		"/api/v1/student-registrations",
-		`{"display_name":"Duplicate Canary","email":"`+email+`",`+
-			`"password":"`+password+`","locale":"en",`+
-			`"policy_set_id":"registration-v1"}`,
+		`{"full_name":"منى سعيد إبراهيم","email":"`+email+`","password":"`+password+`"}`,
 		cookie,
 		csrf,
 	)
-	assertResponseExcludesCanaries(t, duplicate, email, password)
+	assertResponseExcludesCanaries(t, duplicate, email, password, "منى")
 
-	resend := postAdmission(
-		router,
-		"/api/v1/email-verification-requests",
-		`{"email":"`+email+`"}`,
-		cookie,
-		csrf,
-	)
+	resend := postAdmission(router, "/api/v1/password-reset-requests", `{"email":"`+email+`"}`, cookie, csrf)
 	assertResponseExcludesCanaries(t, resend, email)
 
 	const invalidBearer = "INVALID_BEARER_CANARY_012345678901234567890"
-	invalid := postAdmission(
-		router,
-		"/api/v1/email-verifications",
-		`{"token":"`+invalidBearer+`"}`,
-		cookie,
-		csrf,
-	)
-	assertResponseExcludesCanaries(t, invalid, invalidBearer)
+	for path, body := range map[string]string{
+		"/api/v1/password-resets":          `{"token":"` + invalidBearer + `","password":"` + password + `"}`,
+		"/api/v1/password-reset-codes":     `{"challenge_id":"` + invalidBearer + `","code":"482913"}`,
+		"/api/v1/email-verification-codes": `{"challenge_id":"` + challenge + `","code":"` + invalidBearer + `"}`,
+	} {
+		invalid := postAdmission(router, path, body, cookie, csrf)
+		if invalid.status < 400 || invalid.status >= 500 {
+			t.Errorf("%s answers a wrong value with %d", path, invalid.status)
+		}
+		assertResponseExcludesCanaries(t, invalid, invalidBearer, password, "482913")
+	}
 
 	deniedRouter := realAdmissionRouter(t, pool, admissionRateStore{allowed: false})
 	denied := postAdmission(
 		deniedRouter,
-		"/api/v1/email-verification-requests",
+		"/api/v1/password-reset-requests",
 		`{"email":"limiter-canary@example.com"}`,
 		cookie,
 		csrf,
@@ -564,45 +618,12 @@ func TestAdmissionResponsesExcludeRequestCanaries(t *testing.T) {
 	assertResponseExcludesCanaries(t, denied, "limiter-canary@example.com")
 }
 
-// registerAccountInState registers an Account through the real route and then
-// forces the lifecycle state under test.
-//
-// Activation is applied directly rather than by consuming a verification token
-// because the state under test is the Account lifecycle, not the token path,
-// and predicting the issued bearer would couple this privacy test to the
-// admission service's randomness ordering.
-func registerAccountInState(
-	t *testing.T,
-	router *gin.Engine,
-	pool *pgxpool.Pool,
-	cookie *http.Cookie,
-	csrf string,
-	email string,
-	status string,
-	verified bool,
-) {
+// seedAccountInState writes a student's account in a state of its life. The state is
+// what is under test, not the way to it.
+func seedAccountInState(t *testing.T, pool *pgxpool.Pool, email, status string) {
 	t.Helper()
-	registration := `{"display_name":"Nora Ahmed","email":"` + email + `",` +
-		`"password":"correct horse battery staple","locale":"ar"}`
-	accepted := postAdmission(
-		router, "/api/v1/student-registrations", registration, cookie, csrf,
-	)
-	if accepted.status != http.StatusAccepted {
-		t.Fatalf("registering %s: status %d", email, accepted.status)
-	}
-	if status == "PENDING_VERIFICATION" && !verified {
-		return
-	}
-	var verifiedAt any
-	if verified {
-		verifiedAt = time.Now().UTC()
-	}
-	if _, err := pool.Exec(context.Background(),
-		`UPDATE accounts
-		    SET status = $1::account_status, email_verified_at = $2
-		  WHERE normalized_email = lower($3)`,
-		status, verifiedAt, email,
-	); err != nil {
+	seedRecoverableRole(t, pool, email, identity.RoleStudent)
+	if _, err := pool.Exec(context.Background(), `UPDATE accounts SET status = $1::account_status WHERE normalized_email = $2`, status, email); err != nil {
 		t.Fatalf("forcing %s into %s: %v", email, status, err)
 	}
 }
@@ -626,38 +647,29 @@ func liveResetSecretCount(t *testing.T, pool *pgxpool.Pool) int {
 // Comparing the service's return value is not sufficient evidence: a caller
 // enumerates over the complete response. This asserts status, exact body bytes,
 // Content-Type, Cache-Control, Set-Cookie, Location, and timing class are
-// indistinguishable across unknown, unverified, active, and suspended Accounts.
+// indistinguishable across unknown addresses, open sign-ups, and active and
+// suspended Accounts.
 func TestPasswordResetRequestIsHTTPEquivalentAcrossAccountStates(t *testing.T) {
 	pool := freshHTTPAdmissionPool(t)
 	router := realAdmissionRouter(t, pool, admissionRateStore{allowed: true})
 	cookie, csrf := bootstrapAdmissionBrowser(t, router)
 
-	registerAccountInState(
-		t, router, pool, cookie, csrf,
-		"pending@example.com", "PENDING_VERIFICATION", false,
-	)
-	registerAccountInState(
-		t, router, pool, cookie, csrf,
-		"active@example.com", "ACTIVE", true,
-	)
-	registerAccountInState(
-		t, router, pool, cookie, csrf,
-		"suspended@example.com", "SUSPENDED", true,
-	)
+	pending := postAdmission(router, "/api/v1/student-registrations",
+		`{"full_name":"نورة أحمد محمود","email":"pending@example.com","password":"correct horse battery staple"}`, cookie, csrf)
+	if pending.status != http.StatusAccepted {
+		t.Fatalf("signing up = %d %s", pending.status, pending.body)
+	}
+	seedAccountInState(t, pool, "active@example.com", "ACTIVE")
+	seedAccountInState(t, pool, "suspended@example.com", "SUSPENDED")
 
 	states := []struct {
 		name  string
 		email string
 	}{
 		{"unknown", "absent@example.com"},
-		{"unverified", "pending@example.com"},
+		{"signing up", "pending@example.com"},
 		{"active", "active@example.com"},
 		{"suspended", "suspended@example.com"},
-		// It lowercases to the active address, and must not reach it (BR-A7).
-		{"look-alike of the active one", "act\u0130ve@example.com"},
-	}
-	for _, email := range undeliverableAround("active") {
-		states = append(states, struct{ name, email string }{email, email})
 	}
 
 	responses := make(map[string]privacyResponse, len(states))
@@ -682,27 +694,14 @@ func TestPasswordResetRequestIsHTTPEquivalentAcrossAccountStates(t *testing.T) {
 
 	// Exactly one of the states is eligible, so the observable HTTP equivalence
 	// above is hiding a real difference rather than describing identical no-ops.
-	var issued int
-	if err := pool.QueryRow(context.Background(),
-		`SELECT count(*) FROM identity_action_secrets WHERE purpose = 'PASSWORD_RESET'`,
-	).Scan(&issued); err != nil || issued != 1 {
-		t.Fatalf("%d reset secrets were issued, want 1 (%v)", issued, err)
+	for _, state := range states {
+		code := mailedCode(t, pool, challengeOf(t, responses[state.name]))
+		if (code != "") != (state.name == "active") {
+			t.Errorf("%s: an email went out: %t", state.name, code != "")
+		}
 	}
-	if live := liveResetSecretCount(t, pool); live != 1 {
-		t.Fatalf("live reset secrets = %d, want exactly 1 (the active Account)", live)
-	}
-	var owner string
-	if err := pool.QueryRow(context.Background(),
-		`SELECT a.normalized_email
-		   FROM identity_action_secrets s
-		   JOIN accounts a ON a.id = s.account_id
-		  WHERE s.purpose = 'PASSWORD_RESET'
-		    AND s.consumed_at IS NULL AND s.superseded_at IS NULL`,
-	).Scan(&owner); err != nil {
-		t.Fatalf("reading reset secret owner: %v", err)
-	}
-	if owner != "active@example.com" {
-		t.Fatalf("reset secret issued to %q, want the active Account", owner)
+	if live := liveResetSecretCount(t, pool); live != 0 {
+		t.Fatalf("asking for a code alone gave %d tokens", live)
 	}
 }
 
@@ -723,11 +722,11 @@ func TestARefusedAddressIsAnsweredTheSameWhetherOrNotAnAccountExists(t *testing.
 	pool := freshHTTPAdmissionPool(t)
 	router := realAdmissionRouter(t, pool, admissionRateStore{allowed: true})
 	cookie, csrf := bootstrapAdmissionBrowser(t, router)
-	registerAccountInState(t, router, pool, cookie, csrf, "active@example.com", "ACTIVE", true)
+	seedAccountInState(t, pool, "active@example.com", "ACTIVE")
 
 	for _, request := range []struct{ path, body string }{
-		{"/api/v1/student-registrations", `{"display_name":"Nora Ahmed","email":%s,"password":"correct horse battery staple","locale":"ar"}`},
-		{"/api/v1/email-verification-requests", `{"email":%s}`},
+		{"/api/v1/student-registrations", `{"full_name":"نورة أحمد محمود","email":%s,"password":"correct horse battery staple"}`},
+		{"/api/v1/password-reset-requests", `{"email":%s}`},
 	} {
 		resembling := append([]string{"act\u0130ve@example.com"}, undeliverableAround("active")...)
 		nobodys := append([]string{"nat\u0130ve@example.com"}, undeliverableAround("native")...)
@@ -743,127 +742,89 @@ func TestARefusedAddressIsAnsweredTheSameWhetherOrNotAnAccountExists(t *testing.
 		}
 	}
 	var accounts int
-	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM accounts`).Scan(&accounts); err != nil || accounts != 1 {
-		t.Fatalf("%d accounts, want 1 (%v)", accounts, err)
+	if err := pool.QueryRow(context.Background(), `SELECT (SELECT count(*) FROM accounts) + (SELECT count(*) FROM email_codes)`).Scan(&accounts); err != nil || accounts != 1 {
+		t.Fatalf("%d accounts and forms, want 1 (%v)", accounts, err)
 	}
 }
 
-// TestConcurrentPasswordResetRequestsLeaveOneLiveSecret proves issuance stays
-// deterministic under the one-live-secret-per-purpose constraint when the same
-// eligible Account is targeted concurrently.
+// TestConcurrentPasswordResetRequestsLeaveOneLiveSecret: five forms for one account
+// at once, on the real clock. Four are what one network may ask for (FR-005). Every
+// code that went out works, and only the token of the last one is alive.
 func TestConcurrentPasswordResetRequestsLeaveOneLiveSecret(t *testing.T) {
 	pool := freshHTTPAdmissionPool(t)
 	router := realAdmissionRouter(t, pool, admissionRateStore{allowed: true})
 	cookie, csrf := bootstrapAdmissionBrowser(t, router)
-	registerAccountInState(
-		t, router, pool, cookie, csrf,
-		"active@example.com", "ACTIVE", true,
-	)
+	seedAccountInState(t, pool, "active@example.com", "ACTIVE")
 
-	const attempts = 5
-	var wait sync.WaitGroup
-	var mutex sync.Mutex
-	statuses := make(map[int]int)
-	for index := 0; index < attempts; index++ {
-		wait.Add(1)
-		go func() {
-			defer wait.Done()
-			response := postAdmission(
-				router,
-				"/api/v1/password-reset-requests",
-				`{"email":"active@example.com"}`,
-				cookie,
-				csrf,
-			)
-			mutex.Lock()
-			defer mutex.Unlock()
-			statuses[response.status]++
-		}()
+	atOnce := func(n int, send func(int) privacyResponse) []privacyResponse {
+		responses := make([]privacyResponse, n)
+		var wait sync.WaitGroup
+		for index := range n {
+			wait.Go(func() { responses[index] = send(index) })
+		}
+		wait.Wait()
+		return responses
 	}
-	wait.Wait()
-
-	if statuses[http.StatusAccepted] != attempts {
-		t.Fatalf("concurrent reset statuses = %v, want %d accepted", statuses, attempts)
+	var forms []string
+	refused := 0
+	for _, response := range atOnce(5, func(int) privacyResponse {
+		return postAdmission(router, "/api/v1/password-reset-requests", `{"email":"active@example.com"}`, cookie, csrf)
+	}) {
+		switch {
+		case response.status == http.StatusAccepted:
+			forms = append(forms, challengeOf(t, response))
+		case response.status == http.StatusTooManyRequests && strings.Contains(response.body, "CODE_LIMIT_REACHED"):
+			refused++
+		default:
+			t.Errorf("a form at once = %d %s", response.status, response.body)
+		}
+	}
+	if len(forms) != 4 || refused != 1 {
+		t.Fatalf("%d forms and %d refusals, want 4 and 1", len(forms), refused)
+	}
+	bodies := make([]string, len(forms))
+	for n, form := range forms {
+		bodies[n] = `{"challenge_id":"` + form + `","code":"` + mailedCode(t, pool, form) + `"}`
+	}
+	for _, response := range atOnce(len(forms), func(n int) privacyResponse {
+		return postAdmission(router, "/api/v1/password-reset-codes", bodies[n], cookie, csrf)
+	}) {
+		if response.status != http.StatusOK {
+			t.Errorf("a code at once = %d %s", response.status, response.body)
+		}
 	}
 	if live := liveResetSecretCount(t, pool); live != 1 {
-		t.Fatalf("live reset secrets after concurrent requests = %d, want 1", live)
+		t.Fatalf("%d tokens are alive after concurrent codes, want 1", live)
 	}
 }
 
-// TestConcurrentVerificationResendsSurviveClockOrdering is a regression test
-// for a latent S1B1 defect that S1B3 surfaced.
-//
-// Supersession stamped superseded_at from a timestamp taken before the
-// transaction began and before it waited on the Account row lock. Under
-// concurrency, lock order and generation order invert, so an older
-// superseded_at could be written onto a newer row and trip the
-// identity_action_secrets_superseded_after_issue constraint — a 500 on an
-// ordinary resend.
-//
-// The existing identity-package concurrency test cannot catch this because it
-// injects a frozen clock, making every issued_at equal. This one runs through
-// the real router on the real clock.
+// TestConcurrentVerificationResendsSurviveClockOrdering: "send again" pressed five
+// times at once, on the real clock. The moment of a code is taken after the locks,
+// so their order and the order of the times agree: one code more, and four answers
+// that it is too soon. The same for a form without an account behind it.
 func TestConcurrentVerificationResendsSurviveClockOrdering(t *testing.T) {
 	pool := freshHTTPAdmissionPool(t)
 	router := realAdmissionRouter(t, pool, admissionRateStore{allowed: true})
 	cookie, csrf := bootstrapAdmissionBrowser(t, router)
-	registerAccountInState(
-		t, router, pool, cookie, csrf,
-		"resend@example.com", "PENDING_VERIFICATION", false,
-	)
-
-	const attempts = 5
-	var wait sync.WaitGroup
-	var mutex sync.Mutex
-	statuses := make(map[int]int)
-	for index := 0; index < attempts; index++ {
-		wait.Add(1)
-		go func() {
-			defer wait.Done()
-			response := postAdmission(
-				router,
-				"/api/v1/email-verification-requests",
-				`{"email":"resend@example.com"}`,
-				cookie,
-				csrf,
-			)
-			mutex.Lock()
-			defer mutex.Unlock()
-			statuses[response.status]++
-		}()
-	}
-	wait.Wait()
-
-	// Every request is still accepted. This route must answer identically for a
-	// registered and an unregistered address, so it cannot refuse on a cooldown
-	// that only a registered address can be inside — a 429 here would be a
-	// direct account-existence oracle.
-	//
-	// The cooldown is instead expressed as "nothing new is issued": the burst
-	// leaves the registration's own challenge live and unreplaced, so no
-	// mailbox flood occurs and the attempt budget on that challenge is not
-	// reset. That is the property asserted below.
-	if statuses[http.StatusAccepted] != attempts {
-		t.Fatalf("concurrent resend statuses = %v, want %d accepted", statuses, attempts)
-	}
-	var issued int
-	if err := pool.QueryRow(context.Background(),
-		`SELECT count(*) FROM identity_action_secrets WHERE purpose = 'EMAIL_VERIFICATION_OTP'`,
-	).Scan(&issued); err != nil {
-		t.Fatalf("counting issued verification challenges: %v", err)
-	}
-	if issued != 1 {
-		t.Fatalf("a burst inside the cooldown issued %d challenges, want the registration's one", issued)
-	}
-	var live int
-	if err := pool.QueryRow(context.Background(),
-		`SELECT count(*) FROM identity_action_secrets
-		  WHERE purpose = 'EMAIL_VERIFICATION_OTP'
-		    AND consumed_at IS NULL AND superseded_at IS NULL`,
-	).Scan(&live); err != nil {
-		t.Fatalf("counting live verification secrets: %v", err)
-	}
-	if live != 1 {
-		t.Fatalf("live verification secrets after concurrent resends = %d, want 1", live)
+	seedAccountInState(t, pool, "known@example.com", "ACTIVE")
+	for _, email := range []string{"known@example.com", "resend@example.com"} {
+		challenge := challengeOf(t, postAdmission(router, "/api/v1/student-registrations",
+			`{"full_name":"نورة أحمد محمود","email":"`+email+`","password":"correct horse battery staple"}`, cookie, csrf))
+		if _, err := pool.Exec(context.Background(), `UPDATE email_codes SET sent_at = sent_at - interval '61 seconds', expires_at = expires_at - interval '61 seconds',
+			created_at = created_at - interval '61 seconds' WHERE id = $1::uuid`, challenge); err != nil {
+			t.Fatal(err)
+		}
+		statuses := make([]int, 5)
+		var wait sync.WaitGroup
+		for index := range statuses {
+			wait.Go(func() {
+				statuses[index] = postAdmission(router, "/api/v1/email-verification-code-resends", `{"challenge_id":"`+challenge+`"}`, cookie, csrf).status
+			})
+		}
+		wait.Wait()
+		slices.Sort(statuses)
+		if !slices.Equal(statuses, []int{202, 429, 429, 429, 429}) {
+			t.Errorf("%s: concurrent resends = %v", email, statuses)
+		}
 	}
 }

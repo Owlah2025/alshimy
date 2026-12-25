@@ -36,11 +36,10 @@ func TestTheLimitsOfTheSite(t *testing.T) {
 			DimensionEndpoint: 600, DimensionSourceAddr: 600, DimensionGlobal: 600,
 		}, false},
 		{AdmissionPolicy("student-registrations"), "student-registrations-v1", admission, false},
-		{AdmissionPolicy("email-verification-requests"), "email-verification-requests-v1", admission, false},
 		{AdmissionPolicy("email-verification-codes"), "email-verification-codes-v1", admission, false},
 		{AdmissionPolicy("email-verification-code-resends"), "email-verification-code-resends-v1", admission, false},
-		{AdmissionPolicy("email-verifications"), "email-verifications-v1", admission, false},
 		{AdmissionPolicy("password-reset-requests"), "password-reset-requests-v1", admission, false},
+		{AdmissionPolicy("password-reset-codes"), "password-reset-codes-v1", admission, false},
 		{PasswordResetCompletionPolicy(), "password-resets-v1", map[Dimension]int64{
 			DimensionEndpoint: 20, DimensionIdentifier: 5, DimensionNetwork: 10, DimensionAnonymous: 5, DimensionGlobal: 60,
 		}, false},

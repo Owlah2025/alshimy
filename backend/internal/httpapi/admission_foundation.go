@@ -10,15 +10,14 @@ import (
 var requiredStudentAdmissionPolicyEndpoints = [...]string{
 	"session-bootstrap",
 	"student-registrations",
-	"email-verification-requests",
-	"email-verifications",
 	"email-verification-codes",
-	"email-verification-code-resends",
 }
 
 var requiredRecoveryPolicyEndpoints = [...]string{
 	"password-reset-requests",
+	"password-reset-codes",
 	"password-resets",
+	"email-verification-code-resends",
 }
 
 // AdmissionFoundation owns the canonical anonymous browser boundary and the
@@ -125,7 +124,7 @@ func NewAnonymousBoundaryFoundation(options AnonymousBoundaryOptions) (*Admissio
 }
 
 // NewRecoveryFoundation validates that recovery can only be mounted through a
-// complete anonymous boundary with both recovery endpoint policies. A missing
+// complete anonymous boundary with every recovery endpoint policy. A missing
 // dependency is a construction error, never a silent route omission.
 func NewRecoveryFoundation(options RecoveryFoundationOptions) (*RecoveryFoundation, error) {
 	if options.Admission == nil || options.Recovery == nil {

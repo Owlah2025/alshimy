@@ -72,11 +72,10 @@ POST /api/v1/session-confirmations
 GET /api/v1/me
 PATCH /api/v1/me
 POST /api/v1/student-registrations
-POST /api/v1/email-verification-requests
 POST /api/v1/email-verification-codes
 POST /api/v1/email-verification-code-resends
-POST /api/v1/email-verifications
 POST /api/v1/password-reset-requests
+POST /api/v1/password-reset-codes
 POST /api/v1/password-resets
 GET /api/v1/ask
 POST /api/v1/questions

@@ -62,13 +62,13 @@ func appendVerificationIntent(t *testing.T, pool *pgxpool.Pool, writer *outbox.W
 	t.Helper()
 	event := outbox.Event{
 		Type: "identity.email_verification_code_requested", SchemaVersion: 1,
-		SourceModule: "IDENTITY_AND_ACCESS", AggregateType: "ACCOUNT",
+		SourceModule: "IDENTITY_AND_ACCESS", AggregateType: "EMAIL_CODE",
 		AggregateID: uuid.NewString(), AggregateRevision: 1, CorrelationID: uuid.NewString(),
-		SafePayload: map[string]any{"purpose": "EMAIL_VERIFICATION_OTP", "locale": "ar", "template_contract": TemplateVerifyEmailOTP},
+		SafePayload: map[string]any{"purpose": "signup", "locale": "ar", "template_contract": TemplateVerifyEmailOTP},
 	}
-	delivery := outbox.VerificationDelivery{
+	delivery := outbox.VerificationCodeDelivery{
 		Destination: "student@example.com", Locale: "ar", TemplateContract: TemplateVerifyEmailOTP,
-		VerificationToken: "PRIVATE_CREDENTIAL_CANARY", ExpiresAt: availableAt.Add(time.Hour),
+		Code: "PRIVATE_CREDENTIAL_CANARY", ExpiresAt: availableAt.Add(time.Hour),
 	}
 	ctx := context.Background()
 	tx, err := pool.BeginTx(ctx, pgx.TxOptions{})
@@ -293,14 +293,14 @@ func appendIntentAvailableAt(t *testing.T, pool *pgxpool.Pool, writer *outbox.Wr
 	t.Helper()
 	event := outbox.Event{
 		Type: "identity.email_verification_code_requested", SchemaVersion: 1,
-		SourceModule: "IDENTITY_AND_ACCESS", AggregateType: "ACCOUNT",
+		SourceModule: "IDENTITY_AND_ACCESS", AggregateType: "EMAIL_CODE",
 		AggregateID: uuid.NewString(), AggregateRevision: 1, CorrelationID: uuid.NewString(),
 		AvailableAt: &availableAt,
-		SafePayload: map[string]any{"purpose": "EMAIL_VERIFICATION_OTP", "locale": "ar", "template_contract": TemplateVerifyEmailOTP},
+		SafePayload: map[string]any{"purpose": "signup", "locale": "ar", "template_contract": TemplateVerifyEmailOTP},
 	}
-	delivery := outbox.VerificationDelivery{
+	delivery := outbox.VerificationCodeDelivery{
 		Destination: "student@example.com", Locale: "ar", TemplateContract: TemplateVerifyEmailOTP,
-		VerificationToken: "PRIVATE_CREDENTIAL_CANARY", ExpiresAt: availableAt.Add(time.Hour),
+		Code: "PRIVATE_CREDENTIAL_CANARY", ExpiresAt: availableAt.Add(time.Hour),
 	}
 	ctx := context.Background()
 	tx, err := pool.BeginTx(ctx, pgx.TxOptions{})

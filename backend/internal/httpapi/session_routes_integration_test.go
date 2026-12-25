@@ -101,8 +101,7 @@ func realSessionRouterWithFoundation(
 	mountSessionRoutes(
 		router.Group("/api/v1"), foundation,
 		foundation.authenticator, identity.NewDBPrincipalResolver(pool),
-		logging.New(io.Discard, "alshimy-api-test", "development", logging.LevelFromString("info")),
-	)
+		logging.New(io.Discard, "alshimy-api-test", "development", logging.LevelFromString("info")), nil)
 	return router, foundation
 }
 

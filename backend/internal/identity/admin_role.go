@@ -40,7 +40,7 @@ func SetRoleInTransaction(ctx context.Context, tx pgx.Tx, accountID string, role
 // activatePendingAdmin makes the account an admin when its email is waiting on the
 // admins list, and reports whether it did. It has one caller, the end of a
 // password reset, and must keep only that one: an admin's password is always
-// chosen with the emailed link in hand, after the address was listed. Entering
+// chosen with the emailed code in hand, after the address was listed. Entering
 // the sign-up code or signing in is not enough, because anyone can register an
 // address they do not own first, with a password only they know, and wait for its
 // owner to prove it (BR-A6).
@@ -67,7 +67,7 @@ func activatePendingAdmin(ctx context.Context, tx pgx.Tx, accountID, requestID s
 		INSERT INTO audit_events
 		  (actor_role, actor_descriptor, action, module, target_type, target_id, reason, metadata, correlation_id)
 		VALUES ('SYSTEM', 'admins list', 'ADMIN_ACTIVATED', 'SETTINGS', 'ADMIN_ENTRY', $1,
-		        'The owner of a listed email set a new password from the emailed link',
+		        'The owner of a listed email set a new password from the emailed code',
 		        jsonb_build_object('email', $2::text, 'account_id', $3::text), NULLIF($4, ''))`,
 		entryID, email, accountID, requestID); err != nil {
 		return false, fmt.Errorf("recording a pending admin's activation: %w", err)

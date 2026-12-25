@@ -9,8 +9,6 @@ package main
 
 import (
 	"context"
-	"crypto/aes"
-	"crypto/cipher"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -24,7 +22,6 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/source/file"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/db/e2esafety"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 )
@@ -64,18 +61,19 @@ func TestMain(m *testing.M) {
 	var dbName string
 	var dropOnly bool
 	var issueSessionFlag bool
-	var queryEmailVerificationToken bool
 	var queryCredentialState bool
 	var emailParam string
-	var questionCode, questionState string
+	var questionCode, questionState, codeForm string
+	var codeAge time.Duration
 	flag.StringVar(&dbName, "dbname", "", "Target database name")
 	flag.BoolVar(&dropOnly, "drop", false, "Drop target database and exit")
-	flag.BoolVar(&queryEmailVerificationToken, "query-email-verification-token", false, "Emit the emailed verification code and Account ID for a registered student")
 	flag.BoolVar(&queryCredentialState, "query-credential-state", false, "Emit the password credential state for an Account, so a browser journey can assert CHANGE_REQUIRED cleared without writing SQL")
 	flag.BoolVar(&issueSessionFlag, "issue-session", false, "Issue a production-valid session for a seeded Account and emit its cookie and CSRF token")
 	flag.StringVar(&emailParam, "email", "", "Account email for a query or session issuance")
 	flag.StringVar(&questionCode, "move-question", "", "Code of a question to bring into the state of -to")
 	flag.StringVar(&questionState, "to", "", "What happened to the question: see questionStates")
+	flag.StringVar(&codeForm, "age-code", "", "Id of the form of a code whose last code is made older by -by")
+	flag.DurationVar(&codeAge, "by", 0, "How much older the code of -age-code gets")
 	flag.Parse()
 
 	// Is this the seeding tool, or an ordinary repository-wide `go test ./...`?
@@ -155,27 +153,10 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 
-	if queryEmailVerificationToken {
-		if emailParam == "" {
-			log.Fatalf("-query-email-verification-token requires -email flag")
+	if codeForm != "" {
+		if err := ageCode(ctx, targetDSN, codeForm, codeAge); err != nil {
+			log.Fatalf("moving the time of a code: %v", err)
 		}
-		targetPool, err := pgxpool.New(ctx, targetDSN)
-		if err != nil {
-			log.Fatalf("connecting to target db for email verification token query: %v", err)
-		}
-		accountID, token, err := queryEmailVerificationTokenFromOutbox(ctx, targetPool, emailParam)
-		targetPool.Close()
-		if err != nil {
-			log.Fatalf("reading email verification token: %v", err)
-		}
-		encoded, err := json.Marshal(map[string]string{
-			"account_id":        accountID,
-			"verification_code": token,
-		})
-		if err != nil {
-			log.Fatalf("encoding email verification result: %v", err)
-		}
-		fmt.Printf("%s", encoded)
 		os.Exit(0)
 	}
 
@@ -321,116 +302,4 @@ func seedFixtures(ctx context.Context, pool *pgxpool.Pool, set string) error {
 		return fmt.Errorf("seeding what is known of the videos: %w", err)
 	}
 	return tx.Commit(ctx)
-}
-
-// queryEmailVerificationTokenFromOutbox returns the Account and the emailed
-// verification code for a registered Student.
-//
-// The code cannot be read from `identity_action_secrets`: what is stored there
-// is a keyed HMAC over a server-held pepper, precisely so that a database copy
-// is not an offline dictionary over the million six-digit values. The outbox's
-// protected payload is the only place the plaintext exists, it is AES-GCM
-// encrypted at rest, and this is the same ciphertext the dispatcher opens to
-// send the message — so a fixture reading it is reading what the Student was
-// actually sent.
-func queryEmailVerificationTokenFromOutbox(ctx context.Context, targetPool *pgxpool.Pool, email string) (string, string, error) {
-	var accountID string
-	if err := targetPool.QueryRow(
-		ctx,
-		`SELECT id::text FROM accounts WHERE normalized_email = lower(btrim($1))`,
-		email,
-	).Scan(&accountID); err != nil {
-		return "", "", fmt.Errorf("resolving registered Account: %w", err)
-	}
-	token, err := queryVerificationTokenFromOutbox(
-		ctx,
-		targetPool,
-		accountID,
-		"identity.email_verification_code_requested",
-	)
-	if err != nil {
-		return "", "", err
-	}
-	return accountID, token, nil
-}
-
-func queryVerificationTokenFromOutbox(
-	ctx context.Context,
-	targetPool *pgxpool.Pool,
-	aggregateID string,
-	eventTypeFilter string,
-) (string, error) {
-	cfg, err := config.Load()
-	if err != nil {
-		return "", fmt.Errorf("loading config: %w", err)
-	}
-
-	admissionCfg := cfg.Admission()
-	key := []byte(admissionCfg.ProtectedPayloadKey().Expose())
-
-	var keyVersion string
-	var nonce, ciphertext []byte
-	var eventID, eventType, sourceModule, aggType, aggID string
-	var schemaVer, aggRev int
-
-	err = targetPool.QueryRow(ctx, `
-		SELECT oe.id::text, oe.event_type, oe.schema_version, oe.source_module,
-		       oe.aggregate_type, oe.aggregate_id::text, oe.aggregate_revision,
-		       opp.key_version, opp.nonce, opp.ciphertext
-		FROM outbox_events oe
-		JOIN outbox_protected_payloads opp ON opp.event_id = oe.id
-		WHERE oe.aggregate_id = $1 AND oe.event_type = $2
-		ORDER BY oe.occurred_at DESC
-		LIMIT 1
-	`, aggregateID, eventTypeFilter).Scan(
-		&eventID, &eventType, &schemaVer, &sourceModule,
-		&aggType, &aggID, &aggRev,
-		&keyVersion, &nonce, &ciphertext,
-	)
-	if err != nil {
-		return "", fmt.Errorf("querying outbox protected payload: %w", err)
-	}
-
-	block, err := aes.NewCipher(key)
-	if err != nil {
-		return "", fmt.Errorf("cipher: %w", err)
-	}
-	aead, err := cipher.NewGCM(block)
-	if err != nil {
-		return "", fmt.Errorf("aead: %w", err)
-	}
-
-	aad, err := json.Marshal(struct {
-		ID                string `json:"id"`
-		Type              string `json:"type"`
-		SchemaVersion     int    `json:"schema_version"`
-		SourceModule      string `json:"source_module"`
-		AggregateType     string `json:"aggregate_type"`
-		AggregateID       string `json:"aggregate_id"`
-		AggregateRevision int    `json:"aggregate_revision"`
-	}{
-		ID:                eventID,
-		Type:              eventType,
-		SchemaVersion:     schemaVer,
-		SourceModule:      sourceModule,
-		AggregateType:     aggType,
-		AggregateID:       aggID,
-		AggregateRevision: aggRev,
-	})
-	if err != nil {
-		return "", fmt.Errorf("marshaling aad: %w", err)
-	}
-
-	plaintext, err := aead.Open(nil, nonce, ciphertext, aad)
-	if err != nil {
-		return "", fmt.Errorf("decrypting payload: %w", err)
-	}
-
-	var delivery struct {
-		VerificationToken string `json:"verification_token"`
-	}
-	if err := json.Unmarshal(plaintext, &delivery); err != nil {
-		return "", fmt.Errorf("unmarshaling delivery: %w", err)
-	}
-	return delivery.VerificationToken, nil
 }

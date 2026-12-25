@@ -24,7 +24,7 @@ session and is in neither table fails it.
 |---|---|
 | `POST /email-verification-codes` | needs a challenge that a checked request created; five tries, and six codes a day |
 | `POST /email-verification-code-resends` | the same, with its own waiting time |
-| `POST /password-reset-codes` (007) | the same as the first; three tries |
+| `POST /password-reset-codes` | of 007, the same as the first; three tries |
 | `POST /password-resets` | needs the one-time token that a right code gives, with the strictest limits of all |
 | `POST /questions/similar` | stores nothing and sends nothing: it looks in what everybody can read, 30 a minute for one address |
 

@@ -24,7 +24,7 @@ type humanChecker interface {
 	Check(ctx context.Context, token string, action humancheck.Action, address string) humancheck.Outcome
 }
 
-// HumanCheck stands before the four forms that anyone can send (spec 009,
+// HumanCheck stands before the forms that anyone can send (spec 009,
 // FR-012). The foundations require it, so no composition of the router can
 // mount one of these routes without it.
 type HumanCheck struct {

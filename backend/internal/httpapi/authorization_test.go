@@ -141,9 +141,8 @@ func productionRouter(
 
 	admissionPolicies := make(map[string]ratelimit.Policy)
 	for _, endpoint := range []string{
-		"student-registrations", "email-verification-requests", "email-verifications",
-		"email-verification-codes", "email-verification-code-resends",
-		"password-reset-requests", "password-resets",
+		"student-registrations", "email-verification-codes", "email-verification-code-resends",
+		"password-reset-requests", "password-reset-codes", "password-resets",
 	} {
 		admissionPolicies[endpoint] = ratelimit.AdmissionPolicy(endpoint)
 	}
@@ -338,12 +337,10 @@ type RouteMatrixEntry struct {
 }
 
 var expectedRouteMatrix = map[string]RouteMatrixEntry{
-	"GET /healthz":                             {Method: http.MethodGet, Path: "/healthz", Class: ClassAnonymous},
-	"GET /readyz":                              {Method: http.MethodGet, Path: "/readyz", Class: ClassAnonymous},
-	"GET /api/v1/session/bootstrap":            {Method: http.MethodGet, Path: "/api/v1/session/bootstrap", Class: ClassAnonymous},
-	"POST /api/v1/student-registrations":       {Method: http.MethodPost, Path: "/api/v1/student-registrations", Class: ClassAnonymous},
-	"POST /api/v1/email-verification-requests": {Method: http.MethodPost, Path: "/api/v1/email-verification-requests", Class: ClassAnonymous},
-	"POST /api/v1/email-verifications":         {Method: http.MethodPost, Path: "/api/v1/email-verifications", Class: ClassAnonymous},
+	"GET /healthz":                       {Method: http.MethodGet, Path: "/healthz", Class: ClassAnonymous},
+	"GET /readyz":                        {Method: http.MethodGet, Path: "/readyz", Class: ClassAnonymous},
+	"GET /api/v1/session/bootstrap":      {Method: http.MethodGet, Path: "/api/v1/session/bootstrap", Class: ClassAnonymous},
+	"POST /api/v1/student-registrations": {Method: http.MethodPost, Path: "/api/v1/student-registrations", Class: ClassAnonymous},
 	// Proving a verification code is an anonymous request that *produces* a
 	// session. It is classed anonymous because that is the authority the caller
 	// carries when it arrives; the session it returns is the outcome, not the
@@ -351,6 +348,7 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 	"POST /api/v1/email-verification-codes":        {Method: http.MethodPost, Path: "/api/v1/email-verification-codes", Class: ClassAnonymous},
 	"POST /api/v1/email-verification-code-resends": {Method: http.MethodPost, Path: "/api/v1/email-verification-code-resends", Class: ClassAnonymous},
 	"POST /api/v1/password-reset-requests":         {Method: http.MethodPost, Path: "/api/v1/password-reset-requests", Class: ClassAnonymous},
+	"POST /api/v1/password-reset-codes":            {Method: http.MethodPost, Path: "/api/v1/password-reset-codes", Class: ClassAnonymous},
 	"POST /api/v1/password-resets":                 {Method: http.MethodPost, Path: "/api/v1/password-resets", Class: ClassAnonymous},
 	"POST /api/v1/sessions":                        {Method: http.MethodPost, Path: "/api/v1/sessions", Class: ClassAnonymous},
 

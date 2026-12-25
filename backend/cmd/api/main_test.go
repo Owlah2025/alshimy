@@ -171,7 +171,10 @@ func TestRecoveryMountsWithoutStudentRegistration(t *testing.T) {
 	}
 	for _, route := range []string{
 		"POST /api/v1/password-reset-requests",
+		"POST /api/v1/password-reset-codes",
 		"POST /api/v1/password-resets",
+		// Asking again for the code of a new password.
+		"POST /api/v1/email-verification-code-resends",
 		"GET /api/v1/session/bootstrap",
 		"GET /api/v1/admin/ping",
 		"GET /api/v1/ask",
@@ -183,10 +186,7 @@ func TestRecoveryMountsWithoutStudentRegistration(t *testing.T) {
 	}
 	for _, route := range []string{
 		"POST /api/v1/student-registrations",
-		"POST /api/v1/email-verification-requests",
-		"POST /api/v1/email-verifications",
 		"POST /api/v1/email-verification-codes",
-		"POST /api/v1/email-verification-code-resends",
 	} {
 		if mounted[route] {
 			t.Fatalf("registration route %q is mounted while Student registration is disabled", route)

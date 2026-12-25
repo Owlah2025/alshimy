@@ -66,7 +66,7 @@ func newAskSite(t *testing.T, pool *pgxpool.Pool, check *HumanCheck) *askSite {
 	site.router.Use(requestIDMiddleware(), requestLogger(
 		logging.New(site.log, "alshimy-api-test", "development", logging.LevelFromString("info"))))
 	v1 := site.router.Group("/api/v1")
-	v1.GET("/session/bootstrap", boundary.security.bootstrapHandler(check))
+	v1.GET("/session/bootstrap", boundary.security.bootstrapHandler(check, nil))
 	mountQuestionRoutes(v1, foundation, boundary)
 	site.set("question_intake_open = true")
 	return site

@@ -163,8 +163,7 @@ func mountedSessionRouterWithPolicies(
 			AccountID: "user-1", Role: identity.RoleStudent,
 			Status: identity.StatusActive, CredentialState: identity.CredentialActive,
 		}},
-		logging.New(&syncBuffer{}, "alshimy-api-test", "development", logging.LevelFromString("info")),
-	)
+		logging.New(&syncBuffer{}, "alshimy-api-test", "development", logging.LevelFromString("info")), nil)
 	return router
 }
 

@@ -45,6 +45,8 @@ func assertNoRegistrationFacts(t *testing.T, pool *pgxpool.Pool) {
 		(SELECT count(*) FROM password_credentials) +
 		(SELECT count(*) FROM identity_action_secrets) +
 		(SELECT count(*) FROM identity_security_events) +
+		(SELECT count(*) FROM email_codes) +
+		(SELECT count(*) FROM email_code_requests) +
 		(SELECT count(*) FROM outbox_events) +
 		(SELECT count(*) FROM outbox_protected_payloads)`).Scan(&facts)
 	if err != nil {
@@ -87,8 +89,12 @@ func TestProductionHIBPRegistrationAcceptsValidUncompromisedPassword(t *testing.
 	})
 	service := approvedRegistrationService(t, pool, 0x61, source)
 
-	if _, err := service.RegisterStudent(context.Background(), registration); err != nil {
+	challenge, err := service.RegisterStudent(context.Background(), registration)
+	if err != nil {
 		t.Fatalf("production-boundary registration failed: %v", err)
+	}
+	if _, err := service.VerifyEmailOTP(context.Background(), challenge.ChallengeID, deterministicCode(0x61, 0), "request-verify"); err != nil {
+		t.Fatalf("the code of an accepted registration failed: %v", err)
 	}
 	var accounts, credentials int
 	if err := pool.QueryRow(context.Background(), `SELECT

@@ -24,5 +24,22 @@ Ahmed answered Q1 to Q16 on the same day: all as proposed.
     texts of its own.
 - The statuses of the kept codes are as [contracts/http-api.md](contracts/http-api.md) has them, except that an unknown challenge
   that asks for its code again gets 202 today; that is the change the contract names.
-- `MaskEmail` still trims with `strings.TrimSpace` and not like `NormalizeEmail`, an open note of 002's review. Repaired with T015.
+- `MaskEmail` still trimmed with `strings.TrimSpace` and not like `NormalizeEmail`, an open note of 002's review. Repaired with
+  T015; the test failed with the broken characters before.
 - **T002, T003.** One `[DECIDED]` rule changed one word, `BR-A6`, with Ahmed's yes. No other did.
+
+## Sign-up and a new password (T010-T017)
+
+- **`scripts/expose-guard.sh` changed, please confirm it.** Its list of files that may read a secret names the files that the work
+  moved to: `admission.go` is `signup.go`, `admission_otp.go` is `email_codes.go`. The pinned read of the code is another line of
+  another file. No count moved: one read of the code, three of the pepper, two of a password.
+- `POST /email-verification-requests` and `POST /email-verifications` are gone with their form of the human check and
+  `VERIFICATION_TOKEN_TTL`. 001's list and both tables of 009 say so. Two tables of a test were right about more than before: 009's
+  now asks `/session-confirmations` with a body that fits, which it did not.
+- `PASSWORD_RESET_TOKEN_TTL` is 15 minutes instead of 30: it now runs from the right code to the new password.
+- `TestConcurrentPasswordResetRequests...` and `TestConcurrentVerificationResends...` sent 16 requests at once for one address from
+  one network. FR-005 lets four through, so they hold that number now, on the real clock.
+- `TestAdmissionResponsesExcludeRequestCanaries` never tested an accepted form: its password held the word of the address, so each
+  answer was a refusal. It now says 202 first.
+- `cmd/e2e-seed` could read a code out of the outbox, for nobody. That is gone; browser tests read the email, as a person does. New
+  is `-age-code <form> -by <time>`, which makes a code older and changes no count.

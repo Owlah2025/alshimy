@@ -28,7 +28,7 @@ var (
 )
 
 // Admin is one entry of the list. A pending one waits for its owner to have an
-// account and then to set a new password from the emailed link; no invitation is
+// account and then to set a new password from the emailed code; no invitation is
 // sent (BR-T1). NeedsNewPassword says that only the second step is left.
 type Admin struct {
 	Email   string    `json:"email"`
@@ -85,7 +85,7 @@ func (s *Service) changeAdmins(ctx context.Context, actor content.Actor, change 
 
 // AddAdmin lists an email. It promotes nobody, not even a verified account with
 // that email: its password may be somebody else's. The rights come with the new
-// password the owner sets from the emailed link (US5, scenario 3).
+// password the owner sets from the emailed code (US5, scenario 3).
 func (s *Service) AddAdmin(ctx context.Context, actor content.Actor, email string) (Admin, error) {
 	normalized, err := identity.NormalizeEmail(email)
 	if err != nil {

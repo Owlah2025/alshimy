@@ -54,7 +54,7 @@ func examDay(t *testing.T, store ratelimit.Store) *gin.Engine {
 	logger := logging.New(io.Discard, "alshimy-api-test", "development", logging.LevelFromString("info"))
 	router := gin.New()
 	router.Use(requestIDMiddleware())
-	mountSessionRoutes(router.Group("/api/v1"), foundation, foundation.authenticator, admin, logger)
+	mountSessionRoutes(router.Group("/api/v1"), foundation, foundation.authenticator, admin, logger, nil)
 	mountAdminPingRoute(router.Group("/api/v1"), foundation, foundation.authenticator, admin, logger)
 	return router
 }
