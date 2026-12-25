@@ -318,6 +318,16 @@ export const strings = {
       cancelConfirm: "إلغاء الفيديو",
       replaceTitle: "تستبدل الفيديو؟",
       replaceBody: "الفيديو الحالي هيفضل شغّال لحد ما الجديد يجهز، وبعدها هيتمسح هو وصوته خلال 30 يوم.",
+      play: "شغّل الفيديو",
+      notPlaying: "الفيديو مش راضي يشتغل. اتأكد من النت.",
+      accept: "حطّه في الدرس",
+      /** Before the save that takes our film away (D14). `withSound`: the lesson loses the sound of the film as well. */
+      instead: {
+        title: { youtube: "ترجّع الدرس ليوتيوب؟", none: "تشيل الفيديو؟" },
+        body: (withSound: boolean) =>
+          `الفيديو المرفوع هيتشال من الدرس،${withSound ? " ومعاه الصوت المستخرج منه،" : ""} وهيتمسح بعد 30 يوم. لو احتجته تاني هترفعه من جديد.`,
+        confirm: { youtube: "رجّعه ليوتيوب", none: "شيل الفيديو" },
+      },
       /** The badges of the tables. */
       badges: {
         ready: "مرفوع · جاهز",
@@ -329,7 +339,7 @@ export const strings = {
         silent: "مرفوع · من غير صوت",
         failed: "مرفوع · فشل",
       },
-      sound: { video: "مستخرج تلقائي من الفيديو", later: "هيتعمل بعد المعالجة" },
+      sound: { video: "مستخرج تلقائي من الفيديو", later: "هيتعمل بعد المعالجة", listen: "اسمعه", isBack: "رجع الصوت المستخرج من الفيديو." },
       /** What a screen reader hears once when the state changes under an open form. */
       announce: {
         none: "",

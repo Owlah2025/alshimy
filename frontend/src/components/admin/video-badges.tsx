@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import type { Item } from "@/lib/api/content";
 import { videoLength } from "@/lib/formatters/count";
 import { strings } from "@/lib/strings";
-import type { FilmView } from "@/lib/upload/film-view";
+import { takesThePlace, type FilmView } from "@/lib/upload/film-view";
 import { FileName } from "./file-name";
 import { useFilmView } from "./own-video-field";
 
@@ -81,6 +81,6 @@ export function SoundCell({ item }: { item: Item }) {
     );
   }
   if (item.sound === "video") return copy.sound.video;
-  if (["queued", "sending", "stopped", "away", "theirs", "checking", "waiting", "preparing"].includes(view.kind)) return copy.sound.later;
+  if (takesThePlace(view)) return copy.sound.later;
   return strings.content.series.noMedia;
 }
