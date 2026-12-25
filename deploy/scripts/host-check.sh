@@ -90,6 +90,20 @@ waiting files-not-cleared "SELECT count(*) FROM media_assets a WHERE a.files_del
   a.retired_at < now() - interval '30 days 6 hours' OR (a.kind = 'VIDEO' AND a.retired_at < now() - interval '6 hours'
     AND NOT EXISTS (SELECT 1 FROM media_asset_versions v WHERE v.logical_asset_id = a.id AND v.state = 'READY')))"
 
+# The rule for other sites on the public storage (005, FR-042): without it a film
+# plays on an iPhone and nowhere else. One published film is enough to ask. While
+# there is none, or without an answer, there is nothing to look at.
+film="$(sql alshimy "SELECT v.public_key FROM items i JOIN media_asset_versions v ON v.id = i.video_asset_id
+  LEFT JOIN series s ON s.id = i.series_id WHERE i.state = 'published' AND i.deleted_at IS NULL
+    AND (s.id IS NULL OR (s.state = 'published' AND s.deleted_at IS NULL)) ORDER BY v.id LIMIT 1" 2>/dev/null)" || film=""
+if [ -n "$film" ]; then
+  site="$(env_value "$ROOT/env/app.env" PUBLIC_ORIGIN)"
+  answer="$(curl --silent --head --max-time 10 --header "Origin: $site" "$(env_value "$ROOT/env/app.env" PUBLIC_MEDIA_BASE_URL)/$film" | tr -d '\r')" || answer=""
+  if [ -n "$answer" ] && ! grep -qixF -e "access-control-allow-origin: $site" -e "access-control-allow-origin: *" <<<"$answer"; then
+    problem "media-rules: the storage of films does not answer the pages of the site"
+  fi
+fi
+
 # YouTube, only with a key: without one nobody expects an answer. Both columns
 # hold the last good time, and youtube_live forgets it when there is no channel.
 if [ -n "$(env_value "$ROOT/env/providers.env" YOUTUBE_API_KEY)" ]; then

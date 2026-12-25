@@ -241,6 +241,25 @@ Lines of Go, code and tests apart:
   once. One did not, the waiting film of a lesson in the trash, which `DeleteItem` lets go of before. The line stays,
   because data-model.md asks for it, and has a test now.
 
+## The rules at Cloudflare, and the rehearsal (T052, T053)
+
+- **`product-guard.sh`, check 4**: names of programs and libraries that fetch from YouTube, and the address of its files, in the
+  code and in the lists of packages. Tried with four planted names (a Go module, three npm packages, a line of a
+  Dockerfile): each was found, and words that only look alike were not.
+- **The names of Cloudflare's fields** in `deploy/r2/README.md` were read from its pages on 2026-12-25. "Respect origin" of the
+  contract is called "Use cache-control header if present, use default Cloudflare caching behavior if not" there. The same
+  pages say that Cloudflare keeps a copy of its own for each `Origin`, so an iPhone's copy never reaches hls.js.
+- **`media-rules`** in `host-check.sh` asks for one published film. Without one, or without any answer, it says nothing.
+  `faults.sh` causes it twice (no header, another site's header) and shows twice that something is no fault.
+- **The rehearsal has a part `film`**, also for each release: a film drawn by the site's own image is uploaded in the browser,
+  prepared on the server, published and watched. `media.alshimy.com` answers other sites there by `cors-public.json`.
+- **Seen failing with that file emptied**, with the same Caddyfile and MinIO as in the rehearsal and hls.js in Chromium: with the file
+  the film plays, without it the browser refuses the first list. The whole rehearsal was not run twice for it. It runs in CI
+  only; it cannot run on the machine where this was built.
+- **A fault of 009 that one rehearsal showed**: `host-check.sh` by hand and the one of the timer wrote the same half-finished file,
+  and the second one stopped with an error. Each run has its own file now. `faults.sh` ends another run in the middle on
+  purpose; a small copy of the old check failed in the same way as the rehearsal, and the new one does not.
+
 ## Pictures (T055)
 
 Each picture exists at 390 and 1440 px, light and dark, in `screenshots/`.

@@ -289,6 +289,20 @@ MUTE
     seen "the site's page may upload and another site's page may not"
     ;;
 
+  film)
+    # The browser uploaded a film, and a visitor watched it.
+    film="$(sql alshimy "SELECT v.public_key FROM items i JOIN media_asset_versions v ON v.id = i.video_asset_id WHERE i.state = 'published' AND v.state = 'READY'")"
+    [ -n "$film" ] || fail "no published lesson has a film"
+    for name in "$film" "${film%/*}/720p/playlist.m3u8" "${film%/*}/720p/s00000.ts"; do
+      allowed() { curl -s -o /dev/null -D - -H "Origin: $1" "https://media.alshimy.com/$name" | grep -ci "^access-control-allow-origin: $1" || true; }
+      [ "$(allowed https://alshimy.com)" = 1 ] || fail "the site's page may not read $name"
+      [ "$(allowed https://another.example)" = 0 ] || fail "another site's page may read $name"
+    done
+    "$(scripts)/host-check.sh" >/tmp/said 2>&1 || fail "the check of the server ended with an error"
+    if grep -q '^media-rules' /tmp/said; then fail "the check misses a rule that is there"; fi
+    seen "a film was uploaded, prepared and watched, and only the site's page may read its pieces"
+    ;;
+
   youtube)
     # The browser imported a playlist and set the channel; its frames were answered there.
     [ "$(sql alshimy "SELECT count(*) FROM items i JOIN series s ON s.id = i.series_id WHERE s.sync_enabled AND i.state = 'published'")" = 24 ] \

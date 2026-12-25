@@ -1,0 +1,9 @@
+[
+  {
+    "AllowedOrigins": ["https://alshimy.com"],
+    "AllowedMethods": ["GET", "HEAD"],
+    "AllowedHeaders": ["range"],
+    "ExposeHeaders": ["Content-Length", "Content-Range"],
+    "MaxAgeSeconds": 86400
+  }
+]

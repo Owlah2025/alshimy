@@ -133,6 +133,29 @@ row files-not-cleared "$(films PROCESS_FAILED "UPDATE media_assets SET retired_a
 row files-not-cleared "$(films READY "UPDATE media_assets SET retired_at = now() - interval '31 days' WHERE id = '$event';")" "$no_films"
 row fine "$(films READY "UPDATE media_assets SET retired_at = now() - interval '7 hours' WHERE id = '$event';")" "$no_films"
 
+# A published lesson with a film, and a storage that answers with these headers.
+lesson="$(films READY "$one UPDATE media_asset_versions SET public_key = 'media/' || id || '/hls/' || repeat('a', 24) || '/master.m3u8' WHERE id = '$event';
+  INSERT INTO items (id, item_type_id, category_id, title, slug, recorded_at, video_source, video_asset_id, state, published_at)
+    VALUES ('$event', '$event', '$event', 'rehearsal', 'rehearsal-film', current_date, 'r2', '$event', 'published', now());")"
+no_lesson="DELETE FROM items WHERE id = '$event'; $no_films"
+media() {
+  printf 'HTTP/2 200\r\n%s\r\n\r\n' "$1" >"$FAKE/answer"
+  pretend curl "case \"\$*\" in *media.alshimy.com*) cat '$FAKE/answer' ;; *) exec $(command -v curl) \"\$@\" ;; esac"
+}
+media "content-type: application/vnd.apple.mpegurl"
+row media-rules "$lesson" "$no_lesson"
+honest curl
+media "access-control-allow-origin: https://another.example"
+row media-rules "$lesson" "$no_lesson"
+honest curl
+media "access-control-allow-origin: https://alshimy.com"
+row fine "$lesson" "$no_lesson"
+honest curl
+# A storage that does not answer says nothing about its rules.
+pretend curl "case \"\$*\" in *media.alshimy.com*) exit 6 ;; *) exec $(command -v curl) \"\$@\" ;; esac"
+row fine "$lesson" "$no_lesson"
+honest curl
+
 # channel NAME, playlist NAME: YouTube has not answered for too long, and the check says NAME.
 channel() { row "$1" "UPDATE youtube_live SET failed_at = now() - interval '31 minutes', problem = 'unavailable'" "UPDATE youtube_live SET failed_at = NULL, problem = NULL"; }
 playlist() {

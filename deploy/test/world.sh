@@ -13,6 +13,11 @@ STORE=made-up-account.r2.cloudflarestorage.com
 
 mkdir -p "$WORLD/certs" "$WORLD/log"
 cp "$HERE/world.Caddyfile" "$WORLD/Caddyfile"
+jq -r 'to_entries[] | .key as $n | .value |
+  "@rule\($n) {", (.AllowedOrigins[] | "\theader Origin \(.)"), "\tmethod \(.AllowedMethods | join(" "))", "}",
+  "header @rule\($n) {", "\tAccess-Control-Allow-Origin {http.request.header.Origin}",
+  "\tAccess-Control-Expose-Headers \"\(.ExposeHeaders | join(", "))\"", "\tVary Origin", "\tdefer", "}"' \
+  "$HERE/../r2/cors-public.json" >"$WORLD/cors-public.caddy"
 cd "$WORLD/certs"
 if [ ! -f world.crt ]; then
   openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=made-up world" -keyout world-ca.key -out world-ca.crt \
@@ -28,7 +33,7 @@ cp "$ROOT/tls/cloudflare.crt" "$ROOT/tls/cloudflare.key" .
 cp world-ca.crt /usr/local/share/ca-certificates/world.crt
 update-ca-certificates >/dev/null 2>&1
 cp /etc/ssl/certs/ca-certificates.crt "$WORLD/ca-certificates.crt"
-grep -q "$STORE" /etc/hosts || echo "10.88.0.10 ghcr.io $STORE purge.alshimy.test ping.alshimy.test" >>/etc/hosts
+grep -q "$STORE" /etc/hosts || echo "10.88.0.10 ghcr.io $STORE media.alshimy.com purge.alshimy.test ping.alshimy.test" >>/etc/hosts
 # Docker reads the authorities when it starts.
 systemctl restart docker
 

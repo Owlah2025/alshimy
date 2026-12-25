@@ -16,7 +16,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 SERVER=alshimy-rehearsal
 PLAYWRIGHT="${REHEARSAL_PLAYWRIGHT:-mcr.microsoft.com/playwright:v1.62.0-noble}"
-ALL="install admin sign-in upload youtube crawl edge release broken rollback gate settings data-image migrate migrate-broken migrate-fails stopped visitor backup restore-test faults logs"
+ALL="install admin sign-in upload film youtube crawl edge release broken rollback gate settings data-image migrate migrate-broken migrate-fails stopped visitor backup restore-test faults logs"
 
 parts=() keep=no api="" web=""
 while [ $# -gt 0 ]; do
@@ -93,7 +93,7 @@ visitor() {
     --add-host "media.alshimy.com:$address" --add-host "made-up-account.r2.cloudflarestorage.com:$address" \
     --user "$(id -u):$(id -g)" --env HOME=/tmp --env NO_UPDATE_NOTIFIER=1 --env NODE_EXTRA_CA_CERTS=/trust/world-ca.crt --env ALSHIMY_E2E_EXTERNAL_ORIGIN=https://alshimy.com \
     --env ALSHIMY_PLAYWRIGHT_OUTPUT_DIR="/results/$part" --env ALSHIMY_PLAYWRIGHT_HTML_DIR=/tmp/report \
-    --volume "$WORK:/trust:ro" --volume "$RESULTS:/results" --volume "$REPO/frontend:/work:ro" --workdir /work "$PLAYWRIGHT" npx playwright test "$@"
+    --env REHEARSAL_FILM=/trust/film.mp4 --volume "$WORK:/trust:ro" --volume "$RESULTS:/results" --volume "$REPO/frontend:/work:ro" --workdir /work "$PLAYWRIGHT" npx playwright test "$@"
 }
 
 declare -A result
@@ -105,6 +105,13 @@ for part in "${parts[@]}"; do
   case "$part" in
     sign-in) visitor --project=rehearsal --grep "sign-in:" || code=$? ;;
     upload) { visitor --project=rehearsal --grep "upload:" && docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh upload; } || code=$? ;;
+    film)
+      # Playwright's image has no ffmpeg, so the one of the site draws the film: moving figures and a tone.
+      { docker run --rm --entrypoint ffmpeg --user "$(id -u):$(id -g)" --volume "$WORK:/out" rehearsal/api -loglevel error \
+        -f lavfi -i testsrc2=size=1280x720:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 20 \
+        -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac /out/film.mp4 \
+        && visitor --project=rehearsal --grep "film:" && docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh film; } || code=$?
+      ;;
     youtube) { visitor --project=rehearsal --grep "youtube:" && docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh youtube; } || code=$? ;;
     crawl) visitor --project=site-check || code=$? ;;
     *) docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh "$part" || code=$? ;;
