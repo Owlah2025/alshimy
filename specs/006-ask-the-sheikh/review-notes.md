@@ -165,3 +165,19 @@ into this branch. The answers of [owner-checklist.md](owner-checklist.md) are th
   network of the asker in every answer. A route that is added later and not walked there makes it fail.
 - `GET /admin/attention` stands in `internal/dashboard/`, which T060 completes. `auth.AskedByItself` has it, with its test.
 - The switch of the intake needs `CONTENT_MANAGEMENT`, as every route of the inbox; the settings still need their own capability.
+
+**The list (T028)**
+
+- The words of a search are in the state of the page only: not in its address, not in the storage of the browser. Coming back from a
+  question therefore shows the tab, the علم and the page, without the search. `admin-questions.spec.ts` looks through every address
+  that the page asks for.
+- Boxes stand only beside questions that can be closed. Tabs whose questions have an answer show no «اختار».
+- The three reasons in the window are the beginnings of the sentences that the asker reads. None is chosen beforehand.
+- The switch acts at once and sends what stands in the field of the message, also when it was not saved yet.
+- The number in the sidebar counts the questions that nobody began. It is asked for once a minute while the page is visible, and at
+  once after closing. The other numbers of `GET /admin/attention` are for the dashboard (T060).
+- The tabs of the panel can carry a number now, and the pages of a long list are one component (`pager.tsx`) for both lists.
+- On a phone the five tabs take two rows.
+- `navigation.test.ts` and `admin-access.spec.ts` said that `/admin/questions` does not exist; both are turned round here.
+- **New words for Ahmed**, beside those of [contracts/ui-routes.md](contracts/ui-routes.md): the line under the title, the empty lists,
+  «امسح البحث» and what a search finds, the three reasons, the messages after closing and after the switch, «احفظ الرسالة».

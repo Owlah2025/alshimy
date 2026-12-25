@@ -22,6 +22,7 @@ function sessionQuestions(): number {
 const sections: [string, string][] = [
   ["/admin/series", "السلاسل والدروس"],
   ["/admin/import", "استيراد من يوتيوب"],
+  ["/admin/questions", "الأسئلة"],
   ["/admin/live", "البث والإعلانات"],
   ["/admin/settings", "الإعدادات"],
 ];
@@ -38,7 +39,7 @@ const addresses = [
 ];
 
 /** The sections that later features build. Until then they are addresses like any other unknown one. */
-const unbuilt = ["questions", "ijazah", "exams", "grading", "templates"].map((name) => `/admin/${name}`);
+const unbuilt = ["ijazah", "exams", "grading", "templates"].map((name) => `/admin/${name}`);
 
 // SC-007: every admin page, not only one, refuses a signed-out visitor and a student.
 for (const path of addresses) {

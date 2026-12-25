@@ -103,7 +103,7 @@ export const adminItems: NavItem[] = [
   { id: "dashboard", label: adminLabels.dashboard, href: "/admin", icon: House, opensIn: "006" },
   { id: "series", label: adminLabels.series, href: "/admin/series", icon: BookOpen },
   { id: "import", label: adminLabels.import, href: "/admin/import", icon: Download },
-  { id: "questions", label: adminLabels.questions, href: "/admin/questions", icon: MessageCircleQuestion, opensIn: "006" },
+  { id: "questions", label: adminLabels.questions, href: "/admin/questions", icon: MessageCircleQuestion },
   { id: "ijazah", label: adminLabels.ijazah, href: "/admin/ijazah", icon: Award, opensIn: "008" },
   { id: "exams", label: adminLabels.exams, href: "/admin/exams", icon: ClipboardCheck, opensIn: "007" },
   { id: "grading", label: adminLabels.grading, href: "/admin/grading", icon: PenLine, opensIn: "007" },

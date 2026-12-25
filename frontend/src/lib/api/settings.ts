@@ -14,10 +14,22 @@ export type SiteSettings = PublicSettings & {
   youtube_channel_problem: ChannelProblem | null;
   version: number;
   updated_at: string;
+} & QuestionSettings;
+
+/** «الأسئلة» of the settings (spec 006, FR-043). What a form does not send stays as it is. */
+export type QuestionSettings = {
+  question_intake_open: boolean;
+  question_closed_message: string;
+  question_daily_limit: number;
+  question_intro: string;
+  answers_by_telegram: boolean;
 };
 
-/** What the form sends: the record without what the server keeps. */
-export type SiteSettingsInput = Omit<SiteSettings, "version" | "updated_at" | "youtube_channel" | "youtube_channel_problem">;
+/** What عام and القنوات send: the record without what the server keeps and what another tab changes. */
+export type SiteSettingsInput = Omit<
+  SiteSettings,
+  "version" | "updated_at" | "youtube_channel" | "youtube_channel_problem" | keyof QuestionSettings
+>;
 
 export type AdminEntry = {
   email: string;
