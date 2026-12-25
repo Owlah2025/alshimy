@@ -28,9 +28,15 @@ type studentCase struct {
 const ownAccountOnly = "no id in the request: the account is the session's (TestNothingUnderMeShowsAnotherStudent)"
 
 var studentCases = map[string]studentCase{
-	"GET /api/v1/me":        {foreign: ownAccountOnly},
-	"GET /api/v1/me/series": {foreign: ownAccountOnly},
-	"PATCH /api/v1/me":      {body: `{"name":"سارة أحمد محمود"}`, foreign: ownAccountOnly},
+	"GET /api/v1/me":           {foreign: ownAccountOnly},
+	"GET /api/v1/me/listening": {foreign: ownAccountOnly},
+	"GET /api/v1/me/series":    {foreign: ownAccountOnly},
+	// An id of a lesson is everybody's, and says nothing of who heard it.
+	"POST /api/v1/me/listening": {
+		body:    `{"changes":[{"item":"55555555-5555-4555-8555-555555555555","sound":{"sec":60,"duration":3000,"ago":1}}]}`,
+		foreign: ownAccountOnly,
+	},
+	"PATCH /api/v1/me": {body: `{"name":"سارة أحمد محمود"}`, foreign: ownAccountOnly},
 }
 
 var activeStudent = identity.Principal{
@@ -147,6 +153,41 @@ func TestStudentLimitsCountOneAccountOnly(t *testing.T) {
 		attempt := strings.HasPrefix(route.path, "/attempts/:id")
 		if route.limit.letThrough != attempt {
 			t.Errorf("%s /me%s goes on when nothing can count: %v", route.method, route.path, route.limit.letThrough)
+		}
+	}
+}
+
+// Research R18: the numbers of the routes that have one of their own.
+func TestHowOftenAStudentMayAsk(t *testing.T) {
+	own := map[string]int64{"POST /listening": 12}
+	limiter, err := ratelimit.New(awayRateStore{}, bytes.Repeat([]byte{0x31}, 32), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundation := &StudentFoundation{limiter: limiter}
+	for _, route := range foundation.routes() {
+		key := route.method + " " + route.path
+		want, ok := own[key]
+		if !ok {
+			want = 120
+		}
+		if got := route.limit.policy.Rules[0].Limit; got != want {
+			t.Errorf("%s answers %d times a minute, want %d", key, got, want)
+		}
+		if !ok {
+			continue
+		}
+		router := gin.New()
+		router.Use(requestIDMiddleware(), func(c *gin.Context) { c.Set(ctxUserIDKey, c.Query("as")) })
+		router.GET("/", foundation.requireStudentRate(route.limit), func(c *gin.Context) { c.Status(http.StatusNoContent) })
+		for call := int64(1); call <= want+1; call++ {
+			rec := do(router, httptest.NewRequest(http.MethodGet, "/?as=first", nil))
+			if refused := rec.Code == http.StatusTooManyRequests; refused != (call > want) || refused != (rec.Header().Get("Retry-After") != "") {
+				t.Errorf("%s, call %d = %d, Retry-After %q", key, call, rec.Code, rec.Header().Get("Retry-After"))
+			}
+		}
+		if rec := do(router, httptest.NewRequest(http.MethodGet, "/?as=second", nil)); rec.Code != http.StatusNoContent {
+			t.Errorf("%s for a second student = %d", key, rec.Code)
 		}
 	}
 }

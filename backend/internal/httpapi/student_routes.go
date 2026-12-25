@@ -68,6 +68,9 @@ type studentLimit struct {
 // everythingElse is the limit of every route without a number of its own.
 var everythingElse = studentLimit{policy: ratelimit.StudentPolicy("me", ratelimit.StudentRequestsPerMinute), of: signedInAccount}
 
+// listeningChanges: a page gathers what it has to say and sends it rarely.
+var listeningChanges = studentLimit{policy: ratelimit.StudentPolicy("me-listening", ratelimit.ListeningChangesPerMinute), of: signedInAccount}
+
 // studentRoute is one route under /me. The list is a value, so that a test can
 // read the limit of each one.
 type studentRoute struct {
@@ -83,6 +86,8 @@ func (f *StudentFoundation) routes() []studentRoute {
 		{method: http.MethodGet, path: "", limit: everythingElse, handle: h.profile},
 		{method: http.MethodPatch, path: "", limit: everythingElse, body: func() any { return &studentNameRequest{} }, handle: h.rename},
 		{method: http.MethodGet, path: "/series", limit: everythingElse, handle: h.series},
+		{method: http.MethodGet, path: "/listening", limit: everythingElse, handle: h.places},
+		{method: http.MethodPost, path: "/listening", limit: listeningChanges, body: func() any { return &listeningRequest{} }, handle: h.listen},
 	}
 }
 

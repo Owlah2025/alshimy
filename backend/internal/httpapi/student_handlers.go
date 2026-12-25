@@ -50,6 +50,28 @@ func (h *studentHandlers) series(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": series})
 }
 
+type listeningRequest struct {
+	Changes []listening.Change `json:"changes"`
+}
+
+// places is what the account knows, for a device that has just been signed in.
+func (h *studentHandlers) places(c *gin.Context) {
+	places, err := h.listening.Places(c.Request.Context(), signedInAccount(c))
+	if err != nil {
+		writeStudentProblem(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": places})
+}
+
+func (h *studentHandlers) listen(c *gin.Context) {
+	if err := h.listening.Write(c.Request.Context(), signedInAccount(c), bound[listeningRequest](c).Changes); err != nil {
+		writeStudentProblem(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 func writeStudentProblem(c *gin.Context, err error) {
 	var name identity.NameError
 	switch {
@@ -57,7 +79,11 @@ func writeStudentProblem(c *gin.Context, err error) {
 		writeProblem(c, nameProblem(name, "name"))
 	case errors.Is(err, identity.ErrNameLocked):
 		writeProblem(c, problem.NameLocked())
-	case errors.Is(err, identity.ErrAccountNotFound):
+	case errors.Is(err, listening.ErrChanges):
+		writeProblem(c, problem.ValidationFailed().WithViolations(problem.Violation{
+			Code: "INVALID_VALUE", Detail: "The changes do not fit.", Location: problem.LocationBody, Pointer: "#/changes",
+		}))
+	case errors.Is(err, identity.ErrAccountNotFound), errors.Is(err, listening.ErrNoStudent):
 		// The account ended between the door and here.
 		writeProblem(c, problem.NotFound())
 	default:

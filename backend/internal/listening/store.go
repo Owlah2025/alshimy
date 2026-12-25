@@ -18,13 +18,14 @@ import (
 type Store struct {
 	db        *pgxpool.Pool
 	publicURL func(key string) string
+	now       func() time.Time
 }
 
 func NewStore(db *pgxpool.Pool, publicURL func(key string) string) (*Store, error) {
 	if db == nil || publicURL == nil {
 		return nil, errors.New("the listening needs a database and the address of public files")
 	}
-	return &Store{db: db, publicURL: publicURL}, nil
+	return &Store{db: db, publicURL: publicURL, now: time.Now}, nil
 }
 
 const (

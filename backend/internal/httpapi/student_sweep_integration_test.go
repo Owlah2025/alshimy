@@ -137,8 +137,72 @@ func TestNothingUnderMeShowsAnotherStudent(t *testing.T) {
 		!strings.Contains(rec.Body.String(), `{"data":[{"title":"`+heard+`","slug":"heard","image":null,"heard":1,"lessons":1,"at":"`) {
 		t.Errorf("the first student's series = %d: %s", rec.Code, rec.Body.String())
 	}
-	if rec := second.ask(http.MethodGet, "/me/series", ""); rec.Body.String() != `{"data":[]}` {
-		t.Errorf("a student who heard nothing has %s", rec.Body.String())
+	for _, path := range []string{"/me/series", "/me/listening"} {
+		if rec := second.ask(http.MethodGet, path, ""); rec.Body.String() != `{"data":[]}` {
+			t.Errorf("%s of a student who heard nothing is %s", path, rec.Body.String())
+		}
+	}
+}
+
+// FR-013, FR-014: what one device sends is there on the next one, in the shape of
+// contracts/http-api.md.
+func TestListeningOverHTTP(t *testing.T) {
+	site := newStudentSite(t)
+	phone := site.student("student@example.com", "سارة أحمد محمود")
+	laptop := site.signIn(phone.account, "student@example.com")
+	other := site.student("other@example.com", "منى سعيد إبراهيم")
+	site.exec(`INSERT INTO categories (name, slug) VALUES ('فقه', 'فقه')`)
+	const series, lesson, film = "66666666-6666-4666-8666-666666666666", "77777777-7777-4777-8777-777777777771", "77777777-7777-4777-8777-777777777772"
+	site.exec(`INSERT INTO series (id, title, slug, category_id, status, state, published_at)
+		SELECT $1::uuid, 'سلسلة', 'series', id, 'ongoing', 'published', now() FROM categories WHERE slug = 'فقه'`, series)
+	for number, id := range []string{lesson, film} {
+		site.exec(`INSERT INTO items (id, series_id, number, title, recorded_at, duration_sec, video_source, youtube_video_id, state, published_at)
+			VALUES ($1::uuid, $2::uuid, $3::int, 'درس', '2026-01-01', 3000, 'youtube', 'abcdefghijk', 'published', now())`, id, series, number+1)
+	}
+
+	rec := phone.ask(http.MethodPost, "/me/listening", `{"changes":[
+		{"item":"`+lesson+`","sound":{"sec":1800,"duration":3000,"ago":0.25},"film":null,"heard":null},
+		{"item":"`+film+`","sound":{"sec":300,"duration":3000,"ago":null},"film":{"sec":750,"duration":2900,"ago":60},"heard":{"value":true,"ago":90}},
+		{"item":"88888888-8888-4888-8888-888888888888","heard":{"value":true,"ago":0}}]}`)
+	if rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+		t.Fatalf("sending = %d: %s", rec.Code, rec.Body.String())
+	}
+	rec = laptop.ask(http.MethodGet, "/me/listening", "")
+	for _, part := range []string{
+		`{"data":[{"item":"` + lesson + `","series":"` + series + `","sound":{"sec":1800,"duration":3000},"film":null,"last":"sound","heard":false,"at":"`,
+		`{"item":"` + film + `","series":"` + series + `","sound":{"sec":300,"duration":3000},"film":{"sec":750,"duration":2900},"last":"film","heard":true,"at":"`,
+	} {
+		if !strings.Contains(rec.Body.String(), part) {
+			t.Errorf("the laptop is missing %s in %s", part, rec.Body.String())
+		}
+	}
+	if rec.Code != http.StatusOK || strings.Count(rec.Body.String(), `"item"`) != 2 || rec.Header().Get("Cache-Control") != "private, no-store" {
+		t.Errorf("fetching = %d, %q: %s", rec.Code, rec.Header().Get("Cache-Control"), rec.Body.String())
+	}
+	if rec := other.ask(http.MethodGet, "/me/listening", ""); rec.Body.String() != `{"data":[]}` {
+		t.Errorf("another student sees %s", rec.Body.String())
+	}
+
+	for name, body := range map[string]string{
+		"nothing":               `{"changes":[]}`,
+		"a mark without value":  `{"changes":[{"item":"` + lesson + `","heard":{"ago":1}}]}`,
+		"a place without place": `{"changes":[{"item":"` + lesson + `","sound":{"duration":3000,"ago":1}}]}`,
+	} {
+		if rec := phone.ask(http.MethodPost, "/me/listening", body); rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `"#/changes"`) {
+			t.Errorf("%s = %d: %s", name, rec.Code, rec.Body.String())
+		}
+	}
+	for name, body := range map[string]string{
+		"a time of the device": `{"changes":[{"item":"` + lesson + `","sound":{"sec":1,"duration":3000,"ago":1,"at":"2026-01-01T00:00:00Z"}}]}`,
+		"somebody else":        `{"account":"` + other.account + `","changes":[{"item":"` + lesson + `","heard":{"value":true,"ago":1}}]}`,
+		"words for a number":   `{"changes":[{"item":"` + lesson + `","sound":{"sec":"60","duration":3000,"ago":1}}]}`,
+	} {
+		if rec := phone.ask(http.MethodPost, "/me/listening", body); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s = %d: %s", name, rec.Code, rec.Body.String())
+		}
+	}
+	if rec := laptop.ask(http.MethodGet, "/me/listening", ""); strings.Count(rec.Body.String(), `"sec":1800`) != 1 {
+		t.Errorf("after the refusals: %s", rec.Body.String())
 	}
 }
 

@@ -70,7 +70,9 @@ DELETE /api/v1/sessions
 POST /api/v1/password-changes
 POST /api/v1/session-confirmations
 GET /api/v1/me
+GET /api/v1/me/listening
 GET /api/v1/me/series
+POST /api/v1/me/listening
 PATCH /api/v1/me
 POST /api/v1/student-registrations
 POST /api/v1/email-verification-codes

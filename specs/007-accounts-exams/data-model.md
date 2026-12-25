@@ -101,8 +101,8 @@ place without a time only when none is stored. The mark is taken when its time i
 also sets both places to 0 with the time of the taking back, except one that is newer. So an old place that arrives later
 does not bring the lesson back.
 
-Used last is the film when `film_position_at` is there and newer than `position_at`, or `position_at` is empty. Otherwise it
-is the sound.
+Used last is the film when the sound has no place, or when `film_position_at` is newer than `position_at` or alone. Otherwise
+it is the sound.
 
 ## `exams`
 
