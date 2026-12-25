@@ -457,7 +457,7 @@ same commit beside it was green. **The pause fix `5a48ab1` is not the cause**; i
   picture, 208 and 1,208 pieces. The runs of four hours were stopped after 44 and 18 minutes of the film, when the memory no longer grew, so
   their pieces were not looked at. `TestEachPieceHoldsTheSoundOfItsPicture` has three more films: a minute
   without a new picture, a new one every 8 seconds, one for the whole of it. All three failed before.
-- **Left open: a film whose picture ends long before its sound.** Some programs give the last picture no length of its own, so the file says
+- **A film whose picture ends long before its sound** (left open here, repaired with 006: `specs/006-ask-the-sheikh/review-notes.md`). Some programs give the last picture no length of its own, so the file says
   that the picture ends there. With 10 seconds of picture and 90 of sound the list ends after 10 seconds and its last piece holds the rest of
   the sound; «صوت فقط» is whole. With a single picture of a thirtieth of a second the film is refused. It was so before, and it needs a rule
   of its own (step 8 measures each stream against itself), so it is not in this repair. Proposal: the last picture stays until the sound ends.

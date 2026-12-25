@@ -296,13 +296,18 @@ twenty a day and the other specs of the panel ask too.
 - **New words for Ahmed**: «رد صوتي على سؤالك …. اسمعه في صفحة المتابعة.» for who forbids recordings in Telegram, and
   `strings.settings.questions.bot`.
 
+## Repairs of 005 that came with this branch
+
+- **A film whose picture ends before its sound** keeps its last picture until the sound ends, and a film with one picture of a thirtieth of a
+  second is taken like the others (decided on PR #10, 2026-12-25). Tried with the shipped ffmpeg: 10 seconds, one second, half a minute and
+  a thirtieth of a second of picture under 40 seconds of sound; each of the 7 pieces has its picture and its sound. A picture stream that
+  says it has no length at all is still refused with `VIDEO_FORMAT`; no program here could be made to write one.
+- **A film whose sound ends first** gets silence in its two levels, and the MP3 stays as it was. Ten minutes of 720p with 5 seconds of sound:
+  382 MB at most before, 213 MB now.
+- What is filled up is exactly the time between the two ends, so a stream that lost a part is still found too short.
+
 ## Still to do, from the reviews
 
-- **Before the site opens**: a film whose picture ends long before its sound keeps its last picture until the sound ends, and a film whose
-  only picture is very short is taken as well, or refused with a message that says what to do (decided on PR #10, 2026-12-25). In a
-  commit of its own, test first, before the review after phase 8.
-- In the same place: only the sounds of the two levels are filled with silence up to the end of the picture, so that memory does not grow
-  with a sound that ends early. And `host-check.sh` says something when a film of the site answers 404 or 5xx (review of `b506293`).
 - T058 deletes the rows of `question_counters` that are older than yesterday, with a test (review of `d2cc569`).
 - The picture `admin-film-back-1440` differed between two runs. It gets steady without a wider tolerance (reviewer, 2026-12-25).
 - T049: the look for the asker's name finds «للسيد» when the name is «السيد» (review of the plan).

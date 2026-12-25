@@ -133,7 +133,7 @@ const (
 // found. One reader would come to it with the sound of the whole hour in memory;
 // the reader of the sound waits for the picture.
 func filmArguments(f film, levels []filmLevel) []string {
-	end := strconv.FormatFloat(f.end().Seconds()*1.01, 'f', 3, 64)
+	end := exactSeconds(f.end() * 101 / 100)
 	common := []string{"-map_metadata", "-1", "-map_chapters", "-1", "-sn", "-dn", "-t", end}
 	sound := func(encoder string, at int) []string {
 		if !f.hasSound() {
@@ -172,7 +172,9 @@ func filmArguments(f film, levels []filmLevel) []string {
 // pictures a second once for all levels. A film of fewer than 10, such as one
 // drawing under a voice, shows each picture several times: ffmpeg holds back a
 // number of pictures, and the sound waits for them. ffmpeg itself turns a film
-// that was held upright before the first filter.
+// that was held upright before the first filter. When the picture ends before the
+// sound, its last one stays: also one that is shorter than the time between two
+// pictures, which would be left out otherwise.
 func pictureFilters(f film, levels []filmLevel) string {
 	fit := func(level filmLevel) string {
 		return fmt.Sprintf("scale=w='min(iw,%d)':h='min(ih,%d)':force_original_aspect_ratio=decrease:force_divisible_by=2", level.Width, level.Height)
@@ -183,7 +185,11 @@ func pictureFilters(f film, levels []filmLevel) string {
 			"zscale=transferin="+f.transfer+":primariesin=bt2020:matrixin=bt2020nc:transfer=linear:npl=100", "format=gbrpf32le",
 			"zscale=primaries=bt709", "tonemap=tonemap=hable:desat=0", "zscale=transfer=bt709:matrix=bt709:range=tv")
 	}
-	picture = append(picture, "fps=fps='if(gt(source_fps,0),clip(source_fps,10,30),30)'", "format=yuv420p")
+	thin := "fps=fps='if(gt(source_fps,0),clip(source_fps,10,30),30)'"
+	if missing := f.soundEnd - f.pictureEnd; f.hasSound() && missing > 0 {
+		thin += ":eof_action=pass,tpad=stop_mode=clone:stop_duration=" + exactSeconds(missing)
+	}
+	picture = append(picture, thin, "format=yuv420p")
 	line := fmt.Sprintf("[0:%d]%s", f.picture, strings.Join(picture, ","))
 	if len(levels) == 1 {
 		return line + "[picture0]"
@@ -191,14 +197,27 @@ func pictureFilters(f film, levels []filmLevel) string {
 	return line + fmt.Sprintf(",split=2[picture0][large];[large]%s[picture1]", fit(levels[1]))
 }
 
-// soundFilters makes the sound for so many files. It starts at second 0 of the
-// picture, or «صوت فقط» would go on at the wrong place.
+// soundFilters makes the sound for so many files, the last of which is the sound
+// alone. It starts at second 0 of the picture, or «صوت فقط» would go on at the
+// wrong place. A sound that ends before the picture goes on as silence in the
+// levels: they would wait in memory for it, about a gigabyte for each hour.
 func soundFilters(f film, files int) string {
 	line := fmt.Sprintf("[1:%d]aresample=async=1:first_pts=0,aresample=48000,aformat=channel_layouts=mono,asplit=%d", f.sound, files)
+	var silence string
 	for index := range files {
+		if f.soundEnd < f.pictureEnd && index < files-1 {
+			line += fmt.Sprintf("[heard%d]", index)
+			silence += fmt.Sprintf(";[heard%d]apad=whole_dur=%s[sound%d]", index, exactSeconds(f.pictureEnd), index)
+			continue
+		}
 		line += fmt.Sprintf("[sound%d]", index)
 	}
-	return line
+	return line + silence
+}
+
+// exactSeconds is a length as ffmpeg reads it.
+func exactSeconds(length time.Duration) string {
+	return strconv.FormatFloat(length.Seconds(), 'f', 3, 64)
 }
 
 // Transcode prepares a film without telling anybody how far it is.

@@ -204,28 +204,73 @@ func TestEachPieceHoldsTheSoundOfItsPicture(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			wantPiecesInStep(t, studio.published(t, result), result, 15)
+		})
+	}
+}
+
+// wantPiecesInStep looks into each piece of each level.
+func wantPiecesInStep(t *testing.T, directory string, result TranscodeResult, count int) {
+	t.Helper()
+	for _, level := range result.Renditions {
+		pieces, err := filepath.Glob(filepath.Join(directory, level.Name, "s*.ts"))
+		if err != nil || len(pieces) != count {
+			t.Fatalf("%s has %d pieces, want %d (%v)", level.Name, len(pieces), count, err)
+		}
+		for _, piece := range pieces {
+			first := func(stream string) float64 {
+				at := math.Inf(1)
+				for _, packet := range asked(t, "-select_streams", stream, "-show_entries", "packet=pts_time", piece) {
+					second, err := strconv.ParseFloat(strings.Trim(packet, ","), 64)
+					if err != nil {
+						t.Fatalf("%s: %v", filepath.Base(piece), err)
+					}
+					at = min(at, second)
+				}
+				return at
+			}
+			if picture, sound := first("v"), first("a"); !(math.Abs(picture-sound) < 0.5) {
+				t.Errorf("%s/%s: the picture begins at %.1f, the sound at %.1f", level.Name, filepath.Base(piece), picture, sound)
+			}
+		}
+	}
+}
+
+// Some programs write the last page of a lesson without its length, and a voice
+// over one drawing can come with a picture of a thirtieth of a second. The last
+// picture stays until the voice ends, or the end of the film would be one piece
+// of many minutes that nobody can go into. The other way round the film is silent
+// to its end, and says so in each piece: a level that waits for a sound that never
+// comes stays in memory whole. The sound file has the sound and nothing else.
+func TestTheLastPictureStaysAndASoundThatEndsEarlyIsSilence(t *testing.T) {
+	const length = 40
+	for name, tc := range map[string]struct {
+		picture        string
+		pictureSeconds string
+		soundSeconds   string
+		sound          time.Duration
+	}{
+		"the picture ends after 10 seconds":        {"testsrc2=size=1280x720:rate=30", "10", "40", 40 * time.Second},
+		"one picture of a thirtieth of a second":   {"testsrc2=size=1280x720:rate=30", "0.03", "40", 40 * time.Second},
+		"one picture of a second, in a small film": {"testsrc2=size=640x360:rate=1", "1", "40", 40 * time.Second},
+		"one picture of half a minute":             {"testsrc2=size=1280x720:rate=1/30", "30", "40", 40 * time.Second},
+		"the sound ends after 5 seconds":           {"testsrc2=size=1280x720:rate=30", "40", "5", 5 * time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			studio := newStudio(t)
+			result, err := studio.prepare(fileBytes(t, drawFilm(t, "film.mp4", arguments(
+				[]string{"-t", tc.pictureSeconds}, drawn(tc.picture), []string{"-t", tc.soundSeconds}, drawn(tone), h264, []string{"-c:a", "aac"})...)))
+			if err != nil {
+				t.Fatal(err)
+			}
 			directory := studio.published(t, result)
-			for _, level := range result.Renditions {
-				pieces, err := filepath.Glob(filepath.Join(directory, level.Name, "s*.ts"))
-				if err != nil || len(pieces) != 15 {
-					t.Fatalf("%s has %d pieces, want 15 (%v)", level.Name, len(pieces), err)
-				}
-				for _, piece := range pieces {
-					first := func(stream string) float64 {
-						at := math.Inf(1)
-						for _, packet := range asked(t, "-select_streams", stream, "-show_entries", "packet=pts_time", piece) {
-							second, err := strconv.ParseFloat(strings.Trim(packet, ","), 64)
-							if err != nil {
-								t.Fatalf("%s: %v", filepath.Base(piece), err)
-							}
-							at = min(at, second)
-						}
-						return at
-					}
-					if picture, sound := first("v"), first("a"); !(math.Abs(picture-sound) < 0.5) {
-						t.Errorf("%s/%s: the picture begins at %.1f, the sound at %.1f", level.Name, filepath.Base(piece), picture, sound)
-					}
-				}
+			wantPiecesInStep(t, directory, result, (length+pieceSeconds-1)/pieceSeconds)
+			if got := time.Duration(result.TrustedDurationMS) * time.Millisecond; !sameLength(got, length*time.Second) {
+				t.Errorf("the film lasts %s, want %d seconds", got, length)
+			}
+			if got := seconds(asked(t, "-show_entries", "format=duration", filepath.Join(directory, soundFile))[0]); !sameLength(got, tc.sound) {
+				t.Errorf("the sound file lasts %s, want %s", got, tc.sound)
 			}
 		})
 	}
