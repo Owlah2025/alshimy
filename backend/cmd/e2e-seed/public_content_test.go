@@ -241,7 +241,7 @@ func seedPublicContent(ctx context.Context, tx pgx.Tx) error {
 		run  func() error
 	}{
 		{"settings", s.settings}, {"taxonomy", s.taxonomy}, {"الأربعين", s.nawawi}, {"the other series", s.otherSeries},
-		{"standalone items", s.standalone}, {"secrets", s.secrets}, {"schedule", s.schedule},
+		{"standalone items", s.standalone}, {"secrets", s.secrets}, {"schedule", s.schedule}, {"questions", s.questions},
 	} {
 		if err := step.run(); err != nil {
 			return fmt.Errorf("%s: %w", step.name, err)
@@ -251,9 +251,13 @@ func seedPublicContent(ctx context.Context, tx pgx.Tx) error {
 }
 
 // settings are the prototype's own words (Schedule.dc.html, About.dc.html), and
-// links that lead to nobody's channel.
+// links that lead to nobody's channel. The intake is open, as an admin opens it,
+// and a bot is there, as the worker writes down once Telegram named it.
 func (s *publicSeeder) settings() error {
-	return s.exec(`UPDATE site_settings SET mosque_name = 'مسجد الدفراوي', mosque_address = '[عنوان المسجد]',
+	if err := s.exec(`INSERT INTO service_checks (name, ok, detail) VALUES ('telegram', true, '{"username": "alshimy_example_bot"}')`); err != nil {
+		return err
+	}
+	return s.exec(`UPDATE site_settings SET question_intake_open = true, mosque_name = 'مسجد الدفراوي', mosque_address = '[عنوان المسجد]',
 		mosque_map_url = 'https://maps.example.com/mosque', sheikh_role_line = 'مدرّس بمسجد الدفراوي',
 		about_text = '[نشأة الشيخ وطلبه للعلم وشيوخه ومؤلفاته، بالنص اللي يكتبه الشيخ]',
 		youtube_url = 'https://youtube.example.com/channel', facebook_url = 'https://facebook.example.com/page',
@@ -490,6 +494,47 @@ func (s *publicSeeder) schedule() error {
 			        CASE WHEN $8::text IS NOT NULL THEN DATE '2099-12-31' END, $8::text IS NOT NULL)`,
 			v.weekday, v.time, v.title, v.note, v.slug, order+1, v.active, v.notice); err != nil {
 			return fmt.Errorf("%s: %w", v.title, err)
+		}
+	}
+	return nil
+}
+
+// questions are published answers, whose askers are gone already, and two that
+// nobody but an admin may see: one that waits, and one with a private answer.
+func (s *publicSeeder) questions() error {
+	for i, v := range []struct{ title, body, category, visibility string }{
+		{"سؤال تجريبي عن الجمع بين الصلاتين في السفر", "[نص رد الشيخ]", "فقه", "publishable"},
+		{"سؤال تجريبي عن قصر الصلاة في السفر القصير", "[نص رد الشيخ]", "فقه", "publishable"},
+		{"سؤال تجريبي عن فضل سورة الكهف", "[نص رد الشيخ]", "تفسير", "publishable"},
+		{"", "SECRET-الصلاة رد خاص", "فقه", "private"},
+		{"", "", "SECRET-علم", ""},
+	} {
+		asked := "SECRET-الصلاة سؤال تجريبي كما كتبه صاحبه"
+		if err := s.exec(`
+			INSERT INTO questions (id, request_id, code, track_hash, email, body, category_id, channel, created_at)
+			VALUES ($1::uuid, $1::uuid, $2, sha256($2::text::bytea), 'SECRET-asker@example.com', $3, (SELECT id FROM categories WHERE slug = $4), 'email',
+			        now() - make_interval(days => $5))`,
+			fmt.Sprintf("%s0a-0000-0000-0000-%012d", secretIDPrefix, 900+i), fmt.Sprintf("Q-SEED%d", 2+i), asked, v.category, 20-i); err != nil {
+			return fmt.Errorf("question %d: %w", i, err)
+		}
+		if v.body == "" {
+			continue
+		}
+		id := fmt.Sprintf("%s0a-0000-0000-0000-%012d", secretIDPrefix, 900+i)
+		if err := s.exec(`INSERT INTO answers (question_id, body, visibility, drafted_by, sent_by, sent_at)
+			VALUES ($1::uuid, $2, $3, $4::uuid, $4::uuid, now() - make_interval(days => $5))`, id, v.body, v.visibility, seededAdminID, 10-i); err != nil {
+			return fmt.Errorf("answer %d: %w", i, err)
+		}
+		if err := s.exec(`UPDATE questions SET status = 'answered', finished_at = now() - make_interval(days => $2) WHERE id = $1::uuid`, id, 10-i); err != nil {
+			return fmt.Errorf("answered %d: %w", i, err)
+		}
+		if v.title == "" {
+			continue
+		}
+		if err := s.exec(`UPDATE questions SET email = NULL, personal_deleted_at = now(), public_title = $2,
+				public_number = nextval('question_public_numbers'), published_at = now() - make_interval(days => $4), published_by = $3::uuid
+			WHERE id = $1::uuid`, id, v.title, seededAdminID, 9-i); err != nil {
+			return fmt.Errorf("published %d: %w", i, err)
 		}
 	}
 	return nil

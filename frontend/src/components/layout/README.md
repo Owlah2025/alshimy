@@ -13,6 +13,6 @@ its address answers "not found". To open a section, in one commit:
 |---|---|---|
 | `004` | `/admin/import`, `/admin/live` | |
 | `005` | nothing: it adds to pages that exist | |
-| `006` | `/ask`, `/qa`, `/admin/questions`, the tab الأسئلة, and `/admin` as the dashboard | the bottom bar has four places again; the note on `/about` and the button in the menu and the header come back with `askSection`. The page of `/admin` replaces its redirect |
+| `006` | `/ask` (open), `/qa`, `/admin/questions`, the tab الأسئلة, and `/admin` as the dashboard | the bottom bar has four places again; the note on `/about` and the button in the menu and the header come back with `askSection`. The page of `/admin` replaces its redirect |
 | `007` | `/exams`, `/me`, `/admin/exams`, `/admin/grading` | a student lands on `/me` again: `roleRoot` in `lib/identity/return-to.ts`; the button حسابي comes back with `accountSection` |
 | `008` | `/admin/ijazah`, `/admin/templates` | |

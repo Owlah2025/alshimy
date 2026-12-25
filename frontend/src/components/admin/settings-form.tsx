@@ -11,7 +11,7 @@ import { fieldMessages } from "@/lib/admin/messages";
 import { settingsApi, type SiteSettings, type SiteSettingsInput } from "@/lib/api/settings";
 import { refreshSiteSettings } from "@/lib/api/settings-actions";
 import { strings } from "@/lib/strings";
-import { useLeaveGuard } from "./leave-guard";
+import { useLeaveGuard } from "@/components/common/leave-guard";
 import { Notice, type NoticeValue } from "./notice";
 import { describe, textButtonClass } from "./panel";
 import { SettingsCard, SettingsHeader } from "./settings-tabs";

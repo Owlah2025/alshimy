@@ -8,7 +8,7 @@ import { stillFilm } from "../films";
 import { lessonID, LISTENED, NAWAWI } from "../public/pages";
 import { ADMIN } from "../session/principals";
 import { ADMIN_PAGE_PACE_MS, issueSession, signInWithSeededSession } from "../session/sign-in";
-import { FILM_STATES, MAINTENANCE, opensMenu, OWN_STATES, type Picture } from "./pages";
+import { ASK_STATES, FILM_STATES, MAINTENANCE, opensMenu, OWN_STATES, type Picture } from "./pages";
 
 /**
  * Shared by the review pictures (screenshots.spec.ts) and the layout baselines (baselines.spec.ts),
@@ -436,6 +436,36 @@ async function holdLastLessonsStill(page: Page): Promise<void> {
   }
 }
 
+/** Fills the form of «اسأل الشيخ». No question of a picture is stored: the refusals are answered here. */
+async function showAsking(page: Page, state: (typeof ASK_STATES)[number]): Promise<void> {
+  const send = page.getByRole("button", { name: "إرسال السؤال" });
+  if (state === "wrong") {
+    await page.getByRole("textbox", { name: "سؤالك" }).fill("سؤال");
+    await send.click();
+    await expect(page.getByText("اكتب إيميلك.")).toBeVisible();
+    return;
+  }
+  const refusal = { limit: { code: "QUESTION_LIMIT_EMAIL", limit: 2 }, network: { code: "QUESTION_LIMIT_NETWORK" } }[state as string];
+  if (refusal) {
+    await page.route("**/api/v1/questions", (route) =>
+      route.fulfill({ status: 409, contentType: "application/problem+json", json: { type: "about:blank", title: "Refused", status: 409, ...refusal } }),
+    );
+  }
+  await page.getByRole("textbox", { name: "البريد الإلكتروني" }).fill(state === "slip" ? "name@gmial.com" : "name@example.com");
+  await page.getByRole("textbox", { name: "سؤالك" }).fill("سؤال تجريبي عن الجمع بين الصلاتين لو السفر قصير");
+  await expect(page.getByTestId("similar-questions").getByRole("link").first()).toBeVisible();
+  if (state === "slip") await expect(page.getByRole("button", { name: /تقصد/ })).toBeVisible();
+  if (refusal) await send.click();
+  if (state === "limit") await expect(page.getByTestId("ask-card")).toBeFocused();
+  if (state === "network") await expect(page.getByText(/وصل من الشبكة دي/)).toBeInViewport();
+  if (state === "leave") {
+    await page.locator('a[href="/"]:visible').first().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await animationsOver(page);
+  }
+  await page.mouse.move(0, 0);
+}
+
 export async function openForPicture(context: BrowserContext, { route, status = 200 }: Picture): Promise<Page> {
   if (route === MAINTENANCE) {
     const page = await context.newPage();
@@ -551,6 +581,8 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await page.getByLabel("رابط الفيديو").evaluate((element) => element.scrollIntoView({ block: "center" }));
     await page.mouse.move(0, 0);
   }
+  const asking = ASK_STATES.find((state) => route.endsWith(`#ask-${state}`));
+  if (asking) await showAsking(page, asking);
   if (route.endsWith("#missing") || route.endsWith("#unfound")) {
     await page.getByTestId("missing-videos").getByText("اعرض الدروس (").click();
     await page.mouse.move(0, 0);

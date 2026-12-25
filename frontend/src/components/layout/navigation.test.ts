@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   accountSection,
+  answersSection,
   activeAdminItem,
   activeBottomItem,
   activeDesktopItem,
@@ -12,6 +13,7 @@ import {
   bottomItems,
   desktopItems,
   footerItems,
+  isOpen,
   menuItems,
   openItems,
   settingsTabs,
@@ -26,7 +28,7 @@ test("the lists have the prototype's lengths", () => {
 });
 
 /** Every list that shows links, and the single buttons. */
-const everySection: Section[] = [...menuItems, ...desktopItems, ...bottomItems, ...footerItems, ...adminItems, accountSection, askSection];
+const everySection: Section[] = [...menuItems, ...desktopItems, ...bottomItems, ...footerItems, ...adminItems, accountSection, askSection, answersSection];
 
 /** The addresses that have a `page.tsx` under src/app; a folder in round brackets is no part of the address. */
 function builtRoutes(): Set<string> {
@@ -63,7 +65,9 @@ test("visitors and admins see the sections that are built, and no other", () => 
   const ids = (list: readonly (Section & { id: string })[]) => openItems(list).map((item) => item.id);
   assert.deepEqual(ids(menuItems), ["home", "series", "lectures", "schedule", "about", "search"]);
   assert.deepEqual(ids(desktopItems), ["home", "series", "lectures", "schedule", "about"]);
-  assert.deepEqual(ids(bottomItems), ["home", "series", "search"]);
+  assert.deepEqual(ids(bottomItems), ["home", "series", "ask", "search"]);
+  assert.equal(isOpen(askSection), true);
+  assert.equal(isOpen(answersSection), false);
   assert.deepEqual(ids(footerItems), ["series", "schedule", "privacy"]);
   assert.deepEqual(ids(adminItems), ["series", "import", "live", "settings"]);
   assert.deepEqual(ids(settingsTabs), ["general", "admins", "channels", "schedule"]);

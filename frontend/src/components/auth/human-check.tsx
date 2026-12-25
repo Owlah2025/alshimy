@@ -5,18 +5,21 @@ import { humanCheckOnPage, type HumanCheck, type HumanCheckAction } from "@/lib/
 
 /**
  * The human check of one form. `box` goes to `WithHumanCheck`, around the button, and `send` wraps
- * the request, which gets the token of its own check.
+ * the request, which gets the token of its own check. It starts at once, or when `begun` becomes true:
+ * a page that anybody may only read asks Cloudflare nothing before the form is used.
  */
-export function useHumanCheck(action: HumanCheckAction) {
+export function useHumanCheck(action: HumanCheckAction, begun = true) {
   const box = React.useRef<HTMLDivElement>(null);
   const check = React.useRef<HumanCheck | null>(null);
 
   React.useEffect(() => {
     const made = humanCheckOnPage(action, () => box.current);
     check.current = made;
-    made.prepare();
     return () => made.close();
   }, [action]);
+  React.useEffect(() => {
+    if (begun) check.current?.prepare();
+  }, [action, begun]);
 
   const send = React.useCallback(
     <T,>(request: (token: string) => Promise<T>): Promise<T> => check.current!.send(request),

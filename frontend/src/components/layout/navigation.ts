@@ -69,7 +69,7 @@ export const desktopItems: Omit<NavItem, "icon">[] = [
 export const bottomItems: NavItem[] = [
   { id: "home", label: strings.nav.home, href: "/", icon: House },
   { id: "series", label: strings.nav.series, href: "/series", icon: BookOpen },
-  { id: "ask", label: strings.nav.ask, href: "/ask", icon: MessageCircleQuestion, opensIn: "006" },
+  { id: "ask", label: strings.nav.ask, href: "/ask", icon: MessageCircleQuestion },
   { id: "search", label: strings.nav.search, href: "/search", icon: Search },
 ];
 
@@ -83,7 +83,9 @@ export const footerItems: Omit<NavItem, "icon">[] = [
 
 /** The two buttons of the menu and the desktop header; `/about` names the second one too. */
 export const accountSection: Section = { href: "/me", opensIn: "007" };
-export const askSection: Section = { href: "/ask", opensIn: "006" };
+export const askSection: Section = { href: "/ask" };
+/** The published answers, where «اسأل الشيخ» leads to them. */
+export const answersSection: Section = { href: "/qa", opensIn: "006" };
 
 /** The tabs of الإعدادات (AdminSettings artboard). */
 export const settingsTabs = [
