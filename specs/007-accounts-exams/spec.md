@@ -463,6 +463,7 @@ A student deletes the account with everything in it, without asking anybody.
   or an answer to anybody but the student and the admins.
 - **FR-047**: Deleting an account MUST remove name, email, password, chat, listening, attempts and answers at once, and the
   encrypted address of sent codes after 7 days at the latest. A sign-up that is not finished MUST be gone after 24 hours.
+  What counts the codes MUST hold keyed hashes only, and go within 25 hours.
 - **FR-048**: «الخصوصية» MUST say what an account keeps, that the admins read the essays, and how to delete it (PRD §4.16).
 
 **The whole**

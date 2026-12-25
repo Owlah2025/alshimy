@@ -24,7 +24,8 @@ the session.
   with two forms of one address that were proved at the same moment, 30 times: without the lock PostgreSQL ended one of the
   two with a deadlock each time, because each waits for what the other has (the new account, the other row). With it one
   account was made each time and the other form was "wrong code".
-- Nothing is stored about somebody who never proved an address, except this row, for less than 24 hours (R3).
+- Nothing is stored about somebody who never proved an address, except this row, for less than 24 hours, and the lines that
+  the limits count, for up to 25 (R3). Those hold keyed hashes and a time, nothing in words.
 - **What happens to the rows of today**: the migration turns every `PENDING_VERIFICATION` account into a deleted one (R5).
   Its owner signs up again. On the server there are none or few: 009 is not open yet.
 
@@ -73,9 +74,14 @@ A code has 6 digits. What protects it is how often somebody may try.
 - The limit for one network is why the first four are not enough for that.
 - **Counting: one line for each code that was asked for**, in a table of its own (`email_code_requests`): purpose, address and
   network as keyed hashes, time. The network is the one that asked for this code. Decoys are written too. Counted are the
-  lines of the last 24 hours, under a lock on the address and one on the network (`pg_advisory_xact_lock` on their hashes,
-  always in this order), so two requests at once are counted one after the other. A line stays 24 hours from its own time.
+  lines of the last 24 hours, under three locks (`pg_advisory_xact_lock`), always in this order: the address, the network, the
+  day. So requests at once are counted one after the other. The third one is there because 50 forms from 50 addresses and 50
+  networks would otherwise all count 90 emails and all write. It makes every request for a code wait for the one before, for
+  a few milliseconds: nothing but the database is asked under it, and the wait to 75 milliseconds comes after the end of the
+  transaction, as today. A line stays 24 hours from its own time.
   A count in the row of the form would forget all its codes together with the row, and the next minute would begin at 0.
+- **A network** is an IPv4 address as it is, and the first 64 bits of an IPv6 address, as in 006 and as the
+  limiter's `DimensionSourceAddr` has it. The rest of an IPv6 address changes by itself.
 - **A form can ask again for 22 hours and is deleted after 23**, hourly. So no code that is good for ten minutes is deleted
   with its form, and no form is there after 24 hours. Asking again later, or for a form that is gone, says "start again".
   This tells nothing: the age of a form is the same for a decoy.
@@ -366,7 +372,7 @@ Found by the reviewer.
 
 | Question | Number a minute |
 |---|---|
-| `GET /session`, `GET /sessions` | 12,000 for the site, 3,000 for a network, 30 for a session, as `session-resolution-v2` and `session-list-v2`. The same numbers in the process when Redis is away, as for signing in |
+| `GET /session`, `GET /sessions` | 12,000 for the site, 3,000 for a network, 30 for a session, as `session-resolution-v2` and `session-list-v2`. A network is here, as today, the first 24 bits of an IPv4 address and the first 56 of an IPv6 address (`DimensionNetwork`), so it can be many phones. Without Redis the process counts with the same numbers (`LocalLimit` = `Limit`) |
 | `GET /admin/ping` | a name of its own, `admin-ping-v1`, with today's numbers. Only the panel asks it |
 | listening | 12 for an account |
 | storing answers | 120 for an attempt: somebody who ticks one answer each second sends 60 |
@@ -381,6 +387,14 @@ Found by the reviewer.
   a counter is away.
 - 12,000 a minute is 200 indexed reads a second. 200 students who load five pages each are 1,000. One network with made-up
   sessions passes 3,000 times (tried), so it takes a quarter, and the others still pass.
+- **Without Redis** these questions go on, while signing in refuses (`FailClosed`). Each group of routes has a limiter of its
+  own (`cmd/api/main.go`), which then remembers up to 4,096 names, for all its policies together. Asking who is signed in and
+  the list of devices need at most four for a student, 800 for 200. Two networks of made-up sessions fill it, and then new
+  sessions get 503 until the minute is over. That takes an attacker in the minutes in which Redis is away, and today 12 questions a minute are enough for it.
+  A larger bound for these two policies alone would not mend it: each policy compares its own bound with the whole list, so
+  the panel's question, in the same list, would be refused first.
+- **So the routes under `/me` get a limiter of their own**, as every group has. A flood of made-up sessions does not touch the
+  list in which the attempts are counted. They need five names for a student.
 - 009 said "none becomes looser" about its numbers. This one does, for a use that did not exist then. The table test of the
   limits (`policy_table_test.go`) gets the new numbers in the same commit, with this reason.
 

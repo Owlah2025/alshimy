@@ -56,7 +56,8 @@ One row for one form that waits for its code.
 - **A row becomes a decoy**, with the four texts and the account emptied and a random digest: all other `signup` rows of an
   address when its account is made; every row of an account that is deleted. `tries`, `sends` and times go on, so nobody who
   has the id notices (research R2). For a stopped account nothing changes: the right code is answered like a wrong one.
-- Asking, asking again, proving and deleting take the lock on the address first, then the account, then the rows.
+- Asking and asking again take the locks of the address, the network and the day, in this order (research R3). Proving and
+  deleting take the lock on the address first, then the account, then the rows.
   **Tried**: without this order two proofs at once end in a deadlock (research R1).
 - Indexes on `(address_key, purpose)` and `created_at`.
 - Deleted 23 hours after `created_at`, hourly, and by nothing else.
@@ -74,7 +75,7 @@ R3), and it outlives the row in `email_codes`.
 | `id` | bigint, by itself | |
 | `purpose` | `signup` \| `reset` | |
 | `address_key` | bytea, 32 | as in `email_codes` |
-| `network_key` | bytea, 32 | keyed hash of the address **this** request came from |
+| `network_key` | bytea, 32 | keyed hash of the network **this** request came from: an IPv4 address as it is, an IPv6 address by its first 64 bits |
 | `asked_at` | timestamptz | |
 
 - Written in the transaction that writes the row or its new digest, under the same locks. A refused request writes none.

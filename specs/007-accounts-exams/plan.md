@@ -34,7 +34,7 @@ as their plans have them.
 | `identity/recovery.go` | The request makes a code; the code gives the one-time token | R4 |
 | `identity/policy.go`, `principal.go` | The state `DELETED` instead of the waiting one; the capability `OWN_LEARNING` for students | R5, http-api.md |
 | `httpapi/router.go`, `admission_foundation.go`, `cmd/api/main.go` | Two routes less, `GET`/`DELETE /sessions` also for students, as the comment there foresees | R4 |
-| `ratelimit/policy.go`, `session_foundation.go`, `cmd/api/main.go` | Asking who is signed in, and the list of devices, get numbers that an exam does not use up; `/admin/ping` a name of its own; limits for the routes under `/me` | R18 |
+| `ratelimit/policy.go`, `session_foundation.go`, `cmd/api/main.go` | Asking who is signed in, and the list of devices, get numbers that an exam does not use up; `/admin/ping` a name of its own; the routes under `/me` a limiter of their own | R18 |
 | `email/renderer.go`, `template.go` | The second email carries a code instead of a link; words of Q14 | FR-006 |
 | `settings/admins.go`, `admin_role.go` | "link" becomes "code" in comments and in the reason of the audit entry | R4 |
 | `db`: guard of the encrypted addresses | May delete after seven days | R5 |
