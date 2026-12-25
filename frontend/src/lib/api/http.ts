@@ -112,6 +112,8 @@ export async function authenticatedRequest<T>(
   signal?: AbortSignal,
   /** The version the caller loaded: sent as `If-Match`, so a stale save is refused (spec 002, FR-010). */
   version?: number,
+  /** Lets the request outlive the page, for what is saved while it closes. */
+  keepalive = false,
 ): Promise<T | null> {
   const headers: Record<string, string> = {
     Accept: "application/json, application/problem+json",
@@ -129,6 +131,7 @@ export async function authenticatedRequest<T>(
     body: body !== undefined ? JSON.stringify(body) : undefined,
     // Only abortable callers add a signal; every other request keeps its exact options.
     ...(signal ? { signal } : {}),
+    ...(keepalive ? { keepalive } : {}),
   });
 
   if (response.status === 204) return null;

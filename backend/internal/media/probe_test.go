@@ -259,8 +259,14 @@ func has(args []string, wanted ...string) bool {
 func TestTheRunOfFFmpeg(t *testing.T) {
 	hour := film{picture: 0, sound: 2, width: 1920, height: 1080, pictureEnd: time.Hour, soundEnd: time.Hour + 4*time.Second}
 	args := filmArguments(hour, levelsOf(hour))
+	// The picture and the sound each have a reader of their own, and both read
+	// a file from outside.
 	at := slices.Index(args, "-i")
-	before, after := args[:at], args[at:]
+	again := at + 2 + slices.Index(args[at+2:], "-i")
+	before, after := args[:at], args[again:]
+	if !slices.Equal(args[at+2:again], fromOutside()) || !has(args, "-i", "original") || !has(after, "-i", "original") {
+		t.Errorf("the film is not read twice in the same careful way: %v", args[:again+2])
+	}
 	for _, wanted := range [][]string{
 		{"-protocol_whitelist", "file"}, {"-f", "mov"}, {"-max_pixels", "8847360"}, {"-nostdin"}, {"-threads", "2"},
 		{"-codec_whitelist", "h264,hevc,mpeg4,prores,aac,mp3float,ac3,eac3,alac,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be"},
@@ -280,7 +286,7 @@ func TestTheRunOfFFmpeg(t *testing.T) {
 			{"-map", fmt.Sprintf("[picture%d]", index)}, {"-map", fmt.Sprintf("[sound%d]", index)},
 			{"-c:v", "libx264"}, {"-profile:v", "main"}, {"-preset", "veryfast"}, {"-crf", "23"}, {"-threads", "2"},
 			{"-maxrate", level.maxrate}, {"-bufsize", level.bufsize},
-			{"-force_key_frames", "expr:gte(t,n_forced*2)"}, {"-sc_threshold", "0"},
+			{"-force_key_frames", "expr:gte(t,n_forced*2)"}, {"-sc_threshold", "0"}, {"-max_interleave_delta", "0"},
 			{"-hls_time", "6"}, {"-hls_playlist_type", "vod"}, {"-hls_segment_filename", level.piece},
 			{"-c:a", "aac"}, {"-b:a", "64k"},
 		} {
@@ -308,7 +314,7 @@ func TestTheRunOfFFmpeg(t *testing.T) {
 
 	const colours = "zscale=transferin=smpte2084:primariesin=bt2020:matrixin=bt2020nc:transfer=linear:npl=100,format=gbrpf32le," +
 		"zscale=primaries=bt709,tonemap=tonemap=hable:desat=0,zscale=transfer=bt709:matrix=bt709:range=tv,"
-	const thin = "fps=fps='if(gt(source_fps,0)*lt(source_fps,30),source_fps,30)',format=yuv420p"
+	const thin = "fps=fps='if(gt(source_fps,0),clip(source_fps,10,30),30)',format=yuv420p"
 	const large = "scale=w='min(iw,1280)':h='min(ih,720)':force_original_aspect_ratio=decrease:force_divisible_by=2,"
 	const small = "scale=w='min(iw,854)':h='min(ih,480)':force_original_aspect_ratio=decrease:force_divisible_by=2"
 	const sound = "aresample=async=1:first_pts=0,aresample=48000,aformat=channel_layouts=mono,"
@@ -317,21 +323,37 @@ func TestTheRunOfFFmpeg(t *testing.T) {
 		want string
 	}{
 		"two levels and sound": {hour,
-			"[0:0]" + large + thin + ",split=2[picture0][large];[large]" + small + "[picture1];[0:2]" + sound + "asplit=3[sound0][sound1][sound2]"},
+			"[0:0]" + large + thin + ",split=2[picture0][large];[large]" + small + "[picture1] [1:2]" + sound + "asplit=3[sound0][sound1][sound2]"},
 		"HDR without sound": {film{picture: 1, sound: noSound, width: 1080, height: 1920, transfer: "smpte2084"},
 			"[0:1]" + large + colours + thin + ",split=2[picture0][large];[large]" + small + "[picture1]"},
 		"a small one": {film{picture: 0, sound: 1, width: 640, height: 360},
-			"[0:0]" + small + "," + thin + "[picture0];[0:1]" + sound + "asplit=2[sound0][sound1]"},
+			"[0:0]" + small + "," + thin + "[picture0] [1:1]" + sound + "asplit=2[sound0][sound1]"},
 	} {
-		if got := filmFilters(tc.film, levelsOf(tc.film)); got != tc.want {
+		var got []string
+		args := filmArguments(tc.film, levelsOf(tc.film))
+		for at, arg := range args {
+			if arg == "-filter_complex" {
+				got = append(got, args[at+1])
+			}
+		}
+		if got := strings.Join(got, " "); got != tc.want {
 			t.Errorf("%s:\n got %s\nwant %s", name, got, tc.want)
 		}
 	}
 	silent := film{sound: noSound, width: 640, height: 360, pictureEnd: time.Minute}
 	args = filmArguments(silent, levelsOf(silent))
-	if slices.Contains(args, "-c:a") || slices.Contains(args, "sound.mp3") || !slices.Equal(outputsOf(args[slices.Index(args, "-i"):]), []string{"480p/playlist.m3u8"}) {
+	if slices.Contains(args, "-c:a") || slices.Contains(args, "sound.mp3") || slices.Index(args, "-i") != lastIndex(args, "-i") || !slices.Equal(outputsOf(args[slices.Index(args, "-i"):]), []string{"480p/playlist.m3u8"}) {
 		t.Errorf("a film without sound is asked for sound: %v", args)
 	}
+}
+
+func lastIndex(args []string, wanted string) int {
+	for at := len(args) - 1; at >= 0; at-- {
+		if args[at] == wanted {
+			return at
+		}
+	}
+	return -1
 }
 
 func outputsOf(args []string) []string {
@@ -344,7 +366,7 @@ func outputsOf(args []string) []string {
 
 // splitOutputs cuts the arguments behind the filters into one list for each file.
 func splitOutputs(args []string) [][]string {
-	rest := args[slices.Index(args, "-filter_complex")+2:]
+	rest := args[lastIndex(args, "-filter_complex")+2:]
 	var outputs [][]string
 	for start, index := 0, 0; index < len(rest); index++ {
 		if name := rest[index]; strings.HasSuffix(name, "/"+levelList) || name == soundFile {

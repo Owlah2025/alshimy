@@ -24,6 +24,10 @@ export type ApiProblem = {
   count?: number;
   /** With `LIVE_ALREADY_ON`: the stream that is on. */
   current?: ManualStream;
+  /** With `INTAKE_CLOSED`: the admins' own message, which can be empty. */
+  message?: string;
+  /** With `QUESTION_LIMIT_EMAIL`: how many questions an address can send in a day. */
+  limit?: number;
 };
 
 export class ProblemError extends Error {

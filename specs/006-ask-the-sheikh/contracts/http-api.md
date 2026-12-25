@@ -13,7 +13,7 @@ Mounted with `publicRead`: no header and no cookie reaches the reading, nothing 
 | `GET /public-questions` `?category=slug&page=n` | `{data: [*public question*], total, page, page_size, categories: [{name, slug, count}]}`, 20 on a page, the newest first. `categories` counts published answers only |
 | `GET /public-questions/search` `?q=&category=` | the same, without pages, at most 30; limited like `/search`, asked by the browser |
 | `GET /public-questions/:number` | *public question* with `related`: up to four others, same علم first, then the most similar title |
-| `GET /ask` | `{open, message, intro, daily_limit, telegram, bot_name}`; `message` only when closed |
+| `GET /ask` | `{open, message, intro, daily_limit, telegram, bot_name, categories: [{id, name}]}`; `message` only when closed. `categories` for the form: the علوم that `GET /categories` lists, so one that has only drafts is not named |
 | `GET /home` | gains `questions`: up to three, those put first by an admin at the top |
 | `GET /search` | gains `questions: {total, data}`, up to 10 |
 | `GET /sitemap` | gains the addresses of published answers |
@@ -47,13 +47,14 @@ tracked question    {code, status, received_at, question, category|null, channel
                      delivery: {channel, state: "waiting"|"sent"|"failed"}|null}
 ```
 
-- The three routes of the tracking page are outside `publicRead`, because they need a header. They have a sweep of their
+- The two routes of the tracking page are outside `publicRead`, because they need a header. They have a sweep of their
   own: a wrong, a cut, an empty and a deleted token get the same 404, byte for byte. `Cache-Control: private, no-store`,
   `X-Robots-Tag: noindex, nofollow`. 60 a minute for each address, 20 at once.
 - `telegram` is null when email was chosen or no bot is there. `url` is `https://t.me/{bot}?start={start}`, only while it is
   not connected and the question has its details.
 - `lesson_gone`: a lesson was linked and is not public now.
-- `delivery.channel` can be `email` although Telegram was chosen.
+- `delivery.channel` can be `email` although Telegram was chosen. It is the last sending that was not cancelled.
+- `category` is null for a علم that visitors cannot see yet, as everywhere.
 
 | Status | `code` | When |
 |---|---|---|
@@ -89,23 +90,23 @@ through the kept `withVersion`; another one is 409 `EDIT_CONFLICT`.
 | **V** `PATCH /admin/questions/:id/answer` | the same body and `resend` → changes a sent one, and is the only way to do so. 422 `ANSWER_EMPTY`, `PRIVATE_STAYS_PRIVATE`; 409 `UNSUPPORTED_STATE_TRANSITION` when the question is not `answered` |
 | **V** `POST /admin/questions/:id/deliveries` | sends the current answer again, by the way that is right now. 409 while one is running or when the details are gone |
 | **V** `PUT /admin/questions/:id/category` | `{category_id|null}` |
-| `POST /admin/questions/close` | `{questions: [{id, version}], reason}`, 1–50 → all or none |
+| `POST /admin/questions/close` | `{questions: [{id, version}], reason}`, 1–50 → 204, all or none |
 | **V** `POST /admin/questions/:id/reopen` | |
 | **V** `DELETE /admin/questions/:id` | 204 |
 | **V** `PUT /admin/questions/:id/publication` | `{title, body, category_id|null, reviewed: true, despite: [*finding*]}` → publishes, or changes the wording of a published one. 422 `ANSWER_IS_PRIVATE`, `NOT_REVIEWED`; 422 `PERSONAL_DETAILS_FOUND` with `findings` that are not in `despite` |
 | **V** `DELETE /admin/questions/:id/publication` | takes it back |
 | **V** `PUT /admin/questions/:id/featured` | `{featured}` |
 | `GET /admin/questions/:id/voice` | the MP3 of the draft or the answer |
-| `PUT /admin/question-intake` | `{open, message}`: the switch of the inbox. Same audit action as the settings |
+| `PUT /admin/question-intake` | `{open, message}` → the same: the switch of the inbox. Same audit action as the settings, and one version more of them. It asks for no version itself, because closing must not wait for a page |
 | `GET /admin/dashboard` | below. In `auth.AskedByItself` |
-| `GET /admin/attention` | `{questions, to_publish, failed_deliveries, lessons}`. In `auth.AskedByItself` |
+| `GET /admin/attention` | `{questions, to_publish, failed_deliveries, lessons}`. In `auth.AskedByItself`. `questions` are those that nobody began, `failed_deliveries` answers whose last sending failed |
 | `GET`, `PUT /admin/settings` | gain the five fields of [data-model.md](../data-model.md) |
 | `POST /admin/uploads` | `kind` also `VOICE`: up to 30 MB, `audio/mpeg`, `audio/mp4`, `audio/ogg`, `audio/webm`. `item_id` with it is 422 |
 | `GET /admin/uploads/:id` | for `VOICE`: `ready` with `duration_sec`, or `failed` with `VOICE_FORMAT`, `VOICE_TOO_LONG`, `VOICE_SILENT` |
 
 ```text
 row        {id, version, code, excerpt, category|null, received_at, status, channel, telegram_linked,
-            drafting: {name, since}|null, voice, visibility|null, published, delivery|null, close_reason|null}
+            drafting: {name, since, self}|null, voice, visibility|null, published, delivery|null, close_reason|null}
 question   row + {version, question, name|null, personal_deleted,
             answer: {text, voice: {id, duration_sec}|null, lesson: *lesson* + {item_id, public}|null, visibility,
                      sent_at|null, sent_by|null, edited_at|null}|null,
@@ -114,6 +115,9 @@ question   row + {version, question, name|null, personal_deleted,
 finding    {where: "title"|"body"|"answer", kind: "name"|"email"|"phone"|"link", text}
 ```
 
+- `drafting.self`: the one who asks began it. The panel then writes no «{name} بدأ يرد» about them.
+- `counts` follow `category`, so each number is what its tab shows. The state of a question is checked before its version: who
+  answers a question that somebody closed meanwhile learns that, and not only that it changed.
 - **The email is in no answer**, also not masked (Q6). `name` is the only detail an admin gets, and only in *question*, not
   in the list.
 - Lessons for linking are found with the public `GET /search`: it knows published lessons only, which is the rule (FR-012).

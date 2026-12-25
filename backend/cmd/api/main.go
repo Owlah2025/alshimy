@@ -16,6 +16,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/auth"
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/content"
+	"github.com/Owlah2025/alshimy/backend/internal/dashboard"
 	"github.com/Owlah2025/alshimy/backend/internal/db"
 	"github.com/Owlah2025/alshimy/backend/internal/health"
 	"github.com/Owlah2025/alshimy/backend/internal/httpapi"
@@ -26,6 +27,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 	"github.com/Owlah2025/alshimy/backend/internal/publicsite"
+	"github.com/Owlah2025/alshimy/backend/internal/questions"
 	"github.com/Owlah2025/alshimy/backend/internal/queue"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 	"github.com/Owlah2025/alshimy/backend/internal/schedule"
@@ -91,7 +93,7 @@ func main() {
 	defer redisHealth.Close()
 
 	var sessionRepository *identity.SessionRepository
-	pf, err := buildProductionFoundations(cfg, pool, redisConnection)
+	pf, err := buildProductionFoundations(cfg, pool, redisConnection, storageClient)
 	if err != nil {
 		log.Fatalf("building production router foundations: %v", err)
 	}
@@ -170,7 +172,16 @@ func main() {
 	if err != nil {
 		log.Fatalf("building public foundation: %v", err)
 	}
+	dashboardService, err := dashboard.NewService(pool, contentService)
+	if err != nil {
+		log.Fatalf("building the dashboard: %v", err)
+	}
+	dashboardFoundation, err := httpapi.NewDashboardFoundation(dashboardService)
+	if err != nil {
+		log.Fatalf("building dashboard foundation: %v", err)
+	}
 	routerOptions = append(routerOptions,
+		httpapi.WithDashboardFoundation(dashboardFoundation),
 		httpapi.WithMediaFoundation(mediaFoundation),
 		httpapi.WithContentFoundation(contentFoundation),
 		httpapi.WithSettingsFoundation(settingsFoundation),
@@ -647,10 +658,23 @@ func (f *ProductionFoundations) Close() {
 	}
 }
 
+func buildQuestionFoundation(cfg *config.Config, pool *pgxpool.Pool, storageClient *storage.Client) (*httpapi.QuestionFoundation, error) {
+	links, err := questions.NewLinks(cfg.Questions().Key())
+	if err != nil {
+		return nil, err
+	}
+	service, err := questions.NewService(pool, links, storageClient)
+	if err != nil {
+		return nil, err
+	}
+	return httpapi.NewQuestionFoundation(service)
+}
+
 func buildProductionFoundations(
 	cfg *config.Config,
 	pool *pgxpool.Pool,
 	redisConnection *queue.Connection,
+	storageClient *storage.Client,
 ) (*ProductionFoundations, error) {
 	pf := &ProductionFoundations{}
 	humanCheck, humanCheckRedis, err := buildHumanCheck(cfg, redisConnection)
@@ -690,5 +714,11 @@ func buildProductionFoundations(
 		pf.Options = append(pf.Options, httpapi.WithAdmissionSecurityFoundation(admissionFoundation))
 	}
 	pf.Options = append(pf.Options, httpapi.WithRecoveryFoundation(recoveryFoundation))
+	questionFoundation, err := buildQuestionFoundation(cfg, pool, storageClient)
+	if err != nil {
+		pf.Close()
+		return nil, err
+	}
+	pf.Options = append(pf.Options, httpapi.WithQuestionFoundation(questionFoundation))
 	return pf, nil
 }

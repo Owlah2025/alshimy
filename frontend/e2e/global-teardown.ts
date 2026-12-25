@@ -35,6 +35,7 @@ export default async function globalTeardown() {
     apiPid: state.pid,
     workerPid: state.workerPid ?? null,
     youTubePid: state.youTubePid ?? null,
+    telegramPid: state.telegramPid ?? null,
   });
 
   // Close the drain before archiving: the descriptor is released with the run that opened it,

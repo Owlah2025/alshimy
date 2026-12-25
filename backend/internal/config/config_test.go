@@ -39,6 +39,8 @@ func validSecrets() MapSecretResolver {
 		"IDENTITY_OTP_PEPPER":          strings.Repeat("o", 32),
 		"ADMISSION_LIMITER_HMAC_KEY":   strings.Repeat("c", 32),
 		"HUMAN_CHECK_SECRET_KEY":       "0x4AAAAAAAsecretkey",
+		"QUESTION_KEY":                 strings.Repeat("d", 64),
+		"TELEGRAM_WEBHOOK_SECRET":      strings.Repeat("e", 64),
 	}
 }
 

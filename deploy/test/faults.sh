@@ -55,6 +55,10 @@ until [ "$(docker inspect --format '{{.State.Health.Status}}' "$(container web)"
 only fine
 pretend docker "if [ \"\$1\" = inspect ] && [ \"\${@: -1}\" = $id ] && [[ \"\$3\" == *RestartCount* ]]; then echo running healthy 4; else exec $real \"\$@\"; fi"
 only "service web"
+# Another run of the check ends in the middle of this one, as the timer's may.
+pretend docker "if [ \"\$1\" = inspect ] && [[ \"\$3\" == *RestartCount* ]]; then rm -f $STATE/restarts.new; touch $STATE/restarts; fi; exec $real \"\$@\""
+rm -f "$STATE/restarts"
+only fine
 honest docker
 rm -f "$STATE/restarts"
 
@@ -110,6 +114,14 @@ no_films="DELETE FROM processing_attempts WHERE operation_id LIKE 'rehearsal-%';
 one="DELETE FROM media_asset_versions WHERE storage_object_version = 'rehearsal' AND id <> '$event';"
 retried="INSERT INTO outbox_events (id, event_type, schema_version, source_module, aggregate_type, aggregate_id, aggregate_revision, safe_payload, occurred_at, available_at, correlation_id)
   VALUES ('$event', 'media.rehearsal', 1, 'MEDIA_AND_ASSETS', 'MEDIA', '$event', 1, '{}', now(), now(), 'admin-retry');"
+# The part "film" of the rehearsal has prepared a film today, and on a day with a
+# film at work the others may wait. So for these faults it was two days ago.
+prepared() {
+  sql alshimy "SET session_replication_role = replica;
+    UPDATE processing_attempts SET completed_at = completed_at $1 interval '2 days';
+    UPDATE media_asset_versions SET work_claimed_at = work_claimed_at $1 interval '2 days' WHERE work_claimed_at IS NOT NULL"
+}
+prepared -
 row films-waiting "$(films VALIDATED "")" "$no_films"
 row films-waiting "$(films VALIDATED "$(attempt 25)")" "$no_films"
 row film-stuck "$(films VALIDATED "$one $(claim 25 1)")" "$no_films"
@@ -128,6 +140,36 @@ row fine "$(films PROCESS_FAILED "")" "$no_films"
 row files-not-cleared "$(films PROCESS_FAILED "UPDATE media_assets SET retired_at = now() - interval '7 hours' WHERE id = '$event';")" "$no_films"
 row files-not-cleared "$(films READY "UPDATE media_assets SET retired_at = now() - interval '31 days' WHERE id = '$event';")" "$no_films"
 row fine "$(films READY "UPDATE media_assets SET retired_at = now() - interval '7 hours' WHERE id = '$event';")" "$no_films"
+prepared +
+
+# A published lesson with a film, and a storage that answers with these headers.
+lesson="$(films READY "$one UPDATE media_asset_versions SET public_key = 'media/' || id || '/hls/' || repeat('a', 24) || '/master.m3u8' WHERE id = '$event';
+  INSERT INTO items (id, item_type_id, category_id, title, slug, recorded_at, video_source, video_asset_id, state, published_at)
+    VALUES ('$event', '$event', '$event', 'rehearsal', 'rehearsal-film', current_date, 'r2', '$event', 'published', now());")"
+no_lesson="DELETE FROM items WHERE id = '$event'; $no_films"
+media() {
+  printf 'HTTP/2 %s\r\n%s\r\n\r\n' "${2:-200}" "$1" >"$FAKE/answer"
+  pretend curl "case \"\$*\" in *media.alshimy.com*) cat '$FAKE/answer' ;; *) exec $(command -v curl) \"\$@\" ;; esac"
+}
+media "content-type: application/vnd.apple.mpegurl"
+row media-rules "$lesson" "$no_lesson"
+honest curl
+media "access-control-allow-origin: https://another.example"
+row media-rules "$lesson" "$no_lesson"
+honest curl
+media "access-control-allow-origin: https://alshimy.com"
+row fine "$lesson" "$no_lesson"
+honest curl
+# A storage without the film, or with a fault, says nothing about its rules, and
+# neither does one that does not answer.
+for status in 404 503; do
+  media "content-type: text/plain" "$status"
+  row fine "$lesson" "$no_lesson"
+  honest curl
+done
+pretend curl "case \"\$*\" in *media.alshimy.com*) exit 6 ;; *) exec $(command -v curl) \"\$@\" ;; esac"
+row fine "$lesson" "$no_lesson"
+honest curl
 
 # channel NAME, playlist NAME: YouTube has not answered for too long, and the check says NAME.
 channel() { row "$1" "UPDATE youtube_live SET failed_at = now() - interval '31 minutes', problem = 'unavailable'" "UPDATE youtube_live SET failed_at = NULL, problem = NULL"; }

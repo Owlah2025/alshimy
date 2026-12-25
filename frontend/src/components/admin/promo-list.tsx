@@ -9,7 +9,7 @@ import { adminMessage } from "@/lib/admin/messages";
 import { promosApi, type Promo } from "@/lib/api/promos";
 import { formatFullDate } from "@/lib/formatters/lesson-date";
 import { strings } from "@/lib/strings";
-import { useLeaveGuard } from "./leave-guard";
+import { useLeaveGuard } from "@/components/common/leave-guard";
 import { Notice, type NoticeValue } from "./notice";
 import { iconButtonClass, Panel } from "./panel";
 import { PromoForm } from "./promo-form";

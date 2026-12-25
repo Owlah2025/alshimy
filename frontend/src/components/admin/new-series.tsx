@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { Term } from "@/lib/api/content";
-import { useLeaveGuard } from "./leave-guard";
+import { useLeaveGuard } from "@/components/common/leave-guard";
 import { SeriesForm } from "./series-form";
 
 /** The new-series form; once created, its editor opens so lessons can be added. */

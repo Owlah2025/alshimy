@@ -1,7 +1,7 @@
 import { test as base, type Browser, type BrowserContext } from "@playwright/test";
 
 /** What `HUMAN_CHECK_MODE=fixture` accepts, and what Cloudflare's own test keys produce. */
-const DUMMY_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
+export const DUMMY_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 
 /**
  * How the stand-in behaves on a page. A spec sets it before the page opens:

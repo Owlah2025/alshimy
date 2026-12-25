@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { apiOrigin, frontendOrigin, runPort, API_PORT_ENV, FRONTEND_PORT_ENV, YOUTUBE_PORT_ENV } from "./src/lib/api/e2e-ports";
+import { apiOrigin, frontendOrigin, runPort, API_PORT_ENV, FRONTEND_PORT_ENV, TELEGRAM_PORT_ENV, YOUTUBE_PORT_ENV } from "./src/lib/api/e2e-ports";
 
 // Allocated once in the runner process and published through the environment, so worker
 // processes re-evaluating this config reuse the same ports instead of allocating new ones.
@@ -8,6 +8,7 @@ const externalDeployment = Boolean(process.env.ALSHIMY_E2E_EXTERNAL_ORIGIN);
 const frontendPort = externalDeployment ? 0 : runPort(FRONTEND_PORT_ENV);
 const apiPort = externalDeployment ? 0 : runPort(API_PORT_ENV);
 if (!externalDeployment) runPort(YOUTUBE_PORT_ENV);
+if (!externalDeployment) runPort(TELEGRAM_PORT_ENV);
 
 /**
  * `ALSHIMY_E2E_FRONTEND_MODE=production` serves a production build (`next build` + `next start`)
@@ -100,7 +101,10 @@ export default defineConfig({
         viewport: cell.viewport,
         deviceScaleFactor: 1,
         colorScheme: cell.colorScheme,
-        reducedMotion: "reduce" as const,
+        // A part that is painted anew leaves another shade at the edges of what was painted before. Whole tiles do not.
+        launchOptions: { args: ["--disable-partial-raster"] },
+        // Written beside `colorScheme` it is ignored without a word.
+        contextOptions: { reducedMotion: "reduce" as const },
         timezoneId: "Africa/Cairo",
         locale: "ar-EG",
       },

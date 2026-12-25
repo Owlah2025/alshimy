@@ -9,7 +9,7 @@ import { adminMessage } from "@/lib/admin/messages";
 import { scheduleApi, type ScheduleEntry } from "@/lib/api/schedule";
 import { formatFullDate } from "@/lib/formatters/lesson-date";
 import { strings } from "@/lib/strings";
-import { useLeaveGuard } from "./leave-guard";
+import { useLeaveGuard } from "@/components/common/leave-guard";
 import { Notice, type NoticeValue } from "./notice";
 import { iconButtonClass } from "./panel";
 import { ScheduleForm, type SeriesChoice } from "./schedule-form";

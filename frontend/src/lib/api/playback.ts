@@ -18,7 +18,7 @@ type Playback = {
  * Asks the API from the browser: `"gone"` when what is asked for is not public, null when nobody
  * answered. No cookie is sent: the site does not learn who listens (`BR-D3`).
  */
-async function ask<T>(path: string): Promise<T | "gone" | null> {
+export async function getPublic<T>(path: string): Promise<T | "gone" | null> {
   try {
     const response = await fetch(`/api/v1${path}`, { cache: "no-store", credentials: "omit" });
     if (response.status === 404) return "gone";
@@ -33,7 +33,7 @@ async function ask<T>(path: string): Promise<T | "gone" | null> {
  * like no answer: nothing is offered, and nothing is forgotten.
  */
 export async function readPlayback(id: string): Promise<LessonTrack | "gone" | null> {
-  const lesson = await ask<Playback>(`/items/${encodeURIComponent(id)}/playback`);
+  const lesson = await getPublic<Playback>(`/items/${encodeURIComponent(id)}/playback`);
   if (lesson === null || lesson === "gone") return lesson;
   if (lesson.audio === null) return null;
   return {
@@ -51,7 +51,7 @@ export async function readPlayback(id: string): Promise<LessonTrack | "gone" | n
 
 /** Every public lesson of a series, in order, for the listening marks (research R8). `slug` is escaped here. */
 export async function readLessonIndex(slug: string): Promise<LessonNumber[] | null> {
-  const index = await ask<{ data: LessonNumber[] }>(`/series/${encodeURIComponent(slug)}/index`);
+  const index = await getPublic<{ data: LessonNumber[] }>(`/series/${encodeURIComponent(slug)}/index`);
   return index === null || index === "gone" ? null : index.data;
 }
 
@@ -76,6 +76,6 @@ export async function readNextLesson(track: InSeries): Promise<LessonTrack | nul
 /** The page of the lesson after this one, to offer at the end of a film: also of one that has no sound. */
 export async function readNextPage(track: InSeries): Promise<{ title: string; href: string } | null> {
   const id = await readNextID(track);
-  const lesson = id === null ? null : await ask<Playback>(`/items/${encodeURIComponent(id)}/playback`);
+  const lesson = id === null ? null : await getPublic<Playback>(`/items/${encodeURIComponent(id)}/playback`);
   return lesson === null || lesson === "gone" ? null : { title: lesson.title, href: lesson.url };
 }

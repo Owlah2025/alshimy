@@ -28,6 +28,32 @@ export async function whileTheWorkerStands(look: () => Promise<void>): Promise<v
 }
 
 /**
+ * One picture that stands still for so many seconds, already cut into pieces, so that a photograph of the page is the same
+ * at any moment. It has one level only: with two, the measured speed would decide which one is seen. Drawn once for a
+ * run. Gives the folder.
+ *
+ * Ten pictures a second, as the worker makes them at least. With one, ffmpeg put the sound of 1:15 into another piece in three
+ * films of ten, and the page waited for it for ever.
+ */
+export function stillFilm(seconds: number): string {
+  const folder = path.join(path.dirname(RUN_STATE_FILE_PATH), `still-film-${seconds}`);
+  const master = path.join(folder, "master.m3u8");
+  if (fs.existsSync(master)) return folder;
+  fs.mkdirSync(folder, { recursive: true });
+  execFileSync("ffmpeg", [
+    "-hide_banner", "-loglevel", "error", "-y",
+    "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=10,trim=end_frame=1,loop=loop=-1:size=1,setpts=N/(10*TB)",
+    "-f", "lavfi", "-i", "anullsrc=channel_layout=mono:sample_rate=48000",
+    "-t", String(seconds), "-r", "10", "-g", "20", "-bf", "0",
+    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac",
+    "-f", "hls", "-hls_time", "6", "-hls_playlist_type", "vod", "-hls_segment_filename", path.join(folder, "s%05d.ts"),
+    path.join(folder, "720p.m3u8"),
+  ]);
+  fs.writeFileSync(master, "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=1280x720\n720p.m3u8\n");
+  return folder;
+}
+
+/**
  * Draws a film with ffmpeg: moving figures and a tone. No suite uses a recording of anybody, or a film
  * from the internet (spec 005, `BR-C8`).
  */

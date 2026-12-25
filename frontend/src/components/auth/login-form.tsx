@@ -11,6 +11,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Alert } from "@/components/ui/alert";
 import { createSession } from "@/lib/api/identity";
 import { ProblemError } from "@/lib/api/problem";
+import { enter } from "@/lib/identity/enter";
 import { humanCheckMessage } from "@/lib/identity/human-check";
 import { validEmail } from "@/lib/identity/validation";
 import { postAuthenticationDestination, withReturnTo } from "@/lib/identity/return-to";
@@ -89,12 +90,13 @@ export function LoginForm() {
       // A restricted principal is routed to the mandatory password-change
       // screen rather than into the application. Signing in successfully and
       // then being refused every screen is the defect this replaces.
-      router.push(
+      enter(
         postAuthenticationDestination(
           session.role,
           searchParams.get("returnTo"),
           session.password_change_required === true,
         ),
+        router,
       );
     } catch (error) {
       // About the check and not about the password, which stays for the next try.

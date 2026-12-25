@@ -87,13 +87,15 @@ priority         nice 10, 2 threads for the picture
 reading          before -i: -protocol_whitelist file, -f mov, -max_pixels 8847360, -codec_whitelist with the exact names
                  h264,hevc,mpeg4,prores,aac,mp3float,ac3,eac3,alac,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,
                  pcm_s32be,pcm_f32le,pcm_f32be; -nostdin; the scratch folder is the working directory
+                 a film with sound is opened twice, each time with all of this: for the picture and for the sound
 picture          turn upright → make smaller (never larger) to fit 1280×720 → HDR to standard colours when needed →
-                 at most 30 pictures a second → yuv420p → split → make smaller to fit 854×480
+                 10 to 30 pictures a second → yuv420p → split → make smaller to fit 854×480
 720p             libx264, main, veryfast, crf 23, maxrate 1200k, bufsize 2400k
 480p             libx264, main, veryfast, crf 23, maxrate 500k, bufsize 1000k
 both             a key picture every 2 seconds, no extra ones at a change of scene, pieces of 6 seconds, list type "vod"
 sound            before both: aresample=async=1:first_pts=0, so that second 0 of the sound is second 0 of the picture
 sound in both    AAC, 1 channel, 48 kHz, 64k; left out only when the file has no sound stream at all
+sound in pieces  it waits for its picture, however long (-max_interleave_delta 0)
 MP3              libmp3lame, 1 channel, 48 kHz, 64k; the same
 taken off        all texts of the file, chapters, subtitles, data
 end              the later end of the two chosen streams + 1%

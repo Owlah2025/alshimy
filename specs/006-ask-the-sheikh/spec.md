@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-25
 
-**Status**: Plan written, waiting for a review and for Ahmed's answers (see [Questions and answers](#questions-and-answers))
+**Status**: Plan approved, part A in work. Q1–Q17 are accepted as proposed (see [Questions and answers](#questions-and-answers))
 
 **Input**: User description: "plan 006 "ask the sheikh" (M6) … the form, 2 questions a day for each email, Turnstile,
 closing the intake, the tracking link and short code; the admin inbox with answers by text, voice and link; delivery by
@@ -443,7 +443,10 @@ T066, and Ahmed accepts each one.
 
 ## Questions and answers
 
-⛔ marks what must be answered before the intake is opened. The rest can be answered at the pictures.
+Ahmed accepted all of these as proposed on 2026-12-25. The coordinator wrote it down for him on pull request #10. The new
+sentences (Q16) and the differences D1–D22 he still sees in the pictures, at the end of part A.
+
+⛔ marks what had to be answered before the intake is opened. Opening it stays Ahmed's own step (Q2, T075).
 
 | # | Question | Answer the plan assumes | What it changes |
 |---|---|---|---|

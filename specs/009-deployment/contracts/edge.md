@@ -14,9 +14,9 @@
 | `https://media.alshimy.com/*` | the public bucket, by Cloudflare. `GET` and `HEAD` only |
 | the server's own address, or another host name | the connection is refused: no client certificate, or an unknown name |
 
-Before 006, 007 and the features of the admin panel: `/ask`, `/qa`, `/exams`, `/me`, `/admin/import`, `/admin/questions`,
-`/admin/ijazah`, `/admin/exams`, `/admin/grading`, `/admin/templates` and `/admin/live` answer 404. `/admin` answers 307 to
-`/admin/series`.
+Before 007 and 008: `/exams`, `/me`, `/admin/ijazah`, `/admin/exams`, `/admin/grading` and `/admin/templates` answer 404. 004
+opened `/admin/import` and `/admin/live`; 006 opened `/ask`, `/qa` and `/admin/questions`, and `/admin` is the dashboard now instead
+of 307 to `/admin/series`.
 
 ## Who may connect
 
@@ -46,12 +46,23 @@ app, which repeats the value it received from Caddy when it asks the API for an 
 | `Strict-Transport-Security` | `max-age=<HSTS_MAX_AGE>`: 86400 in the first week, then 31536000. `includeSubDomains` is decided at 010 |
 | `X-Content-Type-Options` | `nosniff` |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` |
-| `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=()` |
+| `Permissions-Policy` | `camera=(), microphone=(self), geolocation=(), payment=()` |
 | `Content-Security-Policy` | `frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-src https://www.youtube-nocookie.com https://www.facebook.com https://challenges.cloudflare.com` |
 | `X-Robots-Tag` | `noindex, nofollow` while `SITE_LISTED` is not `yes` |
 | `Server`, `X-Powered-By` | removed |
 
-006 needs the microphone for voice answers and changes `Permissions-Policy` for `/admin`. `https://www.facebook.com` in
+006 changed `microphone=()` to `microphone=(self)` for the whole site: admins record answers. The policy belongs to the page that was
+loaded first, and an admin comes to `/admin` from the sign-in without a new load, so a value for `/admin` only would fail. Frames of
+other sites still cannot ask.
+
+The private pages `/ask/track/*` differ in two headers: `Referrer-Policy: no-referrer`, and always `X-Robots-Tag: noindex, nofollow`
+(006).
+
+**Caddy's log** has no line for a request, only warnings, and one of those is written when a response is cut. That line loses all
+headers, everything behind `/ask/` and everything behind `?`: a private link, the secret of Telegram's webhook and the words of a
+search stood there (006, research R4).
+
+`https://www.facebook.com` in
 `frame-src` came with 004: the live hero in `PRD.md` §4.1 and `BR-L4` plays Facebook's videos too.
 
 `media.alshimy.com` gets `X-Content-Type-Options: nosniff` through a Cloudflare response header rule, made in T066.

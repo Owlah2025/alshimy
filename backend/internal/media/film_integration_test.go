@@ -184,6 +184,53 @@ func TestTheSoundFileIsInStepWithThePicture(t *testing.T) {
 	t.Error("the sound file is silent")
 }
 
+// A visitor who goes to a place gets the piece of that place. When its sound
+// lies in another piece, a film that is paused waits for it for ever, and one
+// that plays is silent. A lesson can be a page of text or one drawing under a
+// voice, and then no new picture comes for a long time.
+func TestEachPieceHoldsTheSoundOfItsPicture(t *testing.T) {
+	const thirty = "testsrc2=size=1280x720:rate=30"
+	for name, tc := range map[string]struct{ picture, drawn string }{
+		"one picture a second":            {"testsrc2=size=1280x720:rate=1", "null"},
+		"30 pictures a second":            {thirty, "null"},
+		"a minute without a new picture":  {thirty, `select='lt(t\,10)+gt(t\,70)'`},
+		"a new picture every 8 seconds":   {"testsrc2=size=1280x720:rate=1/8", "null"},
+		"one picture for the whole of it": {"testsrc2=size=1280x720:rate=1/90", "null"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			studio := newStudio(t)
+			result, err := studio.prepare(fileBytes(t, plainFilm(t, tc.picture, 90, "-g", "5", "-vf", tc.drawn, "-fps_mode", "vfr")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			directory := studio.published(t, result)
+			for _, level := range result.Renditions {
+				pieces, err := filepath.Glob(filepath.Join(directory, level.Name, "s*.ts"))
+				if err != nil || len(pieces) != 15 {
+					t.Fatalf("%s has %d pieces, want 15 (%v)", level.Name, len(pieces), err)
+				}
+				for _, piece := range pieces {
+					first := func(stream string) float64 {
+						at := math.Inf(1)
+						for _, packet := range asked(t, "-select_streams", stream, "-show_entries", "packet=pts_time", piece) {
+							second, err := strconv.ParseFloat(strings.Trim(packet, ","), 64)
+							if err != nil {
+								t.Fatalf("%s: %v", filepath.Base(piece), err)
+							}
+							at = min(at, second)
+						}
+						return at
+					}
+					if picture, sound := first("v"), first("a"); !(math.Abs(picture-sound) < 0.5) {
+						t.Errorf("%s/%s: the picture begins at %.1f, the sound at %.1f", level.Name, filepath.Base(piece), picture, sound)
+					}
+				}
+			}
+		})
+	}
+}
+
 // Whatever a telephone wrote into the film stays in the original.
 func TestNothingAboutTheOriginalBecomesPublic(t *testing.T) {
 	marks := []string{"+30.0444+031.2357/", "Made Up Phone 9", "secret title", "درس تجريبي قبل النشر", "somebody"}

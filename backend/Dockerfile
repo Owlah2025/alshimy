@@ -18,7 +18,8 @@ FROM build AS proof-build
 
 RUN CGO_ENABLED=0 go test -c -trimpath -o /out/alshimy-e2e-seed ./cmd/e2e-seed \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-storage-fixture ./cmd/storage-fixture \
-    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-youtube-fixture ./cmd/youtube-fixture
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-youtube-fixture ./cmd/youtube-fixture \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-telegram-fixture ./cmd/telegram-fixture
 
 # The tests of internal/media with the ffmpeg that is shipped (005, FR-039). They
 # read their files and the migrations by the path they were built from, so this
@@ -50,6 +51,7 @@ LABEL org.opencontainers.image.revision=$ALSHIMY_REVISION
 COPY --from=proof-build /out/alshimy-e2e-seed /usr/local/bin/alshimy-e2e-seed
 COPY --from=proof-build /out/alshimy-storage-fixture /usr/local/bin/alshimy-storage-fixture
 COPY --from=proof-build /out/alshimy-youtube-fixture /usr/local/bin/alshimy-youtube-fixture
+COPY --from=proof-build /out/alshimy-telegram-fixture /usr/local/bin/alshimy-telegram-fixture
 COPY --from=build /out/alshimy-bootstrap-admin /usr/local/bin/alshimy-bootstrap-admin
 COPY --from=build /src/internal/db/migrations ./internal/db/migrations
 

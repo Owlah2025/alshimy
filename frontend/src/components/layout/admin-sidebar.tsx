@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { ExternalLink, Menu, X } from "lucide-react";
+import { AttentionNumber } from "@/components/admin/attention";
 import { StarMark } from "@/components/brand/star-mark";
 import { activeAdminItem, adminItems, openItems } from "@/components/layout/navigation";
 import { useSite } from "@/components/site-provider";
@@ -53,6 +54,7 @@ function AdminLinks({ onChoose }: { onChoose?: () => void }) {
           >
             <item.icon className="size-[18px]" strokeWidth={1.75} aria-hidden />
             <span className="flex-1">{item.label}</span>
+            <AttentionNumber section={item.id} />
           </Link>
         );
       })}
@@ -75,8 +77,8 @@ function AdminLinks({ onChoose }: { onChoose?: () => void }) {
 /**
  * The admin sidebar (AdminSidebar artboard), from 1024px up: a navy column that stays in view
  * while the page scrolls. The active section, taken
- * from the path, is navy-700 with white text at weight 600. Count badges arrive with their features,
- * so none is shown here.
+ * from the path, is navy-700 with white text at weight 600. The number beside «الأسئلة» is of 006;
+ * those of the other sections arrive with their features.
  */
 export function AdminSidebar() {
   return (

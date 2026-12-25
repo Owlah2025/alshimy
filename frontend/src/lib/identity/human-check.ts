@@ -10,7 +10,7 @@ import { strings } from "../strings";
  */
 
 /** The form a check is made for. The server refuses a check that was made on another one. */
-export type HumanCheckAction = "signin" | "signup" | "verify" | "reset";
+export type HumanCheckAction = "signin" | "signup" | "verify" | "reset" | "ask";
 
 /**
  * `failed`: Cloudflare does not take the visitor for a person. `unavailable`: the check does not
@@ -203,6 +203,11 @@ export function humanCheckMessage(error: unknown): string | null {
 let script: Promise<Turnstile> | null = null;
 
 const loadedTurnstile = () => (window as { turnstile?: Turnstile }).turnstile;
+
+/** Whether Cloudflare's script is on this page. It stays there when the visitor goes on without a full load. */
+export function humanCheckOnBoard(): boolean {
+  return script !== null || loadedTurnstile() !== undefined;
+}
 
 /** Loads Cloudflare's script, once a page. After a failure the next check tries again. */
 export function loadTurnstile(): Promise<Turnstile> {

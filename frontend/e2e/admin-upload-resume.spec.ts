@@ -2,14 +2,17 @@ import fs from "fs";
 import path from "path";
 import { expect, test } from "./test";
 import { addLesson, createSeries, fixture, lessonPanel } from "./admin-content";
+import { expectNoPartTwice, heldWhenChosenAgain, partOf } from "./parts";
 import { ADMIN } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";
+import { PARALLEL_PARTS } from "../src/lib/upload/upload";
 
 /**
  * SC-002 — a long recording survives a lost connection and a closed tab (quickstart §3). The file is
- * the silent minute repeated, sent to real storage. `ALSHIMY_E2E_AUDIO_MB` makes it longer.
+ * the silent minute repeated, sent to real storage. `ALSHIMY_E2E_AUDIO_MB` makes it longer. Twelve parts: whatever was in the
+ * air at a cut can have arrived too, and some must still be left for the second tab.
  */
-const AUDIO_MB = Number(process.env.ALSHIMY_E2E_AUDIO_MB ?? 60);
+const AUDIO_MB = Number(process.env.ALSHIMY_E2E_AUDIO_MB ?? 96);
 
 test("an upload goes on from its last finished part, and no part is sent twice", async ({ context }, testInfo) => {
   test.setTimeout(150_000);
@@ -35,11 +38,11 @@ test("an upload goes on from its last finished part, and no part is sent twice",
     });
   await connection(false);
 
-  // Every part that reached storage, by number.
+  // Every part that a page heard storage answer for, by number.
   const arrived: string[] = [];
   let whenArrived: () => void = () => undefined;
-  page.on("response", (response) => {
-    const part = new URL(response.url()).searchParams.get("partNumber");
+  context.on("response", (response) => {
+    const part = partOf(response.url());
     if (part && response.request().method() === "PUT" && response.ok()) {
       arrived.push(part);
       whenArrived();
@@ -68,19 +71,37 @@ test("an upload goes on from its last finished part, and no part is sent twice",
     await parts(Math.min(arrived.length + 1, partCount - 1));
   });
 
-  await test.step("the tab is closed, and the same file is chosen again", async () => {
+  // Nobody hears that this part arrived. Only storage knows.
+  let unheard = "";
+  await test.step("one more part arrives, and its answer is lost", async () => {
     await connection(true);
     await page.waitForTimeout(500);
-    const before = arrived.length;
-    expect(before).toBeLessThan(partCount);
+    expect(arrived.length + PARALLEL_PARTS).toBeLessThan(partCount);
+    let stored = false;
+    await page.route(
+      (url) => partOf(url.href) !== null,
+      async (route) => {
+        if (!unheard) {
+          unheard = partOf(route.request().url())!;
+          stored = (await route.fetch()).ok();
+        }
+        await route.abort("internetdisconnected");
+      },
+    );
     await connection(false);
-    page.once("dialog", (dialog) => void dialog.accept());
-    await page.goto(lessonURL);
-    await field.locator('input[type="file"]').setInputFiles(long);
-    await expect(status).toHaveAttribute("data-phase", "ready", { timeout: 90_000 });
+    await expect.poll(() => stored).toBe(true);
   });
 
-  expect([...arrived].sort((a, b) => Number(a) - Number(b))).toEqual(
-    Array.from({ length: partCount }, (_, index) => String(index + 1)),
-  );
+  const first = [...arrived.splice(0), unheard];
+  const held = await test.step("the tab is closed, and the same file is chosen again", async () => {
+    await page.close();
+    const again = await context.newPage();
+    await again.goto(lessonURL);
+    const audio = lessonPanel(again).getByTestId("lesson-audio");
+    const stored = await heldWhenChosenAgain(again, () => audio.locator('input[type="file"]').setInputFiles(long));
+    await expect(audio.getByTestId("upload-status")).toHaveAttribute("data-phase", "ready", { timeout: 90_000 });
+    return stored;
+  });
+
+  expectNoPartTwice(partCount, { first, held, second: arrived });
 });

@@ -119,8 +119,12 @@ test("the quality is chosen from a list, by touch and by keyboard, and stays on 
   await expect.poll(() => lines(page), { timeout: 20_000 }).toBe(480);
   expect(await position(page), "it goes on, and does not start over").toBeGreaterThanOrEqual(before);
 
+  await page.setViewportSize({ width: 1440, height: 900 });
   await button(page, "الجودة: 480").click();
+  const [opener, list] = [await button(page, "الجودة: 480").boundingBox(), await menu.boundingBox()];
+  expect(list!.y, "the list is under the buttons").toBeGreaterThanOrEqual(opener!.y + opener!.height);
   await menu.getByRole("menuitemradio", { name: "عالية · 720" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => lines(page), { timeout: 20_000 }).toBe(720);
   await button(page, "الجودة: 720").click();
   await page.keyboard.press("Escape");
@@ -175,6 +179,34 @@ test("a visitor who left goes on from there, and can start over", async ({ page 
   await expect.poll(() => position(page)).toBeLessThan(5);
   await expect(page.getByTestId("resume")).toHaveCount(0);
   await expect(button(page, "إيقاف مؤقت")).toBeFocused();
+});
+
+test("a pause while the film is on its way to its place does not lose the place", async ({ page }) => {
+  await watch(page);
+  await bar(page).fill("25");
+  await expect.poll(() => position(page)).toBeGreaterThan(25.5);
+  await button(page, "إيقاف مؤقت").click();
+  await page.goto(`/series/${series.slug}`);
+
+  // Chrome says that a film which is paused in this moment stands at 0, although it goes on from its place.
+  await page.addInitScript(() => {
+    const pause = () => document.querySelector<HTMLElement>('[data-testid="video-panel"] button[aria-label="إيقاف مؤقت"]')?.click();
+    document.addEventListener("seeking", () => setTimeout(pause), { capture: true, once: true });
+  });
+  await page.goto(film.path);
+  await press(page);
+  await expect(button(page, "تشغيل")).toBeVisible();
+  await expect.poll(() => video(page).evaluate((element: HTMLVideoElement) => element.readyState)).toBe(4);
+  await page.waitForTimeout(500);
+  await expect(bar(page)).toHaveValue(/^2[56]$/);
+  await button(page, "تشغيل").click();
+  await expect.poll(() => position(page)).toBeGreaterThan(25.5);
+  await expect(bar(page)).toHaveValue(/^2[56]$/);
+
+  await page.goto(`/series/${series.slug}`);
+  await page.goto(film.path);
+  await press(page);
+  await expect(page.getByTestId("resume")).toContainText(/هنكمّل من 0:2[56]/);
 });
 
 test("a film that was watched is marked, and the next lesson is offered and does not start", async ({ page }) => {

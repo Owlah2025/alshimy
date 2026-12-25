@@ -88,7 +88,8 @@ class Fake {
   }
 
   add(itemID: string, parts?: number, requestID?: string) {
-    return this.queue.add({ itemID, href: `/admin/items/${itemID}`, file: film(`${itemID}.mp4`, parts), requestID });
+    const goesOn = requestID ? { requestID, assetID: requestID } : undefined;
+    return this.queue.add({ itemID, href: `/admin/items/${itemID}`, file: film(`${itemID}.mp4`, parts), goesOn });
   }
 
   states() {
@@ -228,6 +229,16 @@ test("an upload from another device goes on under its own number", async () => {
   await settled();
   assert.deepEqual(fake.sent.sort(), ["a 2", "a 3"]);
   assert.equal(fake.uploads.size, 1);
+});
+
+test("an upload that goes on and waits for its turn is known already, so that it can be taken from the server", async () => {
+  const fake = new Fake();
+  fake.close();
+  await fake.add("a");
+  await fake.queue.add({ itemID: "b", href: "/admin/items/b", file: film("b.mp4"), goesOn: { requestID: "theirs", assetID: "asset-of-b" } });
+  await settled();
+  assert.deepEqual(fake.states(), ["a sending", "b queued"]);
+  assert.equal(fake.queue.jobOf("b")?.assetID, "asset-of-b");
 });
 
 test("everything stops with the session, and listeners hear of each change", async () => {

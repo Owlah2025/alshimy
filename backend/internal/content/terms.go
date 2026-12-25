@@ -16,8 +16,9 @@ type Term struct {
 	Slug      string `json:"slug"`
 	SortOrder int    `json:"sort_order"`
 	Version   int    `json:"version"`
-	// UsageCount is the live series and items using it; DeletedUsageCount the
-	// deleted ones that can still be restored. Either keeps it from deletion.
+	// UsageCount is the live series and items using it, and the questions (spec
+	// 006); DeletedUsageCount the deleted ones that can still be restored. Either
+	// keeps it from deletion.
 	UsageCount        int `json:"usage_count"`
 	DeletedUsageCount int `json:"deleted_usage_count"`
 }
@@ -34,7 +35,8 @@ var (
 	// Categories are the علوم (BR-C2).
 	Categories = Vocabulary{
 		table: "categories", target: "CATEGORY", action: "CATEGORY", fallback: "علم",
-		usage: `SELECT deleted_at FROM series WHERE category_id = t.id UNION ALL SELECT deleted_at FROM items WHERE category_id = t.id`,
+		usage: `SELECT deleted_at FROM series WHERE category_id = t.id UNION ALL SELECT deleted_at FROM items WHERE category_id = t.id
+			UNION ALL SELECT NULL FROM questions WHERE category_id = t.id`,
 	}
 	// ItemTypes are the standalone item types (BR-C1).
 	ItemTypes = Vocabulary{

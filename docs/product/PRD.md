@@ -56,7 +56,7 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
 - **Latest lessons** (آخر الدروس): the 5 most recent items across series and standalone, by lesson date [DECIDED 2026-12-22].
 - **This week's lessons** (دروس هذا الأسبوع), from the schedule.
 - **Browse by علم**: category tiles.
-- **Ask the sheikh** CTA plus the 3 latest published Q&As. Both arrive with `006`; until then the home page has no card for them [DECIDED 2026-12-22].
+- **Ask the sheikh** CTA plus the 3 latest published Q&As, those that an admin put first at the top. Both arrive with `006`; until then the home page has no card for them [DECIDED 2026-12-22].
 - A section with nothing to show is left out, with its heading.
 - **Footer**: YouTube, Facebook, Telegram channel, Telegram bot, schedule, about. Never the sheikh's personal WhatsApp.
 
@@ -91,7 +91,8 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
 - Tabs by type (`BR-C1`), filter by علم, newest first. The item page is the same as the lesson page, without series navigation.
 
 ### 4.6 Ask the sheikh — `/ask`
-- **Intro text** written by the sheikh (etiquette, one question per submission) — placeholder until provided.
+- **Intro text** written by the sheikh (etiquette, one question per submission). It is a setting that starts empty, and nothing stands in its place until he writes it (006 Q15).
+- A note of the site: name and email are shown to nobody, and the question can be published without the name (006 Q3).
 - **Fields:**
   - email (required; `BR-Q1`)
   - name (optional, never published)
@@ -104,7 +105,10 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
   - When a submission leaves one question for the day, show: "باقي لك سؤال واحد النهارده".
   - On a 3rd attempt, show: **"وصلت للحد اليومي (سؤالين). تقدر تبعت سؤالك بكرة إن شاء الله."**
 - **Intake closed** (`BR-Q6`): the form is replaced by the admin's closed message.
-- **On success:**
+- **After the release** the intake is closed until an admin opens it (006 Q2).
+- The same press repeated, also after a lost answer, is one question.
+- A mistyped address of a well-known service is pointed out («تقصد gmail.com؟») and never stops the sending.
+- **On success** the asker lands on the tracking page, loaded anew:
   - the tracking link and short code (copy buttons)
   - if Telegram was chosen, a **"اربط تليجرام"** button (bot deep link) with the hint "اضغط Start في البوت عشان يوصلك الرد"
 
@@ -112,11 +116,12 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
 - Status: تم الاستلام / قيد الإجابة / تمت الإجابة / أُغلق.
 - The answer: text, voice player, linked lesson (opens at the timestamp).
 - A "اربط تليجرام" button if Telegram was chosen but not linked yet.
-- Never shows the email.
+- Never shows the email or the name.
+- A wrong, cut or deleted link gets one and the same page. The link is in no log, search engine or preview, and no other site gets it from us (`006`).
 
 ### 4.8 Public Q&A — `/qa`
 - Only items published per `BR-N4`. Filter by علم; search.
-- Item page: the edited question, the sheikh's answer (text / voice / linked lesson), date, related Q&As.
+- Item page: the edited question, the sheikh's answer (text / voice / linked lesson), date, related Q&As. Its address `/qa/{number}-{title}` keeps its number for ever; nothing public names the code of the question.
 
 ### 4.9 Exams — `/exams/{seriesSlug}`
 - **Landing:** rules, duration, attempts left, pass mark, award type. Login required.
@@ -171,7 +176,8 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 - Last 7 days: lesson plays, new accounts, questions answered, exams submitted.
 - Recent activity feed.
 - **Service health:** YouTube sync and daily quota used, emails sent today vs. the plan cap, Telegram bot, R2 storage and estimated cost, media jobs, last backup.
-- **What 004 left ready for it** (`006` builds the dashboard and needs no new table for these):
+- `006` builds it without new accounts and exams, which come with `007`, and without ijazah requests, which come with `008` (006 Q12). Plays are a number for each lesson and day, with nothing about the listener. The number of new questions stands beside «الأسئلة» on every page of the panel; no email tells the admins (006 Q11).
+- **What 004 left ready for it** (`006` needs no new table for these):
   - live status pill: `live` of `GET /live`; when it is null, the promo that `hero` of `GET /home` names;
   - "محتاج منك": lessons with a `review_reason` (`needs_review` of each series in `GET /admin/series`), series with `missing_held_at`, and the question of `GET /admin/youtube/missing`. All lead to السلاسل والدروس (`BR-Y3`);
   - YouTube: `detection` and `usage` of `GET /admin/live`, and series with a `sync_problem`.
@@ -200,15 +206,16 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 
 ### 5.4 Questions inbox (mobile-first)
 - **Tabs:** جديد / قيد الإجابة / تمت الإجابة / مغلق. Search; filter by علم.
-- **Question view:** text, optional name, علم, date, chosen channel, Telegram linked?
+- **Question view:** text, optional name, علم, date, chosen channel, Telegram linked? Never the email (006 Q6). A question can be deleted for good, with its answer, recording and details.
 - **Answer composer** (`BR-N2`), any combination of:
   - text
   - **record voice** in the browser (record / re-record / preview)
   - **link a lesson** (inline lesson search + optional timestamp mm:ss)
-- **Visibility:** **خاص** or **قابل للنشر** (`BR-N3`) → **"إرسال"**.
+- Drafts are kept on the server, one for each question. Two admins cannot overwrite each other without a word.
+- **Visibility:** **خاص** (chosen beforehand) or **قابل للنشر** (`BR-N3`) → **"إرسال"**. A private answer never becomes publishable.
 - **Close without answer** with a reason (مكرر / خارج الاختصاص / غير واضح) [PROPOSAL].
 - **Intake toggle** (open / closed + closed message).
-- **Curation queue** (admins, `BR-N4`): publishable answered questions → edit the question wording, set علم → **"نشر"** / unpublish / feature.
+- **Curation queue** (admins, `BR-N4`): publishable answered questions → edit the question wording, set علم → **"نشر"** / unpublish / feature. The admin confirms that nothing says who asked, and the screen points out names, addresses, numbers and links.
 
 ### 5.5 Exams
 - **Builder (per series):**
@@ -235,6 +242,7 @@ All screens RTL and mobile-friendly. The answering and approval screens (questio
 - **Site settings** (tabs: عام · المديرين · القنوات · الأسئلة · الجدول): site name, domain (read-only), mosque, about text, sheikh photo and logo; admins; YouTube channel, Facebook page, Telegram channel, Telegram bot; question intake toggle, daily limit per email, closed message, answer channels.
   - Built in 002: names, mosque line, about text, domain, admins, and the four links. Automatic YouTube and bot connections come with their specs, and the questions tab with 006.
   - Added in 003: mosque name, mosque address, map link, and the line under the sheikh's name on `/about`. All four start empty, are filled by an admin only, and hide their part of the site while they are empty [DECIDED 2026-12-22].
+  - Added in 006, tab «الأسئلة»: intake (closed at first), closed message, questions a day (1–10), the sheikh's introduction (empty until he writes it), answers by Telegram.
   - The photo and logo wait for the sheikh's decision (OQ-12); until then the site shows the letter mark.
 - Audit log: who did what, including which admin answered each question or decided each ijazah.
 
@@ -320,7 +328,7 @@ templates.
 | OQ-10 | How is a student told about an ijazah decision (emails are restricted)? | In `/me` + Telegram if linked; no email |
 | OQ-11 | Who owns the accounts (domain, Cloudflare, Google Cloud, Telegram bot, Resend)? | A project account controlled by Ahmed; sheikh gets access |
 | OQ-12 | Sheikh's photo on the site? | No photo until he decides |
-| OQ-13 | How long to keep askers' emails? | Delete 180 days after the question is answered or closed |
+| OQ-13 | How long to keep askers' emails? | Delete 180 days after the question is answered or closed; keep them as long as it waits. Accepted on 2026-12-25 (006 Q1) |
 | OQ-14 | **Resolved:** any admin (the sheikh, his supervisor, or Ahmed) answers questions and approves an ijazah | — |
 | OQ-15 | **Resolved 2026-12-18:** graded exam results are not emailed; they go to `/me` and Telegram if linked. Essay default 5 points; no new attempt while one awaits grading | — |
 | OQ-16 | **Resolved:** no 2FA for admins (Ahmed, 2026-12-18) | Mitigations in `ARCHITECTURE.md` security section; `009` builds the two that are missing: Turnstile and the sessions list |

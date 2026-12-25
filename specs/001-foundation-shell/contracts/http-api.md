@@ -52,6 +52,8 @@ Notes from the rebuild:
   `X-Human-Check`, and answer `403 HUMAN_CHECK_FAILED` or `503 HUMAN_CHECK_UNAVAILABLE` without a good one.
   `GET /session/bootstrap` also returns `human_check.site_key`. The order of the checks and the reasons for every
   route without this one are in `specs/009-deployment/contracts/http-api.md`; a router test compares both lists.
+- Spec 006 adds «اسأل الشيخ» for people without an account (`specs/006-ask-the-sheikh/contracts/http-api.md`), with the same
+  check before `POST /questions`.
 
 <!-- routes:begin -->
 ```
@@ -72,6 +74,11 @@ POST /api/v1/email-verification-code-resends
 POST /api/v1/email-verifications
 POST /api/v1/password-reset-requests
 POST /api/v1/password-resets
+GET /api/v1/ask
+POST /api/v1/questions
+POST /api/v1/questions/similar
+GET /api/v1/question-track
+GET /api/v1/question-track/voice
 GET /api/v1/admin/ping
 POST /api/v1/admin/uploads
 GET /api/v1/admin/uploads/multipart/requests/:requestID
@@ -159,6 +166,19 @@ GET /api/v1/admin/promos
 POST /api/v1/admin/promos
 PATCH /api/v1/admin/promos/:id
 DELETE /api/v1/admin/promos/:id
+GET /api/v1/admin/questions
+POST /api/v1/admin/questions/search
+POST /api/v1/admin/questions/close
+GET /api/v1/admin/questions/:id
+GET /api/v1/admin/questions/:id/voice
+PUT /api/v1/admin/questions/:id/draft
+POST /api/v1/admin/questions/:id/answer
+PATCH /api/v1/admin/questions/:id/answer
+POST /api/v1/admin/questions/:id/deliveries
+PUT /api/v1/admin/questions/:id/category
+POST /api/v1/admin/questions/:id/reopen
+PUT /api/v1/admin/question-intake
+GET /api/v1/admin/attention
 GET /api/v1/admin/admins
 POST /api/v1/admin/admins
 DELETE /api/v1/admin/admins/:email

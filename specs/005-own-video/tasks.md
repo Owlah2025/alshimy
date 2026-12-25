@@ -166,12 +166,12 @@ the maintenance page.
 
 ## Phase 10: Polish and the whole
 
-- [ ] T052 [P] `scripts/product-guard.sh` refuses the names of the programs that fetch from YouTube, seen failing once (FR-024, `BR-C8`)
-- [ ] T053 `deploy/r2/cors-public.json`, its step and the cache rule in `deploy/r2/README.md` and `RUNBOOK.md`. `host-check.sh` asks the list of one published film for the header, skips it while there is none, and names the problem `media-rules`; `faults.sh` causes it. Not `checks.tsv`: a rule at Cloudflare must never turn a release back. In the rehearsal `media.alshimy.com` in `world.Caddyfile` takes MinIO's answer to other sites away and gives the one of `cors-public.json`, also inside the server (`world.sh`); a new part `film`, in `rehearsal.sh` and in `deploy.yml`, uploads, prepares and plays one, and is seen failing once with that file emptied. The headers of 009 are byte for byte the same (FR-041, FR-042)
-- [ ] T054 The whole on a laptop, results in `review-notes.md`: Lighthouse and the answers of the site while a film is prepared; every kept test; a search for secrets, addresses and "R2" in what is shipped; the size of the code before and after (SC-004, FR-044)
-- [ ] T055 Pictures of every state in contracts/ui-routes.md beside the artboards for D1–D20, at 390 and 1440 px, light and dark; the list of accepted pictures that changed. **Waits for Ahmed, still in part A**, because CI refuses a changed picture that was accepted: after his yes to D1–D20 the new ones go in as a commit of their own
-- [ ] T056 [P] `docs/product/DESIGN_SYSTEM.md` (video panel, quality, line at the bottom, badges); notes for 006 in `review-notes.md`: "a video failed", and «التخزين (R2)» of the dashboard artboard without R2 (FR-044, FR-045)
-- [ ] T057 [quickstart.md](quickstart.md) part A from the first line to the last on a fresh clone
+- [x] T052 [P] `scripts/product-guard.sh` refuses the names of the programs that fetch from YouTube, seen failing once (FR-024, `BR-C8`)
+- [x] T053 `deploy/r2/cors-public.json`, its step and the cache rule in `deploy/r2/README.md` and `RUNBOOK.md`. `host-check.sh` asks the list of one published film for the header, skips it while there is none, and names the problem `media-rules`; `faults.sh` causes it. Not `checks.tsv`: a rule at Cloudflare must never turn a release back. In the rehearsal `media.alshimy.com` in `world.Caddyfile` takes MinIO's answer to other sites away and gives the one of `cors-public.json`, also inside the server (`world.sh`); a new part `film`, in `rehearsal.sh` and in `deploy.yml`, uploads, prepares and plays one, and is seen failing once with that file emptied. The headers of 009 are byte for byte the same (FR-041, FR-042)
+- [x] T054 The whole on a laptop, results in `review-notes.md`: Lighthouse and the answers of the site while a film is prepared; every kept test; a search for secrets, addresses and "R2" in what is shipped; the size of the code before and after (SC-004, FR-044)
+- [x] T055 Pictures of every state in contracts/ui-routes.md beside the artboards for D1–D20, at 390 and 1440 px, light and dark; the list of accepted pictures that changed. **Waits for Ahmed, still in part A**, because CI refuses a changed picture that was accepted: after his yes to D1–D20 the new ones go in as a commit of their own
+- [x] T056 [P] `docs/product/DESIGN_SYSTEM.md` (video panel, quality, line at the bottom, badges); notes for 006 in `review-notes.md`: "a video failed", and «التخزين (R2)» of the dashboard artboard without R2 (FR-044, FR-045)
+- [x] T057 [quickstart.md](quickstart.md) part A from the first line to the last on a fresh clone
 
 ---
 

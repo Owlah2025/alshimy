@@ -52,16 +52,21 @@ x-backend-environment: &backend-environment
   # this file: YOUTUBE_API_KEY=… docker compose up
   YOUTUBE_API_KEY: ${YOUTUBE_API_KEY:-}
   OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION: dev-v1
+  # 64 of 0-9 and a-f; the zeros are refused outside development.
+  QUESTION_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+  TELEGRAM_WEBHOOK_SECRET: changeme-telegram-webhook-secret-for-local-development
   SESSION_CSRF_KEY: changeme-session-csrf-key-for-local-development-only
   ANONYMOUS_COOKIE_SIGNING_KEY: changeme-anonymous-cookie-key-for-local-development
   ANONYMOUS_CSRF_KEY: changeme-anonymous-csrf-key-for-local-development-only
   IDENTITY_OTP_PEPPER: changeme-otp-pepper-for-local-development-only-000
   ADMISSION_LIMITER_HMAC_KEY: changeme-limiter-hmac-key-for-local-development-00
-  OUTBOX_PROTECTED_PAYLOAD_KEY: changeme-outbox-payload-key-for-local-development
+  OUTBOX_PROTECTED_PAYLOAD_KEY: changeme-outbox-key-in-local-dev
 
 services:
   postgres:
     image: postgres:16-alpine
+    # As on the server: the log shows no row that breaks a rule.
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     environment:
       POSTGRES_USER: alshimy
       POSTGRES_PASSWORD: alshimy
@@ -159,6 +164,10 @@ services:
     environment:
       <<: *backend-environment
       SERVICE_ROLE: worker
+      # Empty: no bot, and every answer goes by email. As for YouTube, a real token
+      # comes from the shell only. For the Telegram in memory see telegram-fixture.
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_API_BASE_URL: ${TELEGRAM_API_BASE_URL:-https://api.telegram.org}
     # Shares Mailpit's network namespace so the loopback SMTP address reaches it.
     # The compose network still resolves postgres, redis and minio by name.
     network_mode: "service:mailpit"
@@ -169,6 +178,27 @@ services:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+
+  # A Telegram in memory, only when it is asked for:
+  #
+  #   TELEGRAM_BOT_TOKEN=100200300:made-up-token-for-trying-the-bot \
+  #     TELEGRAM_API_BASE_URL=http://127.0.0.1:8092 docker compose --profile telegram up -d --build
+  #
+  # It listens on 127.0.0.1 only, and shares Mailpit's network as the worker does,
+  # so this is one place for both.
+  telegram-fixture:
+    profiles: [telegram]
+    build:
+      context: .
+      target: proof
+    entrypoint: [alshimy-telegram-fixture, -listen, "127.0.0.1:8092", -webhook-base, "http://api:8080"]
+    environment:
+      APP_ENV: development
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    network_mode: "service:mailpit"
+    depends_on:
       mailpit:
         condition: service_started
 

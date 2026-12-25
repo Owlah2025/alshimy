@@ -6,7 +6,7 @@ import type { Item, Term } from "@/lib/api/content";
 import { useFilms } from "@/lib/upload/upload-provider";
 import { contentTabHref } from "./content-tabs";
 import { LessonPanel } from "./lesson-panel";
-import { useLeaveGuard } from "./leave-guard";
+import { useLeaveGuard } from "@/components/common/leave-guard";
 
 /** A standalone item's page: the lesson panel with a type and علم, on its own (FR-005, FR-023). */
 export function ItemEditor({ initial, types, categories }: { initial: Item | null; types: Term[]; categories: Term[] }) {

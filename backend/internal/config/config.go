@@ -396,6 +396,7 @@ type Config struct {
 	admission      AdmissionSettings
 	loginAdmission LoginAdmissionSettings
 	youtube        YouTubeSettings
+	questions      QuestionSettings
 }
 
 func (c *Config) Environment() Environment { return c.environment }
@@ -494,6 +495,7 @@ func (c *Config) EdgePurge() EdgePurgeSettings   { return c.edgePurge }
 
 func (c *Config) Site() SiteSettings                     { return c.site }
 func (c *Config) YouTube() YouTubeSettings               { return c.youtube }
+func (c *Config) Questions() QuestionSettings            { return c.questions }
 func (c *Config) Email() EmailSettings                   { return c.email }
 func (c *Config) Admission() AdmissionSettings           { return c.admission }
 func (c *Config) LoginAdmission() LoginAdmissionSettings { return c.loginAdmission }
@@ -643,6 +645,9 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 		{Name: "HUMAN_CHECK_SECRET_KEY"},
 		{Name: "CLOUDFLARE_PURGE_TOKEN"},
 		{Name: "YOUTUBE_API_KEY"},
+		{Name: "QUESTION_KEY"},
+		{Name: "TELEGRAM_BOT_TOKEN"},
+		{Name: "TELEGRAM_WEBHOOK_SECRET"},
 	} {
 		s, err := resolver.Resolve(ref)
 		if err != nil {
@@ -662,6 +667,8 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 	cfg.s3SecretKey = secrets["S3_SECRET_KEY"]
 	cfg.sessions.csrfKey = secrets["SESSION_CSRF_KEY"]
 	cfg.youtube.apiKey = secrets["YOUTUBE_API_KEY"]
+	cfg.questions = questionSettings(p, cfg.environment, cfg.serviceRole,
+		secrets["QUESTION_KEY"], secrets["TELEGRAM_BOT_TOKEN"], secrets["TELEGRAM_WEBHOOK_SECRET"])
 
 	cfg.email = emailSettings(emailSettingsInput{
 		environment: cfg.environment,

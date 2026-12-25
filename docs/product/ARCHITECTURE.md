@@ -87,12 +87,14 @@ out; **later** means the spec named in the notes does it.
     - `youtube_sync` every 30 min per series, every 6 hours for completed ones
     - `youtube_videos`: the videos in use, each once a day
     - `nightly_backup` at 03:00 Cairo
-    - `purge_asker_pii` daily (`BR-D1`)
+    - `purge_asker_pii` hourly (`BR-D1`, 006)
+    - the bot of Telegram: its name and whether its webhook is still ours, hourly (006)
+    - the size of both storages, daily (006)
   - On-demand jobs:
     - `transcode_video`: both levels and the sound file, in one run (005)
-    - `transcode_voice_answer`
-    - `send_email`
-    - `send_telegram`
+    - `transcode_voice_answer`: both files of a recording, in one run (006)
+    - `send_email`: the codes, through the outbox. Answers are delivered by a loop with a ledger of its own (§5.3), by email or
+      Telegram, because the outbox and its ledger can only grow and an address in them could never be deleted (006)
     - `render_award_pdf`
   - Transcoding runs **one film at a time**, in a queue of its own, so that sound and PDFs never wait for a film. The worker
     has 2 of the 4 processors and a quarter of the usual weight, and ffmpeg runs with `nice`. A worker that is stopped goes
@@ -114,8 +116,10 @@ site_settings      site_name, sheikh_name, sheikh_short_name, mosque_line, about
                    version, updated_by?
                    -- later specs add: logo and photo, theme_tokens,
                    -- (the channel of 004 is found from youtube_url),
-                   -- question_intake_open, question_closed_message, question_daily_limit(=2),
                    -- timezone(='Africa/Cairo')
+                   -- added in 006:
+                   question_intake_open(=false), question_closed_message(=''), question_daily_limit(=2),
+                   question_intro(=''), answers_by_telegram(=true)
 admin_entries      email UNIQUE, status[active|pending], account_id?, added_by?, added_at,
                    activated_at?                                  -- at most 4 rows (BR-A6);
                    -- pending → active only at the end of a password reset by the emailed link
@@ -143,11 +147,12 @@ items              series_id?  (null = standalone), item_type_id? (standalone on
                    UNIQUE(series_id, number) among items not deleted
 
 -- The Gradex media tables, kept (002): a file, and each upload of it.
-media_assets       kind[VIDEO|DOCUMENT|AUDIO|IMAGE|THUMBNAIL], owner_kind?, owner_id?, visibility,
+media_assets       kind[VIDEO|DOCUMENT|AUDIO|IMAGE|VOICE], owner_kind?, owner_id?, visibility,
                    original_deleted_at?                          -- 005, only for films
 media_asset_versions  asset, storage_object_key (private bucket), public_key? (public bucket, once
                    checked), original_filename, content_type, size_bytes, duration_sec?, state,
-                   sound_key?, sound_size_bytes?, trusted_duration_ms?   -- of a film (005)
+                   sound_key?, sound_size_bytes?, trusted_duration_ms?,  -- of a film (005)
+                   voice_folder?                                 -- of a recorded answer, private (006)
 video_renditions   version, name[720p|480p], address of its list, width, height, bitrate
 item_attachments   item_id, asset_id, title, sort_order, version
 
@@ -157,16 +162,24 @@ users              full_name, email, password_hash, email_verified_at,
 email_codes        email, purpose[signup|reset], code_hash, expires_at, attempts
 playback_progress  user_id, item_id, position_sec, completed       -- PK(user_id,item_id)
 
-questions          short_code, tracking_token_hash, asker_email_norm, asker_name?,
-                   body, category_id?, channel[email|telegram],
-                   telegram_link_token?, telegram_chat_id?,
-                   status[received|in_progress|answered|closed], close_reason?,
-                   visibility[private|publishable]?, public_title?, public_body?,
-                   published_at?, published_by?, ip_hash, cairo_day(date)
-                   INDEX(asker_email_norm, cairo_day)               -- BR-Q3
-answers            question_id, text?, voice_asset_id?, linked_item_id?, linked_ts_sec?,
-                   answered_by, version, delivered_at?, delivery_channel,
-                   delivery_status[pending|sent|failed|queued]
+-- Built in 006. The only table with details of an asker is questions; they are emptied after 180 days:
+questions          request_id UNIQUE, code UNIQUE, track_hash UNIQUE, start_hash? UNIQUE,
+                   email?, name?, body, category_id?, channel[email|telegram],
+                   telegram_chat_id?, telegram_linked_at?,
+                   status[received|in_progress|answered|closed], close_reason?, finished_at?,
+                   personal_deleted_at?,
+                   public_title?, public_body, public_number? UNIQUE, published_at?, published_by?,
+                   featured_at?, public_voice_key?, version
+                   -- no address of the network and no hash of it, and no normalised email
+answers            question_id PK, body, voice_version_id?, item_id?, item_at_sec?,
+                   visibility[private|publishable], drafted_by, drafted_at, sent_by?, sent_at?,
+                   edited_at?, revision                          -- without sent_at it is a draft
+answer_deliveries  question_id, revision, channel, status[waiting|sending|sent|failed|cancelled],
+                   attempts, next_attempt_at, claim?, parts_done, reason?, sent_at?
+question_counters  day(Cairo), kind[email|network], key(keyed hash), used   -- BR-Q3, BR-Q4; for two days
+public_voice_copies  key PK, released_at?                     -- recordings of published answers
+play_counts        day, item_id, plays                           -- BR-D3
+service_checks     name[telegram|storage|email|backup] PK, ok, detail, checked_at
 
 exams              series_id UNIQUE, version, duration_min, max_attempts, pass_pct,
                    shuffle, reveal_policy[after_pass_or_last|after_each], published
@@ -227,9 +240,14 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 
 ### 5.2 Telegram Bot API
 
-- Bot created via @BotFather. **Webhook** → `POST /api/telegram/webhook` with the secret-token header check.
+- Bot created via @BotFather. **Webhook** → `POST /api/v1/telegram/webhook` with the secret-token header check: under the same
+  beginning as every route, so that the list of routes and its sweeps hold it (006).
+- The api has no token of the bot: it answers inside Telegram's own call. Only the worker has it, registers the webhook when it
+  starts and looks every hour whether it is still ours. The token is part of every address at Telegram, so no error carries one.
 - **Linking** (`BR-Q7`, `BR-A5`):
-  1. The deep link `https://t.me/{bot}?start={token}` carries a random 32-char `[A-Za-z0-9_-]` token.
+  1. The deep link `https://t.me/{bot}?start={token}` carries a 32-char `[A-Za-z0-9_-]` token that cannot be guessed. For a
+     question it is computed with a key from its id, like the tracking link, and one does not lead to the other: the database
+     holds only their hashes (006).
   2. On `/start {token}`, resolve the question or user and store `chat_id`.
   3. Reply "تم الربط ✅ هيوصلك الرد هنا إن شاء الله".
 - **Delivery:**
@@ -241,7 +259,11 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 
 - Verified sending domain `alshimy.com` (SPF/DKIM/DMARC in Cloudflare DNS). Sender `no-reply@alshimy.com`.
 - Templates: signup code, reset code, answer notification (tracking link + text if short).
-- The queue respects the free plan's **100/day** cap with priority ordering (`BR-T4`).
+- The queue respects the free plan's **100/day** cap with priority ordering (`BR-T4`). The day begins at midnight UTC. Answers
+  stop 20 emails before the cap, wait for the next day in their order, and never begin while a code is due (006).
+- Answers have their own ledger, `answer_deliveries`, which names the question and no address: the ledger of the codes can only
+  grow, and details of askers have to go after 180 days. The same key goes with every try of a delivery, so a repeated call sends
+  no second email (006).
 
 ### 5.4 Cloudflare
 
@@ -276,8 +298,9 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 4. **Uploaded MP3s:** published exactly as uploaded, at any bitrate [DECIDED by Ahmed, 2026-12-21]. Re-encoding files above 128 kbps to 64–96 kbps mono is **deferred** to a later slice.
 5. **Voice answers:**
    - `MediaRecorder` gives webm/opus (Chrome/Android) or mp4/aac (iOS Safari).
-   - ffmpeg → **OGG/Opus** (Telegram `sendVoice`) + M4A/MP3 (web player).
-   - Stored in `alshimy-media/voice/…`, under an unguessable path.
+   - ffmpeg → **OGG/Opus** (Telegram `sendVoice`) + MP3 (web player), without anything that was written inside the recording.
+   - Stored in the **private** bucket: the asker and the admin get it through the api. A copy is in `alshimy-media/answers/{random}/`
+     only while the answer is published, and goes from there and from Cloudflare when it is taken back (006).
 6. **Status:** every asset moves `uploaded → processing → ready | failed`; failures are retryable from the admin.
 
 > Transcoding is the heaviest workload on the box. If the R2 video volume is large (OQ-3), size the VPS up, or transcode locally before upload. A film waits while the disk has less free than its own size + 24 GB.
@@ -320,7 +343,12 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
   it could read, limits for time and pixels (005).
 - Secure HTTP-only cookies; CSRF protection on forms.
 - Telegram webhook secret.
-- Questions store `ip_hash`, not raw IPs.
+- Questions store neither the address of the network nor a hash of it. The limits of a day count with a keyed hash, for two days
+  (006).
+- An address, a name, a chat or a word of a question never goes into a log, an audit entry, the outbox, the queue or an address of
+  a page. PostgreSQL writes no row that breaks a rule into its log, and Caddy no header and no private link (006).
+- Recordings of admins go up without a scan for viruses, like their MP3, PDF and films: only admins upload, the bytes decide, and
+  what goes out is made anew (002, 005; 006 Q17).
 - Audit log on admin actions.
 - **No 2FA for admins** [DECIDED 2026-12-18]. Since every admin has full power, keep: Turnstile and rate limits on login, a minimum password length, a list of active sessions with "sign out everywhere", and the audit log. The rate limits, the password rules and the audit log are built since 001; Turnstile and the sessions list come with 009.
 

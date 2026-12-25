@@ -47,17 +47,15 @@ admin.
 ```bash
 cd backend
 BOOTSTRAP_ADMIN_PASSWORD='choose-a-temporary-passphrase' \
-DATABASE_URL='postgres://alshimy:alshimy@localhost:5432/alshimy?sslmode=disable' \
-PASSWORD_SCREEN_MODE=deterministic \
-go run ./cmd/bootstrap-admin \
+docker compose exec -T -e BOOTSTRAP_ADMIN_PASSWORD api alshimy-bootstrap-admin \
   -email admin@example.com \
   -display-name "مدير الموقع" \
   -operation-id local-first-admin \
   -principal "$(whoami)@localhost"
 ```
 
-`PASSWORD_SCREEN_MODE=deterministic` is the development password screen; production uses the
-compromised-password check. The command prints `created Administrator …` and says the password
+It runs inside the API's container, which has all the settings it needs. The stack has the development password
+screen (`PASSWORD_SCREEN_MODE=deterministic`); production uses the compromised-password check. The command prints `created Administrator …` and says the password
 must be changed at first sign-in.
 
 Then open http://localhost:3000/auth/login and sign in with that email and password. The site asks
@@ -109,9 +107,10 @@ cd frontend && npx playwright test --project chromium
 cd frontend && npm run test:e2e:public
 
 # Screenshots at 390×844 and 1440×900, light and dark, into frontend/screenshots/<branch>/: every
-# page of the data set (frontend/e2e/visual/pages.ts), or the given paths alone
+# page of the data set (frontend/e2e/visual/pages.ts), or the given paths or the given width alone
 cd frontend && npm run screenshots -- /admin /styleguide
 cd frontend && ALSHIMY_E2E_SEED=public npm run screenshots
+cd frontend && npm run screenshots -- 390
 
 # The layout baselines (frontend/e2e/visual/baselines/) are checked in CI only, against CI's own
 # pictures of a production build; fonts render differently on other machines. To accept a new

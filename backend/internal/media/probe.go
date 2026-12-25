@@ -242,6 +242,10 @@ func lookAtColours(name string) []string {
 	})
 }
 
+// diskFull is how ffmpeg says that there was no room for the packet. That lies
+// in the server and not in the film.
+const diskFull = "No space left on device"
+
 // look finds out what a film is. Both looks together get a minute: the head of
 // a file is read in less than a second.
 func (p *FFmpegProcessor) look(ctx context.Context, directory, name string) (film, error) {
@@ -250,6 +254,9 @@ func (p *FFmpegProcessor) look(ctx context.Context, directory, name string) (fil
 	unreadable := func(err error) error {
 		if ctx.Err() != nil {
 			return err
+		}
+		if strings.Contains(err.Error(), diskFull) {
+			return fmt.Errorf("%w: looking at a film: %v", ErrStorageUnavailable, err)
 		}
 		return fault(failureVideoFormat, "%v", err)
 	}

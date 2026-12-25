@@ -120,7 +120,7 @@
 - **BR-Q3** [DECIDED] **Daily limit: max 2 separate questions per email per Cairo calendar day** (00:00–23:59 Africa/Cairo).
   - A 3rd submission is blocked with: "وصلت للحد اليومي (سؤالين). تقدر تبعت سؤالك بكرة إن شاء الله."
   - Emails are normalized before counting: lowercase, trimmed, `+tag` removed; dots removed for gmail.com [PROPOSAL].
-- **BR-Q4** [PROPOSAL] Anti-abuse: Cloudflare Turnstile required; max 5 questions per IP per day; links in the question text are shown as plain text.
+- **BR-Q4** [PROPOSAL] Anti-abuse: Cloudflare Turnstile required; max **20** questions per IP per day (5 until `006`: phones in Egypt share one address among many people, and 5 would refuse the sixth of them; 006 Q5); links in the question text are shown as plain text.
 - **BR-Q5** [PROPOSAL] One question per submission (stated on the form).
 - **BR-Q6** [PROPOSAL] **Intake toggle:** an admin can close intake with a custom message. Tracking pages keep working.
 - **BR-Q7** [DECIDED] The asker chooses the delivery channel: **email** or **the Al-Shimi Telegram bot**.
@@ -145,6 +145,8 @@
   - Failed sends retry 3 times with backoff.
   - If the email provider's daily cap is reached, answer emails queue for the next day; signup and reset codes have priority.
 - **BR-N7** [PROPOSAL] An admin may edit a sent answer. Re-delivery is optional (checkbox).
+  - Until the admin confirms the change, the asker and the visitors have the answer as it was sent.
+  - When the answer was published, the change takes it from the site. It waits in the queue until an admin has read the new text and publishes it again, under the same address (006 Q9).
 - **BR-N8** [PROPOSAL] Voice answers:
   - Maximum 10 minutes, stored in R2.
   - Sent as a **voice message** on Telegram.
@@ -244,5 +246,7 @@ All admins are equal (`BR-A6`). The audit log records which admin did what.
 ## D — Data retention and privacy
 
 - **BR-D1** [ASSUMPTION OQ-13] Asker email and name are deleted 180 days after the question is answered or closed. The question text and answer remain, anonymous.
+  - The chat with the bot goes with them. A question that still waits keeps its details, because the answer could not be delivered without them, and «الخصوصية» says so (006 Q1).
+  - What counts the questions of a day holds a keyed hash of the address and of the network, for two days.
 - **BR-D2** [PROPOSAL] Students can request account deletion. Issued awards stay in the registry (name, serial, series) so verification keeps working; other personal data is removed.
 - **BR-D3** [PROPOSAL] No ad-based third-party analytics. Simple server-side play and view counters only.

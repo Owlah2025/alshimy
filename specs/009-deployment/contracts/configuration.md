@@ -32,6 +32,7 @@ name, so this list and the code cannot drift apart.
 | `CLOUDFLARE_ZONE_ID` | the zone | new |
 | `SITE_LISTED` | `no`, until Ahmed opens the site (Q8) | new, read by Caddy |
 | `HSTS_MAX_AGE` | `86400`, after a week `31536000` | new, read by Caddy |
+| `EMAIL_DAILY_LIMIT` (006) | `100` | emails a day at Resend; answers stop 20 before it; `0` = no limit |
 
 The times and sizes of `backend/.env.example` (sessions, codes, uploads) are the same in production.
 
@@ -42,7 +43,7 @@ Written in `deploy/compose.yaml` under `environment`, which wins over the env fi
 | Service | `SERVICE_ROLE` | `EMAIL_ENABLED` | Reads of `providers.env` |
 |---|---|---|---|
 | `api`, and `alshimy-migrate` and `alshimy-bootstrap-admin`, which run in it | `api` | `false` | the R2 keys, `YOUTUBE_API_KEY`, `HUMAN_CHECK_SECRET_KEY` |
-| `worker`, and `alshimy-email-preflight` | `worker` | `true` | the R2 keys, `YOUTUBE_API_KEY`, `EMAIL_API_KEY`, `CLOUDFLARE_PURGE_TOKEN` |
+| `worker`, and `alshimy-email-preflight` | `worker` | `true` | the R2 keys, `YOUTUBE_API_KEY`, `EMAIL_API_KEY`, `CLOUDFLARE_PURGE_TOKEN`, `TELEGRAM_BOT_TOKEN` (006) |
 
 The API never sends an email: it puts it in the outbox, and the worker sends it. The configuration refuses enabled email
 without the key, in every role, and allows disabled email for the production API (`emailSettings` in
@@ -65,7 +66,8 @@ knows the reply address; the worker with the key loads. The new settings of T007
 
 `POSTGRES_PASSWORD`, `DATABASE_URL`, `REDIS_PASSWORD`, `SESSION_CSRF_KEY`, `ANONYMOUS_COOKIE_SIGNING_KEY`,
 `ANONYMOUS_CSRF_KEY`, `IDENTITY_OTP_PEPPER`, `ADMISSION_LIMITER_HMAC_KEY`, `OUTBOX_PROTECTED_PAYLOAD_KEY`,
-`OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION` (`v1`).
+`OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION` (`v1`), and from 006 `QUESTION_KEY` (the private links and the counts of a day) and
+`TELEGRAM_WEBHOOK_SECRET` (what Telegram shows with every call; harmless without a bot).
 
 32 random bytes each. The script adds what is missing, changes nothing that is there, and prints names only.
 
@@ -78,9 +80,11 @@ knows the reply address; the worker with the key loads. The new settings of T007
 | `HUMAN_CHECK_SECRET_KEY` | Turnstile | check tokens of this widget | api |
 | `CLOUDFLARE_PURGE_TOKEN` | Cloudflare token | Cache Purge in the zone `alshimy.com` | worker |
 | `YOUTUBE_API_KEY` (004) | Google | read public data with YouTube Data API v3, from the server's address only | api, worker |
+| `TELEGRAM_BOT_TOKEN` (006) | @BotFather | speak as the bot | worker |
 
-`YOUTUBE_API_KEY` is the only one that may be empty or missing: the site runs without YouTube. `deploy/compose.yaml` says so
-with `${YOUTUBE_API_KEY:-}`, and `release.sh` asks for a value of every other name.
+`YOUTUBE_API_KEY` and `TELEGRAM_BOT_TOKEN` are the only ones that may be empty or missing: the site runs without YouTube, and without
+a bot every answer goes by email. `deploy/compose.yaml` says so with `${YOUTUBE_API_KEY:-}` and `${TELEGRAM_BOT_TOKEN:-}`, and
+`release.sh` asks for a value of every other name.
 
 ## `backup.env`: typed by Ahmed, given to no container
 
@@ -124,4 +128,7 @@ existing rules stay as they are.
 | `SESSION_CSRF_KEY`, the anonymous keys | edit, restart | everyone signs in again |
 | `IDENTITY_OTP_PEPPER` | edit, restart | codes already sent stop working |
 | `OUTBOX_PROTECTED_PAYLOAD_KEY` | wait until no email is waiting, edit it **and** its version, restart | emails that were waiting are lost |
+| `QUESTION_KEY` (006) | edit, restart | links that people have go on working; the next answer to an old question brings a new link; the counts of the day begin anew |
+| `TELEGRAM_WEBHOOK_SECRET` (006) | edit, restart | the worker registers the new one when it starts |
+| `TELEGRAM_BOT_TOKEN` (006) | `/revoke` at @BotFather, edit, restart | the old one stops at once; answers go by email until the new one is there |
 | Backup key | new pair; keep the old private half for 56 days | old copies stay readable |

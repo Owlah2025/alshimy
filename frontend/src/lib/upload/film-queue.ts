@@ -29,10 +29,13 @@ export type FilmJob = {
   size: number;
   status: FilmJobStatus;
   sentBytes: number;
-  /** Known once the server has opened the upload. */
+  /** Known once the server has opened the upload, for one that goes on from the start. */
   assetID: string | null;
   error: unknown;
 };
+
+/** An upload that the server has already: its number and its film. */
+type Begun = { requestID: string; assetID: string };
 
 type Entry = FilmJob & { file: File; requestID?: string };
 
@@ -77,16 +80,27 @@ export class FilmQueue {
   }
 
   /**
-   * Adds a film for a lesson, in place of an earlier one for the same lesson. `requestID` goes on with
-   * an upload that began on another device. A file that is no film is refused before it is added.
+   * Adds a film for a lesson, in place of an earlier one for the same lesson. `goesOn` is an upload that
+   * began before, here or on another device. A file that is no film is refused before it is added.
    */
-  async add(film: { itemID: string; href: string; file: File; requestID?: string }): Promise<void> {
+  async add(film: { itemID: string; href: string; file: File; goesOn?: Begun }): Promise<void> {
     await checkFilm(film.file);
     await this.halt(film.itemID);
-    const { file } = film;
+    const { itemID, href, file, goesOn } = film;
     if (!this.entries.some(isOpen)) this.ended = 0;
     this.entries = this.entries.filter((entry) => entry.itemID !== film.itemID);
-    this.entries.push({ ...film, name: file.name, size: file.size, status: "queued", sentBytes: 0, assetID: null, error: null });
+    this.entries.push({
+      itemID,
+      href,
+      file,
+      requestID: goesOn?.requestID,
+      name: file.name,
+      size: file.size,
+      status: "queued",
+      sentBytes: 0,
+      assetID: goesOn?.assetID ?? null,
+      error: null,
+    });
     this.changed();
     this.next();
   }

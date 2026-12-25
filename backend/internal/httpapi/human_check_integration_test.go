@@ -60,6 +60,7 @@ func TestFormsWithoutTheCheckCostNothing(t *testing.T) {
 	mountSessionRoutes(signIn.Group("/api/v1"), sessions, sessions.authenticator, identity.NewDBPrincipalResolver(pool),
 		logging.New(io.Discard, "alshimy-api-test", "development", logging.LevelFromString("info")))
 	forms := realAdmissionRouterWithCheck(t, pool, admissionRateStore{allowed: true}, check)
+	asking := newAskSite(t, pool, check)
 
 	ofThisRequest := regexp.MustCompile(`"(request_id|instance)":"[^"]*"`)
 	send := func(path, email, token string) (int, string) {
@@ -70,6 +71,8 @@ func TestFormsWithoutTheCheckCostNothing(t *testing.T) {
 			router, body = signIn, `{"email":"`+email+`","password":"a wrong passphrase 1"}`
 		case "/api/v1/student-registrations":
 			body = `{"display_name":"Nora Ahmed","email":"` + email + `","password":"correct horse battery staple","locale":"ar"}`
+		case "/api/v1/questions":
+			router, body = asking.router, questionForm(map[string]any{"email": email})
 		}
 		request := formRequest(t, router, path, body)
 		request.Header.Set(humanCheckHeaderName, token)
@@ -102,9 +105,9 @@ func TestFormsWithoutTheCheckCostNothing(t *testing.T) {
 			t.Errorf("%s tells a known address from an unknown one: %v", form.path, answers)
 		}
 	}
-	if compared != 0 || rows("outbox_events") != 0 || rows("accounts") != accounts {
-		t.Errorf("without a check: %d passwords compared, %d emails queued, %d new accounts",
-			compared, rows("outbox_events"), rows("accounts")-accounts)
+	if compared != 0 || rows("outbox_events") != 0 || rows("accounts") != accounts || rows("questions") != 0 || rows("question_counters") != 0 {
+		t.Errorf("without a check: %d passwords compared, %d emails queued, %d new accounts, %d questions, %d counts",
+			compared, rows("outbox_events"), rows("accounts")-accounts, rows("questions"), rows("question_counters"))
 	}
 
 	// With the check the same requests do their work, so the zeros above mean
@@ -119,7 +122,7 @@ func TestFormsWithoutTheCheckCostNothing(t *testing.T) {
 			t.Errorf("sign-in tells a known address from an unknown one: %s, %s", known, unknown)
 		}
 	}
-	if compared != 2 || rows("outbox_events") == 0 {
-		t.Errorf("with a check: %d passwords compared, %d emails queued", compared, rows("outbox_events"))
+	if compared != 2 || rows("outbox_events") == 0 || rows("questions") != 2 {
+		t.Errorf("with a check: %d passwords compared, %d emails queued, %d questions", compared, rows("outbox_events"), rows("questions"))
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -330,6 +331,131 @@ func TestPublicSettingsFields(t *testing.T) {
 	want := []string{"facebook_url", "mosque_line", "mosque_name", "sheikh_name", "sheikh_short_name", "site_name", "telegram_bot_url", "telegram_url", "youtube_url"}
 	if got := slices.Sorted(maps.Keys(after)); !slices.Equal(got, want) {
 		t.Errorf("public fields = %v, want %v", got, want)
+	}
+}
+
+// Spec 006, FR-002, FR-006, FR-043: what an admin sets for the questions. It
+// starts closed and without a word in the sheikh's name.
+func TestQuestionSettings(t *testing.T) {
+	f := newFixture(t)
+	start, err := f.service.Get(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if start.Questions != (Questions{DailyLimit: 2, AnswersByTelegram: true}) {
+		t.Fatalf("a new site has %+v, want a closed intake, two a day and no text", start.Questions)
+	}
+	save := func(from Settings, change func(*Input)) Settings {
+		t.Helper()
+		in := inputOf(from)
+		change(&in)
+		saved, err := f.service.Update(f.ctx, f.actor, from.Version, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return saved
+	}
+	yes, no := true, false
+	number := func(n int) *int { return &n }
+
+	saved := save(start, func(in *Input) {
+		in.QuestionIntakeOpen, in.QuestionClosedMessage, in.QuestionDailyLimit = &yes, text(" رسالة الاختبار "), number(10)
+		in.QuestionIntro, in.AnswersByTelegram = text("مقدمة الاختبار\nسطر تاني "), &no
+	})
+	if want := (Questions{true, "رسالة الاختبار", 10, "مقدمة الاختبار\nسطر تاني", false}); saved.Questions != want || saved.Version != start.Version+1 {
+		t.Fatalf("saved %+v in version %d, want %+v", saved.Questions, saved.Version, want)
+	}
+	f.audited("SETTINGS_UPDATED", 1)
+	var logged string
+	if err := f.pool.QueryRow(f.ctx, `SELECT string_agg(key || '=' || value, ' ' ORDER BY key) FROM audit_events, jsonb_each_text(metadata)
+		WHERE action = 'SETTINGS_UPDATED'`).Scan(&logged); err != nil {
+		t.Fatal(err)
+	}
+	if want := `answers_by_telegram=["yes", "no"] question_closed_message=["", "رسالة الاختبار"] question_daily_limit=["2", "10"] question_intake_open=["no", "yes"] question_intro=changed`; logged != want {
+		t.Errorf("the audit event has %s\nwant %s", logged, want)
+	}
+
+	// A form that does not know them changes nothing, and so does the same again.
+	kept := save(saved, func(in *Input) { in.MosqueLine = text("سطر آخر") })
+	if kept.Questions != saved.Questions {
+		t.Fatalf("a save without them left %+v, want %+v", kept.Questions, saved.Questions)
+	}
+	if again := save(kept, func(in *Input) { in.QuestionIntakeOpen, in.QuestionDailyLimit = &yes, number(10) }); again.Version != kept.Version {
+		t.Fatalf("saving no change made version %d", again.Version)
+	}
+	emptied := save(kept, func(in *Input) {
+		in.QuestionClosedMessage, in.QuestionIntro, in.QuestionDailyLimit = text("  "), text(""), number(1)
+	})
+	if want := (Questions{IntakeOpen: true, DailyLimit: 1}); emptied.Questions != want {
+		t.Fatalf("emptied %+v, want %+v", emptied.Questions, want)
+	}
+	save(emptied, func(in *Input) {
+		in.QuestionClosedMessage, in.QuestionIntro = text(strings.Repeat("م", 300)), text(strings.Repeat("م", 2000))
+	})
+
+	for name, refused := range map[string]struct {
+		change func(*Input)
+		field  string
+		code   string
+	}{
+		"none a day":   {func(in *Input) { in.QuestionDailyLimit = number(0) }, "question_daily_limit", content.CodeInvalid},
+		"minus a day":  {func(in *Input) { in.QuestionDailyLimit = number(-1) }, "question_daily_limit", content.CodeInvalid},
+		"eleven a day": {func(in *Input) { in.QuestionDailyLimit = number(11) }, "question_daily_limit", content.CodeInvalid},
+		"long message": {func(in *Input) { in.QuestionClosedMessage = text(strings.Repeat("م", 301)) }, "question_closed_message", content.CodeTooLong},
+		"long intro":   {func(in *Input) { in.QuestionIntro = text(strings.Repeat("م", 2001)) }, "question_intro", content.CodeTooLong},
+	} {
+		in := inputOf(emptied)
+		refused.change(&in)
+		var field *content.FieldError
+		if _, err := f.service.Update(f.ctx, f.actor, emptied.Version, in); !errors.As(err, &field) || field.Field != refused.field || field.Code != refused.code {
+			t.Errorf("%s: %v, want %s on %s", name, err, refused.code, refused.field)
+		}
+	}
+}
+
+// FR-006: the switch of the inbox. It changes nothing else, and the settings of
+// another admin who has them open notice it.
+func TestTheSwitchOfTheIntake(t *testing.T) {
+	f := newFixture(t)
+	before, err := f.service.Get(f.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	press := func(open bool, message string) Settings {
+		t.Helper()
+		if got, err := f.service.SetIntake(f.ctx, f.actor, Intake{open, message}); err != nil || got != (Intake{open, strings.TrimSpace(message)}) {
+			t.Fatalf("the switch gave %+v, %v", got, err)
+		}
+		after, err := f.service.Get(f.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return after
+	}
+	opened := press(true, " رسالة الاختبار ")
+	want := before
+	want.IntakeOpen, want.ClosedMessage, want.Version, want.UpdatedAt = true, "رسالة الاختبار", before.Version+1, opened.UpdatedAt
+	if !reflect.DeepEqual(opened, want) {
+		t.Errorf("the switch made %+v\nwant %+v", opened, want)
+	}
+	if again := press(true, "رسالة الاختبار"); again.Version != opened.Version {
+		t.Errorf("pressing it again made version %d", again.Version)
+	}
+	f.audited("SETTINGS_UPDATED", 1)
+	if _, err := f.service.Update(f.ctx, f.actor, before.Version, inputOf(before)); !errors.Is(err, content.ErrEditConflict) {
+		t.Errorf("an open form saved over the switch: %v", err)
+	}
+	if closed := press(false, ""); closed.IntakeOpen || closed.ClosedMessage != "" {
+		t.Errorf("closing left %+v", closed.Questions)
+	}
+	f.audited("SETTINGS_UPDATED", 2)
+
+	var field *content.FieldError
+	if _, err := f.service.SetIntake(f.ctx, f.actor, Intake{true, strings.Repeat("م", 301)}); !errors.As(err, &field) || field.Field != "message" || field.Code != content.CodeTooLong {
+		t.Errorf("a long message: %v", err)
+	}
+	if after := press(false, ""); after.IntakeOpen {
+		t.Error("a refused switch opened the intake")
 	}
 }
 

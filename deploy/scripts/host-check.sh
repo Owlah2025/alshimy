@@ -25,7 +25,10 @@ if [ "$used" -gt 80 ] || [ "$free" -lt 10 ]; then problem "disk: $used% used, $f
 # the last hour are kept here to see how many are new.
 time="$(date +%s)"
 touch "$RESTARTS"
-awk -v from=$((time - 3600)) '$1 >= from' "$RESTARTS" >"$RESTARTS.new"
+# A file of its own for each run: the timer's may begin while somebody runs one by hand.
+fresh="$(mktemp "$RESTARTS.XXXXXX")"
+trap 'rm -f "$fresh"' EXIT
+awk -v from=$((time - 3600)) '$1 >= from' "$RESTARTS" >"$fresh"
 for service in postgres redis api worker web caddy; do
   id="$(container "$service")"
   if [ -z "$id" ]; then
@@ -33,8 +36,8 @@ for service in postgres redis api worker web caddy; do
     continue
   fi
   read -r state health count < <(docker inspect --format '{{.State.Status}} {{.State.Health.Status}} {{.RestartCount}}' "$id")
-  before="$(awk -v id="$id" '$2 == id { print $3; exit }' "$RESTARTS.new")"
-  echo "$time $id $count" >>"$RESTARTS.new"
+  before="$(awk -v id="$id" '$2 == id { print $3; exit }' "$fresh")"
+  echo "$time $id $count" >>"$fresh"
   if [ "$state" != running ]; then
     problem "service $service: $state"
   elif [ "$health" != healthy ]; then
@@ -45,7 +48,7 @@ for service in postgres redis api worker web caddy; do
     problem "service $service: restarted $((count - before)) times in an hour"
   fi
 done
-mv "$RESTARTS.new" "$RESTARTS"
+mv "$fresh" "$RESTARTS"
 
 # backup
 finished="$(jq -r '.finished_at // empty' "$STATE/last-backup.json" 2>/dev/null || true)"
@@ -86,6 +89,22 @@ waiting films-waiting "SELECT count(*) FROM media_asset_versions v JOIN media_as
 waiting files-not-cleared "SELECT count(*) FROM media_assets a WHERE a.files_deleted_at IS NULL AND (
   a.retired_at < now() - interval '30 days 6 hours' OR (a.kind = 'VIDEO' AND a.retired_at < now() - interval '6 hours'
     AND NOT EXISTS (SELECT 1 FROM media_asset_versions v WHERE v.logical_asset_id = a.id AND v.state = 'READY')))"
+
+# The rule for other sites on the public storage (005, FR-042): without it a film
+# plays on an iPhone and nowhere else. One published film is enough to ask. While
+# there is none, there is nothing to look at. Only an answer with the film (200)
+# says something about the rule: during a fault of the storage the advice to clear
+# all copies would throw away what Cloudflare still has.
+film="$(sql alshimy "SELECT v.public_key FROM items i JOIN media_asset_versions v ON v.id = i.video_asset_id
+  LEFT JOIN series s ON s.id = i.series_id WHERE i.state = 'published' AND i.deleted_at IS NULL
+    AND (s.id IS NULL OR (s.state = 'published' AND s.deleted_at IS NULL)) ORDER BY v.id LIMIT 1" 2>/dev/null)" || film=""
+if [ -n "$film" ]; then
+  site="$(env_value "$ROOT/env/app.env" PUBLIC_ORIGIN)"
+  answer="$(curl --silent --head --max-time 10 --header "Origin: $site" "$(env_value "$ROOT/env/app.env" PUBLIC_MEDIA_BASE_URL)/$film" | tr -d '\r')" || answer=""
+  if grep -qE '^HTTP/[0-9.]+ 200( |$)' <<<"$answer" && ! grep -qixF -e "access-control-allow-origin: $site" -e "access-control-allow-origin: *" <<<"$answer"; then
+    problem "media-rules: the storage of films does not answer the pages of the site"
+  fi
+fi
 
 # YouTube, only with a key: without one nobody expects an answer. Both columns
 # hold the last good time, and youtube_live forgets it when there is no channel.

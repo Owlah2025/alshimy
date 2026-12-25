@@ -162,7 +162,7 @@ func TestOneRunMakesAWholeFilmAndStoresTheListOfLevelsLast(t *testing.T) {
 	if !slices.Equal(names, want) {
 		t.Errorf("stored %v, want %v", names, want)
 	}
-	if got := strings.Count(k.lines(t, ""), "-filter_complex "); got != 1 {
+	if got := strings.Count(k.lines(t, ""), "-progress pipe:1 "); got != 1 {
 		t.Errorf("ffmpeg ran %d times, want one run for everything", got)
 	}
 	if environment := k.lines(t, ".env"); strings.Contains(environment, "made-up-key") || !strings.Contains(environment, "PATH=") {
@@ -349,6 +349,24 @@ func TestAnOriginalThatChangedIsNotLookedAt(t *testing.T) {
 				t.Errorf("the file was opened: %s", asked)
 			}
 		})
+	}
+}
+
+// A full disk says nothing about the film. It gets another try, and a file that
+// cannot be read does not.
+func TestAFullDiskIsNotAFaultOfTheFilm(t *testing.T) {
+	for said, want := range map[string]failureCategory{
+		"Error writing trailer: No space left on device": failureStorageUnavailable,
+		"Invalid data found when processing input":       failureVideoFormat,
+	} {
+		k := newKitchen(t, goodRun)
+		if err := os.WriteFile(k.ffmpegPath, []byte("#!/bin/sh\necho '"+said+"' >&2\nexit 1\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		_, err := k.prepare(context.Background())
+		if got := processingFailureCategory(err); got != want {
+			t.Errorf("%q is recorded as %s, want %s (%v)", said, got, want, err)
+		}
 	}
 }
 
