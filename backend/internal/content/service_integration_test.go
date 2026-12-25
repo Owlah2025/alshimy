@@ -434,7 +434,8 @@ func TestConcurrentLessonNumbers(t *testing.T) {
 	}
 }
 
-// BR-C4, FR-007: a YouTube link or no video now; R2 video waits for spec 005.
+// BR-C4, FR-007: a YouTube link or no video. Our film comes by itself when it is
+// ready (spec 005), so choosing it without one is refused.
 func TestVideoSource(t *testing.T) {
 	f := newFixture(t)
 	lesson := f.lesson(f.series("سلسلة", f.category("فقه")), 1)
@@ -446,7 +447,7 @@ func TestVideoSource(t *testing.T) {
 	_, err = update(1, ItemInput{VideoSource: Some("youtube"), YouTubeURL: Some("https://example.com/watch?v=dQw4w9WgXcQ")})
 	f.wantField(err, "youtube_url", CodeNotYouTube)
 	_, err = update(1, ItemInput{VideoSource: Some("r2")})
-	f.wantField(err, "video_source", CodeSourceLater)
+	f.wantField(err, "video_source", CodeOwnVideoNotReady)
 
 	item, err := update(1, ItemInput{VideoSource: Some("youtube"), YouTubeURL: Some("https://youtu.be/dQw4w9WgXcQ?t=4")})
 	f.must(err)
@@ -603,6 +604,14 @@ func (d *deletedObjects) DeletePublicObject(_ context.Context, key string) error
 	return nil
 }
 
+func (d *deletedObjects) DeletePublicFolders(_ context.Context, folders ...string) ([]string, error) {
+	if d.fail != nil {
+		return nil, d.fail
+	}
+	d.public = append(d.public, folders...)
+	return folders, nil
+}
+
 func (d *deletedObjects) DeleteMultipartObject(_ context.Context, key, _ string) error {
 	if d.broken != "" && strings.Contains(key, d.broken) {
 		return errors.New("this object cannot be deleted")
@@ -671,6 +680,11 @@ type clearedEdge struct {
 
 func (e *clearedEdge) Clear(_ context.Context, address string) error {
 	e.addresses = append(e.addresses, address)
+	return e.fail
+}
+
+func (e *clearedEdge) ClearFolders(_ context.Context, addresses ...string) error {
+	e.addresses = append(e.addresses, addresses...)
 	return e.fail
 }
 

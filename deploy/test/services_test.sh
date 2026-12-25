@@ -53,6 +53,10 @@ addresses="$(jq -r '[.services.caddy, .services.web | .networks.inside.ipv4_addr
 [ "$(jq -r '[.services | to_entries[] | select(.value.ports) | .key] | join(",")' "$WORK/config.json")" = caddy ] \
   || fail "another service than caddy has a port"
 
+# A film is prepared for an hour, and visitors come meanwhile.
+[ "$(jq -r '[.services | to_entries[] | select(.value.cpu_shares) | "\(.key) \(.value.cpu_shares) \(.value.cpus)"] | join(",")' "$WORK/config.json")" = "worker 256 2" ] \
+  || fail "the worker alone gets less of the processors"
+
 # run SERVICE PROGRAM ARGUMENTS…
 run() {
   local service="$1"
@@ -72,6 +76,9 @@ reaches_database() {
   if run "$@" >"$WORK/out"; then fail "$2 found a database"; fi
   grep -qF "$want" "$WORK/out" || { cat "$WORK/out" >&2; fail "$2 does not get past its settings"; }
 }
+
+# That this hides its keys is shown in the rehearsal, where a worker is at work.
+[ "$(docker run --rm --network none "$IMAGE" stat -c %a /usr/local/bin/alshimy-worker)" = 711 ] || fail "everybody may read the worker's program"
 
 starts api alshimy-api -check-config
 starts worker alshimy-worker -check-config

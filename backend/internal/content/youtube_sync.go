@@ -138,9 +138,10 @@ func (s *Service) readChanges(ctx context.Context, use youtube.Use, claim syncCl
 const (
 	handledSQL = `SELECT youtube_video_id FROM series_videos WHERE series_id = $1::uuid AND handled`
 	// inUseSQL looks at the lessons as they are now, because an admin can give a
-	// lesson another video.
-	inUseSQL = `SELECT DISTINCT youtube_video_id FROM items
-		 WHERE series_id = $1::uuid AND deleted_at IS NULL AND youtube_video_id IS NOT NULL`
+	// lesson another video. One that shows our film still has the video it showed
+	// before (spec 005, FR-023).
+	inUseSQL = `SELECT DISTINCT COALESCE(youtube_video_id, previous_youtube_video_id) FROM items
+		 WHERE series_id = $1::uuid AND deleted_at IS NULL AND COALESCE(youtube_video_id, previous_youtube_video_id) IS NOT NULL`
 )
 
 func videoSet(ctx context.Context, db querier, query, seriesID string) (map[string]bool, error) {

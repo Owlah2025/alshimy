@@ -131,8 +131,10 @@ services:
     command: ["alshimy-worker"]
     mem_limit: 2g
     pids_limit: 300
-    # Two of the server's four, so that a long job never slows the pages down.
+    # Two of the server's four, so that a long job never slows the pages down. And
+    # a quarter of the usual weight, for the moment in which all want them at once.
     cpus: 2
+    cpu_shares: 256
     env_file:
       - ${ALSHIMY_ROOT:-/srv/alshimy}/env/app.env
     environment:
@@ -147,9 +149,11 @@ services:
       - worker-files:/tmp
     networks: [inside, outside]
     # It has no port. It ends by itself when it cannot start its work, and this
-    # says that what it needs to go on can be reached.
+    # says that what it needs to go on can be reached. No shell: every process
+    # here is started with the keys, and only the worker's own program hides them
+    # (backend/Dockerfile).
     healthcheck:
-      test: ["CMD-SHELL", "nc -z -w 3 postgres 5432 && nc -z -w 3 redis 6379"]
+      test: ["CMD", "alshimy-worker", "-check-reachable"]
       interval: 10s
       timeout: 8s
       retries: 3

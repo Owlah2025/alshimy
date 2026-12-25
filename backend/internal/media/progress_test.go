@@ -1,6 +1,8 @@
 package media
 
 import (
+	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -83,35 +85,38 @@ func TestScanFFmpegProgressIgnoresHumanStatusOutput(t *testing.T) {
 	}
 }
 
-func TestRungProgressPercentSpansTheWholeLadder(t *testing.T) {
+type heard []string
+
+func (h *heard) Progress(_ context.Context, stage ProcessingStage, percent int) {
+	*h = append(*h, fmt.Sprintf("%s %d", stage, percent))
+}
+
+// One percentage goes through all steps of a try and never claims 100, which
+// belongs to the film that is ready.
+func TestProgressGoesThroughAllStepsOfATry(t *testing.T) {
 	const duration = 100 * time.Second
-	cases := []struct {
-		name      string
-		index     int
-		count     int
-		processed time.Duration
-		want      int
+	for name, tc := range map[string]struct {
+		report func(filmProgress)
+		want   string
 	}{
-		{"first rung, nothing processed", 0, 4, 0, 0},
-		{"first rung, half processed", 0, 4, 50 * time.Second, 12},
-		{"second rung starts where the first ended", 1, 4, 0, 25},
-		{"third rung, half processed", 2, 4, 50 * time.Second, 62},
-		{"last rung nearly done never claims 100", 3, 4, duration, 99},
-		{"single rung nearly done never claims 100", 0, 1, duration, 99},
-		{"overrun is clamped", 0, 2, 500 * time.Second, 50},
-		{"unknown duration reports nothing", 0, 4, 10 * time.Second, 0},
+		"nothing fetched":             {func(p filmProgress) { p.fetched(0, 1000) }, "CHECKING 0"},
+		"half fetched":                {func(p filmProgress) { p.fetched(500, 1000) }, "CHECKING 2"},
+		"all fetched":                 {func(p filmProgress) { p.fetched(1000, 1000) }, "CHECKING 5"},
+		"ffmpeg begins":               {func(p filmProgress) { p.prepared(0, duration) }, "TRANSCODING 5"},
+		"half of the film":            {func(p filmProgress) { p.prepared(50*time.Second, duration) }, "TRANSCODING 47"},
+		"the end of the film":         {func(p filmProgress) { p.prepared(duration, duration) }, "TRANSCODING 90"},
+		"more than the film":          {func(p filmProgress) { p.prepared(500*time.Second, duration) }, "TRANSCODING 90"},
+		"a film without a length":     {func(p filmProgress) { p.prepared(0, 0) }, "TRANSCODING 5"},
+		"the first of 9 files stored": {func(p filmProgress) { p.stored(1, 9) }, "STORING 91"},
+		"everything stored":           {func(p filmProgress) { p.stored(9, 9) }, "STORING 99"},
+	} {
+		var sink heard
+		tc.report(filmProgress{ctx: context.Background(), sink: &sink})
+		if len(sink) != 1 || sink[0] != tc.want {
+			t.Errorf("%s: %v, want %s", name, sink, tc.want)
+		}
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			total := duration
-			if tc.name == "unknown duration reports nothing" {
-				total = 0
-			}
-			if got := rungProgressPercent(tc.index, tc.count, tc.processed, total); got != tc.want {
-				t.Fatalf("rungProgressPercent = %d, want %d", got, tc.want)
-			}
-		})
-	}
+	filmProgress{ctx: context.Background()}.stored(1, 2)
 }
 
 func TestProgressWriterThrottlesPersistence(t *testing.T) {

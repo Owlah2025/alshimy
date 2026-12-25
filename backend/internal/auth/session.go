@@ -69,9 +69,9 @@ func (a *SessionAuthenticator) resolve(
 }
 
 // AskedByItself are the routes that a page asks again and again without its
-// reader: a file that is prepared, and the live screen. They must not keep the
-// session of an abandoned page alive.
-var AskedByItself = []string{"/api/v1/admin/uploads/:id", "/api/v1/admin/live"}
+// reader: a file that is prepared, the films on their way, and the live screen.
+// They must not keep the session of an abandoned page alive.
+var AskedByItself = []string{"/api/v1/admin/uploads/:id", "/api/v1/admin/video-uploads", "/api/v1/admin/live"}
 
 func (a *SessionAuthenticator) UserFromRequest(c *gin.Context) (string, error) {
 	activity := c.Request.Method != http.MethodGet || !slices.Contains(AskedByItself, c.FullPath())

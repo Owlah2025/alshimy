@@ -44,8 +44,16 @@ type Item struct {
 	VideoDurationSec *int `json:"video_duration_sec"`
 	// FollowsYouTube is true until an admin edits what came from YouTube.
 	FollowsYouTube bool `json:"follows_youtube"`
+	// Sound says where the lesson's sound comes from: its own "file", our
+	// "video", or nowhere (spec 005).
+	Sound *string `json:"sound"`
+	// OwnVideo is our film, VideoUpload the one on its way.
+	OwnVideo    *OwnVideo    `json:"own_video"`
+	VideoUpload *VideoUpload `json:"video_upload"`
+	// PreviousYouTubeURL is the link the lesson had before our film.
+	PreviousYouTubeURL *string `json:"previous_youtube_url"`
 
-	audioID *string
+	audioID, videoID, pendingID *string
 	// videoGone: the lesson was hidden or marked because its video is gone.
 	videoGone bool
 }
@@ -70,12 +78,15 @@ type ItemInput struct {
 	VideoSource  Optional[string] `json:"video_source"`
 	YouTubeURL   Optional[string] `json:"youtube_url"`
 	AudioAssetID Optional[string] `json:"audio_asset_id"`
+	// OwnVideoAssetID names our film that another source takes away.
+	OwnVideoAssetID Optional[string] `json:"own_video_asset_id"`
 }
 
 const itemSQL = `SELECT i.id::text, i.series_id::text, i.number, i.item_type_id::text, t.name, i.category_id::text, c.name,
 	       i.title, i.slug, i.description, to_char(i.recorded_at, 'YYYY-MM-DD'), i.duration_sec, i.video_source,
 	       i.youtube_video_id, i.audio_asset_id::text, i.state, i.hidden_reason, i.published_at, i.updated_at, i.version,
-	       i.review_reason, v.duration_sec, NOT i.locally_edited, i.video_gone
+	       i.review_reason, v.duration_sec, NOT i.locally_edited, i.video_gone,
+	       i.video_asset_id::text, i.pending_video_asset_id::text, i.previous_youtube_video_id
 	  FROM items i LEFT JOIN item_types t ON t.id = i.item_type_id LEFT JOIN categories c ON c.id = i.category_id
 	  LEFT JOIN youtube_videos v ON v.youtube_video_id = i.youtube_video_id `
 
@@ -84,16 +95,22 @@ func scanItem(row pgx.CollectableRow) (Item, error) {
 	err := row.Scan(&i.ID, &i.SeriesID, &i.Number, &i.ItemTypeID, &i.ItemTypeName, &i.CategoryID, &i.CategoryName,
 		&i.Title, &i.Slug, &i.Description, &i.RecordedAt, &i.DurationSec, &i.VideoSource,
 		&i.YouTubeVideoID, &i.audioID, &i.State, &i.HiddenReason, &i.PublishedAt, &i.UpdatedAt, &i.Version,
-		&i.ReviewReason, &i.VideoDurationSec, &i.FollowsYouTube, &i.videoGone)
-	if i.YouTubeVideoID != nil {
-		address := YouTubeURL(*i.YouTubeVideoID)
-		i.YouTubeURL = &address
+		&i.ReviewReason, &i.VideoDurationSec, &i.FollowsYouTube, &i.videoGone,
+		&i.videoID, &i.pendingID, &i.PreviousYouTubeURL)
+	for _, link := range []struct {
+		videoID *string
+		url     **string
+	}{{i.YouTubeVideoID, &i.YouTubeURL}, {i.PreviousYouTubeURL, &i.PreviousYouTubeURL}} {
+		if link.videoID != nil {
+			address := YouTubeURL(*link.videoID)
+			*link.url = &address
+		}
 	}
 	i.Attachments = []Attachment{}
 	return i, err
 }
 
-// items reads items with their audio and attachments.
+// items reads items with their files, their films and their attachments.
 func (s *Service) items(ctx context.Context, db querier, where string, args ...any) ([]Item, error) {
 	items, err := collect(ctx, db, scanItem, itemSQL+`WHERE `+where, args...)
 	if err != nil {
@@ -127,7 +144,7 @@ func (s *Service) items(ctx context.Context, db querier, where string, args ...a
 			items[n].Attachments = own
 		}
 	}
-	return items, nil
+	return items, s.addVideos(ctx, db, items)
 }
 
 func (s *Service) GetItem(ctx context.Context, id string) (Item, error) {
@@ -227,20 +244,34 @@ func (input ItemInput) apply(item *Item, creating bool) (err error) {
 	return input.applyVideo(item)
 }
 
-// applyVideo holds BR-C4: one source per item. R2 video arrives with spec 005,
-// so it is refused here. Choosing none clears the stored link.
+// applyVideo holds BR-C4: one source per item. Our film comes into a lesson when
+// it is ready and never by a form, which can only keep it or take it away.
+// Choosing none clears the stored link.
 func (input ItemInput) applyVideo(item *Item) error {
+	source := item.VideoSource
 	if input.VideoSource.Set {
-		switch input.VideoSource.Value {
-		case "none", "youtube":
-			item.VideoSource = input.VideoSource.Value
-		case "r2":
-			return &FieldError{"video_source", CodeSourceLater}
-		default:
-			return &FieldError{"video_source", CodeInvalid}
-		}
+		source = input.VideoSource.Value
 	}
-	if item.VideoSource != "youtube" {
+	switch source {
+	case "none", "youtube":
+	case ownVideo:
+		if item.VideoSource != ownVideo {
+			return &FieldError{"video_source", CodeOwnVideoNotReady}
+		}
+		if input.YouTubeURL.Set {
+			return ErrEditConflict
+		}
+		return nil
+	default:
+		return &FieldError{"video_source", CodeInvalid}
+	}
+	// A form that was opened before our film arrived knows nothing of it and may
+	// not take it away unseen (spec 005, FR-022).
+	if item.VideoSource == ownVideo && input.OwnVideoAssetID.Value != value(item.videoID) {
+		return ErrEditConflict
+	}
+	item.VideoSource, item.videoID, item.PreviousYouTubeURL = source, nil, nil
+	if source == "none" {
 		item.YouTubeVideoID = nil
 		return nil
 	}
@@ -332,12 +363,18 @@ func (s *Service) createItem(ctx context.Context, actor Actor, item Item, input 
 	return s.GetItem(ctx, item.ID)
 }
 
-// lockItem reads a live item for a change and refuses a stale version.
-func lockItem(ctx context.Context, tx pgx.Tx, id string, version int) (Item, error) {
+// lockLiveItem reads a live item for a change that no version guards: what
+// happens to the film on its way is no edit of the lesson.
+func lockLiveItem(ctx context.Context, tx pgx.Tx, id string) (Item, error) {
 	if err := knownID(id); err != nil {
 		return Item{}, err
 	}
-	item, err := one(ctx, tx, scanItem, itemSQL+`WHERE i.id = $1::uuid AND i.deleted_at IS NULL FOR UPDATE OF i`, id)
+	return one(ctx, tx, scanItem, itemSQL+`WHERE i.id = $1::uuid AND i.deleted_at IS NULL FOR UPDATE OF i`, id)
+}
+
+// lockItem reads a live item for a change and refuses a stale version.
+func lockItem(ctx context.Context, tx pgx.Tx, id string, version int) (Item, error) {
+	item, err := lockLiveItem(ctx, tx, id)
 	if err != nil {
 		return Item{}, err
 	}
@@ -400,12 +437,19 @@ func (s *Service) UpdateItem(ctx context.Context, actor Actor, id string, versio
 		if _, err := tx.Exec(ctx, `
 			UPDATE items SET number = $2, item_type_id = $3::uuid, category_id = $4::uuid, title = $5, slug = $6, description = $7,
 			       recorded_at = $8::date, video_source = $9, youtube_video_id = $10, audio_asset_id = $11::uuid, duration_sec = $12,
-			       locally_edited = $14, review_reason = $15, video_gone = $16, updated_by = $13::uuid, updated_at = now(), version = version + 1
+			       locally_edited = $14, review_reason = $15, video_gone = $16, updated_by = $13::uuid, updated_at = now(), version = version + 1,
+			       video_asset_id = $17::uuid, previous_youtube_video_id = CASE WHEN $9 = 'r2' THEN previous_youtube_video_id END
 			 WHERE id = $1::uuid
 		`, id, after.Number, after.ItemTypeID, after.CategoryID, after.Title, after.Slug, after.Description, after.RecordedAt,
 			after.VideoSource, after.YouTubeVideoID, after.audioID, after.DurationSec, actor.AccountID,
-			!after.FollowsYouTube, after.ReviewReason, after.videoGone); err != nil {
+			!after.FollowsYouTube, after.ReviewReason, after.videoGone, after.videoID); err != nil {
 			return fmt.Errorf("updating item: %w", err)
+		}
+		if before.videoID != nil && after.videoID == nil {
+			// The film goes with its sound, 30 days from now (FR-018, FR-033).
+			if err := media.RetireTx(ctx, tx, s.now(), *before.videoID); err != nil {
+				return err
+			}
 		}
 		if value(after.YouTubeVideoID) != value(before.YouTubeVideoID) {
 			if err := choseVideo(ctx, tx, after); err != nil {
@@ -421,6 +465,7 @@ func (s *Service) UpdateItem(ctx context.Context, actor Actor, id string, versio
 		diff.add("category_id", value(before.CategoryID), value(after.CategoryID))
 		diff.add("video_source", before.VideoSource, after.VideoSource)
 		diff.add("youtube_video_id", value(before.YouTubeVideoID), value(after.YouTubeVideoID))
+		diff.add("video_asset_id", value(before.videoID), value(after.videoID))
 		diff.add("audio_asset_id", value(before.audioID), value(after.audioID))
 		if before.Number != nil {
 			diff.add("number", *before.Number, *after.Number)

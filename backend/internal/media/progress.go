@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -16,22 +17,25 @@ import (
 // ProcessingStage names a phase of the media processing attempt that the
 // admin can be told about truthfully.
 //
-// Only the two phases that actually exist in the FFmpeg pipeline are
-// representable. TRANSCODING is the long one and is measured: FFmpeg reports
-// the media time it has written, and the ffprobe duration of the exact source
-// object says what the whole job is. PACKAGING covers uploading the finished
-// HLS output to private storage. Everything before PROCESSING — quarantine,
-// scanning, validation — is already visible in the Asset Version state and is
-// deliberately not restated here as a fake percentage.
+// Only phases that can be measured are representable. CHECKING is fetching the
+// original and finding out what it is, by the bytes that arrived. TRANSCODING
+// is the long one: FFmpeg reports the media time it has written, and the length
+// of the original says what the whole job is. STORING is writing the finished
+// film into the public storage, by its files. PACKAGING is what a film that is
+// READY has. Everything before PROCESSING — quarantine, scanning, validation —
+// is already visible in the Asset Version state and is deliberately not
+// restated here as a fake percentage.
 type ProcessingStage string
 
 const (
+	StageChecking    ProcessingStage = "CHECKING"
 	StageTranscoding ProcessingStage = "TRANSCODING"
+	StageStoring     ProcessingStage = "STORING"
 	StagePackaging   ProcessingStage = "PACKAGING"
 )
 
 func (s ProcessingStage) Valid() bool {
-	return s == StageTranscoding || s == StagePackaging
+	return s == StageChecking || s == StageTranscoding || s == StageStoring || s == StagePackaging
 }
 
 // ProgressSink receives measured progress from a processing attempt. It is
@@ -122,9 +126,9 @@ func (w *progressWriter) Progress(ctx context.Context, stage ProcessingStage, pe
 		return
 	}
 	percent = clampPercent(percent)
-	if w.written && percent < w.lastPercent && stage == w.lastStage {
-		// Monotonic within an attempt: a late or jittery report never moves the
-		// admin's bar backwards.
+	if w.written && percent < w.lastPercent {
+		// Monotonic within an attempt, through all of its steps: a late or
+		// jittery report never moves the admin's bar backwards.
 		percent = w.lastPercent
 	}
 	at := w.now().UTC()
@@ -179,15 +183,11 @@ func writeProcessingProgress(
 		    processing_updated_at = now(),
 		    processing_attempt_token = $4
 		WHERE id = $1::uuid
-		  AND state IN ('PROCESSING', 'PLAYABLE')
+		  AND state = 'PROCESSING'
 		  AND processing_attempt_token = $4
 		  AND work_claim_token = $4
 		  AND work_lease_expires_at > now()
-		  AND (
-		        processing_stage IS DISTINCT FROM $2
-		        OR processing_progress_percent IS NULL
-		        OR processing_progress_percent <= $3
-		  )
+		  AND (processing_progress_percent IS NULL OR processing_progress_percent <= $3)
 	`, assetVersionID, string(stage), int16(percent), attemptToken)
 	if err != nil {
 		return fmt.Errorf("recording media processing progress: %w", err)
@@ -243,28 +243,32 @@ func scanFFmpegProgress(reader io.Reader, onOutTime func(time.Duration)) error {
 	return nil
 }
 
-// rungProgressPercent maps one rung's processed media time onto the whole
-// attempt.
-//
-// The ladder is rendered one rung at a time over the full duration, so the
-// attempt is (finished rungs + this rung's fraction) / total rungs. The result
-// is capped below 100 because 100 belongs to the attempt that finished, not to
-// the last rung that is nearly done.
-func rungProgressPercent(rungIndex, rungCount int, processed, duration time.Duration) int {
-	if rungCount <= 0 || duration <= 0 || rungIndex < 0 {
-		return 0
+// filmProgress maps the steps of one try onto one percentage: 0 to 5 for
+// fetching and looking, to 90 for the time in the film that ffmpeg has reached,
+// to 99 for storing. 100 belongs to the film that is ready.
+type filmProgress struct {
+	ctx  context.Context
+	sink ProgressSink
+}
+
+func (p filmProgress) fetched(bytes, of int64) {
+	p.report(StageChecking, 0, 5, float64(bytes)/float64(of))
+}
+
+func (p filmProgress) prepared(at, of time.Duration) {
+	p.report(StageTranscoding, 5, 90, float64(at)/float64(of))
+}
+
+func (p filmProgress) stored(files, of int) {
+	p.report(StageStoring, 90, 99, float64(files)/float64(of))
+}
+
+func (p filmProgress) report(stage ProcessingStage, from, to int, share float64) {
+	if p.sink != nil {
+		// Nothing of nothing is no number, and counts as nothing.
+		if math.IsNaN(share) {
+			share = 0
+		}
+		p.sink.Progress(p.ctx, stage, from+int(float64(to-from)*min(max(share, 0), 1)))
 	}
-	fraction := float64(processed) / float64(duration)
-	if fraction < 0 {
-		fraction = 0
-	}
-	if fraction > 1 {
-		fraction = 1
-	}
-	overall := (float64(rungIndex) + fraction) / float64(rungCount) * 100
-	percent := int(overall)
-	if percent > 99 {
-		percent = 99
-	}
-	return clampPercent(percent)
 }

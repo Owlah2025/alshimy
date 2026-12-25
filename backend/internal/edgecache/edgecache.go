@@ -14,6 +14,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
@@ -23,18 +26,25 @@ import (
 const (
 	timeout   = 10 * time.Second
 	maxAnswer = 64 << 10
+	// Cloudflare takes 100 folders in one request and 5 such requests a minute.
+	foldersInOne = 100
+	foldersGap   = 12 * time.Second
 )
 
 // ErrNotCleared means that Cloudflare did not confirm. The next hourly run asks
 // again. It says nothing more, because the request holds the token.
 var ErrNotCleared = errors.New("the edge did not confirm that the copies were cleared")
 
-// Cloudflare clears single addresses of one zone.
+// Cloudflare clears addresses and folders of one zone.
 type Cloudflare struct {
 	endpoint string
 	token    config.Secret
 	origin   string
 	client   *http.Client
+
+	gap         time.Duration
+	folders     sync.Mutex // held by the one request for folders at a time
+	nextFolders time.Time
 }
 
 // NewCloudflare builds the client. publicOrigin is the site's address: requests
@@ -50,6 +60,7 @@ func NewCloudflare(settings config.EdgePurgeSettings, publicOrigin string) (*Clo
 		endpoint: settings.Endpoint() + "/zones/" + settings.ZoneID() + "/purge_cache",
 		token:    settings.Token(),
 		origin:   publicOrigin,
+		gap:      foldersGap,
 		client: &http.Client{
 			Timeout: timeout,
 			// The address is fixed. A redirect is no confirmation.
@@ -71,9 +82,47 @@ type variant struct {
 
 // Clear removes both stored copies of one address.
 func (c *Cloudflare) Clear(ctx context.Context, address string) error {
-	body, err := json.Marshal(map[string][]any{
+	return c.ask(ctx, map[string][]any{
 		"files": {address, variant{URL: address, Headers: map[string]string{"Origin": c.origin}}},
 	})
+}
+
+// ClearFolders removes the stored copies of everything below these addresses.
+// It waits its turn, so that a minute never sees more requests than Cloudflare
+// takes. The first refusal ends it.
+func (c *Cloudflare) ClearFolders(ctx context.Context, addresses ...string) error {
+	prefixes := make([]string, len(addresses))
+	for i, address := range addresses {
+		folder, err := url.Parse(address)
+		if err != nil || folder.Host == "" || !strings.HasSuffix(folder.Path, "/") || strings.Count(folder.Path, "/") < 3 {
+			return errors.New("clearing needs the whole address of a folder")
+		}
+		prefixes[i] = folder.Host + folder.EscapedPath()
+	}
+	for some := range slices.Chunk(prefixes, foldersInOne) {
+		if err := c.clearSome(ctx, some); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *Cloudflare) clearSome(ctx context.Context, prefixes []string) error {
+	c.folders.Lock()
+	defer c.folders.Unlock()
+	turn := time.NewTimer(time.Until(c.nextFolders))
+	defer turn.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-turn.C:
+	}
+	defer func() { c.nextFolders = time.Now().Add(c.gap) }()
+	return c.ask(ctx, map[string][]string{"prefixes": prefixes})
+}
+
+func (c *Cloudflare) ask(ctx context.Context, what any) error {
+	body, err := json.Marshal(what)
 	if err != nil {
 		return ErrNotCleared
 	}
@@ -109,9 +158,10 @@ type Files interface {
 	PublicURL(key string) string
 }
 
-// Clearer removes the stored copies of an address.
+// Clearer removes the stored copies of an address, or of all below addresses.
 type Clearer interface {
 	Clear(ctx context.Context, address string) error
+	ClearFolders(ctx context.Context, addresses ...string) error
 }
 
 // Store deletes published files and then their stored copies.
@@ -138,4 +188,23 @@ func (s *Store) DeletePublicObject(ctx context.Context, publicKey string) error 
 		return fmt.Errorf("clearing the stored copies of %q: %w", publicKey, err)
 	}
 	return nil
+}
+
+// DeletePublicFolders deletes the folders of films and clears everything below
+// their addresses. Only a folder of which both is confirmed counts as gone.
+func (s *Store) DeletePublicFolders(ctx context.Context, folders ...string) ([]string, error) {
+	gone, err := s.Files.DeletePublicFolders(ctx, folders...)
+	if len(gone) == 0 {
+		return nil, err
+	}
+	addresses := make([]string, len(gone))
+	for i, folder := range gone {
+		if addresses[i] = s.PublicURL(folder); addresses[i] == "" {
+			return nil, errors.Join(err, errors.New("a published folder has no public address to clear"))
+		}
+	}
+	if notCleared := s.edge.ClearFolders(ctx, addresses...); notCleared != nil {
+		return nil, errors.Join(err, fmt.Errorf("clearing the stored copies of %d folders: %w", len(gone), notCleared))
+	}
+	return gone, err
 }

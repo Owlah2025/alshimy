@@ -63,7 +63,22 @@ func (s *Service) prepareMultipartSession(ctx context.Context, req MultipartSess
 		}
 		session.UploadID = id
 	}
-	if session.Status == "ACTIVE" {
+	if session.Status == "COMPLETING" {
+		// The last step was agreed on and cut off. Either the storage has the whole
+		// file and only this database does not know, or the browser takes the last
+		// step again with the parts that are there. Nothing is sent a second time.
+		version, err := store.MultipartObjectIdentity(ctx, session.StorageObjectKey)
+		if err != nil {
+			return MultipartUploadTicket{}, fmt.Errorf("%w: reconciling the last step: %v", ErrUnavailable, err)
+		}
+		if version != "" {
+			if _, err := tx.Exec(ctx, `UPDATE upload_intents SET multipart_status='ASSEMBLED', multipart_object_version=$2 WHERE asset_version_id=$1::uuid`, req.AssetVersionID, version); err != nil {
+				return MultipartUploadTicket{}, err
+			}
+			session.Status = "ASSEMBLED"
+		}
+	}
+	if session.Status == "ACTIVE" || session.Status == "COMPLETING" {
 		session.Parts, err = store.ListMultipartParts(ctx, session.StorageObjectKey, session.UploadID)
 		if err != nil {
 			return MultipartUploadTicket{}, fmt.Errorf("%w: listing recovered upload: %v", ErrUnavailable, err)

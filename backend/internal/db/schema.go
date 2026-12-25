@@ -31,13 +31,16 @@ const (
 	// YouTubeSchemaVersion is 0004_youtube (spec 004): the memory of imported
 	// playlists, the lengths of videos, the live stream and announcements.
 	YouTubeSchemaVersion = 4
+	// OwnVideoSchemaVersion is 0005_ownvideo (spec 005): the film of a lesson
+	// and the one on its way, the public address of a film and its sound.
+	OwnVideoSchemaVersion = 5
 
 	MinSchemaVersion = BaselineSchemaVersion
 	// APIRequiredSchemaVersion is the readiness floor for the API and worker.
 	// Migration tooling and readiness share this authority. The API and the
-	// worker read and write the columns and tables of 0004.
-	APIRequiredSchemaVersion = YouTubeSchemaVersion
-	MaxSchemaVersion         = YouTubeSchemaVersion
+	// worker read and write the columns of 0005.
+	APIRequiredSchemaVersion = OwnVideoSchemaVersion
+	MaxSchemaVersion         = OwnVideoSchemaVersion
 )
 
 // BaselineTables is the exact table list of 0001_baseline (data-model.md),

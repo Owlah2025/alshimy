@@ -36,8 +36,11 @@ export function recordingData(site: SiteConfig, item: PublicItem): Thing | null 
     return {
       "@type": "VideoObject",
       ...common,
-      embedUrl: `https://www.youtube-nocookie.com/embed/${item.video.youtube_id}`,
       thumbnailUrl: item.share_image_url ?? absoluteUrl(DEFAULT_IMAGE.url),
+      // Google asks for the file itself where it can be fetched, and takes the list of a film (M3U8); else for a player.
+      ...(item.video.source === "own"
+        ? { contentUrl: item.video.url, duration: isoDuration(item.video.duration_sec) }
+        : { embedUrl: `https://www.youtube-nocookie.com/embed/${item.video.youtube_id}` }),
     };
   }
   if (item.audio) {

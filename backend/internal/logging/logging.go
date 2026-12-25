@@ -389,41 +389,26 @@ func (l *Logger) WorkerTranscode(ev WorkerTranscodeEvent) {
 	l.slog.Info("media_transcode", attrs...)
 }
 
-// MediaAutoRecoveryEvent is safe telemetry for the 3C-C automatic enhancement
-// recovery runtime. Every field is an identity or a closed classification: there
-// is deliberately no storage key, signed URL, checksum, token, or raw error text,
-// because this stream describes media the operator may not be entitled to see.
-type MediaAutoRecoveryEvent struct {
-	Phase                string
-	AssetVersionID       string
-	IntentID             string
-	OperationID          string
-	AttemptNumber        int
-	ConsecutiveFailures  int
-	FailureCategory      string
-	NextAttemptInSeconds int
+// FilmStepEvent is one step of preparing a film that has ended. Failure is a
+// class and never the text of an error.
+type FilmStepEvent struct {
+	FilmID  string
+	Step    string
+	Took    time.Duration
+	Failure string
 }
 
-func (l *Logger) MediaAutoRecovery(ev MediaAutoRecoveryEvent) {
+func (l *Logger) FilmStep(ev FilmStepEvent) {
 	attrs := []any{
-		slog.String("phase", Sanitize(ev.Phase)),
-		slog.String("asset_version_id", Sanitize(ev.AssetVersionID)),
-		slog.Int("attempt_number", ev.AttemptNumber),
-		slog.Int("consecutive_failures", ev.ConsecutiveFailures),
+		slog.String("film_id", Sanitize(ev.FilmID)),
+		slog.String("step", Sanitize(ev.Step)),
+		slog.Int64("took_ms", ev.Took.Milliseconds()),
 	}
-	if ev.IntentID != "" {
-		attrs = append(attrs, slog.String("auto_recovery_intent_id", Sanitize(ev.IntentID)))
+	if ev.Failure != "" {
+		l.slog.Warn("film_step", append(attrs, slog.String("error_class", Sanitize(ev.Failure)))...)
+		return
 	}
-	if ev.OperationID != "" {
-		attrs = append(attrs, slog.String("operation_id", Sanitize(ev.OperationID)))
-	}
-	if ev.FailureCategory != "" {
-		attrs = append(attrs, slog.String("failure_category", Sanitize(ev.FailureCategory)))
-	}
-	if ev.NextAttemptInSeconds > 0 {
-		attrs = append(attrs, slog.Int("next_attempt_in_seconds", ev.NextAttemptInSeconds))
-	}
-	l.slog.Info("media_auto_enhancement_recovery", attrs...)
+	l.slog.Info("film_step", attrs...)
 }
 
 // WorkerFailureEvent identifies a failed worker operation. ErrorClass is a

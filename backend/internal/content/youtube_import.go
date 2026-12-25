@@ -242,8 +242,8 @@ func (s *Service) nameImported(ctx context.Context, err error, playlistID string
 	return taken
 }
 
-// videosInUse finds the lesson or lecture that has a video already, the oldest
-// one when there are several.
+// videosInUse finds the lesson or lecture that has a video already, or had it
+// before our film (spec 005, FR-023), the oldest one when there are several.
 func (s *Service) videosInUse(ctx context.Context, places []playlistVideo) (map[string]VideoIn, error) {
 	ids := make([]string, 0, len(places))
 	for _, place := range places {
@@ -257,10 +257,11 @@ func (s *Service) videosInUse(ctx context.Context, places []playlistVideo) (map[
 		var u use
 		err := row.Scan(&u.id, &u.in.Title, &u.in.Number)
 		return u, err
-	}, `SELECT DISTINCT ON (i.youtube_video_id) i.youtube_video_id, COALESCE(s.title, i.title), i.number
+	}, `SELECT DISTINCT ON (u.video) u.video, COALESCE(s.title, i.title), i.number
 		  FROM items i LEFT JOIN series s ON s.id = i.series_id
-		 WHERE i.youtube_video_id = ANY($1) AND i.deleted_at IS NULL
-		 ORDER BY i.youtube_video_id, i.created_at, i.id`, ids)
+		 CROSS JOIN LATERAL (SELECT COALESCE(i.youtube_video_id, i.previous_youtube_video_id) AS video) u
+		 WHERE u.video = ANY($1) AND i.deleted_at IS NULL
+		 ORDER BY u.video, i.created_at, i.id`, ids)
 	if err != nil {
 		return nil, err
 	}

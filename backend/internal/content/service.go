@@ -59,7 +59,7 @@ const (
 	CodeNotPlaylist = "NOT_A_PLAYLIST"
 	// CodePersonalPlaylist is a mix or a list only its owner can open.
 	CodePersonalPlaylist = "PERSONAL_PLAYLIST"
-	CodeSourceLater      = "VIDEO_SOURCE_NOT_AVAILABLE"
+	CodeOwnVideoNotReady = "OWN_VIDEO_NOT_READY"
 	CodeFileNotReady     = "FILE_NOT_ATTACHABLE"
 )
 
@@ -96,10 +96,12 @@ func (o *Optional[T]) UnmarshalJSON(data []byte) error {
 type Actor struct {
 	AccountID, CorrelationID string
 	System                   string
+	// reason says why System changed something. An admin's is always the same.
+	reason string
 }
 
 // youTubeSync is the site keeping lessons in step with YouTube (spec 004).
-var youTubeSync = Actor{System: "youtube-sync"}
+var youTubeSync = Actor{System: "youtube-sync", reason: "Follows YouTube"}
 
 // account is NULL for the site itself.
 func (a Actor) account() *string {
@@ -191,7 +193,7 @@ func (s *Service) audit(ctx context.Context, tx pgx.Tx, actor Actor, action, tar
 		Reason: "Changed in the admin area", Metadata: metadata,
 	}
 	if actor.System != "" {
-		event.ActorRole, event.ActorDescriptor, event.Reason = "SYSTEM", actor.System, "Follows YouTube"
+		event.ActorRole, event.ActorDescriptor, event.Reason = "SYSTEM", actor.System, actor.reason
 	}
 	if revision > 0 {
 		event.TargetRevision = &revision
@@ -294,12 +296,8 @@ func chooseSlug(typed Optional[string], title, fallback string, taken func(strin
 	return slug, failure
 }
 
-func exists(ctx context.Context, tx pgx.Tx, query string, args ...any) (bool, error) {
-	var found bool
-	if err := tx.QueryRow(ctx, "SELECT EXISTS ("+query+")", args...).Scan(&found); err != nil {
-		return false, fmt.Errorf("checking content: %w", err)
-	}
-	return found, nil
+func exists(ctx context.Context, db querier, query string, args ...any) (bool, error) {
+	return one(ctx, db, pgx.RowTo[bool], "SELECT EXISTS ("+query+")", args...)
 }
 
 // State is the publication state of a series, lesson or item (BR-C11).

@@ -17,7 +17,7 @@
 | Shadows | Navy-tinted | Same idea, tinted with `rgba(19,38,61,…)` |
 | Motion | 120 / 200 / 320ms, `cubic-bezier(0.16,1,0.3,1)`, reduced-motion respected | Same |
 | Icons | `lucide-react`, outline | Same, stroke **1.75** |
-| Video player | hls.js | Same (for R2 lessons, unprotected — `BR-C6`) |
+| Video player | hls.js, the browser's own on Apple devices | Same (for our own films, unprotected — `BR-C6`), with the controls of `AudioPlayer` under the picture (005) |
 | `--primary` | blue-600 `#1E4ED8` | **navy-700 `#1F3B5C`** |
 | Brand accent | orange `#FF7E4D` (one per view) | **gold `#B8935A`** (one per view) |
 | `--background` | slate `#F8FAFC` | **ivory `#F6F4EF`** |
@@ -156,6 +156,8 @@ Reuse Gradex `components/ui/*` and re-skin them through tokens. New components a
 | **New** `BottomNav` | 4 items: الرئيسية · السلاسل · اسأل الشيخ · بحث; active = navy + 600 weight |
 | **New** `MiniPlayer` | Sticky above `BottomNav` on every public page except the page of the lesson it holds [DECIDED 2026-12-22]; navy bar, gold progress line, gold play button; persists across routes (the public layout) |
 | **New** `AudioPlayer` | Big play, ±15s, speed (1 → 1.25 → 1.5 → 1.75 → 2 → 0.75), seek bar, Media Session API, resume |
+| **New** `VideoPanel` | Our own film: the 16:9 panel with «مشغّل الموقع» and one gold button before the press, nothing loaded until then; after it the picture, and **under it** on the navy band the controls of `AudioPlayer`, the quality and full screen, so that nothing covers the sheikh. On phones one line under them sends to «صوت فقط» for a locked screen. Built in 005 |
+| **New** `QualityMenu` | A pill «الجودة: تلقائي» beside the speed, with up to three lines: automatic, 720, 480. The choice stays on the device. Built in 005 |
 | **New** `LessonRow` | Status dot (done ✓ / current gold ring / number), title, date · duration · media |
 | **New** `SeriesCard` | Pattern cover with Amiri title + status badge; meta row; award label |
 | **New** `LiveHero` | The front page's band while there is a stream (`BR-L1`): a 16:9 panel of ours with the badge, and the player of YouTube or Facebook only after the press; or a card with a link (Telegram, others, a video that may not be embedded). Phone: badge, panel, title. Desktop: words beside the panel. Built in 004 |
@@ -163,6 +165,9 @@ Reuse Gradex `components/ui/*` and re-skin them through tokens. New components a
 | **New** `HeroSwitch` | Asks every 30 s and changes the band on an open page. It says the change once to screen readers, keeps the reader's place, and never takes away a player that was started. Built in 004 |
 | **New** `RadioSegmented`, `SwitchLine` (admin) | The segmented control as a choice in a form, and the switch with its label and one line of help. Built in 004 |
 | **New** `VideoReview`, `MissingVideos` (admin) | The box on a lesson whose video is gone, back or closed for embedding, with its two answers; and the question before many lessons of one series are hidden (`BR-Y3`). Tones of `pending`. Built in 004 |
+| **New** `OwnVideoField` (admin) | «فيديو مرفوع» in the form of a lesson: the box for a file, then a line for each state (sending, stopped, checking, waiting, preparing, ready, without sound, failed) with a bar where there is a percentage, and only the buttons that help in it. Built in 005 |
+| **New** `UploadLine` (admin) | One thin line at the bottom of every admin page while a film is sent: its name, the bar, stop or go on, and a link to the lesson. Built in 005 |
+| **New** `VideoBadges` (admin tables) | `Badge` with a word for each state: «مرفوع · جاهز» in the tone of `completed`, on its way in the tone of `category`, one that waits for a person («الرفع واقف», «مرفوع · من غير صوت») in the tone of `pending`, «مرفوع · فشل» in the tone of errors. Always words, never the colour alone. Built in 005 |
 | **New** `StatusStepper` | 3-step (تم الاستلام → قيد الإجابة → تمت الإجابة) |
 | **New** `VoiceAnswer` | Play button + waveform + duration; also used in the public Q&A |
 | **New** `AnswerComposer` (admin) | Text + record voice + link lesson (+ timestamp) + visibility segmented + send |
@@ -196,7 +201,7 @@ Reuse Gradex `components/ui/*` and re-skin them through tokens. New components a
 | Admin sidebar (component, `active` prop) | مكوّن: قائمة لوحة التحكم | §5 |
 | Admin: dashboard (needs-you cards, last 7 days, activity, service health; `liveNow` tweak) | الرئيسية | §5.1 |
 | Admin: import a YouTube playlist | استيراد سلسلة من يوتيوب | §5.2 |
-| Admin: series and lesson editor (per-lesson source YouTube / R2 / none, processing and failure states) | محرر السلسلة والدروس | §5.2 |
+| Admin: series and lesson editor (per-lesson source YouTube / «فيديو مرفوع» / none, processing and failure states). The artboard says "R2"; no screen does (005) | محرر السلسلة والدروس | §5.2 |
 | Admin: exam builder (MCQ, true/false, essay with points and private model-answer notes; duration, attempts, pass mark, reveal policy, shuffle) | بناء الاختبار | §5.5 |
 | Admin: essay grading queue (0–max score per answer, comment, live total, release) | تصحيح الأسئلة المقالية | §5.5 |
 | Admin: certificate and ijazah templates (fields, private signature, PDF test) | قوالب الشهادة والإجازة | §5.6 |

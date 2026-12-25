@@ -62,6 +62,8 @@ export function safeReturnTo(value: unknown): string | null {
   if (parsed.origin !== opaqueBase) return null;
 
   const path = parsed.pathname;
+  // Taking the dots out can leave two slashes at the start, which is a host again.
+  if (path.startsWith("//")) return null;
   const blocked = blockedRoots.some(
     (root) => path === root || path.startsWith(`${root}/`),
   );

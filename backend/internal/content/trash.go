@@ -2,6 +2,7 @@ package content
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -59,6 +60,15 @@ func (s *Service) DeleteSeries(ctx context.Context, actor Actor, id string, vers
 			return err
 		}
 		at := s.now().Truncate(time.Microsecond)
+		lessons, err := collect(ctx, tx, pgx.RowTo[string], `SELECT id::text FROM items
+			WHERE series_id = $1::uuid AND deleted_at IS NULL FOR UPDATE`, id)
+		if err != nil {
+			return err
+		}
+		// A lesson in the trash prepares nothing (005).
+		if err := s.dropPendingVideos(ctx, tx, lessons...); err != nil {
+			return err
+		}
 		tag, err := tx.Exec(ctx, `UPDATE items SET deleted_at = $2, deleted_by = $3::uuid, version = version + 1, updated_at = now()
 			WHERE series_id = $1::uuid AND deleted_at IS NULL`, id, at, actor.AccountID)
 		if err != nil {
@@ -76,6 +86,9 @@ func (s *Service) DeleteItem(ctx context.Context, actor Actor, id string, versio
 	return s.write(ctx, func(tx pgx.Tx) error {
 		item, err := lockItem(ctx, tx, id, version)
 		if err != nil {
+			return err
+		}
+		if err := s.dropPendingVideos(ctx, tx, id); err != nil {
 			return err
 		}
 		if err := markDeleted(ctx, tx, "items", id, s.now().Truncate(time.Microsecond), actor); err != nil {
@@ -238,6 +251,8 @@ func (s *Service) Purge(ctx context.Context, store media.RetiredFileStore) (Purg
 		assets, err := collect(ctx, tx, pgx.RowTo[string], `
 			SELECT asset_id::text FROM item_attachments WHERE item_id = ANY($1::uuid[])
 			UNION SELECT audio_asset_id::text FROM items WHERE id = ANY($1::uuid[]) AND audio_asset_id IS NOT NULL
+			UNION SELECT video_asset_id::text FROM items WHERE id = ANY($1::uuid[]) AND video_asset_id IS NOT NULL
+			UNION SELECT pending_video_asset_id::text FROM items WHERE id = ANY($1::uuid[]) AND pending_video_asset_id IS NOT NULL
 			UNION SELECT cover_asset_id::text FROM series WHERE id = ANY($2::uuid[]) AND cover_asset_id IS NOT NULL
 			UNION SELECT matn_asset_id::text FROM series WHERE id = ANY($2::uuid[]) AND matn_asset_id IS NOT NULL
 		`, items, series)
@@ -270,6 +285,7 @@ func (s *Service) Purge(ctx context.Context, store media.RetiredFileStore) (Purg
 	}
 	// One second past the limit, so the files retired just above are included.
 	files, err := media.DeleteRetiredFiles(ctx, s.db, store, now.Add(time.Second))
-	result.Files = files
-	return result, err
+	films, filmErr := media.DeleteRetiredFilms(ctx, s.db, store, now.Add(time.Second))
+	result.Files = files + films
+	return result, errors.Join(err, filmErr, media.DeleteFilmOriginals(ctx, s.db, store, now))
 }

@@ -17,8 +17,8 @@ func TestIntegrationCleanupSafety_DurablePostgreSQLReferenceCheck(t *testing.T) 
 
 	// Seed a media_asset and media_asset_version for foreign key constraints
 	if _, err := f.pool.Exec(f.ctx, `
-		INSERT INTO media_assets (id, owner_kind, owner_id, owner_account_id, kind)
-		VALUES ($1::uuid, 'series', $2::uuid, $3::uuid, 'VIDEO')
+		INSERT INTO media_assets (id, owner_kind, owner_id, owner_account_id, kind, visibility)
+		VALUES ($1::uuid, 'series', $2::uuid, $3::uuid, 'VIDEO', 'PUBLIC')
 	`, versionID, f.ownerID, f.uploaderID); err != nil {
 		t.Fatalf("seeding media_asset: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestIntegrationCleanupSafety_RecoveryRefusedForReferencedPrefix(t *testing.
 	prefix := ProcessingOutputPrefix(request.AssetVersionID, operationID)
 	store.put(prefix+"/720p/playlist.m3u8", []byte("#EXTM3U"))
 
-	// Simulate that a progressive or partial rendition was persisted into PostgreSQL
+	// Simulate that a rendition of this attempt is stored in PostgreSQL
 	if _, err := f.pool.Exec(f.ctx, `
 		INSERT INTO video_renditions (asset_version_id, name, storage_object_key, width, height, bitrate_kbps, duration_ms)
 		VALUES ($1::uuid, '720p', $2, 1280, 720, 2800, 60000)

@@ -256,7 +256,9 @@ MUTE
     [ "$(last result)" = live ] || fail "history has no live line"
     ends 2 "$(scripts)/release.sh" --install "$A"
     [ "$(docker ps --format '{{.Names}} {{.Ports}}' | grep alshimy- | grep -c -- '->')" = 1 ] || fail "not exactly one service has a port"
-    seen "an empty folder became a site; it cannot be installed a second time"
+    docker exec -i alshimy-worker-1 env -i PATH=/usr/bin:/bin sh -s <"$SOURCE/deploy/test/look-for-keys.sh" >/tmp/said 2>&1 \
+      || { sed 's/^/    | /' /tmp/said && fail "a program in the worker's container can read its keys, or nobody looked"; }
+    seen "an empty folder became a site; it cannot be installed a second time; $(cut -d : -f 2- /tmp/said | xargs)"
     ;;
 
   admin)
@@ -285,6 +287,20 @@ MUTE
     [ "$(allowed https://another.example)" = 0 ] || fail "another site may upload"
     [ "$(sql alshimy "SELECT count(*) FROM media_assets")" -ge 3 ] || fail "there are fewer than three files"
     seen "the site's page may upload and another site's page may not"
+    ;;
+
+  film)
+    # The browser uploaded a film, and a visitor watched it.
+    film="$(sql alshimy "SELECT v.public_key FROM items i JOIN media_asset_versions v ON v.id = i.video_asset_id WHERE i.state = 'published' AND v.state = 'READY'")"
+    [ -n "$film" ] || fail "no published lesson has a film"
+    for name in "$film" "${film%/*}/720p/playlist.m3u8" "${film%/*}/720p/s00000.ts"; do
+      allowed() { curl -s -o /dev/null -D - -H "Origin: $1" "https://media.alshimy.com/$name" | grep -ci "^access-control-allow-origin: $1" || true; }
+      [ "$(allowed https://alshimy.com)" = 1 ] || fail "the site's page may not read $name"
+      [ "$(allowed https://another.example)" = 0 ] || fail "another site's page may read $name"
+    done
+    "$(scripts)/host-check.sh" >/tmp/said 2>&1 || fail "the check of the server ended with an error"
+    if grep -q '^media-rules' /tmp/said; then fail "the check misses a rule that is there"; fi
+    seen "a film was uploaded, prepared and watched, and only the site's page may read its pieces"
     ;;
 
   youtube)

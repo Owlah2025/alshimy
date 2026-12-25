@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
@@ -14,19 +15,18 @@ import (
 
 type AssetKind string
 
-// The kinds this site stores (spec 002, research R2). VIDEO and THUMBNAIL are
-// kept for spec 005; AUDIO, DOCUMENT and IMAGE are the content admin's files.
+// The kinds this site stores (spec 002, research R2): a lesson's film (spec
+// 005), and the content admin's sound, documents and pictures.
 const (
-	KindVideo     AssetKind = "VIDEO"
-	KindAudio     AssetKind = "AUDIO"
-	KindDocument  AssetKind = "DOCUMENT"
-	KindImage     AssetKind = "IMAGE"
-	KindThumbnail AssetKind = "THUMBNAIL"
+	KindVideo    AssetKind = "VIDEO"
+	KindAudio    AssetKind = "AUDIO"
+	KindDocument AssetKind = "DOCUMENT"
+	KindImage    AssetKind = "IMAGE"
 )
 
 func (k AssetKind) Valid() bool {
 	switch k {
-	case KindVideo, KindAudio, KindDocument, KindImage, KindThumbnail:
+	case KindVideo, KindAudio, KindDocument, KindImage:
 		return true
 	default:
 		return false
@@ -36,7 +36,9 @@ func (k AssetKind) Valid() bool {
 // Public reports whether a READY version of this kind is served from the
 // public bucket (BR-C6): lesson audio, PDFs and series covers. Each is copied
 // there only after its private copy passed validation (and a malware scan
-// where a scanner is configured).
+// where a scanner is configured). A film is public too, but it is not copied:
+// its prepared folder is written there, so it does not pass the publishing step
+// that this decides.
 func (k AssetKind) Public() bool {
 	return k == KindAudio || k == KindDocument || k == KindImage
 }
@@ -47,7 +49,7 @@ func (k AssetKind) Public() bool {
 // malware scanning. Admin catalogue mode disables ordinary upload and accepts
 // only an audited procedure with exact out-of-band scan evidence. Trusted
 // upload mode is the bounded launch profile: an ACTIVE admin may upload only
-// MP4 video, MP3 audio, PDF documents and JPEG, PNG or WebP covers, which
+// MP4 or MOV video, MP3 audio, PDF documents and JPEG, PNG or WebP covers, which
 // progress on exact-version validation evidence instead of malware scanning.
 // Trusted video still owes successful FFmpeg processing before READY.
 // Everything outside that profile stays scanner-gated in every mode.
@@ -78,8 +80,6 @@ var (
 	ErrProcessTimeout         = errors.New("media processing timeout")
 	ErrTranscodeFailed        = errors.New("media transcode failed")
 	ErrRetryScheduled         = errors.New("media retry scheduled")
-	ErrEnhancementNotEligible = errors.New("media enhancement retry is not eligible")
-	ErrEnhancementActive      = errors.New("media enhancement retry is already active")
 	// ErrAudioUnreadable means ffprobe could not read the stored file as MP3
 	// audio with a duration. It is a permanent outcome for these bytes.
 	ErrAudioUnreadable = fmt.Errorf("%w: audio unreadable", ErrInvalidMedia)
@@ -98,8 +98,8 @@ var (
 	ErrLeaseExpired = fmt.Errorf("%w: media work lease expired", ErrConcurrentModification)
 )
 
-// ContentTypeMismatchError is returned only when the stored bytes are a
-// recognized video container that contradicts the declared content type. The
+// ContentTypeMismatchError is returned when the stored bytes of a film are no
+// film. ActualContentType names them when they are a known kind of video. The
 // declared type is allowlisted by the upload intent and is safe for the HTTP
 // layer to use when choosing a public violation message.
 type ContentTypeMismatchError struct {
@@ -108,7 +108,7 @@ type ContentTypeMismatchError struct {
 }
 
 func (e *ContentTypeMismatchError) Error() string {
-	return fmt.Sprintf("%s: stored %s does not match declared %s", ErrContentTypeMismatch, e.ActualContentType, e.DeclaredContentType)
+	return fmt.Sprintf("%s: stored %q does not match declared %s", ErrContentTypeMismatch, e.ActualContentType, e.DeclaredContentType)
 }
 
 func (e *ContentTypeMismatchError) Unwrap() error { return ErrValidation }
@@ -138,14 +138,6 @@ type multipartStore interface {
 	FindMultipartUpload(context.Context, string) (string, error)
 }
 
-// DeliveryStore is deliberately narrower than ObjectStore. Protected delivery
-// can mint an expiry-bounded read URL only after the S4 evaluator allows the
-// exact Asset Version; it cannot list, fetch, or make an object public.
-type DeliveryStore interface {
-	PresignGetURL(context.Context, string, time.Duration) (string, error)
-	DownloadObject(context.Context, string) ([]byte, error)
-}
-
 type UploadRequest struct {
 	ClientRequestID string
 	OwnerAccountID  string
@@ -161,6 +153,10 @@ type UploadRequest struct {
 	// Filename is the file's name on the admin's device. It is shown back in the
 	// editor and decides nothing: the type is proved from the stored bytes.
 	Filename string
+	// Bind runs in the transaction that opens the upload, with the new version's
+	// id, and its error undoes it. A film is bound to its lesson here: neither
+	// is ever stored without the other (spec 005, FR-004).
+	Bind func(ctx context.Context, tx pgx.Tx, assetVersionID string) error
 }
 
 type UploadTicket struct {
@@ -260,23 +256,6 @@ type ScanWork struct {
 	ScanWorkID     string `json:"scan_work_id"`
 }
 
-// EnhancementWork is intentionally only the immutable Asset Version identity.
-// Claim, source validation, ladder derivation, and operation identity belong to
-// worker execution rather than queue creation.
-type EnhancementWork struct {
-	AssetVersionID string `json:"asset_version_id"`
-	// AutoRecoveryIntentID is the automatic recovery intent that asked for this
-	// work, and is also the id of the outbox event that carries it.
-	//
-	// It is optional, and omitted entirely for manual work. That is what keeps
-	// the already-deployed 3C-B payload shape valid: a task carrying only
-	// asset_version_id decodes to an empty intent here and is manual by
-	// definition, which is exactly what it is. Automatic work always carries it,
-	// and the worker refuses an intent the authoritative scheduler row no longer
-	// names rather than treating an unrecognised one as manual.
-	AutoRecoveryIntentID string `json:"auto_recovery_intent_id,omitempty"`
-}
-
 type TranscodeWork struct {
 	AssetVersionID string `json:"asset_version_id"`
 	OperationID    string `json:"operation_id"`
@@ -292,41 +271,17 @@ type Rendition struct {
 }
 
 type TranscodeResult struct {
-	OperationID        string
-	OutputPrefix       string
+	OperationID  string
+	OutputPrefix string
+	// PublicKey is the list of levels in the public folder of the film. The
+	// transaction that makes the film READY records it.
+	PublicKey string
+	// SoundKey is the MP3 beside it. A film without any sound track has none.
+	SoundKey           string
+	SoundSizeBytes     int64
 	TrustedDurationMS  int64
 	Renditions         []Rendition
 	ExpectedRenditions []string
-}
-
-// EnhancementProbe is the execution-time source truth used to plan recovery.
-type EnhancementProbe struct {
-	ExpectedRenditions []string
-	TrustedDurationMS  int64
-}
-
-// EnhancementProcessor is an optional extension of the normal processor. The
-// full-processing interface remains unchanged; only a processor that can
-// re-probe an exact source and encode a selected rung set may execute manual
-// enhancement recovery.
-type EnhancementProcessor interface {
-	ProbeExpected(context.Context, ObjectVersion) (EnhancementProbe, error)
-	TranscodeMissing(context.Context, ObjectVersion, []string, ProgressSink, VerifiedRenditionSink) (TranscodeResult, error)
-}
-
-// VerifiedRenditionSink receives fully verified progressive renditions as they
-// complete storage upload and HEAD verification during transcoding. Calls are
-// synchronous and block the next rendition encode until durable persistence is
-// committed. Any error aborts the transcode pipeline.
-type VerifiedRenditionSink interface {
-	PersistVerifiedRendition(ctx context.Context, rendition Rendition) error
-}
-
-// ProgressiveProcessor is the processor capability that supports synchronous
-// progressive rendition persistence as each rung finishes verification.
-type ProgressiveProcessor interface {
-	Processor
-	TranscodeProgressive(ctx context.Context, object ObjectVersion, progress ProgressSink, renditions VerifiedRenditionSink) (TranscodeResult, error)
 }
 
 // Processor is the durable worker boundary for HLS processing. It returns
@@ -344,19 +299,10 @@ type ServiceOptions struct {
 	MaxUploadBytes  int64
 	OperatingMode   OperatingMode
 
-	// AutoRecoveryStateAvailable reports that the database is at schema 45 or
-	// later, so an accepted manual RetryEnhancements request can durably suppress
-	// automatic scheduling in the same transaction as its outbox event.
-	//
-	// It is a capability gate, not a feature switch: the suppression is written
-	// whenever the state exists, regardless of whether the automatic reconciler is
-	// enabled, because a queued automatic task can outlive the flag being turned
-	// off. Below schema 45 there is no scheduler state to suppress.
-	AutoRecoveryStateAvailable bool
-
-	// The per-kind file caps of spec 002 ([PROPOSAL] in the spec). Each is
-	// optional and falls back to the Default* value in limits.go; composition
+	// The per-kind file caps of specs 002 and 005 ([PROPOSAL] in the specs). Each
+	// is optional and falls back to the Default* value in limits.go; composition
 	// normally leaves them unset.
+	VideoMaxBytes    int64
 	AudioMaxBytes    int64
 	DocumentMaxBytes int64
 	ImageMaxBytes    int64

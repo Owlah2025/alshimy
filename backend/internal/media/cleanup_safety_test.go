@@ -7,7 +7,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -391,28 +390,21 @@ func TestCleanupSafety_RecoveryReferencedPrefix_PreservesObjects(t *testing.T) {
 // 9. PROCESSOR FAILURE
 // Processor failure cannot independently blind-delete a prefix without DB-aware authorization.
 func TestCleanupSafety_ProcessorFailure_DoesNotBlindDelete(t *testing.T) {
-	store := &timeoutProcessingStore{t: t}
-	// Use an invalid script to trigger probe/transcode failure immediately
-	processor, err := NewFFmpegProcessor(store, "false", "false", 2*time.Second)
-	if err != nil {
-		t.Fatalf("NewFFmpegProcessor: %v", err)
+	// ffmpeg fails after the original was fetched and looked at.
+	k := newKitchen(t, "exit 1\n")
+	var deleted []string
+	k.files.Before = func(_ context.Context, operation, key string) error {
+		if strings.HasPrefix(operation, "delete") {
+			deleted = append(deleted, key)
+		}
+		return nil
 	}
-	ctx := context.Background()
-	operationID := "op-fail-no-delete"
-	object := ObjectVersion{
-		AssetVersionID:        uuid.NewString(),
-		StorageObjectKey:      "quarantine/source.mp4",
-		StorageObjectVersion:  "v1",
-		ProcessingOperationID: operationID,
-	}
-
-	_, err = processor.Transcode(ctx, object)
-	if err == nil {
-		t.Fatal("expected processor.Transcode to fail")
+	if _, err := k.Transcode(context.Background(), k.object); !errors.Is(err, ErrTranscodeFailed) {
+		t.Fatalf("expected ffmpeg to fail, got %v", err)
 	}
 	// Crucial invariant: processor failure must NOT have deleted the prefix!
-	if got := store.deletedPrefixes(); len(got) != 0 {
-		t.Fatalf("processor unexpectedly blind-deleted attempt prefix on failure: %v", got)
+	if len(deleted) != 0 {
+		t.Fatalf("processor unexpectedly blind-deleted attempt prefix on failure: %v", deleted)
 	}
 }
 
@@ -429,6 +421,7 @@ func TestCleanupSafety_CurrentSuccessPathContract(t *testing.T) {
 	result := TranscodeResult{
 		OperationID:       operationID,
 		OutputPrefix:      prefix,
+		PublicKey:         testFilmAddress(assetVersionID),
 		TrustedDurationMS: 60000,
 		Renditions: []Rendition{
 			{
@@ -471,19 +464,14 @@ func TestCleanupSafety_CurrentFailurePathClassification(t *testing.T) {
 	}
 }
 
-// 12. NO PLAYABLE
-// Assert no Phase 3B2A path writes PLAYABLE.
-func TestCleanupSafety_NoPlayableTransitionWritten(t *testing.T) {
-	// Verify state constants and assert that StatePlayable remains inert
-	if StatePlayable != "PLAYABLE" {
-		t.Fatalf("unexpected StatePlayable constant: %s", StatePlayable)
-	}
-	// Deliverable states must NOT include StatePlayable
-	if StatePlayable.Deliverable() {
-		t.Fatal("StatePlayable must not be Deliverable in Phase 3B2A")
-	}
+// 12. NOTHING BEFORE READY
+// A film is delivered when all of it is there, and never earlier (005, R3).
+func TestCleanupSafety_OnlyReadyIsDeliverable(t *testing.T) {
 	if StateProcessing.Deliverable() {
 		t.Fatal("StateProcessing must not be Deliverable")
+	}
+	if AssetVersionState("PLAYABLE").Valid() || AssetVersionState("PLAYABLE").Deliverable() {
+		t.Fatal("the early state of a film with some of its levels is gone")
 	}
 	if !StateReady.Deliverable() {
 		t.Fatal("StateReady must be Deliverable")

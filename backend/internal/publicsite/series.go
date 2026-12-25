@@ -11,6 +11,7 @@ const (
 	newestFirst  = "newest"
 	dateAsText   = `'YYYY-MM-DD'`
 	youtubeVideo = "youtube"
+	ownVideo     = "r2"
 )
 
 // SeriesQuery chooses the cards of one page. An unknown علم or status matches no
@@ -64,10 +65,24 @@ func scanCard(row pgx.CollectableRow) (SeriesCard, error) {
 const rowColumns = `i.id::text, i.number, ` + mediaColumns
 
 // mediaColumns is what every recording says in a list. A file counts once it is
-// published, and a video only from a source this version can play.
+// published, and a video only from a source this version can play. A lesson
+// without a sound file has the sound of our film, if the film has any.
 const mediaColumns = `i.title, to_char(i.recorded_at, ` + dateAsText + `), i.duration_sec,
-	       i.video_source = '` + youtubeVideo + `',
-	       EXISTS (SELECT 1 FROM media_asset_versions v WHERE v.id = i.audio_asset_id AND v.public_key IS NOT NULL)`
+	       i.video_source IN ('` + youtubeVideo + `', '` + ownVideo + `'),
+	       EXISTS (SELECT 1 FROM media_asset_versions v WHERE v.id = i.audio_asset_id AND v.public_key IS NOT NULL
+	                                                      OR v.id = i.video_asset_id AND v.sound_key IS NOT NULL)`
+
+// soundTables and soundColumns are the sound of a recording: its own file first,
+// else the sound of our film (BR-C7), and whether it is the second.
+const (
+	soundTables = `
+		  LEFT JOIN media_asset_versions audio ON audio.id = i.audio_asset_id AND audio.public_key IS NOT NULL
+		  LEFT JOIN media_asset_versions film ON film.id = i.video_asset_id AND film.public_key IS NOT NULL`
+	soundColumns = `COALESCE(audio.public_key, film.sound_key),
+		       CASE WHEN audio.id IS NOT NULL THEN audio.content_type WHEN film.sound_key IS NOT NULL THEN 'audio/mpeg' END,
+		       CASE WHEN audio.id IS NOT NULL THEN audio.size_bytes ELSE film.sound_size_bytes END,
+		       audio.id IS NULL AND film.sound_key IS NOT NULL`
+)
 
 func scanRow(row pgx.CollectableRow) (LessonRow, error) {
 	var lesson LessonRow

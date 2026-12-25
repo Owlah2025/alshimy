@@ -21,8 +21,8 @@ Migration `backend/internal/db/migrations/0002_content.up.sql` (+ `.down.sql`). 
 - Standalone: `series_id` null ⇒ `item_type_id`, `category_id`, `slug` set, `number` null; unique
   `slug` among standalone items.
 - `video_source = 'youtube'` ⇔ `youtube_video_id ~ '^[A-Za-z0-9_-]{11}$'`.
-- `video_source = 'r2'` is refused by the API until spec 005 (no DB check, so 005 needs no
-  migration).
+- `video_source = 'r2'` is refused by the API until spec 005 (no DB check, so the
+  value itself needs no migration; the public film of 005 does, `0005`).
 - `state = 'published'` ⇒ (`video_source <> 'none'` or `audio_asset_id` not null) — enforced in the
   service and by a DB check (FR-006).
 - `state = 'hidden'` ⇔ `hidden_reason` not null.

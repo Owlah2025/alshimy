@@ -18,14 +18,17 @@ import {
   type Term,
   type VideoSource,
 } from "@/lib/api/content";
+import { ProblemError } from "@/lib/api/problem";
 import { strings } from "@/lib/strings";
+import { followSource, takesThePlace, type FilmView } from "@/lib/upload/film-view";
 import { westernDigits } from "@/lib/upload/match";
 import { Attachments } from "./attachments";
 import { Notice, type NoticeValue } from "./notice";
+import { OwnVideoField, useFilmView } from "./own-video-field";
 import { describe, Panel, textButtonClass } from "./panel";
 import { SourceSegmented } from "./source-segmented";
 import { StateSelect } from "./state-select";
-import { UploadField } from "./upload-field";
+import { UploadField, type AutomaticFile } from "./upload-field";
 import { useAction } from "./use-action";
 import { VideoReview } from "./video-review";
 
@@ -72,8 +75,16 @@ function formOf(item: Item | null, context: PanelContext): Form {
   };
 }
 
-/** The request for what the admin changed; everything, for a new record. */
-function changesOf(form: Form, saved: Form | null, kind: PanelContext["kind"]): ItemInput | null {
+/** The sound that a lesson has, or will have, without a file by hand (D16). */
+function automaticSound(item: Item | null, film: FilmView): AutomaticFile | null {
+  const words = strings.content.ownVideo.sound;
+  if (item?.own_video?.sound_url) return { text: words.video, url: item.own_video.sound_url };
+  if (takesThePlace(film)) return { text: words.later, url: null };
+  return film.kind === "failed" ? { text: strings.content.series.noMedia, url: null } : null;
+}
+
+/** The request for what the admin changed; everything, for a new record. `film` is ours, that the page shows. */
+function changesOf(form: Form, saved: Form | null, kind: PanelContext["kind"], film: string | undefined): ItemInput | null {
   const input: ItemInput = {};
   const changed = (key: keyof Form) => !saved || form[key] !== saved[key];
   if (kind === "lesson") {
@@ -90,6 +101,7 @@ function changesOf(form: Form, saved: Form | null, kind: PanelContext["kind"]): 
   if (changed("source") || (form.source === "youtube" && changed("youtubeURL"))) {
     input.video_source = form.source;
     if (form.source === "youtube") input.youtube_url = form.youtubeURL;
+    if (saved?.source === "r2") input.own_video_asset_id = film;
   }
   if (form.audio !== undefined) input.audio_asset_id = form.audio;
   return Object.keys(input).length > 0 ? input : null;
@@ -135,15 +147,43 @@ export function LessonPanel({
   const [fields, setFields] = React.useState<Record<string, string>>({});
   const [swapWith, setSwapWith] = React.useState<Item | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+  const [leavingFilm, setLeavingFilm] = React.useState(false);
   const action = useAction();
   const removal = useAction();
+  const film = useFilmView(item);
+  // «فيديو مرفوع» only opens its box. It is no edit: what is saved about the video stays as it is.
+  const [ownOpen, setOwnOpen] = React.useState(film.kind !== "none");
+  const source = ownOpen ? "r2" : form.source;
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
     setNotice(null);
   };
 
-  const edits = changesOf(form, item ? base : null, context.kind);
+  // Our film arrived while the form was open: the saved source is another one now (spec 005, FR-022).
+  const savedSource = item?.video_source ?? "none";
+  const savedURL = item?.youtube_url ?? "";
+  React.useEffect(() => {
+    if (!item) return;
+    const now = { source: savedSource, youtubeURL: savedURL };
+    setForm((current) => followSource(current, base, now));
+    setBase((current) => ({ ...current, ...now }));
+    // Only when the lesson changed. What the admin types is compared at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedSource, savedURL]);
+
+  const chooseSource = (next: VideoSource) => {
+    setOwnOpen(next === "r2");
+    setNotice(null);
+    setForm((current) => {
+      if (next === "r2") return { ...current, source: base.source, youtubeURL: base.youtubeURL };
+      // Back to YouTube begins with the link that the lesson had before our film.
+      const before = next === "youtube" && current.youtubeURL === "" ? (item?.previous_youtube_url ?? "") : current.youtubeURL;
+      return { ...current, source: next, youtubeURL: before };
+    });
+  };
+
+  const edits = changesOf(form, item ? base : null, context.kind, item?.own_video?.asset_id);
   const pristine = formOf(null, context);
   const dirty =
     audioBusy ||
@@ -220,6 +260,18 @@ export function LessonPanel({
       }
     });
 
+  // Another source instead of our film deletes it, so it is asked first (D14).
+  const instead = item?.own_video && base.source === "r2" && form.source !== "r2" ? form.source : null;
+  const hasSoundFile = form.audio === undefined ? Boolean(item?.audio) : form.audio !== null;
+  const submit = () => {
+    if (!instead) return save();
+    // The server would refuse this too, and nobody should be asked for nothing (BR-C3).
+    if (form.state === "published" && instead === "none" && !hasSoundFile) {
+      return fail(new ProblemError({ type: "about:blank", title: "", status: 422, code: "NO_PLAYABLE_MEDIA" }));
+    }
+    setLeavingFilm(true);
+  };
+
   const swap = () =>
     void action.run(async () => {
       if (!item || !swapWith || context.kind !== "lesson") return;
@@ -257,7 +309,7 @@ export function LessonPanel({
         className="flex flex-col gap-3.5"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!uploading) save();
+          if (!uploading) submit();
         }}
       >
         {context.kind === "lesson" ? (
@@ -315,12 +367,20 @@ export function LessonPanel({
 
         <SourceSegmented
           id={`${id}-source`}
-          source={form.source}
-          onSource={(source) => set("source", source)}
+          source={source}
+          onSource={chooseSource}
           url={form.youtubeURL}
           onURL={(url) => set("youtubeURL", url)}
           error={fields.youtube_url ?? fields.video_source}
           audioOnlyNote={own.audioOnly}
+          ownVideo={
+            <OwnVideoField
+              item={item}
+              href={isLesson ? `/admin/series/${context.series.id}?lesson=${item?.number}` : `/admin/items/${item?.id}`}
+              onRemove={() => chooseSource("none")}
+            />
+          }
+          ownOnItsWay={takesThePlace(film)}
         />
 
         <UploadField
@@ -333,6 +393,7 @@ export function LessonPanel({
           onChange={(audio) => set("audio", audio)}
           onBusy={setAudioBusy}
           error={fields.audio_asset_id}
+          automatic={automaticSound(item, film)}
         />
 
         {item ? (
@@ -383,6 +444,20 @@ export function LessonPanel({
         <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => setDeleting(true)}>
           {own.delete}
         </Button>
+      ) : null}
+      {instead ? (
+        <ConfirmDialog
+          open={leavingFilm}
+          onOpenChange={setLeavingFilm}
+          title={strings.content.ownVideo.instead.title[instead]}
+          body={strings.content.ownVideo.instead.body(!hasSoundFile && Boolean(item?.own_video?.sound_url))}
+          confirmLabel={strings.content.ownVideo.instead.confirm[instead]}
+          cancelLabel={strings.content.cancel}
+          onConfirm={() => {
+            setLeavingFilm(false);
+            save();
+          }}
+        />
       ) : null}
       <ConfirmDialog
         open={deleting}

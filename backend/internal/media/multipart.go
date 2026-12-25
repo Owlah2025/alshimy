@@ -54,9 +54,6 @@ func (s *Service) BeginMultipartUpload(ctx context.Context, request UploadReques
 	if err := s.authorizeUploadMode(request); err != nil {
 		return MultipartUploadTicket{}, err
 	}
-	if request.Kind == KindThumbnail {
-		return MultipartUploadTicket{}, ErrValidation
-	}
 	if err := validateBeginUpload(request, s.limits.perFile(request.Kind)); err != nil {
 		return MultipartUploadTicket{}, err
 	}
@@ -182,6 +179,10 @@ func (s *Service) PresignUploadPart(ctx context.Context, req MultipartSessionReq
 	if err != nil {
 		return "", fmt.Errorf("%w: signing part: %v", ErrUnavailable, err)
 	}
+	// The other admins read from this whether the upload goes on or has stopped.
+	if _, err := tx.Exec(ctx, `UPDATE upload_intents SET last_part_at=now() WHERE asset_version_id=$1::uuid`, req.AssetVersionID); err != nil {
+		return "", err
+	}
 	return url, tx.Commit(ctx)
 }
 
@@ -252,7 +253,12 @@ func (s *Service) CompleteMultipartUpload(ctx context.Context, req CompleteMulti
 	if err := s.reserveMultipartCompletion(ctx, req, manifest, store); err != nil {
 		return MultipartCompletionResult{}, err
 	}
-	version, err := s.assembleMultipart(ctx, req, store)
+	// From here on the upload no longer needs the browser. Putting a film together
+	// takes the storage seconds, and somebody who closes the page at 100% must not
+	// leave it half done.
+	assembling, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+	defer cancel()
+	version, err := s.assembleMultipart(assembling, req, store)
 	if err != nil {
 		return MultipartCompletionResult{}, err
 	}

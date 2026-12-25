@@ -73,7 +73,9 @@ func bound[T any](c *gin.Context) *T { return c.MustGet(strictJSONBodyContextKey
 func mountContentRoutes(admin *gin.RouterGroup, foundation *ContentFoundation, boundary adminBoundary) {
 	h := &contentHandlers{service: foundation.service}
 	group := func(path string) *gin.RouterGroup {
-		return boundary.group(admin, path, identity.CapContentManagement)
+		group := boundary.group(admin, path, identity.CapContentManagement)
+		group.Use(seenByCaller())
+		return group
 	}
 
 	mountVocabulary(group("/categories"), h.service, content.Categories)
@@ -98,6 +100,8 @@ func mountContentRoutes(admin *gin.RouterGroup, foundation *ContentFoundation, b
 	items.POST("/:id/state", body[contentStateBody](), h.setItemState)
 	items.DELETE("/:id", h.deleteItem)
 	items.POST("/:id/restore", h.restoreItem)
+	items.DELETE("/:id/video-upload/:assetID", h.removeVideoUpload)
+	items.POST("/:id/video-upload/:assetID/acceptance", h.acceptVideoUpload)
 	items.POST("/:id/attachments", body[content.AttachmentInput](), h.addAttachment)
 	items.POST("/:id/attachments/order", body[contentOrderBody](), h.orderAttachments)
 
@@ -105,6 +109,7 @@ func mountContentRoutes(admin *gin.RouterGroup, foundation *ContentFoundation, b
 	attachments.PATCH("/:id", body[content.AttachmentInput](), h.renameAttachment)
 	attachments.DELETE("/:id", h.removeAttachment)
 
+	group("/video-uploads").GET("", h.listVideoUploads)
 	group("/trash").GET("", h.listTrash)
 
 	mountYouTubeRoutes(group("/youtube"), series, items, foundation)
@@ -263,9 +268,34 @@ func (h *contentHandlers) removeAttachment(c *gin.Context) {
 	})(c)
 }
 
+// listVideoUploads answers the page that asks by itself while a film is on its
+// way (005): one request for the tables and an open lesson.
+func (h *contentHandlers) listVideoUploads(c *gin.Context) {
+	uploads, err := h.service.VideoUploads(c.Request.Context())
+	answer(c, http.StatusOK, gin.H{"data": uploads}, err)
+}
+
+func (h *contentHandlers) removeVideoUpload(c *gin.Context) {
+	answerEmpty(c, h.service.RemoveVideoUpload(c.Request.Context(), contentActor(c), c.Param("id"), c.Param("assetID")))
+}
+
+func (h *contentHandlers) acceptVideoUpload(c *gin.Context) {
+	item, err := h.service.AcceptVideoUpload(c.Request.Context(), contentActor(c), c.Param("id"), c.Param("assetID"))
+	answer(c, http.StatusOK, item, err)
+}
+
 func (h *contentHandlers) listTrash(c *gin.Context) {
 	entries, err := h.service.ListTrash(c.Request.Context())
 	answer(c, http.StatusOK, gin.H{"data": entries}, err)
+}
+
+// seenByCaller tells the answers who reads them: an admin can go on only with an
+// upload of their own (005).
+func seenByCaller() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Request = c.Request.WithContext(content.SeenBy(c.Request.Context(), c.GetString(ctxUserIDKey)))
+		c.Next()
+	}
 }
 
 func contentActor(c *gin.Context) content.Actor {

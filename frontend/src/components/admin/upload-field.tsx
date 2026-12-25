@@ -5,7 +5,7 @@ import { adminMessage } from "@/lib/admin/messages";
 import type { StoredFile } from "@/lib/api/content";
 import { formatBytes, formatDuration } from "@/lib/formatters/size";
 import { strings } from "@/lib/strings";
-import { acceptOf, type FileKind } from "@/lib/upload/upload";
+import { acceptOf, type AttachedKind } from "@/lib/upload/upload";
 import type { UploadState } from "@/lib/upload/use-upload";
 import { useUpload } from "@/lib/upload/use-upload";
 import { cn } from "@/lib/utils";
@@ -85,6 +85,13 @@ export function UploadStatus({
   );
 }
 
+/** What a field has while nobody has put a file there by hand: the sound that is made from our film (D16). */
+export type AutomaticFile = {
+  text: string;
+  /** Null while there is nothing to hear yet. */
+  url: string | null;
+};
+
 /**
  * One file of a record: the audio of a lesson, the cover or matn of a series, a new attachment.
  *
@@ -104,11 +111,12 @@ export function UploadField({
   error,
   chooseLabel = copy.choose,
   removable = true,
+  automatic = null,
 }: {
   id: string;
   label: string;
   hint?: string;
-  kind: FileKind;
+  kind: AttachedKind;
   current: StoredFile | null;
   value: string | null | undefined;
   onChange: (assetID: string | null | undefined, filename?: string) => void;
@@ -116,6 +124,7 @@ export function UploadField({
   error?: string;
   chooseLabel?: string;
   removable?: boolean;
+  automatic?: AutomaticFile | null;
 }) {
   const input = React.useRef<HTMLInputElement>(null);
   const upload = useUpload(kind, (file, name) => onChange(file.assetID, name));
@@ -201,6 +210,8 @@ export function UploadField({
             ) : null}
           </span>
         </div>
+      ) : automatic ? (
+        <Automatic file={automatic} isBack={current !== null} onReplace={pick} />
       ) : (
         <button
           type="button"
@@ -218,5 +229,38 @@ export function UploadField({
         <p className="text-[13px] text-muted-foreground">{hint}</p>
       ) : null}
     </div>
+  );
+}
+
+/** The browser's own player comes with «اسمعه», and nothing is loaded before. */
+function Automatic({ file, isBack, onReplace }: { file: AutomaticFile; isBack: boolean; onReplace: () => void }) {
+  const [heard, setHeard] = React.useState<string | null>(null);
+  const player = React.useRef<HTMLAudioElement>(null);
+  const listening = file.url !== null && heard === file.url;
+  React.useEffect(() => {
+    if (listening) player.current?.focus({ preventScroll: true });
+  }, [listening]);
+  return (
+    <>
+      <div className="flex items-center justify-between gap-2 rounded-md border border-border px-3 text-[13px]" data-testid="automatic-sound">
+        <span className="min-w-0 py-2.5">{file.text}</span>
+        <span className="flex shrink-0">
+          {file.url && !listening ? (
+            <button type="button" onClick={() => setHeard(file.url)} className={textButtonClass}>
+              {strings.content.ownVideo.sound.listen}
+            </button>
+          ) : null}
+          <button type="button" onClick={onReplace} className={textButtonClass}>
+            {file.url ? copy.replace : copy.choose}
+          </button>
+        </span>
+      </div>
+      {listening ? <audio ref={player} controls autoPlay src={file.url ?? undefined} aria-label={file.text} className="w-full" /> : null}
+      {isBack && file.url ? (
+        <p role="status" className="text-[13px] text-nav-muted">
+          {strings.content.ownVideo.sound.isBack}
+        </p>
+      ) : null}
+    </>
   );
 }

@@ -20,6 +20,10 @@ var ErrNotAttachable = errors.New("media file cannot be attached")
 // the same 30 days deleted content can be restored in (FR-009).
 const RetiredFileRetention = 30 * 24 * time.Hour
 
+// FilmOriginalRetention is how long the original of a film is kept after the
+// film became ready (spec 005, FR-035).
+const FilmOriginalRetention = 30 * 24 * time.Hour
+
 // AttachTx binds one READY file to its owner in the caller's transaction and
 // returns its measured duration (audio only). Any admin's upload may be
 // attached: admins have equal rights (BR-A6). One file has one owner, so a file
@@ -66,10 +70,33 @@ func RetireTx(ctx context.Context, tx pgx.Tx, at time.Time, versionIDs ...string
 	return nil
 }
 
+// RemoveFilmsTx takes films out of use that are on their way, and ends the
+// uploads that have not finished, whoever began them: the next address for a
+// part is refused, and the clean-up of abandoned uploads deletes what arrived
+// (spec 005, data-model.md).
+func RemoveFilmsTx(ctx context.Context, tx pgx.Tx, at time.Time, versionIDs ...string) error {
+	if len(versionIDs) == 0 {
+		return nil
+	}
+	if err := RetireTx(ctx, tx, at, versionIDs...); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE upload_intents SET multipart_status = 'ABORTING'
+		 WHERE asset_version_id = ANY($1::uuid[]) AND is_multipart AND completed_at IS NULL AND multipart_status <> 'ABORTED'
+	`, versionIDs); err != nil {
+		return fmt.Errorf("ending the uploads of films: %w", err)
+	}
+	return nil
+}
+
 // RetiredFileStore deletes the two copies of a file: the public one and the
 // private upload it was made from.
 type RetiredFileStore interface {
 	DeletePublicObject(ctx context.Context, publicKey string) error
+	// DeletePublicFolders deletes the folders of films and returns those that
+	// are gone whole. Each stands for itself: the error tells of the others.
+	DeletePublicFolders(ctx context.Context, folders ...string) (gone []string, err error)
 	DeleteMultipartObject(ctx context.Context, key, version string) error
 }
 
@@ -90,11 +117,11 @@ func RetireUnattachedFiles(ctx context.Context, pool *pgxpool.Pool, now time.Tim
 	return nil
 }
 
-// DeleteRetiredFiles deletes the stored objects of files retired longer than
-// RetiredFileRetention ago. It returns how many files it finished. A file whose
-// deletion fails does not hold up the others: every failure is returned, and the
-// next run tries again, because a file is marked only after both its copies are
-// gone.
+// DeleteRetiredFiles deletes the stored objects of sounds, PDFs and pictures
+// retired longer than RetiredFileRetention ago; films have DeleteRetiredFilms. It
+// returns how many files it finished. A file whose deletion fails does not hold
+// up the others: every failure is returned, and the next run tries again, because
+// a file is marked only after both its copies are gone.
 func DeleteRetiredFiles(ctx context.Context, pool *pgxpool.Pool, store RetiredFileStore, now time.Time) (int, error) {
 	rows, err := pool.Query(ctx, `
 		SELECT ma.id::text, v.storage_object_key, v.storage_object_version, COALESCE(v.public_key, '')

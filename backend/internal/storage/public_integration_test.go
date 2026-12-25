@@ -5,6 +5,7 @@ package storage
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"testing"
@@ -28,7 +29,8 @@ func TestCopyToPublic_RealMinIO(t *testing.T) {
 		t.Fatalf("CheckPublicBucket: %v", err)
 	}
 
-	sourceKey := "quarantine/" + uuid.NewString() + "/lesson.mp3"
+	// The space holds the way a key is written in the address of the original.
+	sourceKey := "quarantine/" + uuid.NewString() + "/lesson 1.mp3"
 	body := bytes.Repeat([]byte{0xFF, 0xFB, 0x90, 0x00}, 256)
 	if err := c.PutObject(ctx, sourceKey, body, "audio/mpeg"); err != nil {
 		t.Fatalf("PutObject: %v", err)
@@ -76,13 +78,31 @@ func TestCopyToPublic_RealMinIO(t *testing.T) {
 		t.Errorf("a PDF opens in the browser: status %d, Content-Disposition %q", pdf.StatusCode, got)
 	}
 
-	private, err := httpClient.Get("http://localhost:9000/alshimy-video/" + sourceKey)
+	private, err := httpClient.Get(PublicURL("http://localhost:9000/alshimy-video", sourceKey))
 	if err != nil {
 		t.Fatalf("GET private original: %v", err)
 	}
 	private.Body.Close()
 	if private.StatusCode == http.StatusOK {
 		t.Fatal("the private original was readable without a signature")
+	}
+
+	// A replaced or missing original is never published silently: a strong ETag
+	// that does not match any more is refused, and so is a key without a file.
+	refused := "media/" + uuid.NewString() + "/x.mp3"
+	if err := c.CopyToPublic(ctx, sourceKey, `etag:"0000000000000000000000000000dead"`, refused, "audio/mpeg", int64(len(body)), ""); !errors.Is(err, ErrCopySourceGone) {
+		t.Fatalf("publishing with a stale ETag = %v, want ErrCopySourceGone", err)
+	}
+	if err := c.CopyToPublic(ctx, "quarantine/"+uuid.NewString()+"/missing.mp3", "", refused, "audio/mpeg", int64(len(body)), ""); !errors.Is(err, ErrCopySourceGone) {
+		t.Fatalf("publishing a missing original = %v, want ErrCopySourceGone", err)
+	}
+	nothing, err := httpClient.Get(c.PublicURL(refused))
+	if err != nil {
+		t.Fatal(err)
+	}
+	nothing.Body.Close()
+	if nothing.StatusCode == http.StatusOK {
+		t.Fatal("a refused copy is served")
 	}
 
 	// A wrong size is caught after the copy.

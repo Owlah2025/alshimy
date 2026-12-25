@@ -82,7 +82,6 @@ POST /api/v1/admin/uploads/:id/multipart/parts/:partNumber
 POST /api/v1/admin/uploads/:id/multipart/completions
 DELETE /api/v1/admin/uploads/:id/multipart
 POST /api/v1/admin/uploads/:id/retry
-POST /api/v1/admin/uploads/:id/retry-enhancements
 POST /api/v1/admin/uploads/:id/out-of-band-scan-evidence
 POST /api/v1/admin/uploads/catalogue-loads
 POST /api/v1/admin/uploads/catalogue-loads/:id/completions
@@ -113,12 +112,15 @@ GET /api/v1/admin/items/:id
 PATCH /api/v1/admin/items/:id
 POST /api/v1/admin/items/:id/state
 POST /api/v1/admin/items/:id/video-review
+DELETE /api/v1/admin/items/:id/video-upload/:assetID
+POST /api/v1/admin/items/:id/video-upload/:assetID/acceptance
 DELETE /api/v1/admin/items/:id
 POST /api/v1/admin/items/:id/restore
 POST /api/v1/admin/items/:id/attachments
 POST /api/v1/admin/items/:id/attachments/order
 PATCH /api/v1/admin/attachments/:id
 DELETE /api/v1/admin/attachments/:id
+GET /api/v1/admin/video-uploads
 GET /api/v1/admin/trash
 POST /api/v1/admin/youtube/video-checks
 POST /api/v1/admin/youtube/playlist-previews

@@ -100,8 +100,12 @@ func (d *Dispatcher) dispatchEvent(ctx context.Context, eventID, eventType strin
 		return fmt.Errorf("media outbox event %s has invalid task payload", eventID)
 	}
 	options := []asynq.Option{asynq.MaxRetry(3), asynq.TaskID(eventID)}
-	if taskType == queue.TypeMediaTranscode || taskType == queue.TypeMediaPublish {
+	switch taskType {
+	case queue.TypeMediaPublish:
 		options = append(options, asynq.Timeout(d.processingTimeout))
+	case queue.TypeMediaTranscode:
+		// A film has hours: the general limit would cut every real lesson.
+		options = append(options, asynq.Timeout(filmJobTimeout), asynq.Queue(queue.VideoQueueName))
 	}
 	_, err := d.queue.EnqueueContext(ctx, asynq.NewTask(taskType, payload, options...))
 	if err != nil && !errors.Is(err, asynq.ErrTaskIDConflict) {
@@ -123,8 +127,6 @@ func queueTypeForEvent(eventType string) (string, bool) {
 		return queue.TypeMediaScan, true
 	case "media.transcode_requested":
 		return queue.TypeMediaTranscode, true
-	case "media.enhancement_requested":
-		return queue.TypeMediaEnhancement, true
 	case "media.publish_requested":
 		return queue.TypeMediaPublish, true
 	default:

@@ -16,6 +16,7 @@
   "include": [
     "src/lib/**/*.ts",
     "src/config/**/*.ts",
+    "src/types/**/*.d.ts",
     "src/components/auth/**/*.test.ts",
     "src/components/layout/**/*.test.ts",
     "src/components/media/**/*.ts",

@@ -35,14 +35,9 @@ export function LessonView({
   return (
     <article>
       <MediaSwitch
-        title={item.title}
-        youtubeID={item.video?.youtube_id ?? null}
-        duration={item.duration_sec}
-        audio={
-          item.audio
-            ? { id: item.id, url: item.audio.url, duration: item.duration_sec, title: item.title, subtitle: context, href: path, seriesID }
-            : null
-        }
+        lesson={{ id: item.id, duration: item.duration_sec, title: item.title, subtitle: context, href: path, seriesID }}
+        video={item.video}
+        audio={item.audio}
       />
       <h1 className="mt-4 text-[26px] leading-[1.4] text-heading lg:mt-5 lg:text-[36px] lg:leading-[1.35]">{item.title}</h1>
       <p className="mt-1 text-sm text-muted-foreground lg:mt-1.5 lg:text-[15px]">

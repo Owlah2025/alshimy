@@ -179,7 +179,7 @@ func TestMultipartLostProviderResponseAndConcurrentRetriesConverge(t *testing.T)
 	if got := mediaState(t, f.pool, req.AssetVersionID); got != StateUploaded {
 		t.Fatalf("unverified state=%s", got)
 	}
-	if claimed, err := f.service.VerifyPendingMultipartUpload(f.ctx); !claimed || err != nil {
+	if claimed, err := f.service.VerifyPendingFilm(f.ctx); !claimed || err != nil {
 		t.Fatalf("verification=%t %v", claimed, err)
 	}
 	var receipts, work int
@@ -306,7 +306,7 @@ func TestMultipartVerificationLeavesDatabaseUnlockedAndCancellationWins(t *testi
 	store.hashStarted = make(chan struct{})
 	store.hashRelease = make(chan struct{})
 	result := make(chan error, 1)
-	go func() { _, err := f.service.VerifyPendingMultipartUpload(f.ctx); result <- err }()
+	go func() { _, err := f.service.VerifyPendingFilm(f.ctx); result <- err }()
 	select {
 	case <-store.hashStarted:
 	case <-time.After(5 * time.Second):
@@ -353,7 +353,7 @@ func TestMultipartVerificationRecoversWorkerCrashAndStorageOutage(t *testing.T) 
 	}
 	store.failHash = true
 	for attempt := 0; attempt < 3; attempt++ {
-		if claimed, err := f.service.VerifyPendingMultipartUpload(f.ctx); !claimed || !errors.Is(err, ErrUnavailable) {
+		if claimed, err := f.service.VerifyPendingFilm(f.ctx); !claimed || !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("attempt=%d claimed=%t err=%v", attempt, claimed, err)
 		}
 		if _, err := f.pool.Exec(f.ctx, `UPDATE upload_intents SET multipart_verification_retry_at=now() WHERE asset_version_id=$1::uuid`, req.AssetVersionID); err != nil {
@@ -367,12 +367,61 @@ func TestMultipartVerificationRecoversWorkerCrashAndStorageOutage(t *testing.T) 
 	if _, err := f.service.CompleteMultipartUpload(f.ctx, req); err != nil {
 		t.Fatal(err)
 	}
-	if claimed, err := f.service.VerifyPendingMultipartUpload(f.ctx); !claimed || err != nil {
+	if claimed, err := f.service.VerifyPendingFilm(f.ctx); !claimed || err != nil {
 		t.Fatalf("recovery=%t %v", claimed, err)
 	}
 	if store.completes != 1 || store.hashCallCount() != 1 {
 		t.Fatal("recovery assembled another object")
 	}
+}
+
+// Spec 005, FR-037: a file that is no film by its first bytes is one reason,
+// whatever it is. The other kinds keep theirs (upload_status_integration_test.go).
+func TestAFilmIsRefusedByItsBytes(t *testing.T) {
+	verify := func(t *testing.T, body []byte, declared string) (string, error) {
+		t.Helper()
+		f := newMediaFixture(t)
+		f.service.operatingMode = OperatingModeTrustedUpload
+		store := &multipartTestStore{integrationObjectStore: f.store, bytes: body, parts: []storage.MultipartPart{{PartNumber: 1, ETag: `"part-1"`, SizeBytes: int64(len(body))}}}
+		f.service.store = store
+		ticket, err := f.service.BeginMultipartUpload(f.ctx, UploadRequest{ClientRequestID: uuid.NewString(), OwnerAccountID: f.uploaderID, OwnerKind: "item_video", OwnerID: f.ownerID, Kind: KindVideo, ContentType: declared, SizeBytes: int64(len(body)), Filename: "درس.mp4"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum := sha256.Sum256(body)
+		if _, err := f.service.CompleteMultipartUpload(f.ctx, CompleteMultipartRequest{OwnerAccountID: f.uploaderID, AssetVersionID: ticket.AssetVersionID, UploadID: ticket.UploadID, StorageObjectKey: ticket.StorageObjectKey, ContentType: declared, SizeBytes: int64(len(body)), SHA256Hex: hex.EncodeToString(sum[:]), Parts: []MultipartCompletedPart{{PartNumber: 1, ETag: `"part-1"`}}}); err != nil {
+			t.Fatal(err)
+		}
+		_, verifyErr := f.service.VerifyPendingFilm(f.ctx)
+		var stored string
+		if err := f.pool.QueryRow(f.ctx, `SELECT multipart_verification_error FROM upload_intents WHERE asset_version_id=$1::uuid`, ticket.AssetVersionID).Scan(&stored); err != nil {
+			t.Fatal(err)
+		}
+		if state := mediaState(t, f.pool, ticket.AssetVersionID); (verifyErr == nil) != (state == StateValidated) {
+			t.Fatalf("state = %s after %v", state, verifyErr)
+		}
+		return stored, verifyErr
+	}
+	for name, body := range notFilms(t) {
+		if len(body) == 0 {
+			continue // refused before anything is sent
+		}
+		t.Run(name, func(t *testing.T) {
+			if stored, err := verify(t, body, "video/mp4"); stored != "CONTENT_TYPE_MISMATCH" || !errors.Is(err, ErrContentTypeMismatch) {
+				t.Fatalf("stored %q, error %v", stored, err)
+			}
+		})
+	}
+	t.Run("an MP4 that is called MOV", func(t *testing.T) {
+		if stored, err := verify(t, fileTypeBox("isom"), "video/quicktime"); stored != "" || err != nil {
+			t.Fatalf("stored %q, error %v", stored, err)
+		}
+	})
+	t.Run("a MOV that is called MP4", func(t *testing.T) {
+		if stored, err := verify(t, fileTypeBox("qt  "), "video/mp4"); stored != "" || err != nil {
+			t.Fatalf("stored %q, error %v", stored, err)
+		}
+	})
 }
 
 func TestMultipartVerificationRejectsClientChecksumAndCannotBeBypassed(t *testing.T) {
@@ -386,7 +435,7 @@ func TestMultipartVerificationRejectsClientChecksumAndCannotBeBypassed(t *testin
 	if _, err := f.service.CompleteUpload(f.ctx, direct); !errors.Is(err, ErrConflict) {
 		t.Fatalf("HTTP bypass=%v", err)
 	}
-	if claimed, err := f.service.VerifyPendingMultipartUpload(f.ctx); !claimed || !errors.Is(err, ErrValidation) {
+	if claimed, err := f.service.VerifyPendingFilm(f.ctx); !claimed || !errors.Is(err, ErrValidation) {
 		t.Fatalf("bad checksum=%t %v", claimed, err)
 	}
 	if _, err := f.service.GetMultipartCompletion(f.ctx, MultipartSessionRequest{f.uploaderID, req.AssetVersionID}); !errors.Is(err, ErrValidation) {

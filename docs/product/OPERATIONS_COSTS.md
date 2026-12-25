@@ -11,7 +11,7 @@
 |---|---|---|---|
 | **Domain** `alshimy.com` | Site + email sender + media subdomain | Cloudflare Registrar sells .com at cost: ≈ **$11.17 / year** (2026-12-22, from two price trackers; Cloudflare shows it only after signing in), same price on renewal (the .com wholesale price rose on 2026-11-01) | **Available** (confirmed by Ahmed 2026-12-18). (`alshemy.com` is taken: registered 2016 via GoDaddy, expires 2027-07-06.) |
 | **VPS** (new, sheikh sites only) | caddy, web, api, worker, postgres, redis; gotenberg with 008 | See §2 | CPU for video transcoding |
-| **Cloudflare R2** | Public media (HLS, MP3, PDFs, images) + private (uploads, originals, signature, awards) + backups in a bucket of their own | Storage **$0.015 / GB-month** after **10 GB free**; **$0.0185** for accounts opened from 2027-01-01, and for everyone from 2027-03-15; Class A $4.50 / M (1 M free); Class B $0.36 / M (10 M free); **egress free** | Class B grows with HLS viewing (see §3) |
+| **Cloudflare R2** | Public media (HLS, MP3, PDFs, images) + private (uploads, originals for 30 days, signature, awards) + backups in a bucket of their own | Storage **$0.015 / GB-month** after **10 GB free**; **$0.0185** for accounts opened from 2027-01-01, and for everyone from 2027-03-15; Class A $4.50 / M (1 M free); Class B $0.36 / M (10 M free); **egress free** | Class B grows with HLS viewing (see §3) |
 | **Cloudflare** DNS, proxy, cache, Turnstile, Email Routing | DNS, CDN, anti-spam, forward `info@` to a personal inbox | Free tier | — |
 | **YouTube Data API v3** | Live detection, playlist import + sync | Free; **10,000 units/day** default | Budget ≈ 4,600/day with 20 series (`ARCHITECTURE.md §5.1`) |
 | **Telegram Bot API** | Answer delivery, notifications | Free | A bot can only message users who pressed Start |
@@ -35,19 +35,25 @@
 | Item | Assumption | Size | R2 cost / month |
 |---|---|---|---|
 | Audio | 1 hour at 64 kbps mono ≈ **29 MB** | 1,000 h ≈ 29 GB | ≈ **$0.30** (first 10 GB free) |
-| R2 video (HLS 480p + 720p) | 1 hour ≈ **0.5–1 GB** | 100 h ≈ 50–100 GB | ≈ **$0.75–1.50** |
-| R2 video | same | 1,000 h ≈ 0.5–1 TB | ≈ **$7.50–15** |
-| Keeping originals | ≈ same order as the HLS output | ×2 of the video line | e.g. up to ≈ $30 for 1,000 h |
+| R2 video (HLS 480p + 720p + its sound) | 1 hour ≤ **0.9 GB**, the ceiling (005; an invented film gave 0.36 GB) | 100 h ≤ 90 GB | ≤ **$1.48** |
+| R2 video | same | 1,000 h ≤ 900 GB | ≤ **$16.47** |
+| Keeping originals for ever | up to 4 GB each, so **more than five times** the films, not twice | 100 h ≤ 490 GB, 1,000 h ≤ 4,900 GB, films included | ≤ **$8.88**, ≤ **$90.47** |
+| Originals for 30 days (005, Q2) | 10 h a month | ≈ 40 GB there all the time | ≈ $0.74, and once ≈ $7.40 for each 100 h that are uploaded in one month |
+| Storing the pieces (Class A writes) | ≈ 1,700 for an hour of film | 1 M free | 100 h: $0. 1,000 h in one month: $4.50, once |
 | HLS viewing (Class B reads) | 6 s segments ≈ 600 reads per viewer-hour | 10 M free ≈ **16,000 viewer-hours / month** | Beyond that ≈ $0.22 per 1,000 viewer-hours; Cloudflare cache hits reduce this further |
 | YouTube-hosted video | — | — | **$0** |
+
+The lines on video are reckoned with **$0.0185** for a GB and month, the price for everyone from 2027-03-15, and with 10 GB free
+(Cloudflare's page of 2026-12-15, read on 2026-12-24). Sound and video have no second copy [DECIDED 2026-12-23, 009 Q13], so
+nothing is added for one.
 
 ## 4. Monthly scenarios
 
 | Scenario | Server | R2 | Email | **≈ Total / month** |
 |---|---|---|---|---|
 | **A — Launch:** YouTube video + 1,000 h audio | Contabo Cloud VPS 4 (€5.76) | ≈ $0.30–0.35 | $0 | **≈ $7** |
-| **B — Some R2 video:** A + 100 h R2 video | Contabo Cloud VPS 4 | ≈ $1–2.5 (≈ $2–4.5 with originals) | $0 | **≈ $8–11** |
-| **C — Heavy R2 video:** A + 1,000 h R2 video | A larger plan (price to be read then) | ≈ $8–19 (up to ≈ $37 with originals) | $0–20 | **≈ $17–65** |
+| **B — Some R2 video:** A + 100 h R2 video | Contabo Cloud VPS 4 | ≤ $2.0 (≤ $9.4 if originals are kept) | $0 | **≈ $9 (≈ $16)** |
+| **C — Heavy R2 video:** A + 1,000 h R2 video | A larger plan (price to be read then) | ≤ $17.0 (≤ $91.0 if originals are kept) | $0–20 | **from ≈ $24 (≈ $98)**, plus what the larger server costs more |
 
 Plus the **domain ≈ $11 / year**.
 

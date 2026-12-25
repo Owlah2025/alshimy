@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"strconv"
@@ -9,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
+	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/problem"
@@ -19,14 +21,18 @@ const mediaRequestBodyLimit int64 = 64 * 1024
 type mediaHandlers struct {
 	service   *media.Service
 	publicURL func(key string) string
+	// content is nil only in a router without the content admin.
+	content *content.Service
 }
 
-// uploadIntentBody opens an upload. The kinds are the content admin's files;
-// video arrives with spec 005. The size and type are the browser's claim: the
-// stored bytes are checked against them before the file is usable.
+// uploadIntentBody opens an upload. A film names the lesson it belongs to; the
+// other kinds are attached when their form is saved. The size and type are the
+// browser's claim: the stored bytes are checked against them before the file is
+// usable.
 type uploadIntentBody struct {
 	ClientRequestID string          `json:"client_request_id" binding:"omitempty,uuid"`
-	Kind            media.AssetKind `json:"kind" binding:"required,oneof=AUDIO DOCUMENT IMAGE"`
+	Kind            media.AssetKind `json:"kind" binding:"required,oneof=AUDIO DOCUMENT IMAGE VIDEO"`
+	ItemID          string          `json:"item_id" binding:"omitempty,uuid"`
 	Filename        string          `json:"filename" binding:"required,max=255"`
 	ContentType     string          `json:"content_type" binding:"required"`
 	Size            int64           `json:"size" binding:"required,gt=0"`
@@ -62,10 +68,14 @@ type mediaOutOfBandScanBody struct {
 // file to storage in parts, so an interrupted one continues from the parts that
 // arrived and an abandoned one is removed by the multipart cleanup (FR-011,
 // FR-015). A small file is one part.
-func mountUploadRoutes(admin *gin.RouterGroup, foundation *MediaFoundation, boundary adminBoundary) {
+func mountUploadRoutes(admin *gin.RouterGroup, foundation *MediaFoundation, lessons *ContentFoundation, boundary adminBoundary) {
 	h := &mediaHandlers{service: foundation.service, publicURL: foundation.publicURL}
+	if lessons != nil {
+		h.content = lessons.service
+	}
 
 	uploads := boundary.group(admin, "/uploads", identity.CapContentManagement)
+	uploads.Use(seenByCaller())
 	uploads.POST("", strictJSONMiddleware(func() any { return &uploadIntentBody{} }, mediaRequestBodyLimit), h.beginUpload)
 	uploads.GET("/multipart/requests/:requestID", h.getMultipartRequest)
 	uploads.GET("/:id", h.status)
@@ -76,11 +86,9 @@ func mountUploadRoutes(admin *gin.RouterGroup, foundation *MediaFoundation, boun
 	uploads.DELETE("/:id/multipart", h.abortMultipartUpload)
 
 	// Re-running processing, and the two procedures of a deployment without
-	// ordinary upload, also need ADMIN_OPERATIONS, as in 001. Spec 005 uses
-	// retry-enhancements for video.
+	// ordinary upload, also need ADMIN_OPERATIONS, as in 001.
 	operations := uploads.Group("", requireCapability(boundary.principals, boundary.logger, identity.CapAdminOperations))
 	operations.POST("/:id/retry", h.retry)
-	operations.POST("/:id/retry-enhancements", h.retryEnhancements)
 	operations.POST("/:id/out-of-band-scan-evidence", strictJSONMiddleware(func() any { return &mediaOutOfBandScanBody{} }, mediaRequestBodyLimit), h.recordOutOfBandScanEvidence)
 	operations.POST("/catalogue-loads", strictJSONMiddleware(func() any { return &mediaUploadBody{} }, mediaRequestBodyLimit), h.beginCatalogueLoad)
 	operations.POST("/catalogue-loads/:id/completions", strictJSONMiddleware(func() any { return &mediaCompletionBody{} }, mediaRequestBodyLimit), h.completeCatalogueLoad)
@@ -93,15 +101,50 @@ func (h *mediaHandlers) beginUpload(c *gin.Context) {
 	if body.ClientRequestID == "" {
 		body.ClientRequestID = uuid.NewString()
 	}
-	ticket, err := h.service.BeginMultipartUpload(c.Request.Context(), media.UploadRequest{
+	request := media.UploadRequest{
 		ClientRequestID: body.ClientRequestID, OwnerAccountID: c.GetString(ctxUserIDKey),
 		Kind: body.Kind, ContentType: body.ContentType, SizeBytes: body.Size, Filename: body.Filename,
-	})
+	}
+	switch film := body.Kind == media.KindVideo; {
+	case film && body.ItemID == "":
+		writeContentProblem(c, &content.FieldError{Field: "item_id", Code: content.CodeRequired})
+		return
+	case film:
+		h.beginFilm(c, body.ItemID, request)
+		return
+	case body.ItemID != "":
+		writeContentProblem(c, &content.FieldError{Field: "item_id", Code: content.CodeInvalid})
+		return
+	}
+	ticket, err := h.service.BeginMultipartUpload(c.Request.Context(), request)
 	if err != nil {
 		writeMediaProblem(c, err)
 		return
 	}
 	c.JSON(http.StatusCreated, ticket)
+}
+
+// beginFilm opens the upload of a film for its lesson (005).
+func (h *mediaHandlers) beginFilm(c *gin.Context, itemID string, request media.UploadRequest) {
+	if h.content == nil {
+		writeProblem(c, problem.DependencyUnavailable())
+		return
+	}
+	request, err := h.content.ForLesson(c.Request.Context(), contentActor(c), itemID, request)
+	if err != nil {
+		writeContentProblem(c, err)
+		return
+	}
+	ticket, err := h.service.BeginMultipartUpload(c.Request.Context(), request)
+	var field *content.FieldError
+	switch {
+	case errors.As(err, &field):
+		writeContentProblem(c, err)
+	case err != nil:
+		writeMediaProblem(c, err)
+	default:
+		c.JSON(http.StatusCreated, ticket)
+	}
 }
 
 func (h *mediaHandlers) beginCatalogueLoad(c *gin.Context) {
@@ -186,8 +229,18 @@ func (h *mediaHandlers) status(c *gin.Context) {
 	}
 	// The address is unguessable and shown only here until the lesson, item or
 	// series that holds the file is published (FR-014).
-	if address := h.publicURL(status.PublicKey); address != "" {
+	if address := h.publicURL(status.PublicKey); address != "" && status.Kind != media.KindVideo {
 		response["public_url"] = address
+	}
+	// A film also has its *upload*, in the words of its lesson, while the lesson
+	// waits for it. Its address is told by the lesson and not here (005).
+	if status.Kind == media.KindVideo && h.content != nil {
+		film, err := h.content.VideoUploadOf(c.Request.Context(), status.AssetVersionID)
+		if err != nil {
+			writeContentProblem(c, err)
+			return
+		}
+		response["upload"] = film
 	}
 	c.JSON(http.StatusOK, response)
 }
@@ -200,16 +253,6 @@ func (h *mediaHandlers) retry(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusAccepted, gin.H{"asset_version_id": c.Param("id"), "status": media.UploadProcessing})
-}
-
-func (h *mediaHandlers) retryEnhancements(c *gin.Context) {
-	if err := h.service.RetryEnhancements(c.Request.Context(), media.RetryRequest{
-		AssetVersionID: c.Param("id"), AdminAccountID: c.GetString(ctxUserIDKey), ActorDescriptor: c.GetString(ctxUserIDKey),
-	}); err != nil {
-		writeMediaProblem(c, err)
-		return
-	}
-	c.JSON(http.StatusAccepted, gin.H{"asset_version_id": c.Param("id"), "state": media.StatePlayable, "queued": true})
 }
 
 func requireRole(role identity.Role) gin.HandlerFunc {
@@ -246,8 +289,6 @@ func writeMediaProblem(c *gin.Context, err error) {
 	case errors.Is(err, media.ErrNotAuthorized):
 		writeProblem(c, problem.NotAuthorized())
 	case errors.Is(err, media.ErrConflict):
-		writeProblem(c, problem.UnsupportedStateTransition())
-	case errors.Is(err, media.ErrEnhancementNotEligible), errors.Is(err, media.ErrEnhancementActive):
 		writeProblem(c, problem.UnsupportedStateTransition())
 	default:
 		writeProblem(c, problem.Internal(""))
@@ -340,6 +381,14 @@ func (h *mediaHandlers) completeMultipartUpload(c *gin.Context) {
 	})
 }
 func (h *mediaHandlers) abortMultipartUpload(c *gin.Context) {
+	// A lesson that waits for a film would wait for nothing: a film is taken away
+	// from its lesson, with its own route (005).
+	if h.content != nil {
+		if film, err := h.content.VideoUploadOf(c.Request.Context(), c.Param("id")); err != nil || film != nil {
+			writeContentProblem(c, cmp.Or(err, content.ErrEditConflict))
+			return
+		}
+	}
 	if err := h.service.AbortMultipartUpload(c.Request.Context(), media.MultipartSessionRequest{OwnerAccountID: c.GetString(ctxUserIDKey), AssetVersionID: c.Param("id")}); err != nil {
 		writeMediaProblem(c, err)
 		return

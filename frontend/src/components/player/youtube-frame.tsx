@@ -1,10 +1,9 @@
 "use client";
 
 import { ExternalLink } from "lucide-react";
-import { formatDuration } from "@/lib/formatters/size";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
-import { PlayIcon } from "./icons";
+import { VideoPoster } from "./video-poster";
 
 const words = strings.public.player;
 
@@ -62,22 +61,7 @@ export function YouTubeFrame({
         {started ? (
           <YouTubePlayer id={id} title={title} />
         ) : (
-          <>
-            <button
-              type="button"
-              onClick={onStart}
-              aria-label={words.playVideo}
-              className="absolute inset-0 flex size-full items-center justify-center rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sh-gold-300"
-            >
-              <span className="flex size-16 items-center justify-center rounded-full bg-sh-gold-500 text-sh-navy-900 lg:size-[84px] lg:[&_svg]:size-[34px]">
-                <PlayIcon size={26} />
-              </span>
-            </button>
-            <span className="pointer-events-none absolute bottom-2.5 start-3 lg:bottom-3.5 lg:start-4">{words.youtube}</span>
-            {duration === null ? null : (
-              <span className="pointer-events-none absolute bottom-2.5 end-3 lg:bottom-3.5 lg:end-4">{formatDuration(duration)}</span>
-            )}
-          </>
+          <VideoPoster caption={words.youtube} duration={duration} onStart={onStart} />
         )}
       </div>
       <a

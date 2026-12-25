@@ -21,7 +21,8 @@ import type { SeedSet } from "../seed-set";
  * a lesson with a link in it that the site cannot play. `/#live` is the front page with a stream from YouTube, `/#live-card` with one from
  * Telegram and `/#promo` with an announcement. `/admin/live#idle` and `#on` are the live screen without and with a stream by hand, and
  * `/admin/live#promo` with the form of an announcement. `/admin/series#unfound` has the question of the daily check, with its list
- * open.
+ * open. `#films` is the table of a series whose lessons have films of ours in every state, and `#film-…` the box «فيديو مرفوع» of one
+ * lesson in the state that follows (005, D7 to D20). `#own-…` is a lesson with a film of ours at a visitor's (005, D1 to D6).
  */
 export type Picture = {
   route: string;
@@ -33,10 +34,21 @@ export type Picture = {
 };
 
 const accepted = (name: string, route: string): Picture => ({ route, name, accepted: true });
-const review = (name: string, route: string): Picture => ({ route, name, accepted: false });
 
 /** Caddy shows this file while the site is closed for a release (009, D8). No address of the site leads to it. */
 export const MAINTENANCE = "maintenance.html";
+
+/**
+ * The states of the box «فيديو مرفوع» that have a picture (005), then the windows before something is lost, then the sound.
+ * `sending`, `stopped` and `queued` also show the line at the bottom of the page.
+ */
+export const FILM_STATES = [
+  ...["new", "empty", "sending", "stopped", "queued", "away", "theirs", "checking", "waiting", "preparing"],
+  ...["ready", "soundless", "silent", "failed", "cancel", "replace", "back", "remove", "sound"],
+] as const;
+
+/** The states of our film on the page of its lesson. The film is a still picture, stopped at 1:15 of five minutes. */
+export const OWN_STATES = ["closed", "playing", "audio", "quality", "resume", "ended", "broken", "unplayable", "silent"] as const;
 
 const series = `/admin/series/${SEEDED_SERIES_ID}`;
 const nawawi = `/series/${NAWAWI.slug}`;
@@ -47,6 +59,9 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
   // not-found.
   // On the same day he accepted the check's box, the maintenance page, the list of the admin's sessions, and the menus without
   // the sections that are not built (009), which are on almost every picture; and the question of the daily check (004).
+  // 005 opens «فيديو مرفوع» in the form of a lesson. On 2026-12-25 he accepted that form on every picture that has it, the table
+  // with films of ours, the changed privacy page, every state of a film in that form and on the page of its lesson, and the
+  // styleguide.
   base: [
     accepted("auth-login", "/auth/login"),
     accepted("human-check-box", "/auth/login#asked"),
@@ -70,12 +85,14 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("admin-series-unfound", "/admin/series#unfound"),
     accepted("admin-live", "/admin/live#idle"),
     accepted("admin-live-on", "/admin/live#on"),
+    accepted("admin-series-films", `${series}#films`),
+    ...FILM_STATES.map((state) => accepted(`admin-film-${state}`, `${series}?lesson=4#film-${state}`)),
     // The base data has no schedule and no mosque details.
     accepted("schedule-empty", "/schedule"),
     accepted("about-empty", "/about"),
     accepted("admin-settings-tab-schedule-empty", "/admin/settings?tab=schedule"),
-    // A development page, never a baseline.
-    review("styleguide", "/styleguide"),
+    // A development page. It had no baseline before he accepted it with 005.
+    accepted("styleguide", "/styleguide"),
   ],
   public: [
     accepted("home", "/"),
@@ -90,6 +107,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("lesson-share", `${nawawi}/3#share`),
     accepted("lesson-resume", `${nawawi}/3#listened`),
     accepted("lesson-ended", `${nawawi}/3#ended`),
+    ...OWN_STATES.map((state) => accepted(`lesson-own-${state}`, `${nawawi}/3#own-${state}`)),
     accepted("series-detail-marks", `${nawawi}#listened`),
     accepted("mini-player", `/series#listened`),
     accepted("lectures", "/lectures"),

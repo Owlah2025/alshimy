@@ -34,6 +34,8 @@ x-backend-environment: &backend-environment
   MEDIA_OPERATING_MODE: TRUSTED_UPLOAD
   MEDIA_SCANNER_MODE: DEVELOPMENT_NO_OP
   MEDIA_TRANSCODE_CONCURRENCY: "1"
+  # 2 GiB. The default of 24 is for the server's disk.
+  MEDIA_FREE_DISK_BYTES: "2147483648"
   STUDENT_REGISTRATION_ENABLED: "true"
   PASSWORD_SCREEN_MODE: deterministic
   HUMAN_CHECK_MODE: fixture
@@ -55,7 +57,7 @@ x-backend-environment: &backend-environment
   ANONYMOUS_CSRF_KEY: changeme-anonymous-csrf-key-for-local-development-only
   IDENTITY_OTP_PEPPER: changeme-otp-pepper-for-local-development-only-000
   ADMISSION_LIMITER_HMAC_KEY: changeme-limiter-hmac-key-for-local-development-00
-  OUTBOX_PROTECTED_PAYLOAD_KEY: changeme-outbox-payload-key-for-local-development
+  OUTBOX_PROTECTED_PAYLOAD_KEY: changeme-outbox-key-in-local-dev
 
 services:
   postgres:

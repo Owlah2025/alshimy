@@ -60,10 +60,27 @@ type LessonNumber struct {
 	Number int    `json:"number"`
 }
 
-// Video is a video the page can play.
+// Video is a video the page can play: one of YouTube, or our own film.
 type Video struct {
 	Source    string `json:"source"`
-	YouTubeID string `json:"youtube_id"`
+	YouTubeID string `json:"youtube_id,omitempty"`
+	*Film
+}
+
+// Film is our own video (spec 005). URL is the list of all its levels, which
+// have an address of their own as well. DurationSec is the length of the film,
+// also when the lesson has a sound file with another one.
+type Film struct {
+	URL              string  `json:"url"`
+	Levels           []Level `json:"levels"`
+	DurationSec      int     `json:"duration_sec"`
+	SoundIsFromVideo bool    `json:"sound_is_from_video"`
+}
+
+// Level is one size of a film.
+type Level struct {
+	Lines int    `json:"lines"`
+	URL   string `json:"url"`
 }
 
 // Attachment is a file offered beside a lesson.

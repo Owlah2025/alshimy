@@ -423,9 +423,6 @@ func buildMediaFoundation(
 		DB: pool, Store: storageClient, Outbox: writer, Scanner: scanner,
 		UploadURLExpiry: cfg.UploadURLExpiry(), MaxUploadBytes: cfg.MaxUploadSizeBytes(),
 		OperatingMode: media.OperatingMode(cfg.MediaOperatingMode()),
-		// The baseline schema carries the automatic recovery state, so an
-		// accepted manual retry can always suppress automatic scheduling.
-		AutoRecoveryStateAvailable: true,
 	})
 	if err != nil {
 		return nil, err

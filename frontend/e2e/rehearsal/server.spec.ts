@@ -73,6 +73,39 @@ test("upload: a recording, a PDF and a cover from the browser, and a visitor hea
   expect((await file.response())?.ok()).toBe(true);
 });
 
+test("film: a film of ours is uploaded, prepared on the server, and a visitor watches it", async ({ page, browser }) => {
+  test.setTimeout(600_000);
+  await signIn(page, PASSWORD);
+  await expect(page).toHaveURL(/\/admin/, { timeout: 40_000 });
+  await createSeries(page, "سلسلة فيديو البروفة", "علم البروفة");
+  const form = page.getByTestId("series-form");
+  await form.getByLabel("النشر").selectOption("published");
+  await form.getByRole("button", { name: "حفظ السلسلة" }).click();
+  await expect(form.getByTestId("notice")).toHaveText("اتحفظت السلسلة.");
+
+  await addLesson(page, "درس فيديو البروفة");
+  const panel = lessonPanel(page);
+  await panel.getByRole("radio", { name: "فيديو مرفوع" }).check();
+  const box = panel.getByTestId("own-video");
+  await box.locator('input[type="file"]').setInputFiles(process.env.REHEARSAL_FILM!);
+  await expect(box).toHaveAttribute("data-state", "ready", { timeout: 420_000 });
+  await panel.getByLabel("النشر").selectOption("published");
+  await saveLesson(page);
+  await expect(panel.getByTestId("notice")).toHaveText("اتحفظ الدرس.");
+
+  // The pieces come from another address than the page, and the browser lets the page read them only by the rule
+  // of `deploy/r2/cors-public.json`.
+  const visitor = await (await browser.newContext()).newPage();
+  await expect(async () => {
+    await visitor.goto(`/series/${encodeURIComponent("سلسلة-فيديو-البروفة")}/1`);
+    await visitor.getByRole("button", { name: "شغّل الفيديو" }).click({ timeout: 2_000 });
+  }).toPass({ timeout: 90_000 });
+  const video = visitor.getByTestId("video-panel").locator("video");
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime), { timeout: 45_000 }).toBeGreaterThan(2);
+  await visitor.getByRole("tab", { name: "صوت فقط" }).click();
+  await expect.poll(() => visitor.getByTestId("audio").evaluate((element: HTMLAudioElement) => element.currentTime), { timeout: 20_000 }).toBeGreaterThan(3);
+});
+
 test("youtube: a playlist becomes a series, and the players of YouTube and Facebook may show on the site", async ({ page, browser }) => {
   test.setTimeout(240_000);
   // The API's YouTube is the one of the made-up world. The players are answered here: nobody asks the real ones.
