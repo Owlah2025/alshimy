@@ -7,6 +7,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/Owlah2025/alshimy/backend/internal/content"
 )
 
 const (
@@ -37,18 +39,6 @@ type Search struct {
 	Lessons Results[LatestRow]    `json:"lessons"`
 }
 
-// searchWords splits a text that arabic_normalize has written. A leading «ال» is
-// dropped while three letters stay, so «صلاة» and «الصلاة» find the same.
-func searchWords(normalized string) []string {
-	words := strings.Fields(normalized)
-	for i, word := range words {
-		if rest, found := strings.CutPrefix(word, "ال"); found && utf8.RuneCountInString(rest) >= 3 {
-			words[i] = rest
-		}
-	}
-	return words
-}
-
 // allWords is the condition that a column holds every word. The words are $2,
 // $3 and so on, each a pattern of its own so that the trigram index is used.
 func allWords(column string, words []string) string {
@@ -73,12 +63,10 @@ func (s *Store) Search(ctx context.Context, query string) (Search, error) {
 	if err := s.db.QueryRow(ctx, `SELECT arabic_normalize($1)`, query).Scan(&normalized); err != nil {
 		return search, one(err, "a search text")
 	}
-	words := searchWords(normalized)
+	words := content.SearchWords(normalized)
 	if utf8.RuneCountInString(strings.Join(words, "")) < minQueryLetters {
 		return search, nil
 	}
-	// Normalised text is letters, digits and spaces, so no word can hold a
-	// character that LIKE reads as a pattern.
 	args := []any{strings.Join(words, " ")}
 	for _, word := range words {
 		args = append(args, "%"+word+"%")

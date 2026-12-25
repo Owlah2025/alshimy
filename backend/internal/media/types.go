@@ -16,12 +16,14 @@ import (
 type AssetKind string
 
 // The kinds this site stores (spec 002, research R2): a lesson's film (spec
-// 005), and the content admin's sound, documents and pictures.
+// 005), the content admin's sound, documents and pictures, and a recorded answer
+// (spec 006).
 const (
 	KindVideo    AssetKind = "VIDEO"
 	KindAudio    AssetKind = "AUDIO"
 	KindDocument AssetKind = "DOCUMENT"
 	KindImage    AssetKind = "IMAGE"
+	KindVoice    AssetKind = "VOICE"
 )
 
 func (k AssetKind) Valid() bool {

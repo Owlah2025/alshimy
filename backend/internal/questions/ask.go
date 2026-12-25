@@ -248,16 +248,11 @@ func (s *Service) Ask(ctx context.Context, input Submission) (Receipt, error) {
 		return Receipt{}, err
 	}
 	var receipt Receipt
-	var refusal error
-	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		receipt, refusal = s.askIn(ctx, tx, press, input)
-		return refusal
-	})
-	switch {
-	case refusal != nil:
-		return Receipt{}, refusal
-	case err != nil:
-		return Receipt{}, failed("beginning or ending", err)
+	if err := s.write(ctx, func(tx pgx.Tx) (err error) {
+		receipt, err = s.askIn(ctx, tx, press, input)
+		return err
+	}); err != nil {
+		return Receipt{}, err
 	}
 	return receipt, nil
 }

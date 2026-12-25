@@ -90,7 +90,7 @@ through the kept `withVersion`; another one is 409 `EDIT_CONFLICT`.
 | **V** `PATCH /admin/questions/:id/answer` | the same body and `resend` → changes a sent one, and is the only way to do so. 422 `ANSWER_EMPTY`, `PRIVATE_STAYS_PRIVATE`; 409 `UNSUPPORTED_STATE_TRANSITION` when the question is not `answered` |
 | **V** `POST /admin/questions/:id/deliveries` | sends the current answer again, by the way that is right now. 409 while one is running or when the details are gone |
 | **V** `PUT /admin/questions/:id/category` | `{category_id|null}` |
-| `POST /admin/questions/close` | `{questions: [{id, version}], reason}`, 1–50 → all or none |
+| `POST /admin/questions/close` | `{questions: [{id, version}], reason}`, 1–50 → 204, all or none |
 | **V** `POST /admin/questions/:id/reopen` | |
 | **V** `DELETE /admin/questions/:id` | 204 |
 | **V** `PUT /admin/questions/:id/publication` | `{title, body, category_id|null, reviewed: true, despite: [*finding*]}` → publishes, or changes the wording of a published one. 422 `ANSWER_IS_PRIVATE`, `NOT_REVIEWED`; 422 `PERSONAL_DETAILS_FOUND` with `findings` that are not in `despite` |
@@ -106,7 +106,7 @@ through the kept `withVersion`; another one is 409 `EDIT_CONFLICT`.
 
 ```text
 row        {id, version, code, excerpt, category|null, received_at, status, channel, telegram_linked,
-            drafting: {name, since}|null, voice, visibility|null, published, delivery|null, close_reason|null}
+            drafting: {name, since, self}|null, voice, visibility|null, published, delivery|null, close_reason|null}
 question   row + {version, question, name|null, personal_deleted,
             answer: {text, voice: {id, duration_sec}|null, lesson: *lesson* + {item_id, public}|null, visibility,
                      sent_at|null, sent_by|null, edited_at|null}|null,
@@ -115,6 +115,9 @@ question   row + {version, question, name|null, personal_deleted,
 finding    {where: "title"|"body"|"answer", kind: "name"|"email"|"phone"|"link", text}
 ```
 
+- `drafting.self`: the one who asks began it. The panel then writes no «{name} بدأ يرد» about them.
+- `counts` follow `category`, so each number is what its tab shows. The state of a question is checked before its version: who
+  answers a question that somebody closed meanwhile learns that, and not only that it changed.
 - **The email is in no answer**, also not masked (Q6). `name` is the only detail an admin gets, and only in *question*, not
   in the list.
 - Lessons for linking are found with the public `GET /search`: it knows published lessons only, which is the rule (FR-012).

@@ -39,6 +39,27 @@ type queryer interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
+type reader interface {
+	queryer
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
+// write runs one change in a transaction. What refuses it comes back as it is.
+func (s *Service) write(ctx context.Context, change func(tx pgx.Tx) error) error {
+	var refusal error
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		refusal = change(tx)
+		return refusal
+	})
+	if refusal != nil {
+		return refusal
+	}
+	if err != nil {
+		return failed("beginning or ending", err)
+	}
+	return nil
+}
+
 // failed replaces an error of the database. PostgreSQL describes a refused row
 // with its values, which here are an address and a question, and pgx repeats a
 // value that it cannot send. What is left says which rule refused, or that the

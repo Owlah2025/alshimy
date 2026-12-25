@@ -135,3 +135,25 @@ into this branch. The answers of [owner-checklist.md](owner-checklist.md) are th
 | the bot was switched off meanwhile | «الرد على تليجرام مش متاح دلوقتي. ابعت السؤال والرد يوصلك بالإيميل.» |
 | private page | «رقم السؤال», «انسخ رقم السؤال», «مقدرناش ننسخ الرقم. اكتبه عندك.», «بنجيب سؤالك…», «الصفحة دي محتاجة جافاسكريبت شغّال في المتصفح.», «رجوع لاسأل الشيخ», «تسجيل الرد» |
 | leaving with a text | «سؤالك لسه ما اتبعتش», «لو خرجت دلوقتي، اللي كتبته هيضيع.», «اخرج», «كمّل كتابة» |
+
+## Part 3: answering in writing (T023–T030)
+
+**What an admin does with a question (T023–T026)**
+
+- **Every change** goes through one function, `changeOne`: it locks the row, checks the state, then the version, changes, raises the
+  version and writes the audit entry in the same transaction. So a draft that is saved in the moment of the sending waits for it and
+  is refused.
+- **The draft route on an answered, published or closed question** is tried with four contents and always the right version. The test
+  compares every column of the question, its deliveries, its published row, the public view and its recordings before and after.
+- **Two sendings at once**: one answer, one delivery, one audit entry, the other one gets 409.
+- **Saving the same content changes nothing**: no version, no audit entry, no delivery. A page that saves twice makes no conflict.
+- **The audit log** has the start and the throwing away of a draft, not each saving: a draft is saved every two seconds and the log
+  can only grow. Its entries carry the number of the question, the way, the visibility, the reason or the id of the علم, never a
+  word of a text. A test looks for the words of question, name, email and answer in the whole table.
+- **A linked lesson** must be on the site when the answer goes out. A draft and a correction may keep one that was hidden
+  meanwhile, otherwise nobody could correct the text; choosing another hidden one is refused. Its minute may not lie behind the
+  length of the lesson, when that is known.
+- **A correction of a published answer** takes it from the site in the same transaction (Q9), also when only the lesson changed.
+- **Search in the panel** finds a code, or questions that have every word in question, title or answer, in every spelling of 003.
+  A name or an address finds nothing. `SearchWords` moved from `publicsite` to `content`, unchanged, because both use it.
+- `KindVoice` exists as a name, because the draft can hold a recording. No upload accepts it before T033 and T034.

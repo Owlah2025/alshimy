@@ -342,8 +342,8 @@ func TestTheSamePressTwiceInOneMoment(t *testing.T) {
 	}
 }
 
-func atOnce(n int, do func(i int) (Receipt, error)) ([]Receipt, []error) {
-	receipts, errs := make([]Receipt, n), make([]error, n)
+func atOnce[T any](n int, do func(i int) (T, error)) ([]T, []error) {
+	receipts, errs := make([]T, n), make([]error, n)
 	start := make(chan struct{})
 	var group sync.WaitGroup
 	for i := range n {
