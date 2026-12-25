@@ -260,6 +260,17 @@ Lines of Go, code and tests apart:
   and the second one stopped with an error. Each run has its own file now. `faults.sh` ends another run in the middle on
   purpose; a small copy of the old check failed in the same way as the rehearsal, and the new one does not.
 
+## For 006, the dashboard and the emails (T056)
+
+- **"A video failed"** is an event that 006 can take from the database: a film of a lesson in `PROCESS_FAILED` whose lesson
+  still waits for it. Its reason is one of the reasons in contracts/http-api.md; the words for each are in `lib/strings.ts`
+  under the own video of a lesson. An error of ffmpeg is never a reason and must not go into an email.
+- **A film without sound that waits for a yes** is the second thing an admin may want to hear about. It is no failure.
+- **«التخزين (R2)»** on the dashboard artboard names a technical part (FR-044). Recommended: «مساحة الملفات». A test over all
+  interface words refuses "R2" as soon as somebody writes it.
+- **For a number on the storage**: the sizes are in the database (`size_bytes` of originals); the prepared films are not
+  counted there. Only the storage itself knows them.
+
 ## Pictures (T055)
 
 Each picture exists at 390 and 1440 px, light and dark, in `screenshots/`.
