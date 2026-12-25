@@ -32,7 +32,8 @@
 - **BR-C6** [DECIDED] R2 media is **public** — no signed playback URLs and no download prevention.
   - Audio has a download button.
   - Video download is not offered in MVP (HLS is segmented) [PROPOSAL].
-- **BR-C7** [PROPOSAL] When an R2 video finishes processing, an audio-only MP3 is extracted automatically, unless an audio file was uploaded manually.
+- **BR-C7** [PROPOSAL] When an R2 video finishes processing, an audio-only MP3 is made automatically. It belongs to its video, and comes, changes and goes with it.
+  - An audio file that was uploaded manually is always the one that visitors hear and download. When it is removed, the video's own sound is there again.
 - **BR-C8** [DECIDED] YouTube content is never copied into R2 automatically (no ripping). Audio for YouTube lessons is uploaded separately.
 - **BR-C9** [PROPOSAL] Lessons have an integer `number`, unique within the series and editable. Display order follows `number`.
 - **BR-C10** [PROPOSAL] Series status: **جارية** (ongoing) or **مكتملة** (completed).
