@@ -213,6 +213,18 @@ async function sendHalfAFilm(page: Page): Promise<void> {
   }
 }
 
+/** Until everything that opens has opened. Without it two runs gave different bytes, for a menu and for a window. */
+async function animationsOver(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
+}
+
 function pathOf(route: string): string {
   return route.replace(/#.*$/, "") || "/";
 }
@@ -318,16 +330,8 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await page.getByTestId(admin ? "admin-menu-button" : "menu-button").click();
     const drawer = page.getByTestId(admin ? "admin-menu" : "menu-drawer");
     await expect(drawer).toBeVisible();
-    // Two runs gave different bytes until the shot waited for the drawer and its backdrop to finish
-    // opening, and the pointer left the menu button's spot (now an empty part of the drawer).
-    await page.evaluate(() =>
-      Promise.all(
-        document
-          .getAnimations()
-          .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
-          .map((animation) => animation.finished.catch(() => undefined)),
-      ),
-    );
+    // The pointer leaves the menu button's spot too, which is now an empty part of the drawer.
+    await animationsOver(page);
     await page.mouse.move(195, 720);
   }
   if (route.endsWith("#asked")) {
@@ -402,6 +406,7 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     if (film === "cancel") {
       await box.getByRole("button", { name: "شيل" }).click();
       await expect(page.getByRole("dialog")).toBeVisible();
+      await animationsOver(page);
     }
     await page.mouse.move(0, 0);
   }
