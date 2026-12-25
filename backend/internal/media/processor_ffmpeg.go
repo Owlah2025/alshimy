@@ -156,7 +156,10 @@ func filmArguments(f film, levels []filmLevel) []string {
 }
 
 // filmFilters turns, makes smaller, corrects the colours and thins out to 30
-// pictures a second once for all levels. ffmpeg itself turns a film that was
+// pictures a second once for all levels. A film of fewer than 10, such as one
+// drawing under a voice, shows each picture several times: ffmpeg holds back a
+// number of pictures, and when they last longer than 10 seconds it writes the
+// sound into pieces it does not belong to. ffmpeg itself turns a film that was
 // held upright before the first filter. The sound starts at second 0 of the
 // picture, or «صوت فقط» would go on at the wrong place.
 func filmFilters(f film, levels []filmLevel) string {
@@ -169,7 +172,7 @@ func filmFilters(f film, levels []filmLevel) string {
 			"zscale=transferin="+f.transfer+":primariesin=bt2020:matrixin=bt2020nc:transfer=linear:npl=100", "format=gbrpf32le",
 			"zscale=primaries=bt709", "tonemap=tonemap=hable:desat=0", "zscale=transfer=bt709:matrix=bt709:range=tv")
 	}
-	picture = append(picture, "fps=fps='if(gt(source_fps,0)*lt(source_fps,30),source_fps,30)'", "format=yuv420p")
+	picture = append(picture, "fps=fps='if(gt(source_fps,0),clip(source_fps,10,30),30)'", "format=yuv420p")
 	line := fmt.Sprintf("[0:%d]%s", f.picture, strings.Join(picture, ","))
 	if len(levels) == 1 {
 		line += "[picture0]"
