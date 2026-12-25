@@ -38,6 +38,11 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   env: Object.fromEntries(siteEnvironment.map((key) => [key, process.env[key] ?? ""])),
+  webpack(config) {
+    // These files only hold words. Said here, a page downloads the areas that it shows, and not every word of the site.
+    config.module.rules.push({ test: /[\\/]src[\\/]lib[\\/]strings(\.ts$|[\\/])/, sideEffects: false });
+    return config;
+  },
   async headers() {
     return [
       { source: "/ask/track/:path*", headers: privatePage },

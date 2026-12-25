@@ -89,3 +89,27 @@ Ahmed answered Q1 to Q16 on the same day: all as proposed.
 |---|---|
 | Name | «عدّل الاسم» «احفظ الاسم» «بيتحفظ…» «الاسم اتحفظ.» |
 | Nothing heard | «شوف السلاسل» under the sentence of ui-routes.md |
+
+## Every page is lighter (Lighthouse)
+
+`/admin/series` got 84 of 85 on this branch and on 006's `81344d1`, and other pages stood at 85 to 87. The limit stays. Every page
+downloaded all the words of the site, because they were one object. `lib/strings.ts` now only names the areas, and each area has a
+file in `lib/strings/`. Nothing else changed: 1,332 texts before and after, compared one by one, and no page imports differently.
+
+| First load | Before | After |
+|---|---|---|
+| `/` | 173 kB | 158 kB |
+| `/series/[slug]/[number]` | 183 kB | 168 kB |
+| `/admin/series` | 175 kB | 164 kB |
+| `/me` | 163 kB | 157 kB |
+
+A word that 006 still adds to the old file goes into its area when 006 is merged in here.
+
+## Listening on several devices, the server (T024, T025)
+
+- A place that was cleared is 0 of 0 with its time, not empty: an older change that arrives late must still lose against it.
+- Taking a mark back is three changes of one moment (the mark and both places), and each wins or loses by itself, so the order of
+  arriving does not matter.
+- The film is also the last one used when the sound has no place at all; data-model.md says so now.
+- A write holds the account's row (`FOR SHARE`) and asks for an active student. **Deleting an account (phase 12) has to change that
+  row first and delete the rest after it**; then a late tab brings nothing back.
