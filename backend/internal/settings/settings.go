@@ -60,10 +60,13 @@ type Settings struct {
 	Questions
 	// What the live check knows of the channel in youtube_url (spec 004, FR-021).
 	// Both are null until it has looked at a new link. They are not written here.
-	YouTubeChannel        *Channel  `json:"youtube_channel"`
-	YouTubeChannelProblem *string   `json:"youtube_channel_problem"`
-	Version               int       `json:"version"`
-	UpdatedAt             time.Time `json:"updated_at"`
+	YouTubeChannel        *Channel `json:"youtube_channel"`
+	YouTubeChannelProblem *string  `json:"youtube_channel_problem"`
+	// The bot that brings answers, or null while there is none (spec 006, D13). It
+	// is not written here either.
+	TelegramBot *TelegramBot `json:"telegram_bot"`
+	Version     int          `json:"version"`
+	UpdatedAt   time.Time    `json:"updated_at"`
 }
 
 // Questions is what an admin sets for «اسأل الشيخ» (spec 006, FR-002, FR-006,
@@ -79,6 +82,11 @@ type Questions struct {
 
 type Channel struct {
 	Title string `json:"title"`
+}
+
+// TelegramBot says whether the bot answered when the site looked last.
+type TelegramBot struct {
+	Works bool `json:"works"`
 }
 
 // Why there is no channel. The first two follow from the link alone.
@@ -163,24 +171,29 @@ type queryer interface {
 func read(ctx context.Context, db queryer, lock string) (Settings, error) {
 	var v Settings
 	var channel *string
+	var botWorks *bool
 	err := db.QueryRow(ctx, `
 		SELECT site_name, sheikh_name, sheikh_short_name, mosque_line, about_text,
 		       youtube_url, facebook_url, telegram_url, telegram_bot_url,
 		       NULLIF(mosque_name, ''), NULLIF(mosque_address, ''), mosque_map_url, NULLIF(sheikh_role_line, ''),
 		       question_intake_open, question_closed_message, question_daily_limit, question_intro, answers_by_telegram,
-		       version, updated_at, l.channel_title, l.channel_problem
+		       version, updated_at, l.channel_title, l.channel_problem,
+		       (SELECT ok FROM service_checks WHERE name = 'telegram' AND detail->>'username' <> '')
 		  FROM site_settings g LEFT JOIN youtube_live l ON l.channel_link = g.youtube_url
 		 WHERE g.id = 1 `+lock).Scan(
 		&v.SiteName, &v.SheikhName, &v.SheikhShortName, &v.MosqueLine, &v.AboutText,
 		&v.YouTubeURL, &v.FacebookURL, &v.TelegramURL, &v.TelegramBotURL,
 		&v.MosqueName, &v.MosqueAddress, &v.MosqueMapURL, &v.SheikhRoleLine,
 		&v.IntakeOpen, &v.ClosedMessage, &v.DailyLimit, &v.Intro, &v.AnswersByTelegram,
-		&v.Version, &v.UpdatedAt, &channel, &v.YouTubeChannelProblem)
+		&v.Version, &v.UpdatedAt, &channel, &v.YouTubeChannelProblem, &botWorks)
 	if err != nil {
 		return Settings{}, fmt.Errorf("reading site settings: %w", err)
 	}
 	if channel != nil {
 		v.YouTubeChannel = &Channel{Title: *channel}
+	}
+	if botWorks != nil {
+		v.TelegramBot = &TelegramBot{Works: *botWorks}
 	}
 	if problem := linkProblem(v.YouTubeURL); problem != "" {
 		v.YouTubeChannel, v.YouTubeChannelProblem = nil, &problem

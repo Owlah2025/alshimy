@@ -199,7 +199,7 @@ into this branch. The answers of [owner-checklist.md](owner-checklist.md) are th
   answer for React, and pressing Enter in it sent the answer at first. `admin-question.spec.ts` found it.
 - **After sending** the page looks every 4 seconds for 2 minutes whether the answer is out, and then no more.
 - The page has no words of the question in its title or address.
-- The box «بوت تليجرام» of the settings comes with T047, which knows whether there is a bot. Until then the tab names the email only.
+- The box «بوت تليجرام» of the settings came with T047: part 5, "The bot".
 - **New words for Ahmed**: `strings.desk` in `frontend/src/lib/strings.ts` (the page of a question, its picker, its states), and
   `strings.settings.questions`.
 
@@ -291,7 +291,10 @@ twenty a day and the other specs of the panel ask too.
 - The last part and the end of a sending are written in one step. A lesson that is hidden between two tries makes the text shorter, and
   the recording after it would be taken for sent otherwise.
 - What waits when the bot is gone changes its way in its own row. The panel shows one line, «اتبعت بالإيميل».
-- **New words for Ahmed**: «رد صوتي على سؤالك …. اسمعه في صفحة المتابعة.» for who forbids recordings in Telegram.
+- **The settings** read the bot's state with the record (`telegram_bot`), and no visitor's answer has it. Without a bot the box is empty and
+  what is stored stays, so the choice of before counts again when there is a bot. "There is one" is the rule of the form: it has a name.
+- **New words for Ahmed**: «رد صوتي على سؤالك …. اسمعه في صفحة المتابعة.» for who forbids recordings in Telegram, and
+  `strings.settings.questions.bot`.
 
 ## Still to do, from the reviews
 
@@ -301,3 +304,5 @@ twenty a day and the other specs of the panel ask too.
 - In the same place: only the sounds of the two levels are filled with silence up to the end of the picture, so that memory does not grow
   with a sound that ends early. And `host-check.sh` says something when a film of the site answers 404 or 5xx (review of `b506293`).
 - T058 deletes the rows of `question_counters` that are older than yesterday, with a test (review of `d2cc569`).
+- The picture `admin-film-back-1440` differed between two runs. It gets steady without a wider tolerance (reviewer, 2026-12-25).
+- T049: the look for the asker's name finds «للسيد» when the name is «السيد» (review of the plan).

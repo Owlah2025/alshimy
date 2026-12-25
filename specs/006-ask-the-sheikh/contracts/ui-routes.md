@@ -203,7 +203,8 @@ on screens.
 ## Settings, tab «الأسئلة»
 
 As drawn, with D20. Under «بوت تليجرام»: its state from `service_checks`; without a bot the box cannot be ticked, «البوت لسه
-مش متوصل.»
+مش متوصل.» Connected: «متوصل · بيبعت الردود للي ضغط Start», as drawn under القنوات. Silent: «البوت مش بيرد دلوقتي. الرد اللي
+ميوصلش عليه بيروح بالإيميل.»
 
 ## «الخصوصية» (D21)
 

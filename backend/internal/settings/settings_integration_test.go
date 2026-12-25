@@ -334,6 +334,44 @@ func TestPublicSettingsFields(t *testing.T) {
 	}
 }
 
+// Spec 006, D13, D20: the settings know whether there is a bot, by the rule of the
+// form for visitors: one with a name. Saving tells it as well, and nobody writes it.
+func TestSettingsKnowTheBot(t *testing.T) {
+	f := newFixture(t)
+	for _, step := range []struct {
+		name, stored string
+		want         *TelegramBot
+	}{
+		{"never connected", `DELETE FROM service_checks`, nil},
+		{"a token that is refused", `INSERT INTO service_checks (name, ok, detail) VALUES ('telegram', false, '{"error": "bot_refused"}')`, nil},
+		{"connected", `UPDATE service_checks SET ok = true, detail = '{"username": "alshimy_example_bot", "waiting": 0, "error": null}'`, &TelegramBot{Works: true}},
+		{"out of reach", `UPDATE service_checks SET ok = false, detail = detail || '{"error": "network"}'`, &TelegramBot{}},
+		{"another service", `UPDATE service_checks SET name = 'storage'`, nil},
+	} {
+		if _, err := f.pool.Exec(f.ctx, step.stored); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		read, err := f.service.Get(f.ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		in := inputOf(read)
+		in.MosqueLine = text("سطر " + step.name)
+		saved, err := f.service.Update(f.ctx, f.actor, read.Version, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for from, got := range map[string]*TelegramBot{"read": read.TelegramBot, "saved": saved.TelegramBot} {
+			if (got == nil) != (step.want == nil) || got != nil && *got != *step.want {
+				t.Errorf("%s, %s: %+v, want %+v", step.name, from, got, step.want)
+			}
+		}
+		if public, err := json.Marshal(saved.Public); err != nil || strings.Contains(string(public), `"telegram_bot":`) {
+			t.Errorf("%s: a visitor reads the state of the bot: %s %v", step.name, public, err)
+		}
+	}
+}
+
 // Spec 006, FR-002, FR-006, FR-043: what an admin sets for the questions. It
 // starts closed and without a word in the sheikh's name.
 func TestQuestionSettings(t *testing.T) {

@@ -100,7 +100,7 @@ through the kept `withVersion`; another one is 409 `EDIT_CONFLICT`.
 | `PUT /admin/question-intake` | `{open, message}` → the same: the switch of the inbox. Same audit action as the settings, and one version more of them. It asks for no version itself, because closing must not wait for a page |
 | `GET /admin/dashboard` | below. In `auth.AskedByItself` |
 | `GET /admin/attention` | `{questions, to_publish, failed_deliveries, lessons}`. In `auth.AskedByItself`. `questions` are those that nobody began, `failed_deliveries` answers whose last sending failed |
-| `GET`, `PUT /admin/settings` | gain the five fields of [data-model.md](../data-model.md) |
+| `GET`, `PUT /admin/site-settings` | gain the five fields of [data-model.md](../data-model.md), and `telegram_bot: {works}|null`, which is only read: null while there is no bot |
 | `POST /admin/uploads` | `kind` also `VOICE`: up to 30 MB, `audio/mpeg`, `audio/mp4`, `audio/ogg`, `audio/webm`. `item_id` with it is 422 |
 | `GET /admin/uploads/:id` | for `VOICE`: `ready` with `duration_sec`, or `failed` with `VOICE_FORMAT`, `VOICE_TOO_LONG`, `VOICE_SILENT` |
 

@@ -135,7 +135,7 @@ assumed answers are built. Q1, Q5 and the 20 emails kept for codes are one const
 - [x] T044 [US6] `telegram/webhook.go`, `httpapi/telegram_handlers.go`, `questions/bot.go`; in the worker the start of the bot and the hourly look with `service_checks` (FR-028–FR-030)
 - [x] T045 [P] [US6] Integration tests of sending: text of 100, 3,500 and 10,000 characters cut at good places; recording; blocked; recording refused; 429 with a pause; killed between the parts and inside one, 100 times: what is missing is sent, an unclear part once more and never twice more, also when Telegram takes the message and answers 502; the bot switched off meanwhile; followed by email where the contract says so (FR-023–FR-025, SC-006)
 - [x] T046 [US6] Telegram's half of `questions/delivery.go` (FR-023–FR-025)
-- [ ] T047 [US6] «اربط تليجرام» on the tracking page with its waiting; the choice on the form and in the settings, only with a bot; way and state in the panel (FR-030, FR-043, D5, D6, D13)
+- [x] T047 [US6] «اربط تليجرام» on the tracking page with its waiting; the choice on the form and in the settings, only with a bot; way and state in the panel (FR-030, FR-043, D5, D6, D13)
 - [ ] T048 [US6] Playwright with the fake Telegram, the second half of the journey and the end of M6: ask with Telegram, press Start, the open page notices it, answer with a recording, the chat has a text and a voice message; not connected and blocked: by email (US6, SC-005)
 
 **Checkpoint**: M6 as the PRD words it.
