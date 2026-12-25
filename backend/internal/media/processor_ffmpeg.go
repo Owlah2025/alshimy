@@ -125,7 +125,11 @@ const (
 	pieceSeconds = 6
 )
 
-// filmArguments is the one run of ffmpeg: every level and the sound.
+// filmArguments is the one run of ffmpeg: every level and the sound. The film is
+// opened twice, once for the picture and once for the sound. A page of text can
+// stay for an hour, and its repeats are written only when the next picture is
+// found. One reader would come to it with the sound of the whole hour in memory;
+// the reader of the sound waits for the picture.
 func filmArguments(f film, levels []filmLevel) []string {
 	end := strconv.FormatFloat(f.end().Seconds()*1.01, 'f', 3, 64)
 	common := []string{"-map_metadata", "-1", "-map_chapters", "-1", "-sn", "-dn", "-t", end}
@@ -135,16 +139,23 @@ func filmArguments(f film, levels []filmLevel) []string {
 		}
 		return []string{"-map", fmt.Sprintf("[sound%d]", at), "-c:a", encoder, "-b:a", "64k"}
 	}
+	reader := append(fromOutside(), "-i", originalFile)
 	args := slices.Concat(
-		[]string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-progress", "pipe:1", "-nostats", "-threads", "2"},
-		fromOutside(),
-		[]string{"-i", originalFile, "-filter_complex_threads", "2", "-filter_complex", filmFilters(f, levels)},
-	)
+		[]string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-progress", "pipe:1", "-nostats", "-threads", "2"}, reader)
+	filters := []string{"-filter_complex_threads", "2", "-filter_complex", pictureFilters(f, levels)}
+	if f.hasSound() {
+		args = append(args, reader...)
+		filters = append(filters, "-filter_complex", soundFilters(f, len(levels)+1))
+	}
+	args = append(args, filters...)
 	for index, level := range levels {
 		args = slices.Concat(args, []string{"-map", fmt.Sprintf("[picture%d]", index)}, sound("aac", index), common, []string{
 			"-c:v", "libx264", "-profile:v", "main", "-preset", "veryfast", "-threads", "2", "-crf", "23",
 			"-maxrate", fmt.Sprintf("%dk", level.MaxKbps), "-bufsize", fmt.Sprintf("%dk", 2*level.MaxKbps),
 			"-sc_threshold", "0", "-force_key_frames", "expr:gte(t,n_forced*2)",
+			// Sound that is there before its picture waits for it. Without this
+			// ffmpeg writes it after 10 seconds into the piece it is at.
+			"-max_interleave_delta", "0",
 			"-f", "hls", "-hls_time", strconv.Itoa(pieceSeconds), "-hls_playlist_type", "vod",
 			"-hls_segment_filename", level.Name + "/s%05d.ts", level.Name + "/" + levelList,
 		})
@@ -155,14 +166,12 @@ func filmArguments(f film, levels []filmLevel) []string {
 	return args
 }
 
-// filmFilters turns, makes smaller, corrects the colours and thins out to 30
+// pictureFilters turns, makes smaller, corrects the colours and thins out to 30
 // pictures a second once for all levels. A film of fewer than 10, such as one
 // drawing under a voice, shows each picture several times: ffmpeg holds back a
-// number of pictures, and when they last longer than 10 seconds it writes the
-// sound into pieces it does not belong to. ffmpeg itself turns a film that was
-// held upright before the first filter. The sound starts at second 0 of the
-// picture, or «صوت فقط» would go on at the wrong place.
-func filmFilters(f film, levels []filmLevel) string {
+// number of pictures, and the sound waits for them. ffmpeg itself turns a film
+// that was held upright before the first filter.
+func pictureFilters(f film, levels []filmLevel) string {
 	fit := func(level filmLevel) string {
 		return fmt.Sprintf("scale=w='min(iw,%d)':h='min(ih,%d)':force_original_aspect_ratio=decrease:force_divisible_by=2", level.Width, level.Height)
 	}
@@ -175,15 +184,17 @@ func filmFilters(f film, levels []filmLevel) string {
 	picture = append(picture, "fps=fps='if(gt(source_fps,0),clip(source_fps,10,30),30)'", "format=yuv420p")
 	line := fmt.Sprintf("[0:%d]%s", f.picture, strings.Join(picture, ","))
 	if len(levels) == 1 {
-		line += "[picture0]"
-	} else {
-		line += fmt.Sprintf(",split=2[picture0][large];[large]%s[picture1]", fit(levels[1]))
+		return line + "[picture0]"
 	}
-	if f.hasSound() {
-		line += fmt.Sprintf(";[0:%d]aresample=async=1:first_pts=0,aresample=48000,aformat=channel_layouts=mono,asplit=%d", f.sound, len(levels)+1)
-		for index := range len(levels) + 1 {
-			line += fmt.Sprintf("[sound%d]", index)
-		}
+	return line + fmt.Sprintf(",split=2[picture0][large];[large]%s[picture1]", fit(levels[1]))
+}
+
+// soundFilters makes the sound for so many files. It starts at second 0 of the
+// picture, or «صوت فقط» would go on at the wrong place.
+func soundFilters(f film, files int) string {
+	line := fmt.Sprintf("[1:%d]aresample=async=1:first_pts=0,aresample=48000,aformat=channel_layouts=mono,asplit=%d", f.sound, files)
+	for index := range files {
+		line += fmt.Sprintf("[sound%d]", index)
 	}
 	return line
 }

@@ -162,7 +162,7 @@ func TestOneRunMakesAWholeFilmAndStoresTheListOfLevelsLast(t *testing.T) {
 	if !slices.Equal(names, want) {
 		t.Errorf("stored %v, want %v", names, want)
 	}
-	if got := strings.Count(k.lines(t, ""), "-filter_complex "); got != 1 {
+	if got := strings.Count(k.lines(t, ""), "-progress pipe:1 "); got != 1 {
 		t.Errorf("ffmpeg ran %d times, want one run for everything", got)
 	}
 	if environment := k.lines(t, ".env"); strings.Contains(environment, "made-up-key") || !strings.Contains(environment, "PATH=") {
