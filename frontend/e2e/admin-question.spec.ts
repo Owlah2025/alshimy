@@ -101,7 +101,7 @@ test("an answer in writing is kept while it is written, goes out once, and the a
 
   const sentByPage = changes(page);
   await send(page).click();
-  await expect(page.getByText("اكتب الرد أو اربطه بدرس الأول.")).toBeVisible();
+  await expect(page.getByText("اكتب الرد أو سجّله أو اربطه بدرس الأول.")).toBeVisible();
   await expect(text(page)).toBeFocused();
   expect(sentByPage).toEqual([]);
 

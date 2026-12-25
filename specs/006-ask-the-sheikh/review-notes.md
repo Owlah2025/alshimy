@@ -202,3 +202,60 @@ into this branch. The answers of [owner-checklist.md](owner-checklist.md) are th
 - The box «بوت تليجرام» of the settings comes with T047, which knows whether there is a bot. Until then the tab names the email only.
 - **New words for Ahmed**: `strings.desk` in `frontend/src/lib/strings.ts` (the page of a question, its picker, its states), and
   `strings.settings.questions`.
+
+## Part 4: answering with the voice (T031–T037)
+
+**What is made of a recording (T031–T034)**
+
+- `voice.go` has its own two lists of arguments, for reader and decoders, beside those of the films. `fromOutside()` stays as it is:
+  with arguments it would have been two functions in one.
+- One run of ffmpeg makes the MP3, the OGG and the bare sound that the loudness is taken from. The bare sound goes into a program
+  that only looks for its loudest place, so it is on no disk.
+- **Ten minutes** take 9.7 seconds in the shipped image with one processor and without a network (T032). The three seconds that are
+  forgiven are measured from the result.
+- **What is written inside** is taken off at each output. The test writes five marks into four kinds of files and looks for them in
+  both results. An OGG has only one place for a title, and the name of the track takes it, so four of the five are in that original.
+- Both files are private: `voice/{id}/{24 random characters}/`. Each try has a folder of its own, and the jobs that delete a recording
+  delete `voice/{id}/` whole.
+- **A refused recording is not offered again**: `VOICE_FORMAT`, `VOICE_TOO_LONG` and `VOICE_SILENT` answer `retryable: false`.
+  Everything else that goes wrong can be tried again with the same file, as for the other kinds.
+- **A new entry in the audit log**: `MEDIA_VOICE_PREPARED`, with the id of the file and nothing about the question.
+- **Tests that say more now**: the kinds that an admin may send without a scanner (Q17), and the frozen list with
+  `GET /admin/questions/:id/voice`.
+
+**The microphone (T035)**
+
+- Only one value changed in the Caddyfile. The rehearsal looks for it on `/`, `/admin` and a private page. The development server
+  sets no such header, so there was nothing to change there; `admin-recording.spec.ts` gives its pages the header of the Caddyfile,
+  and shows that the one from before would have refused every recording.
+
+**The recorder (T036)**
+
+- `lib/questions/recorder.ts` knows no browser and takes no event for granted: five signs end a recording, and each of them keeps
+  what was said. When a phone slept, the length is the one until the last piece and not until it woke up.
+- **It belongs to the answer from «جاهز» on.** Until then the one before it stays, also after «إعادة»: a new one that turns out to be
+  silent or too long takes nothing away.
+- **«إرسال الرد» and «عدّل» wait** while a recording runs, goes up or is prepared, and also beside one that the server refused:
+  otherwise the answer would go out without it and nobody would notice.
+- **«شيله» asks as well**, not only «إعادة»: a slip of the finger would cost ten minutes. A refused one goes without a question.
+- «امسح المسودة» takes a recording along that is still on its way.
+- What was recorded is heard from the browser. A chosen file of a kind that this browser does not play is heard from the server,
+  as soon as the draft has it.
+- «اختار ملف صوت» always stands under the two buttons, not only after a refusal (FR-018 names it as a way of its own).
+- Only the round button is drawn, no line that moves; while it plays the place is written beside the length.
+- **Not tried by anybody**: a real iPhone. What it does when it is locked or called is T073.
+
+**The browser tests (T037)** use the invented microphone of Chromium, which beeps. They ask four questions, because a network has
+twenty a day and the other specs of the panel ask too.
+
+**New words for Ahmed**, beside those of [contracts/ui-routes.md](contracts/ui-routes.md):
+
+| Where | Words |
+|---|---|
+| no microphone, or another program has it | «مفيش مايك شغال. اتأكد إنه متوصل ومفيش برنامج تاني بيستخدمه، أو اختار ملف.» |
+| «إعادة» | «تسجّل من الأول؟», «التسجيل الجديد هياخد مكان اللي موجود.», «سجّل من الأول» |
+| «شيله» | «تشيل التسجيل؟», «الرد هيبقى من غير صوت.» or «التسجيل اللي قبله هيرجع.» |
+| above «إرسال الرد» | «استنى لحد ما التسجيل يبقى «جاهز».», «التسجيل ده مش هيتبعت. سجّله تاني أو شيله.» |
+| leaving | «تسيب التسجيل؟», «التسجيل لسه مابقاش «جاهز»، ولو سبت الصفحة هيضيع.», «سيبه», «استنى» |
+| while it plays, and when it does not | «تسجيل صوتي · 0:12 من 2:14», «التسجيل مش راضي يشتغل. حاول تاني.» |
+| the empty answer | «اكتب الرد أو سجّله أو اربطه بدرس الأول.» |
