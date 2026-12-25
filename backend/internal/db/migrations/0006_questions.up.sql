@@ -7,7 +7,7 @@
 -- Runs as one implicit transaction and changes no existing row.
 
 -- ---------------------------------------------------------------------------
--- Files: a recorded answer. THUMBNAIL is a value of Gradex that nothing makes
+-- Files: a recorded answer. THUMBNAIL is a value of the reused code that nothing makes
 -- since 0005; a new value could not be used in this transaction, a renamed one
 -- can.
 -- ---------------------------------------------------------------------------

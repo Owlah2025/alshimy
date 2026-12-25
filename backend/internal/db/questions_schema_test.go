@@ -205,7 +205,7 @@ func TestQuestionsMigrationRefuses(t *testing.T) {
 			}
 		})
 	}
-	refuses("up with a picture of Gradex", "0006_questions.up.sql",
+	refuses("up with a picture of the reused code", "0006_questions.up.sql",
 		`INSERT INTO media_assets (kind, owner_account_id, visibility) VALUES ('THUMBNAIL', '`+testAccount+`', 'PRIVATE')`, "there is a file of that kind")
 
 	if err := m.Up(); err != nil {
