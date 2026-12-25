@@ -28,7 +28,14 @@ export async function signedInAdmin() {
     if (!response.ok()) throw new Error(`${method} ${path}: ${response.status()} ${await response.text()}`);
     return response.status() === 204 ? null : response.json();
   };
+  /** Changes some of the settings, and returns what they were. */
+  const setSettings = async (changes: Record<string, unknown>): Promise<Record<string, unknown>> => {
+    const { version, updated_at, youtube_channel, youtube_channel_problem, ...settings } = await send("GET", "/site-settings");
+    await send("PUT", "/site-settings", { ...settings, ...changes }, version);
+    return Object.fromEntries(Object.keys(changes).map((name) => [name, settings[name]]));
+  };
   return {
+    setSettings,
     /** Changes a series (`/series/…`) or a lesson (`/items/…`) that is not deleted. */
     async change(method: Method, record: string, action = "", data?: unknown): Promise<void> {
       const { version } = await send("GET", record);
@@ -43,9 +50,7 @@ export async function signedInAdmin() {
     },
     /** Puts a link into «قناة يوتيوب» of the settings, and returns the one that was there. */
     async setYouTube(link: string | null): Promise<string | null> {
-      const { version, updated_at, youtube_channel, youtube_channel_problem, ...settings } = await send("GET", "/site-settings");
-      await send("PUT", "/site-settings", { ...settings, youtube_url: link }, version);
-      return settings.youtube_url;
+      return (await setSettings({ youtube_url: link })).youtube_url as string | null;
     },
     send,
     close: () => api.dispose(),
