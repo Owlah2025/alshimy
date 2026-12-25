@@ -21,6 +21,13 @@ func contentMatchesDeclaredType(prefix []byte, declared string) bool {
 		return hasPDFHeader(prefix)
 	case "audio/mpeg":
 		return hasMP3Header(prefix)
+	// The library calls a recording from a browser a film, because both have the
+	// same first bytes. That one holds no film is found out by the preparing
+	// (voice.go).
+	case "audio/webm":
+		return hasWebMFileTypeHeader(prefix)
+	case "audio/mp4":
+		return hasMP4FileTypeBox(prefix) || hasAppleSoundBox(prefix)
 	default:
 		return strings.EqualFold(mimetype.Detect(prefix).String(), strings.TrimSpace(declared))
 	}
@@ -189,6 +196,12 @@ func hasMP4FileTypeBox(prefix []byte) bool {
 func hasAppleFileTypeBox(prefix []byte) bool {
 	brand := fileTypeBrand(prefix)
 	return brand == "qt  " || brand == "M4V "
+}
+
+// hasAppleSoundBox accepts the brands of the voice memos and of iTunes.
+func hasAppleSoundBox(prefix []byte) bool {
+	brand := fileTypeBrand(prefix)
+	return brand == "M4A " || brand == "M4B "
 }
 
 // fileTypeBrand is the brand in the file-type box that opens an MP4 or MOV, or

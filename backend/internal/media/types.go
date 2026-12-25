@@ -28,7 +28,7 @@ const (
 
 func (k AssetKind) Valid() bool {
 	switch k {
-	case KindVideo, KindAudio, KindDocument, KindImage:
+	case KindVideo, KindAudio, KindDocument, KindImage, KindVoice:
 		return true
 	default:
 		return false
@@ -45,13 +45,19 @@ func (k AssetKind) Public() bool {
 	return k == KindAudio || k == KindDocument || k == KindImage
 }
 
+// passesPublishStep reports whether the publish step makes a version of this kind
+// READY. It copies the public kinds, and makes the two private files of a
+// recorded answer (voice.go).
+func (k AssetKind) passesPublishStep() bool { return k.Public() || k == KindVoice }
+
 // OperatingMode makes the deployment's media-safety posture explicit.
 //
 // Scanner mode keeps normal admin upload available but fail-closed behind
 // malware scanning. Admin catalogue mode disables ordinary upload and accepts
 // only an audited procedure with exact out-of-band scan evidence. Trusted
 // upload mode is the bounded launch profile: an ACTIVE admin may upload only
-// MP4 or MOV video, MP3 audio, PDF documents and JPEG, PNG or WebP covers, which
+// MP4 or MOV video, MP3 audio, PDF documents, JPEG, PNG or WebP covers and
+// recorded answers, which
 // progress on exact-version validation evidence instead of malware scanning.
 // Trusted video still owes successful FFmpeg processing before READY.
 // Everything outside that profile stays scanner-gated in every mode.

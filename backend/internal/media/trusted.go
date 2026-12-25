@@ -36,6 +36,9 @@ var trustedProfileTypes = map[AssetKind]map[string]struct{}{
 	KindAudio:    {"audio/mpeg": {}},
 	KindDocument: {"application/pdf": {}},
 	KindImage:    {"image/jpeg": {}, "image/png": {}, "image/webp": {}},
+	// Q17 of spec 006. Nobody ever gets a recording as it came: both files that
+	// are heard are made anew.
+	KindVoice: {"audio/mpeg": {}, "audio/mp4": {}, "audio/ogg": {}, "audio/webm": {}},
 }
 
 // TrustedProfileAdmits reports whether this exact kind and declared content
@@ -78,7 +81,7 @@ const trustedValidatorIdentity = "alshimy-media-exact-version-validator"
 // scan — and then progresses:
 //
 //	video                 QUARANTINED -> VALIDATED, one committed transcode intent
-//	audio, document, image QUARANTINED -> VALIDATED, one committed publish intent
+//	every other kind       QUARANTINED -> VALIDATED, one committed publish intent
 //
 // No scan attempt, scanner identity, or SCAN_PASSED state is created anywhere
 // on this path.
@@ -123,9 +126,10 @@ func (s *Service) applyTrustedValidation(ctx context.Context, tx pgx.Tx, complet
 	}
 
 	// Audio, PDFs and images are made READY by the publish step, which copies
-	// the validated bytes to the public bucket first (spec 002). No other kind
-	// is in the trusted profile.
-	if !completion.kind.Public() {
+	// the validated bytes to the public bucket first (spec 002), and recorded
+	// answers by the same step, which makes their two private files (spec 006). No
+	// other kind is in the trusted profile.
+	if !completion.kind.passesPublishStep() {
 		return "", fmt.Errorf("%w: %s has no trusted path to READY", ErrValidation, completion.kind)
 	}
 	if err := appendPublishWork(ctx, tx, s.outbox, request.AssetVersionID, correlation); err != nil {

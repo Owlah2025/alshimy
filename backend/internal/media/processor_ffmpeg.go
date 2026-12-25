@@ -20,7 +20,7 @@ import (
 )
 
 // FFmpegProcessor prepares films (spec 005, contracts/media-pipeline.md) and
-// reads the length of MP3s. It reads only the exact stored object that was
+// recorded answers (voice.go), and reads the length of MP3s. It reads only the exact stored object that was
 // checked, and it writes a film only into the folder of its own try. It decides
 // nothing about a lesson.
 type FFmpegProcessor struct {
@@ -34,13 +34,15 @@ type FFmpegProcessor struct {
 	observed func(FilmStep)
 }
 
-// ProcessingStore reads originals by their exact identity and writes films into
-// the public storage.
+// ProcessingStore reads originals by their exact identity, writes films into the
+// public storage and recorded answers into the private one.
 type ProcessingStore interface {
 	DownloadToFileVersion(ctx context.Context, key, version string) (string, func(), error)
 	OpenObjectVersion(ctx context.Context, key, version string, offset int64) (io.ReadCloser, error)
 	PutPublicFile(ctx context.Context, publicKey, localPath, title string) error
 	DeletePublicFolders(ctx context.Context, folders ...string) ([]string, error)
+	PutObject(ctx context.Context, key string, body []byte, contentType string) error
+	DeletePrefix(ctx context.Context, prefix string) error
 }
 
 // FilmStep is one step of a try that has ended, for the log.
