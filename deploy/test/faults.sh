@@ -148,7 +148,7 @@ lesson="$(films READY "$one UPDATE media_asset_versions SET public_key = 'media/
     VALUES ('$event', '$event', '$event', 'rehearsal', 'rehearsal-film', current_date, 'r2', '$event', 'published', now());")"
 no_lesson="DELETE FROM items WHERE id = '$event'; $no_films"
 media() {
-  printf 'HTTP/2 200\r\n%s\r\n\r\n' "$1" >"$FAKE/answer"
+  printf 'HTTP/2 %s\r\n%s\r\n\r\n' "${2:-200}" "$1" >"$FAKE/answer"
   pretend curl "case \"\$*\" in *media.alshimy.com*) cat '$FAKE/answer' ;; *) exec $(command -v curl) \"\$@\" ;; esac"
 }
 media "content-type: application/vnd.apple.mpegurl"
@@ -160,7 +160,13 @@ honest curl
 media "access-control-allow-origin: https://alshimy.com"
 row fine "$lesson" "$no_lesson"
 honest curl
-# A storage that does not answer says nothing about its rules.
+# A storage without the film, or with a fault, says nothing about its rules, and
+# neither does one that does not answer.
+for status in 404 503; do
+  media "content-type: text/plain" "$status"
+  row fine "$lesson" "$no_lesson"
+  honest curl
+done
 pretend curl "case \"\$*\" in *media.alshimy.com*) exit 6 ;; *) exec $(command -v curl) \"\$@\" ;; esac"
 row fine "$lesson" "$no_lesson"
 honest curl
