@@ -295,7 +295,7 @@ screen shows (`strings.test.ts` checks it).
 | `backend`, without tests | 4,443 | 4,613 |
 | Its tests | 7,669 | 6,042 |
 | `frontend/src`, without tests | 3,067 | 591 |
-| Its tests, in the browser too | 2,703 | 52 |
+| Its tests, in the browser too | 2,718 | 53 |
 | `deploy`, `scripts`, `.github` | 453 | 44 |
 
 So the server's code is smaller than before, although it can do more.
@@ -433,3 +433,5 @@ same commit beside it was green. **The pause fix `5a48ab1` is not the cause**; i
   room. `TestEachPieceHoldsTheSoundOfItsPicture` failed before. Films with 5, 25 and 30 pictures were right before too.
 - The test film has 10 pictures a second now as well: 32 copies, made with one to twelve processors, are all right. The pictures are the
   accepted ones, and no waiting time was changed.
+- A wait for the film that fails now says where the film stands, what is loaded and which pieces were given last. With a faulty copy it
+  shows the hole in the sound at once.
