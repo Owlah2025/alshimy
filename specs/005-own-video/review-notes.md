@@ -318,3 +318,14 @@ purpose: the same red line, storage holding part 8 at its full size, and a file 
   the server tells the second tab. It expects more than before: nothing that was answered for is gone, and each part that storage
   lacked is sent once. Twelve runs of twelve passed, and more with two processors only.
 - `admin-own-video.spec.ts` counted the same way and would have failed one day. Both share `e2e/parts.ts`.
+
+## The place that a pause could lose
+
+Comparing the accepted pictures here showed `lesson-own-resume` twice with the bar at 0:00 under «هنكمّل من 1:15». It was no fault of
+the picture. Chrome says that a film stands at 0 when it is paused in the moment in which it goes to its first place, and plays on
+from the right place afterwards. Our player believed it: the bar went to 0:00, and the device forgot where the visitor was. The
+moment is a few thousandths of a second on a desktop, and longer on a slow phone.
+
+`use-media.ts` now knows where the element was sent, and does not take a 0 from a paused element that was sent elsewhere. The test
+in `own-video.spec.ts` pauses in exactly that moment; it failed before. The sound of 003 was tried in the same moment: Chrome names its
+place rightly.
