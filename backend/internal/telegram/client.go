@@ -197,19 +197,25 @@ func (b *Button) markup() *keyboard {
 	return &keyboard{[][]keyboardButton{{{b.Text, b.URL}}}}
 }
 
-// SendMessage sends plain text: nothing in it is read as formatting, and a link
-// in it gets no preview.
+// message is plain text: nothing in it is read as formatting, and a link in it
+// gets no preview.
+type message struct {
+	Chat    int64     `json:"chat_id"`
+	Text    string    `json:"text"`
+	Preview preview   `json:"link_preview_options"`
+	Markup  *keyboard `json:"reply_markup,omitempty"`
+}
+
+type preview struct {
+	Disabled bool `json:"is_disabled"`
+}
+
+func newMessage(chat int64, text string, button *Button) message {
+	return message{Chat: chat, Text: text, Preview: preview{Disabled: true}, Markup: button.markup()}
+}
+
 func (c *Client) SendMessage(ctx context.Context, chat int64, text string, button *Button) error {
-	return c.call(ctx, "sendMessage", struct {
-		Chat    int64  `json:"chat_id"`
-		Text    string `json:"text"`
-		Preview struct {
-			Disabled bool `json:"is_disabled"`
-		} `json:"link_preview_options"`
-		Markup *keyboard `json:"reply_markup,omitempty"`
-	}{Chat: chat, Text: text, Preview: struct {
-		Disabled bool `json:"is_disabled"`
-	}{true}, Markup: button.markup()}, nil)
+	return c.call(ctx, "sendMessage", newMessage(chat, text, button), nil)
 }
 
 // Voice is a recording as OGG with Opus, which Telegram plays as a voice message.

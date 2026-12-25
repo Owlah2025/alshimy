@@ -277,6 +277,13 @@ twenty a day and the other specs of the panel ask too.
 - **New words for Ahmed**: the sentence about a recording alone, «رقم السؤال: …» under the title, «درس ليه علاقة بسؤالك: …، من الدقيقة …», and
   the preview line «تقدر تشوف الرد كله في صفحة متابعة سؤالك.»
 
+**The bot (T043–T048)**
+
+- A start connects a finished question too. Its button leads to the private page, so only the chat that came first gets it.
+- The webhook is set again after an error of the last hour, not only when the address is another one: a changed
+  `TELEGRAM_WEBHOOK_SECRET` would never be told to Telegram otherwise. `delivery.md` says so now.
+- A start is taken while Telegram is switched off in the settings too. The answer goes by email then.
+
 ## Still to do, from the reviews
 
 - **Before the site opens**: a film whose picture ends long before its sound keeps its last picture until the sound ends, and a film whose

@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/humancheck"
 	"github.com/Owlah2025/alshimy/backend/internal/problem"
 	"github.com/Owlah2025/alshimy/backend/internal/questions"
@@ -32,18 +33,21 @@ type questionService interface {
 	Recording(ctx context.Context, token string) (io.ReadCloser, int64, error)
 }
 
-// QuestionFoundation is «اسأل الشيخ» for anybody, and its inbox for the admins
-// (spec 006).
+// QuestionFoundation is «اسأل الشيخ» for anybody, its inbox for the admins, and
+// what Telegram calls (spec 006).
 type QuestionFoundation struct {
 	service questionService
 	inbox   *questions.Service
+	webhook telegramHandlers
 }
 
-func NewQuestionFoundation(service *questions.Service) (*QuestionFoundation, error) {
-	if service == nil {
-		return nil, errors.New("the service of the questions is required")
+// NewQuestionFoundation: the secret is what Telegram shows with its calls. Without
+// one its route is not found.
+func NewQuestionFoundation(service *questions.Service, bot *questions.Bot, webhookSecret config.Secret) (*QuestionFoundation, error) {
+	if service == nil || bot == nil {
+		return nil, errors.New("the service of the questions and the bot are required")
 	}
-	return &QuestionFoundation{service: service, inbox: service}, nil
+	return &QuestionFoundation{service: service, inbox: service, webhook: telegramHandlers{bot: bot, secret: webhookSecret}}, nil
 }
 
 // WithQuestionFoundation mounts the routes about questions. NewRouter asks for
@@ -87,6 +91,7 @@ func mountQuestionRoutes(v1 *gin.RouterGroup, foundation *QuestionFoundation, bo
 		h.similar,
 	)
 	mountTrackingRoutes(v1, h, boundary)
+	v1.POST("/telegram/webhook", noStore(), foundation.webhook.webhook)
 }
 
 // mountTrackingRoutes mounts what a private link opens. The token is a secret and

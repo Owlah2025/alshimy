@@ -31,7 +31,7 @@ const (
 // try, so that the provider recognises an email that went out already (FR-025).
 func (c *Courier) byEmail(ctx context.Context, next sending, answer bringing) outcome {
 	letter := email.Answer{
-		Recipient: answer.email, Code: answer.code, Text: answer.text, VoiceSec: answer.voiceSec, Page: "/ask/track/" + answer.track,
+		Recipient: answer.email, Code: answer.code, Text: answer.text, VoiceSec: answer.voiceSec, Page: trackPage(answer.track),
 	}
 	if answer.lesson != nil {
 		letter.Lesson = &email.LinkedLesson{Title: answer.lesson.Title, Page: pageOf(*answer.lesson)}

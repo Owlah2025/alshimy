@@ -667,7 +667,11 @@ func buildQuestionFoundation(cfg *config.Config, pool *pgxpool.Pool, storageClie
 	if err != nil {
 		return nil, err
 	}
-	return httpapi.NewQuestionFoundation(service)
+	bot, err := questions.NewBot(pool, links, cfg.PublicOrigin())
+	if err != nil {
+		return nil, err
+	}
+	return httpapi.NewQuestionFoundation(service, bot, cfg.Questions().WebhookSecret())
 }
 
 func buildProductionFoundations(

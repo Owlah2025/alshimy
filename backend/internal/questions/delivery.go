@@ -1,7 +1,6 @@
 package questions
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"time"
@@ -242,13 +241,8 @@ func (c *Courier) read(ctx context.Context, next sending) (bringing, bool, error
 		}
 		answer.lesson = &lesson
 	}
-	answer.track = c.links.Track(next.question)
-	// After a change of the key the computed link is another one. It is sent, so it
-	// has to open the page, and the old one ends (research R4).
-	if hash := Digest(answer.track); !bytes.Equal(hash, stored) {
-		if _, err := c.db.Exec(ctx, `UPDATE questions SET track_hash = $2 WHERE id = $1`, next.question, hash); err != nil {
-			return bringing{}, false, failed("renewing a link", err)
-		}
+	if answer.track, err = openingLink(ctx, c.db, c.links, next.question, stored); err != nil {
+		return bringing{}, false, err
 	}
 	return answer, true, nil
 }

@@ -192,6 +192,11 @@ func main() {
 		return
 	}
 
+	bot, err := buildBot(cfg)
+	if err != nil {
+		exitWorker(logger, "telegram_bot_build", logging.ErrorClassOf(err))
+		return
+	}
 	courier, err := buildCourier(pool, cfg)
 	if err != nil {
 		exitWorker(logger, "answer_courier_build", logging.ErrorClassOf(err))
@@ -315,6 +320,11 @@ func main() {
 			runEmailDispatcher(ctx, emailDispatcher, logger)
 		}
 	}()
+	botDone := make(chan struct{})
+	go func() {
+		defer close(botDone)
+		lookAfterBot(ctx, pool, bot, cfg.PublicOrigin(), logger)
+	}()
 	answersDone := make(chan struct{})
 	go func() {
 		defer close(answersDone)
@@ -339,6 +349,7 @@ func main() {
 	<-verificationDone
 	<-filmCheckDone
 	<-emailDispatcherDone
+	<-botDone
 	<-answersDone
 	<-contentPurgeDone
 	<-youTubeSyncDone
