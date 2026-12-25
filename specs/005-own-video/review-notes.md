@@ -172,3 +172,17 @@ Lines of Go, code and tests apart:
 - **The 24 hours of a film that is prepared** are counted from the end of its first try when there was one. A single try
   ends after 12 hours, so a film that is tried again and again is named after 36 hours at the latest.
 - `files-not-cleared` counts every kind now. A film that never became ready has 6 hours instead of 30 days.
+
+## Into the lesson (T030 to T032)
+
+- **`MoveReadyFilms` in the worker, every 5 seconds**, one transaction for each lesson. One that fails does not hold up the
+  others. The question about a film without sound is asked under the lock of the lesson, so publishing a draft in the same
+  moment does not slip through.
+- **The yes** (`POST …/video-upload/:assetID/acceptance`) is the same move with the admin's name. 409 `unsupported-state-transition`
+  for a film that is not ready, 409 `edit-conflict` when the lesson waits for another film or for none, 200 the second time.
+- **A form that does not know our film cannot take it away**: until T046 every other source or link answers 409, as the
+  contract says for a request without `own_video_asset_id`. `ReviewVideo` answers 422 for such a lesson.
+- **The audit event is `VIDEO_READY`**, with who sent the film, what it replaces and whether it has sound, and no address.
+- **`updated_at` moves only for a published lesson**, because it is the date of the site map.
+- **Test turned round on purpose**: `publicsite/series_integration_test.go` said that a film of ours is not offered.
+  `own_video_integration_test.go` beside it says what is offered.

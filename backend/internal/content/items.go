@@ -245,11 +245,19 @@ func (input ItemInput) apply(item *Item, creating bool) (err error) {
 // applyVideo holds BR-C4: one source per item. R2 video arrives with spec 005,
 // so it is refused here. Choosing none clears the stored link.
 func (input ItemInput) applyVideo(item *Item) error {
+	if item.VideoSource == ownVideo {
+		// A form that was opened before our film arrived knows nothing of it and
+		// may not take it away unseen (spec 005, FR-022).
+		if input.YouTubeURL.Set || input.VideoSource.Set && input.VideoSource.Value != ownVideo {
+			return ErrEditConflict
+		}
+		return nil
+	}
 	if input.VideoSource.Set {
 		switch input.VideoSource.Value {
 		case "none", "youtube":
 			item.VideoSource = input.VideoSource.Value
-		case "r2":
+		case ownVideo:
 			return &FieldError{"video_source", CodeSourceLater}
 		default:
 			return &FieldError{"video_source", CodeInvalid}

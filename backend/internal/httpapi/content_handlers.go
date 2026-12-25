@@ -101,6 +101,7 @@ func mountContentRoutes(admin *gin.RouterGroup, foundation *ContentFoundation, b
 	items.DELETE("/:id", h.deleteItem)
 	items.POST("/:id/restore", h.restoreItem)
 	items.DELETE("/:id/video-upload/:assetID", h.removeVideoUpload)
+	items.POST("/:id/video-upload/:assetID/acceptance", h.acceptVideoUpload)
 	items.POST("/:id/attachments", body[content.AttachmentInput](), h.addAttachment)
 	items.POST("/:id/attachments/order", body[contentOrderBody](), h.orderAttachments)
 
@@ -276,6 +277,11 @@ func (h *contentHandlers) listVideoUploads(c *gin.Context) {
 
 func (h *contentHandlers) removeVideoUpload(c *gin.Context) {
 	answerEmpty(c, h.service.RemoveVideoUpload(c.Request.Context(), contentActor(c), c.Param("id"), c.Param("assetID")))
+}
+
+func (h *contentHandlers) acceptVideoUpload(c *gin.Context) {
+	item, err := h.service.AcceptVideoUpload(c.Request.Context(), contentActor(c), c.Param("id"), c.Param("assetID"))
+	answer(c, http.StatusOK, item, err)
 }
 
 func (h *contentHandlers) listTrash(c *gin.Context) {

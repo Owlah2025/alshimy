@@ -457,6 +457,10 @@ func (s *Service) ReviewVideo(ctx context.Context, actor Actor, id string, versi
 		if err != nil {
 			return err
 		}
+		if before.VideoSource == ownVideo {
+			// The question was about a video of YouTube (spec 005).
+			return &FieldError{"decision", CodeInvalid}
+		}
 		to, removeVideo := StatePublished, false
 		switch decision {
 		case DecidePublish:

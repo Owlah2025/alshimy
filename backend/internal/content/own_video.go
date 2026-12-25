@@ -15,6 +15,12 @@ import (
 // so a film always belongs to a lesson and is never attached later (spec 005).
 const ownerItemVideo = "item_video"
 
+// ownVideo is the video_source of a lesson that shows our film.
+const ownVideo = "r2"
+
+// ownVideoLoop is the site putting films into their lessons (research R8).
+var ownVideoLoop = Actor{System: "own-video", reason: "The film is ready"}
+
 // OwnVideo is our film in its lesson. Both addresses are public files, as the
 // address of a sound file is; an admin can watch the film before the lesson is
 // published.
@@ -326,4 +332,99 @@ func (s *Service) dropPendingVideos(ctx context.Context, tx pgx.Tx, itemIDs ...s
 		return fmt.Errorf("letting go of films on their way: %w", err)
 	}
 	return media.RemoveFilmsTx(ctx, tx, s.now(), films...)
+}
+
+// MoveReadyFilms puts each film that became ready into the lesson that waits
+// for it (research R8). A film without any sound stays beside a lesson that
+// visitors saw once, until an admin agrees (FR-019).
+func (s *Service) MoveReadyFilms(ctx context.Context) error {
+	type arrival struct{ ItemID, FilmID string }
+	arrivals, err := collect(ctx, s.db, pgx.RowToStructByPos[arrival], `
+		SELECT i.id::text, v.id::text FROM items i JOIN media_asset_versions v ON v.id = i.pending_video_asset_id
+		 WHERE i.deleted_at IS NULL AND v.state = 'READY' AND (v.sound_key IS NOT NULL OR i.published_at IS NULL)
+		 ORDER BY i.id`)
+	if err != nil {
+		return err
+	}
+	var failures []error
+	for _, film := range arrivals {
+		err := s.write(ctx, func(tx pgx.Tx) error { return s.moveFilm(ctx, tx, ownVideoLoop, film.ItemID, film.FilmID) })
+		// The lesson changed since the question: it was deleted or published, or
+		// it waits for another film. The next run asks again.
+		if errors.Is(err, ErrNotFound) || errors.Is(err, ErrEditConflict) || errors.Is(err, ErrStateTransition) {
+			continue
+		}
+		if err != nil {
+			failures = append(failures, err)
+		}
+	}
+	return errors.Join(failures...)
+}
+
+// AcceptVideoUpload is an admin's yes to a film without any sound (FR-019): the
+// film goes into the lesson at once, and the lesson stays as public as it is. A
+// second yes changes nothing.
+func (s *Service) AcceptVideoUpload(ctx context.Context, actor Actor, itemID, filmID string) (Item, error) {
+	if err := errors.Join(knownID(itemID), knownID(filmID)); err != nil {
+		return Item{}, ErrNotFound
+	}
+	if err := s.write(ctx, func(tx pgx.Tx) error { return s.moveFilm(ctx, tx, actor, itemID, filmID) }); err != nil {
+		return Item{}, err
+	}
+	return s.GetItem(ctx, itemID)
+}
+
+// moveFilm makes the film on its way the video of its lesson. It means the same
+// as an admin's choice of another video (data-model.md), and it locks in the
+// order of every other change: the series, the lesson, the film. The version
+// stays, so an admin who has the form open can save.
+func (s *Service) moveFilm(ctx context.Context, tx pgx.Tx, actor Actor, itemID, filmID string) error {
+	if err := lockSeriesOfItem(ctx, tx, itemID); err != nil {
+		return err
+	}
+	item, err := lockLiveItem(ctx, tx, itemID)
+	if err != nil {
+		return err
+	}
+	if value(item.videoID) == filmID {
+		return nil
+	}
+	if value(item.pendingID) != filmID {
+		return ErrEditConflict
+	}
+	film, err := one(ctx, tx, pgx.RowToStructByPos[struct {
+		Ready, HasSound bool
+		SizeBytes       int64
+		StartedBy       string
+	}], `SELECT v.state = 'READY', v.sound_key IS NOT NULL, v.size_bytes, a.owner_account_id::text
+		   FROM media_asset_versions v JOIN media_assets a ON a.id = v.logical_asset_id
+		  WHERE v.id = $1::uuid AND a.owner_kind = $2 AND a.owner_id = $3::uuid AND a.retired_at IS NULL`, filmID, ownerItemVideo, itemID)
+	if errors.Is(err, ErrNotFound) {
+		return ErrEditConflict
+	}
+	if err != nil {
+		return err
+	}
+	// Asked under the lock of the lesson, so that publishing a draft in this very
+	// moment does not slip through.
+	if !film.Ready || actor.System != "" && !film.HasSound && item.asksFirst() {
+		return ErrStateTransition
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE items SET video_source = $3, video_asset_id = $2::uuid, pending_video_asset_id = NULL,
+		       previous_youtube_video_id = COALESCE(youtube_video_id, previous_youtube_video_id), youtube_video_id = NULL,
+		       video_gone = false, review_reason = NULL, locally_edited = true,
+		       updated_by = COALESCE($4::uuid, updated_by), updated_at = CASE WHEN state = 'published' THEN now() ELSE updated_at END
+		 WHERE id = $1::uuid`, itemID, filmID, ownVideo, actor.account()); err != nil {
+		return fmt.Errorf("putting a film into its lesson: %w", err)
+	}
+	if item.videoID != nil {
+		if err := media.RetireTx(ctx, tx, s.now(), *item.videoID); err != nil {
+			return err
+		}
+	}
+	return s.audit(ctx, tx, actor, "VIDEO_READY", item.target(), itemID, 0, map[string]any{
+		"title": item.Title, "asset_id": filmID, "size_bytes": film.SizeBytes, "uploaded_by": film.StartedBy, "has_sound": film.HasSound,
+		"replaces": value(item.videoID), "youtube_video_id": value(item.YouTubeVideoID),
+	})
 }

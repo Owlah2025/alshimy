@@ -36,7 +36,7 @@ export function LessonView({
     <article>
       <MediaSwitch
         title={item.title}
-        youtubeID={item.video?.youtube_id ?? null}
+        youtubeID={item.video?.source === "youtube" ? item.video.youtube_id : null}
         duration={item.duration_sec}
         audio={
           item.audio

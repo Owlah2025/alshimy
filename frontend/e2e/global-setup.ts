@@ -269,8 +269,10 @@ export default async function globalSetup(config?: { workers?: number }) {
     }
     const workerLogPath = `${API_BINARY_PATH}-worker-${runId}.log`;
     const workerLog = fs.createWriteStream(workerLogPath, { flags: "a" });
-    workerProcess.stdout.pipe(workerLog);
-    workerProcess.stderr.pipe(workerLog);
+    // Two pipes into one file: the first that ends must not close it for the other.
+    workerProcess.stdout.pipe(workerLog, { end: false });
+    workerProcess.stderr.pipe(workerLog, { end: false });
+    workerProcess.on("close", () => workerLog.end());
     workerProcess.on("exit", (code: number | null) => {
       console.warn(`[E2E Setup] Worker process exited with code ${code}. See ${workerLogPath}`);
     });

@@ -44,6 +44,21 @@ export type LectureRow = Omit<LessonRow, "number"> & { slug: string; type: Term;
 /** A علم with how much of it a visitor can open. */
 export type CategoryCount = Term & { series_count: number; item_count: number };
 
+/** One size of a film, with a list of its own. */
+export type FilmLevel = { lines: number; url: string };
+
+/** Our own film. `url` is the list of all levels; an iPhone needs the address of one (spec 005, research R12). */
+export type OwnFilm = {
+  source: "own";
+  url: string;
+  /** The larger first. A small film has one. */
+  levels: FilmLevel[];
+  /** The film's own length: a sound file by hand can have another one. */
+  duration_sec: number;
+  /** The sound has the same clock as the film. */
+  sound_is_from_video: boolean;
+};
+
 /** What a lesson and a standalone item have in common. */
 export type PublicItem = {
   id: string;
@@ -51,7 +66,7 @@ export type PublicItem = {
   description: string;
   recorded_at: string;
   duration_sec: number | null;
-  video: { source: "youtube"; youtube_id: string } | null;
+  video: { source: "youtube"; youtube_id: string } | OwnFilm | null;
   audio: PublicFile | null;
   attachments: Attachment[];
   share_image_url: string | null;
