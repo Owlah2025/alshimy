@@ -35,7 +35,7 @@ export type MediaPlayer<T extends Track = Track, E extends HTMLMediaElement = HT
 
 type MediaEvents<E extends HTMLMediaElement> = Pick<
   React.DOMAttributes<E>,
-  "onPlaying" | "onWaiting" | "onPause" | "onTimeUpdate" | "onDurationChange" | "onEnded" | "onError"
+  "onPlaying" | "onWaiting" | "onPause" | "onSeeking" | "onTimeUpdate" | "onDurationChange" | "onEnded" | "onError"
 >;
 
 /** How a lesson gets into the element. `position` is the place to go on from, whenever it is asked. */
@@ -71,6 +71,8 @@ export function useMedia<T extends Track, E extends HTMLMediaElement>(source: Me
   const [state, setState] = React.useState<PlayerState<T>>(initialPlayer);
   // The state as it is now, for a press that comes before the next render.
   const current = React.useRef(state);
+  /** Where the element was last sent. */
+  const sentTo = React.useRef(0);
 
   // Made once: what they need of the state they read from `current`.
   const actions = React.useMemo<Omit<MediaPlayer<T, E>, "state">>(() => {
@@ -146,8 +148,15 @@ export function useMedia<T extends Track, E extends HTMLMediaElement>(source: Me
         onPlaying: () => send({ type: "playing" }),
         onWaiting: () => send({ type: "waiting" }),
         onPause: () => send({ type: "paused" }),
-        // An element that has just got another source stands at 0 until it knows it. That is no place of the visitor.
-        onTimeUpdate: ({ currentTarget }) => currentTarget.readyState > 0 && send({ type: "time", position: currentTarget.currentTime }),
+        onSeeking: ({ currentTarget }) => {
+          sentTo.current = currentTarget.currentTime;
+        },
+        // Two times 0 are no place of the visitor. An element that has just got another source stands there until it knows it.
+        // And Chrome says it of a film that is paused while it goes to its first place, although it plays on from that place.
+        onTimeUpdate: ({ currentTarget: { currentTime, paused, readyState } }) => {
+          if (readyState === 0 || (paused && currentTime === 0 && sentTo.current > 0)) return;
+          send({ type: "time", position: currentTime });
+        },
         onDurationChange: (event) => send({ type: "duration", duration: event.currentTarget.duration }),
         onEnded: () => send({ type: "ended" }),
         onError: failed,
