@@ -2,8 +2,8 @@
 
 Run on 2026-12-25 following `/speckit-analyze` over spec.md, plan.md and tasks.md (and the design documents beside them)
 against constitution v1.1.0, and against the code at `1b87782` (the plan of 005 at `280f796` is merged in since). The
-planner wrote and analysed these documents in one session, and nobody else has read them yet. **This is not a review**; the
-reviewer checks them again.
+planner wrote and analysed these documents in one session. **This is not a review.** What the reviewer found in the first
+round on PR #11 is marked **PR1**; what the planner found while answering it, **PR1 +**.
 
 The SpecKit shell scripts could not run in this environment (its command list does not allow them), so the folder, the
 templates and the prerequisites were handled by hand, in the same order: specify, clarify, plan, tasks, analyze.
@@ -54,6 +54,15 @@ All were fixed in the documents, except O1–O6, which are open.
 | E2 | Coverage | MEDIUM | SC-008 | A search in the API's answers only would miss logs, queue, emails and the audit log | Everything, with a list of the allowed places; T061 |
 | I1 | Inconsistent | LOW | ARCHITECTURE §5.2, `/api/telegram/webhook` | Outside the list of 001 and its sweeps | `/api/v1/telegram/webhook`; T003 |
 | I2 | Inconsistent | LOW | AdminDashboard | It shows «412 شخص بدأوا البوت», the text of a new question, and «R2» | D17–D19 |
+| R1 **PR1** | Conflict | CRITICAL | http-api.md, the draft route | It worked on a sent answer too: half-typed text would have reached visitors two seconds later, a private answer could have become publishable (`BR-N4`), and an empty draft would have removed a published answer | Only for `received` and `in_progress`; a correction stays in the page until «عدّل»; data-model.md, FR-015, T024, T029, T030 |
+| R2 **PR1** | Conflict | CRITICAL | research R4, "Caddy writes no request log" | It warns when a response is cut, with address and headers: the private link, and the secret of the webhook | Its log drops headers, private links and, **PR1 +**, the words of a search; tried; T021, T065 |
+| R3 **PR1** | Underspecified | HIGH | research R8 | Title, comment and chapters of a recording would have gone out with it, to the asker and to every visitor | Taken off at each output; tried with four kinds, and **PR1 +** that once for both is not enough; T031, T033 |
+| R4 **PR1** | Conflict | HIGH | `format.go` | `audio/webm` and `audio/mp4` would have been refused before anybody looked inside | A rule for each; T034 |
+| R5 **PR1** | Underspecified | HIGH | who owns a recording | The job for files without an owner would have deleted the recordings of sent answers after 30 days | The draft takes it with `AttachTx`; data-model.md, T034 |
+| R6 **PR1** | Inconsistent | LOW | plan.md, "No other check changes" | `content_schema_test.go` holds the lists of kinds and audit modules | Named; T004 |
+| R7 **PR1** | Underspecified | MEDIUM | FR-025, Telegram's 5xx | It can come after the message was taken, so one part could have arrived four times | Unclear, one more try after 30 minutes; delivery.md, T045 |
+| R8 **PR1** | Underspecified | MEDIUM | findings | They missed «لأحمد» and «0100 123 4567» | Prefixes and joined digits; http-api.md, T049 |
+| R9 **PR1** | Underspecified | MEDIUM | «الخصوصية», questions that nobody answers | Their details stay, and the page did not say so | Said there, and asked in question 1 of owner-checklist.md; T058 |
 | O1 | Open | HIGH | Q1, Q2, Q3 | Ahmed's answers before the intake opens | T070, T075 |
 | O2 | Open | HIGH | FR-018, FR-019 | Nobody knows what a locked iPhone does to a recording; Apple does not say | T073; a file from the voice memos is the way out |
 | O3 | Open | MEDIUM | FR-023, FR-024 | What Telegram answers when a bot is blocked is not on its pages | T073, written into research.md |

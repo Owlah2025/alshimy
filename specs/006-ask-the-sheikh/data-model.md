@@ -61,13 +61,16 @@ or the deletion ends in an error of the database.
 
 ## `answers`
 
-At most one row for each question, first as a draft.
+At most one row for each question, first as a draft. Saving a draft writes it only while the question is `received` or
+`in_progress` and `sent_at` is empty, both read under the lock of the question; the statement itself names `sent_at IS NULL`
+too. After that nothing writes it but "changing a sent answer" (below), because visitors read this row through
+`public_questions`.
 
 | Column | Type | Meaning |
 |---|---|---|
 | `question_id` | uuid, primary key, → `questions`, deleted with it | |
 | `body` | text, `''`, up to 10,000 | |
-| `voice_version_id` | uuid, null, → `media_asset_versions` | a `READY` file of the kind `VOICE` |
+| `voice_version_id` | uuid, null, → `media_asset_versions` | a `READY` file of the kind `VOICE`. It belongs to the question: taken with `AttachTx` (owner `QUESTION` and the question's id) in the transaction that writes this column, let go with `RetireTx` in the one that changes it. Saving again with the same recording takes nothing |
 | `item_id` | uuid, null, → `items`, set to null when the lesson is purged | |
 | `item_at_sec` | integer, null, ≥ 0 | |
 | `visibility` | `private` \| `publishable`, `private` | |
@@ -152,6 +155,10 @@ Places in the code that name the kinds one by one and must learn this one: `Reti
 deletes the folder too), the query `files-not-cleared` of `host-check.sh`, `trustedProfileTypes`, the limits of `format.go`,
 `limits.go`, the lists of the upload page.
 
+**A recording without an owner is deleted after 30 days** by `RetireUnattachedFiles` and `DeleteRetiredFiles`. That is right
+for one that was uploaded and never saved, and it is why a draft takes its recording at once and not first at sending. A
+test runs both jobs 31 days after sending: the recording of the answer is there, one that was never saved is gone.
+
 A recording that is replaced, or whose draft is thrown away, is retired like every file and deleted after 30 days. When its
 question is deleted, it is retired with a date 30 days back, and the next hourly run deletes it.
 
@@ -182,6 +189,10 @@ The only thing that `internal/publicsite` may read about questions.
 | any | gone | deleting. Its public copy is released in the same transaction |
 
 `answered` never goes back: the asker has the answer. It can be changed (`BR-N7`).
+
+**A correction is not a draft.** Until «عدّل» is pressed it exists only in the page of the admin who writes it: no route
+takes half of one, the asker and the visitors keep the answer as it was sent, and closing the page loses the correction,
+after a question. A recording made for it goes up without an owner, and the change takes it.
 
 **Changing a sent answer**, in one transaction: new `revision`, `edited_at`; a published question is taken back
 (`published_at`, `featured_at`, `public_voice_key` empty, the copy released, number and wording stay); an unfinished

@@ -121,8 +121,8 @@ and sends.
    button cannot be pressed.
 4. **Given** two admins have the same question open, **When** both send, **Then** one answer is sent and the other admin is
    told, with their text still there.
-5. **Given** a sent answer, **When** an admin corrects it, **Then** the tracking page has the new text at once, and it is
-   sent again only when «ابعته تاني للسائل» is ticked.
+5. **Given** a sent answer, **When** an admin corrects it, **Then** nothing changes for anybody while they write; after
+   «عدّل» the tracking page has the new text at once, and it is sent again only when «ابعته تاني للسائل» is ticked.
 6. **Given** questions that nobody will answer, **When** the admin selects them and closes them with a reason, **Then**
    their pages say so and nothing is sent.
 7. **Given** too many questions, **When** the admin switches «استقبال الأسئلة» off, **Then** US1.6 applies at once.
@@ -284,7 +284,8 @@ An admin opens the panel and sees what waits for somebody, how the last week was
   of an old question brings a new link (research R4).
 - **Two tabs, two languages of digits, text pasted with invisible marks**: Arabic digits stay as typed; control and
   direction marks are taken out; at least 15 and at most 1,500 characters are counted after that.
-- **A question that is never answered or closed** keeps its details. The dashboard shows how old the oldest one is.
+- **A question that is never answered or closed** keeps its details, because the answer could not be delivered without them.
+  «الخصوصية» says so, and the dashboard shows how old the oldest one is (Q1).
 
 ## Requirements *(mandatory)*
 
@@ -326,7 +327,9 @@ An admin opens the panel and sees what waits for somebody, how the last week was
   overwrite each other without a word.
 - **FR-014**: Sending MUST ask for «خاص للسائل» or «قابل للنشر» (`BR-N3`), and «خاص للسائل» MUST be chosen beforehand. A
   private answer MUST NOT become publishable later; the other way round is possible.
-- **FR-015**: A sent answer can be changed; it is sent again only on request (`BR-N7`).
+- **FR-015**: A sent answer can be changed; it is sent again only on request (`BR-N7`). Until the admin confirms the change,
+  the asker and the visitors MUST have the answer as it was sent, and no other action than this one MUST be able to change
+  it.
 - **FR-016**: Questions can be closed with a reason, one or many at once, and opened again.
 - **FR-017**: Each of these actions MUST be in the audit log with the admin, and without any text, name or address of the
   asker (`BR-G6`, `BR-N1`).
@@ -366,7 +369,7 @@ An admin opens the panel and sees what waits for somebody, how the last week was
 - **FR-032**: Publishing MUST ask the admin to confirm that nothing says who asked, and MUST point out names, addresses,
   numbers and links that it finds.
 - **FR-033**: A public answer MUST NOT show or contain in any field: name, email, code, link, channel, the original wording,
-  or who answered.
+  or who answered; and its recording nothing that was written inside the file it was made from.
 - **FR-034**: Taking back, changing or deleting a published answer MUST take it from every page with the next load, and its
   recording from the public storage and from Cloudflare within five minutes.
 - **FR-035**: «سؤال وجواب» MUST have the filter, the search, a page for each answer with a fixed address, and related
@@ -444,7 +447,7 @@ T066, and Ahmed accepts each one.
 
 | # | Question | Answer the plan assumes | What it changes |
 |---|---|---|---|
-| Q1 ⛔ | **OQ-13**: how long are email, name and chat kept? | 180 days after the answer or the closing, as the rules assume | shorter is one number. Then an answer cannot be sent again. Copies in the backups live up to 8 weeks longer |
+| Q1 ⛔ | **OQ-13**: how long are email, name and chat kept? | 180 days after the answer or the closing, as the rules assume; as long as the question waits, and «الخصوصية» says it | shorter is one number. Closing by itself what nobody answered for a time is one more step of the hourly job. Then an answer cannot be sent again. Copies in the backups live up to 8 weeks longer |
 | Q2 ⛔ | When does the intake open, and who answers how often? | it is closed after the release. Ahmed opens it when the sheikh is ready, first for some days | each email can send 2 a day; nobody can say how many come. The switch closes it at once |
 | Q3 ⛔ | May the form promise that a question can be published without the name? | yes, with the sentence of D1. An asker who does not want it writes so, and the admin chooses «خاص للسائل» | without the sentence, people find their question on the site without having been told |
 | Q4 | The bot: name and picture | «بوت الشيخ الشيمي», the letter mark as picture, a username that is free, made by Ahmed's project account (OQ-11) | without a bot the form offers email only |

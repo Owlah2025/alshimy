@@ -84,9 +84,9 @@ through the kept `withVersion`; another one is 409 `EDIT_CONFLICT`.
 | `GET /admin/questions` `?tab=&category=&page=` | `tab`: `new`, `drafts`, `answered`, `closed`, `to_publish`, `published`. `{data: [*row*], total, page, page_size, counts: {…each tab}}`, 30 on a page. New and drafts: the oldest first; the others: the newest first |
 | `POST /admin/questions/search` | `{q, category|null, page}` → the same, over all tabs. `q` finds the code or words of question, title and answer; never the email. In a body, because words of a private question do not go into an address (FR-039) |
 | `GET /admin/questions/:id` | *question* |
-| **V** `PUT /admin/questions/:id/draft` | `{text, voice_id|null, item_id|null, item_at_sec|null, visibility}` → *question*. Everything empty: the draft is thrown away |
+| **V** `PUT /admin/questions/:id/draft` | `{text, voice_id|null, item_id|null, item_at_sec|null, visibility}` → *question*. Everything empty: the draft is thrown away. **Only for `received` and `in_progress`**: for an answered, published or closed question 409 `UNSUPPORTED_STATE_TRANSITION`, also with the right version, and nothing changes |
 | **V** `POST /admin/questions/:id/answer` | the same body → sends. 422 `ANSWER_EMPTY`; 409 `UNSUPPORTED_STATE_TRANSITION` when it was answered or closed meanwhile |
-| **V** `PATCH /admin/questions/:id/answer` | the same body and `resend` → changes a sent one. 422 `PRIVATE_STAYS_PRIVATE` |
+| **V** `PATCH /admin/questions/:id/answer` | the same body and `resend` → changes a sent one, and is the only way to do so. 422 `ANSWER_EMPTY`, `PRIVATE_STAYS_PRIVATE`; 409 `UNSUPPORTED_STATE_TRANSITION` when the question is not `answered` |
 | **V** `POST /admin/questions/:id/deliveries` | sends the current answer again, by the way that is right now. 409 while one is running or when the details are gone |
 | **V** `PUT /admin/questions/:id/category` | `{category_id|null}` |
 | `POST /admin/questions/close` | `{questions: [{id, version}], reason}`, 1–50 → all or none |
@@ -118,9 +118,11 @@ finding    {where: "title"|"body"|"answer", kind: "name"|"email"|"phone"|"link",
   in the list.
 - Lessons for linking are found with the public `GET /search`: it knows published lessons only, which is the rule (FR-012).
   The routes check the rule again.
-- `findings` looks for the asker's name (words of three letters and more, normalised), addresses, numbers of eight digits
-  and more in both kinds of digits, and links, in title, text and written answer. `despite` repeats what the admin saw, so a
-  finding that is new cannot slip through.
+- `findings` looks for the asker's name, addresses, numbers and links, in title, text and written answer. **Name**: its
+  words of three letters and more, normalised, also with one or two of و ف ب ل ك in front («لأحمد», «ولأحمد»). **Number**:
+  eight digits and more, in both kinds of digits, also with spaces, dashes, dots or brackets between them («0100 123 4567»).
+  It finds too much rather than too little: for an asker called «علي» also every «على», because many people write the name
+  like that. Each word is named once. `despite` repeats what the admin saw, so a finding that is new cannot slip through.
 
 ```text
 dashboard  {live: as GET /live, hero: {title}|null,

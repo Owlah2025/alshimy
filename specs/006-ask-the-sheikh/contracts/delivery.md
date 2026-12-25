@@ -32,7 +32,7 @@ Decided when the delivery is written, and again when a waiting Telegram delivery
 
 | `reason` | From | What follows |
 |---|---|---|
-| `network`, `timeout`, `service` | no connection, no answer, 5xx | a failed try: 5 minutes, 30 minutes, 3 hours, then `failed` |
+| `network`, `timeout`, `service` | no connection, no answer, 5xx. From Telegram only a connection that was never opened; the other two are **unclear** (below) | a failed try: 5 minutes, 30 minutes, 3 hours, then `failed` |
 | `email_refused` | 4xx of Resend about the message or the address, except the two 409 below | `failed` at once |
 | `email_key` | 401, 403 of Resend | a failed try; the check of the server warns |
 | `daily_limit` | `daily_quota_exceeded`, `monthly_quota_exceeded` | no failed try. `paused_until` = five minutes after the next midnight UTC, for all emails |
@@ -55,9 +55,12 @@ more happens by itself.
 - The last part has the button «افتح صفحة المتابعة» with the tracking link. The question itself and the name are not in it.
 - `link_preview_options: {is_disabled: true}`, no `parse_mode`, at least 1.1 seconds between two parts.
 - Before a part: `part_begun_at = now`. After it: `parts_done + 1`, `part_begun_at` empty.
-- **Unclear** means that `part_begun_at` is set and nobody knows the end: the worker was killed, or no answer came after the
-  request was sent. The part is sent once more and `repeated` is set. When it is set already: `unclear`. A connection that
-  was never opened is not unclear.
+- **Unclear** means that `part_begun_at` is set and nobody knows the end: the worker was killed, no answer came after the
+  request was sent, or the answer was a 5xx, which can come after the message was taken. The part is sent once more, after
+  30 minutes, so that a short failure at Telegram is over by then, and `repeated` is set. When it is set already: `unclear`.
+  A connection that was never opened is not unclear.
+- The price: when Telegram answers 5xx for more than half an hour, the delivery ends as `unclear` and an admin decides,
+  instead of trying for hours and perhaps repeating the answer each time.
 
 ## Email
 
@@ -127,6 +130,6 @@ and takes orders at `POST /do`:
 | `press_start` {chat, payload} | calls the registered webhook with the secret and stores the reply |
 | `write` {chat, text} | the same with a text |
 | `block` {chat} | 403 from now on |
-| `refuse_voice` {chat}, `fail` {times, status}, `hang` {times}, `slow_down` {seconds} | for the next calls. `hang` stores the message and never answers |
+| `refuse_voice` {chat}, `fail` {times, status, stored}, `hang` {times}, `slow_down` {seconds} | for the next calls. `hang` stores the message and never answers; `fail` with `stored` stores it and answers with the status |
 | `messages` {chat} | what the chat got, in order |
 | `reset` | |

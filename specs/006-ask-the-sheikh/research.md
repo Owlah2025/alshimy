@@ -97,13 +97,30 @@ the link into an email; the database and its backups cannot.
 
 | Way | Answer |
 |---|---|
-| our logs | they hold the route's pattern, Caddy writes no request log (009). A guard in the rehearsal looks for a known token |
+| our logs | the API's hold the route's pattern. **Caddy** keeps no log of requests (009), but it warns when a response is cut, and that line holds the address and every header of the request (tried): a visitor who leaves while a recording loads would put their link there. So its log drops the headers and shortens the address (below). The rehearsal cuts a recording and a page in the middle and then looks for a known token |
 | addresses of the API | the token goes in the header `X-Tracking-Token`, never in an address |
 | other sites | `Referrer-Policy: no-referrer` on `/ask/track/*`, and no script of others on the page. Both hold only for a page that was really loaded: after a change of page inside the browser the old headers and Cloudflare's script would still be there. So the form leads there with a full load |
 | search engines | `noindex, nofollow` as header and in the page, not in the site map, no link to it anywhere |
 | previews in chat programs | the page the server sends is empty of content: title «متابعة السؤال», no word of the question. The browser asks for the rest |
 | Cloudflare | sees every address of the site, as it does today. Its cache does not keep pages (009) |
 | the browser's history on a shared computer | cannot be prevented by us; the page says «الرابط ده خاص بيك» |
+
+**Caddy's log**, in `log default` of `deploy/caddy/Caddyfile`:
+
+```text
+format filter {
+	wrap json
+	fields {
+		request>headers delete
+		request>uri regexp (/ask/|\?).* $1-
+	}
+}
+```
+
+**Tried** with the image of `deploy/compose.yaml`, by leaving in the middle of a response: without it the token stood in the
+log twice, as a header and as an address; with it not once, also for `/ask/track%2F…` and `//ask//track/…`. The part behind
+`?` goes too, because the words of a search stand there. What is left, `/api/v1/question-track/voice` or
+`/lessons/5`, is enough to find a fault. The same line held the secret of Telegram's webhook, which is a header.
 
 The page asks from the browser and not on the server for a second reason: the limiter counts by the visitor's address, and
 the web server has one address for all (003, research R7).
@@ -219,6 +236,19 @@ cut off in the middle gives a shorter one without an error, and one of 11 minute
 size is checked before and the length after, and 11 minutes are refused instead of cut. Silence measures −91 dB.
 
 The recording itself is not changed: no filter, no louder or quieter.
+
+**What is written inside the file does not go out with it.** ffmpeg copies what it finds, title, comment, artist, the names
+of streams and of chapters: something of it stood in both results, whether the recording was an M4A, OGG, MP3 or WebM
+(tried). A voice memo can carry the place where it was recorded or a name that somebody typed, and the asker and every
+visitor would get it. So **each** output gets `-map_metadata -1 -map_chapters -1`: then neither file holds any of them
+(tried with the same four). Given for the first output only, it does nothing for the second (tried). The same function
+prepares the films of 005, where a phone writes the place of filming; there it is in the contract ("taken off").
+
+**The check of the first bytes** (`format.go`) knows three types by rules of its own and asks a library for the rest. The
+library calls a recording from Chrome `video/webm`, one in fragments from an iPhone `video/mp4` and a voice memo
+`audio/x-m4a`, so `audio/webm` and `audio/mp4` would be refused (the reviewer's trial). Both get a rule: the WebM header
+that is read there already, and the MP4 box with `M4A ` and `M4B ` beside today's brands. That the file holds sound and no
+film is decided after that, by the first look.
 
 **No scan for viruses.** `trusted.go` lists the kinds that an admin may upload without one, and says that a new kind there
 needs a product decision. A recording is one more: uploaded by an admin, checked by its bytes, decoded only inside 005's

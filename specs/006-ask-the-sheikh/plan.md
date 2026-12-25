@@ -31,13 +31,13 @@ has them.
 | Part | What changes | Why |
 |---|---|---|
 | `email/renderer.go`, `template.go` | The shell takes a second kind of content: an answer, without "expires" and with its own preheader. The two code emails stay byte for byte | FR-027 |
-| `media/types.go`, `trusted.go`, `format.go`, `limits.go`, `publish.go`, `attach.go` | Kind `VOICE`, private, with its step in between; brand `M4A `; OGG | research R8 |
+| `media/types.go`, `trusted.go`, `format.go`, `limits.go`, `publish.go`, `attach.go` | Kind `VOICE`, private, with its step in between; a rule each for `audio/webm` and `audio/mp4` in the check of the first bytes, with the brand `M4A `; OGG | research R8 |
 | `content/terms.go` | Counts questions before a علم is deleted | data-model.md |
 | `publicsite/` | `questions.go`; home, search, site map; the guard learns two names | FR-033–FR-036 |
 | `settings/settings.go`, `settings-tabs`, tab «الأسئلة» | Five fields | FR-043 |
 | `cmd/worker/main.go` | Loops: delivery, bot, purge, storage once a day | research R5, R7, R10, R13 |
 | `auth.AskedByItself` | Two routes more | FR-041 |
-| `deploy/caddy/Caddyfile`, the rehearsal's copy of its headers, 009's `edge.md` | `microphone=(self)`; no-referrer and noindex on `/ask/track/*` | FR-022, FR-009 |
+| `deploy/caddy/Caddyfile`, the rehearsal's copy of its headers, 009's `edge.md` | `microphone=(self)`; no-referrer and noindex on `/ask/track/*`; the log without headers, private links and search words (research R4) | FR-022, FR-009, FR-039 |
 | `deploy/compose.yaml` (`postgres`) | `log_error_verbosity=terse` | Its log would show a whole question with its address (research R1) |
 | `deploy/compose.yaml`, `*.env.example`, `make-secrets.sh`, `deploy-guard.sh`, `host-check.sh`, `backup.sh` | Two keys made by themselves, one typed; new warnings; one row after a backup | FR-030, FR-044 |
 | `app/admin/page.tsx`, `admin-sidebar` | The dashboard; numbers beside the entries | FR-041 |
@@ -55,8 +55,9 @@ thumbnails stay, as 005 left them.
 
 **Tests that hold "there are no questions yet"** and are turned round on purpose, each named in its commit: two cases of
 `navigation.test.ts`, `e2e/layout.spec.ts` (`/ask`, `/qa`), `e2e/public/about.spec.ts`, `e2e/public/home.spec.ts`,
-`e2e/admin-access.spec.ts` (`/admin` leads to السلاسل والدروس), the header check of `rehearsal-server.sh`. No other check
-changes.
+`e2e/admin-access.spec.ts` (`/admin` leads to السلاسل والدروس), the header check of `rehearsal-server.sh`. And the test of
+the database's lists, `internal/db/content_schema_test.go`: the kinds become `AUDIO,DOCUMENT,IMAGE,VIDEO,VOICE`, and the
+audit modules end with `,CONTENT,SETTINGS,QUESTIONS`; it stays as strict as it is. No other check changes.
 
 ## Summary
 
