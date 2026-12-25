@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/storage"
 )
 
@@ -151,10 +152,22 @@ func (s *steps) DeletePublicObject(_ context.Context, key string) error {
 	s.log = append(s.log, "delete "+key)
 	return s.deleteFails
 }
+func (s *steps) DeletePublicFolders(_ context.Context, folders ...string) ([]string, error) {
+	s.log = append(s.log, "delete "+strings.Join(folders, " "))
+	if s.deleteFails != nil {
+		return folders[1:], s.deleteFails
+	}
+	return folders, nil
+}
 func (s *steps) DeleteMultipartObject(context.Context, string, string) error { return nil }
 func (s *steps) PublicURL(key string) string                                 { return storage.PublicURL(s.base, key) }
 func (s *steps) Clear(_ context.Context, address string) error {
 	s.log = append(s.log, "clear "+address)
+	return s.notClear
+}
+
+func (s *steps) ClearFolders(_ context.Context, addresses ...string) error {
+	s.log = append(s.log, "clear "+strings.Join(addresses, " "))
 	return s.notClear
 }
 
@@ -175,6 +188,117 @@ func TestTheFileGoesFirstAndItsCopiesAfter(t *testing.T) {
 			err := NewStore(&test.steps, &test.steps).DeletePublicObject(context.Background(), "media/a.mp3")
 			if (err != nil) != test.fails || !reflect.DeepEqual(test.steps.log, test.want) {
 				t.Fatalf("did %v and returned %v", test.steps.log, err)
+			}
+		})
+	}
+}
+
+// The request of specs/005-own-video/contracts/media-pipeline.md, word for word.
+func TestClearFoldersAsksForEverythingBelowThem(t *testing.T) {
+	var got map[string]any
+	var asked atomic.Int32
+	edge := client(t, func(w http.ResponseWriter, r *http.Request) {
+		asked.Add(1)
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		_, _ = io.WriteString(w, `{"success":true,"errors":[]}`)
+	})
+	if err := edge.ClearFolders(context.Background(), mediaBase+"/media/a/", mediaBase+"/media/b/"); err != nil {
+		t.Fatalf("clearing: %v", err)
+	}
+	want := map[string]any{"prefixes": []any{"media.alshimy.example/media/a/", "media.alshimy.example/media/b/"}}
+	if !reflect.DeepEqual(got, want) || asked.Load() != 1 {
+		t.Fatalf("asked %d times, body = %v, want %v", asked.Load(), got, want)
+	}
+	// Without its last stroke or its path an address would clear other films.
+	for _, address := range []string{"", "https://media.alshimy.example/", "https://media.alshimy.example", mediaBase + "/media/a", mediaBase + "/media/a/b", mediaBase + "/media/", "/media/a/"} {
+		if err := edge.ClearFolders(context.Background(), address); err == nil {
+			t.Errorf("%q was cleared", address)
+		}
+	}
+	if err := edge.ClearFolders(context.Background()); err != nil {
+		t.Errorf("nothing to clear: %v", err)
+	}
+	if asked.Load() != 1 {
+		t.Errorf("asked %d times", asked.Load())
+	}
+}
+
+// The free plan takes 100 folders in a request and 5 requests a minute.
+func TestClearFoldersKeepsToTheLimits(t *testing.T) {
+	if 5*foldersGap < time.Minute || foldersInOne != 100 {
+		t.Fatalf("a request every %s with %d folders", foldersGap, foldersInOne)
+	}
+	var sizes []int
+	var times []time.Time
+	edge := client(t, func(w http.ResponseWriter, r *http.Request) {
+		var body struct{ Prefixes []string }
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		sizes, times = append(sizes, len(body.Prefixes)), append(times, time.Now())
+		_, _ = io.WriteString(w, `{"success":true}`)
+	})
+	if edge.gap != foldersGap {
+		t.Fatalf("the client waits %s", edge.gap)
+	}
+	edge.gap = 60 * time.Millisecond
+	addresses := make([]string, 201)
+	for i := range addresses {
+		addresses[i] = fmt.Sprintf("%s/media/%d/", mediaBase, i)
+	}
+	if err := edge.ClearFolders(context.Background(), addresses...); err != nil {
+		t.Fatal(err)
+	}
+	// A call of its own waits too.
+	if err := edge.ClearFolders(context.Background(), addresses[0]); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(sizes, []int{100, 100, 1, 1}) {
+		t.Fatalf("folders in each request = %v", sizes)
+	}
+	for i := 1; i < len(times); i++ {
+		if gap := times[i].Sub(times[i-1]); gap < 50*time.Millisecond {
+			t.Errorf("request %d came after %s", i+1, gap)
+		}
+	}
+	edge.gap = time.Hour
+	_ = edge.ClearFolders(context.Background(), addresses[0])
+	stopped, stop := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer stop()
+	if err := edge.ClearFolders(stopped, addresses[0]); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("waiting while the worker stops = %v", err)
+	}
+}
+
+func TestClearFoldersStopsAtARefusal(t *testing.T) {
+	edge := client(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"success":false,"errors":[{"message":"bad `+token+`"}]}`)
+	})
+	if err := edge.ClearFolders(context.Background(), mediaBase+"/media/a/"); !errors.Is(err, ErrNotCleared) || strings.Contains(err.Error(), token) {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+// The storage alone would leave a year of copies at Cloudflare. This fails when
+// Store lets a call for folders through to the storage it wraps (research R11).
+func TestFoldersGoFirstAndTheirCopiesAfter(t *testing.T) {
+	const one, two = "media/a/", "media/b/"
+	deleted := "delete " + one + " " + two
+	broken := errors.New("broken")
+	for name, test := range map[string]struct {
+		steps steps
+		want  []string
+		gone  []string
+		fails bool
+	}{
+		"both work":              {steps{base: mediaBase}, []string{deleted, "clear " + mediaBase + "/" + one + " " + mediaBase + "/" + two}, []string{one, two}, false},
+		"one folder is not gone": {steps{base: mediaBase, deleteFails: broken}, []string{deleted, "clear " + mediaBase + "/" + two}, []string{two}, true},
+		"the copies are kept":    {steps{base: mediaBase, notClear: broken}, []string{deleted, "clear " + mediaBase + "/" + one + " " + mediaBase + "/" + two}, nil, true},
+		"no public address":      {steps{}, []string{deleted}, nil, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var store media.RetiredFileStore = NewStore(&test.steps, &test.steps)
+			gone, err := store.DeletePublicFolders(context.Background(), one, two)
+			if (err != nil) != test.fails || !reflect.DeepEqual(test.steps.log, test.want) || !reflect.DeepEqual(gone, test.gone) {
+				t.Fatalf("did %v, gone %v, returned %v", test.steps.log, gone, err)
 			}
 		})
 	}

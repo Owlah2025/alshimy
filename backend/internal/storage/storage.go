@@ -173,8 +173,13 @@ func (c *Client) PutObject(ctx context.Context, key string, body []byte, content
 // operation. Callers provide only a media-owned prefix; source quarantine
 // objects are never removed through this helper.
 func (c *Client) DeletePrefix(ctx context.Context, prefix string) error {
+	return c.deletePrefix(ctx, c.bucket, prefix)
+}
+
+func (c *Client) deletePrefix(ctx context.Context, bucket, prefix string) error {
+	var kept []string
 	paginator := s3.NewListObjectsV2Paginator(c.s3, &s3.ListObjectsV2Input{
-		Bucket: aws.String(c.bucket),
+		Bucket: aws.String(bucket),
 		Prefix: aws.String(prefix),
 	})
 	for paginator.HasMorePages() {
@@ -189,14 +194,29 @@ func (c *Client) DeletePrefix(ctx context.Context, prefix string) error {
 		for _, object := range page.Contents {
 			objects = append(objects, s3types.ObjectIdentifier{Key: object.Key})
 		}
-		if _, err := c.s3.DeleteObjects(ctx, &s3.DeleteObjectsInput{
-			Bucket: aws.String(c.bucket),
+		out, err := c.s3.DeleteObjects(ctx, &s3.DeleteObjectsInput{
+			Bucket: aws.String(bucket),
 			Delete: &s3types.Delete{Objects: objects, Quiet: aws.Bool(true)},
-		}); err != nil {
+		})
+		if err != nil {
 			return fmt.Errorf("deleting objects below %q: %w", prefix, err)
 		}
+		// The storage answers 200 also when it keeps some of them.
+		for _, refused := range out.Errors {
+			kept = append(kept, aws.ToString(refused.Key))
+		}
+	}
+	if len(kept) > 0 {
+		return &NotDeletedError{Keys: kept}
 	}
 	return nil
+}
+
+// NotDeletedError names the files that the storage refused to delete.
+type NotDeletedError struct{ Keys []string }
+
+func (e *NotDeletedError) Error() string {
+	return fmt.Sprintf("the storage kept %d files, the first is %q", len(e.Keys), e.Keys[0])
 }
 
 // DownloadObject fetches an object's full bytes, for small objects. For large

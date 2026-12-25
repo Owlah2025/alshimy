@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -136,6 +138,68 @@ func (c *Client) DeletePublicObject(ctx context.Context, publicKey string) error
 		return fmt.Errorf("deleting public object %q: %w", publicKey, err)
 	}
 	return nil
+}
+
+// A film is a folder of the public bucket. Every try to prepare it writes a
+// folder of its own below, so nothing is ever written over (spec 005).
+const filmFolder = `media/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/`
+
+var (
+	filmFile        = regexp.MustCompile(`\A` + filmFolder + `hls/[0-9a-f]{24}/(?:[a-z0-9]+/)?[a-z0-9]+(\.m3u8|\.ts|\.mp3)\z`)
+	filmOrTryFolder = regexp.MustCompile(`\A` + filmFolder + `(?:hls/[0-9a-f]{24}/)?\z`)
+	filmFileTypes   = map[string]string{".m3u8": "application/vnd.apple.mpegurl", ".ts": "video/mp2t", ".mp3": "audio/mpeg"}
+)
+
+// PutPublicFile writes one prepared file of a film from the disk. title is the
+// name that the sound is saved under when a visitor downloads it.
+func (c *Client) PutPublicFile(ctx context.Context, publicKey, localPath, title string) error {
+	if c.publicBucket == "" {
+		return ErrPublicBucketNotConfigured
+	}
+	name := filmFile.FindStringSubmatch(publicKey)
+	if name == nil {
+		return fmt.Errorf("refusing to write %q, which is no file of a film", publicKey)
+	}
+	file, err := os.Open(localPath)
+	if err != nil {
+		return fmt.Errorf("opening a prepared file: %w", err)
+	}
+	defer func() { _ = file.Close() }()
+	contentType := filmFileTypes[name[1]]
+	var disposition *string
+	if contentType == "audio/mpeg" {
+		disposition = aws.String(audioDisposition(title))
+	}
+	if _, err := c.s3.PutObject(ctx, &s3.PutObjectInput{
+		Bucket: aws.String(c.publicBucket), Key: aws.String(publicKey), Body: file,
+		ContentType: aws.String(contentType), CacheControl: aws.String(publicCacheControl), ContentDisposition: disposition,
+	}); err != nil {
+		return fmt.Errorf("writing public file %q: %w", publicKey, err)
+	}
+	return nil
+}
+
+// DeletePublicFolders deletes folders of films with everything in them and
+// returns those that are gone whole. One that is not does not hold up the
+// others. A folder that is gone already counts as gone.
+func (c *Client) DeletePublicFolders(ctx context.Context, folders ...string) ([]string, error) {
+	if c.publicBucket == "" {
+		return nil, ErrPublicBucketNotConfigured
+	}
+	var gone []string
+	var failures []error
+	for _, folder := range folders {
+		if !filmOrTryFolder.MatchString(folder) {
+			failures = append(failures, fmt.Errorf("refusing to delete %q, which is no folder of a film", folder))
+			continue
+		}
+		if err := c.deletePrefix(ctx, c.publicBucket, folder); err != nil {
+			failures = append(failures, err)
+			continue
+		}
+		gone = append(gone, folder)
+	}
+	return gone, errors.Join(failures...)
 }
 
 // CheckPublicBucket verifies the public bucket is reachable.
