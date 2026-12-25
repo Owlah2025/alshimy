@@ -84,8 +84,7 @@ export const neutralRoot = "/";
 /**
  * The home surface for a role, or `null` when there is none.
  *
- * An admin lands on the admin area; a student lands on the home page until 007 builds their
- * account page. `SessionRole` is a closed union, but the role arriving here is read off `GET /session`
+ * An admin lands on the admin area; a student lands on حسابي. `SessionRole` is a closed union, but the role arriving here is read off `GET /session`
  * without validation, so nothing at runtime guarantees membership: an unrecognised role returns
  * `null` ("this principal has no home surface") and each caller decides what to do about that.
  *
@@ -95,8 +94,7 @@ export const neutralRoot = "/";
 export function roleRoot(role: SessionRole): string | null {
   switch (role) {
     case "STUDENT":
-      // حسابي (`/me`) comes with 007 (spec 009, FR-010).
-      return "/";
+      return "/me";
     case "ADMIN":
       return "/admin";
     default:

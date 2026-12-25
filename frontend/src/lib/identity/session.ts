@@ -128,6 +128,11 @@ export function enterSession(session: AuthenticatedSession): void {
   setSession(session);
 }
 
+/** The student has corrected the name: the rest of the session stays as it is. */
+export function renameInSession(name: string): void {
+  if (current) publish({ ...current, display_name: name });
+}
+
 /** The current session without its secret, or null when signed out. */
 export function getSessionView(): SessionView | null {
   return currentView;

@@ -67,3 +67,25 @@ Ahmed answered Q1 to Q16 on the same day: all as proposed.
 | After sign-up | «كمّل من مكان ما كنت» when the page before is not an exam; «كمّل للاختبار» when it is; «روح لحسابي» without one |
 | New password | «بعد الحفظ هتخرج من أي جهاز تاني كنت داخل منه.» «لسه معملتش حساب؟ اعمل حساب جديد.» |
 | Everywhere | «كلمة المرور» is «كلمة السر» now, also in the panel (Q14) |
+
+## «حسابي» (T018-T022)
+
+- **`GET /me/exams` and its section wait for the exams (phase 7).** Before them the route could only answer an empty list, and
+  FR-010 wants no empty place for what is not built. The same holds for «امسح حسابي» (phase 12) and Telegram (phase 10).
+- `GET /me/series` is in a new package, `internal/listening`, which gets the two routes of phase 5.
+- The gate of the page is the read itself: `studentRead` asks `/me`, and the API checks the session and the role there. No route
+  "am I a student" was added, and the page asks for the rest only after the first answer.
+- The question who is signed in left `session-rehydrator.tsx` for `session-question.ts`, so its pauses can be tested without a
+  browser. The panel and «غيّر كلمة السر» ask once, as before; `/me` asks until there is an answer (research R6).
+- A page for signing in now takes the mark away when the API says 401 to a browser that has it. Without this the menu led a
+  student whose session had ended to `/me` and back at every press.
+- `sessions` of the panel and «حسابي» draw the same list (`components/account/session-list.tsx`). It has only times, as in
+  009 (D9): no kind of device and no place are kept.
+- «حسابي» is in the menu and in the header of a desktop again, so the pictures that Ahmed accepted with either of them no longer
+  match. I changed none of them and set none back to waiting: **the job "Screenshots (baselines …)" stays red until he says yes to
+  the new ones** (T067).
+
+| Where | Words that no artboard has (Q16) |
+|---|---|
+| Name | «عدّل الاسم» «احفظ الاسم» «بيتحفظ…» «الاسم اتحفظ.» |
+| Nothing heard | «شوف السلاسل» under the sentence of ui-routes.md |

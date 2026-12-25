@@ -54,6 +54,9 @@ export type PublicPage = {
 /** A private link that is nobody's. `track.spec.ts` has real ones. */
 export const UNKNOWN_TRACK = `/ask/track/${"A".repeat(43)}`;
 
+/** Pages in the frame of the public site that only a student sees, with specs of their own (`e2e/me.spec.ts`). */
+export const STUDENT_PAGES = ["me/page.tsx"];
+
 export const PUBLIC_PAGES: PublicPage[] = [
   { file: "page.tsx", path: "/", title: TAWHID.title },
   { file: "series/page.tsx", path: "/series", title: "المكتبة" },

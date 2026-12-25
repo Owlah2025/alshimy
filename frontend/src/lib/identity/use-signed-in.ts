@@ -3,10 +3,11 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { getSession } from "../api/identity";
+import { ProblemError } from "../api/problem";
 import { hasAccountMark } from "./account-mark";
 import { enter } from "./enter";
 import { postAuthenticationDestination, safeReturnTo } from "./return-to";
-import { getSessionResolution, getSessionView, setSession } from "./session";
+import { clearSession, getSessionResolution, getSessionView, setSession } from "./session";
 
 /**
  * Whoever is signed in already goes on at once from «حساب جديد» and «تسجيل الدخول». Asked is only in a browser with the mark
@@ -28,8 +29,11 @@ export function useGoOnWhenSignedIn(): void {
         if (left || getSessionResolution() === "AUTHENTICATED") return;
         setSession(session);
         goOn();
-        // A refusal means that somebody signs in here, which is what the page is for.
-      }, () => {});
+      }, (error) => {
+        // Signed out for the API: the mark goes (research R6). Anything else leaves it, and somebody signs in here.
+        const signedOut = error instanceof ProblemError && error.problem.status === 401;
+        if (signedOut && getSessionResolution() === "UNRESOLVED") clearSession();
+      });
     }
     return () => {
       left = true;

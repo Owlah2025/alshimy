@@ -6,10 +6,10 @@ import { AuthDone, AuthPage, AuthTabs } from "@/components/auth/auth-page";
 import { CodeStep } from "@/components/auth/code-step";
 import { EmailField } from "@/components/auth/email-field";
 import { useHumanCheck, WithHumanCheck } from "@/components/auth/human-check";
+import { NameField } from "@/components/auth/name-field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { proveSignUpCode, signUp } from "@/lib/api/identity";
 import { emailUntil } from "@/lib/api/http";
@@ -24,14 +24,13 @@ import {
   rememberCode,
   type PendingCode,
 } from "@/lib/identity/email-code";
-import { cleanName, firstName, nameMistake, nameWords, onlyMarks } from "@/lib/identity/full-name";
+import { cleanName, firstName, nameMistake } from "@/lib/identity/full-name";
 import { neutralRoot, roleRoot, withReturnTo } from "@/lib/identity/return-to";
 import { enterSession, type AuthenticatedSession } from "@/lib/identity/session";
 import { useReturnTo } from "@/lib/identity/use-return-to";
 import { useGoOnWhenSignedIn } from "@/lib/identity/use-signed-in";
 import { emailMistake, passwordMinimum, passwordMistake } from "@/lib/identity/validation";
 import { strings } from "@/lib/strings";
-import { cn } from "@/lib/utils";
 
 const words = strings.auth.signup;
 
@@ -166,33 +165,12 @@ export function SignupForm() {
     );
   }
 
-  const name = nameHint(fields.name);
   return (
     <AuthPage heading={words.title} intro={words.intro} back={back}>
       <AuthTabs here="signup" signup={withReturnTo("/auth/signup", returnTo)} login={withReturnTo("/auth/login", returnTo)} />
       <form className="mt-4 flex flex-col gap-3.5 no-js:hidden" onSubmit={submit} noValidate data-testid="signup-form">
         {full && !said ? <Alert tone="info" title={full} /> : null}
-        <Field
-          label={words.name}
-          htmlFor="full-name"
-          required
-          hint={name.red ? undefined : name.text}
-          goodNews={name.fits}
-          unfinished={!name.fits && fields.name.trim() !== ""}
-          error={name.red ? name.text : undefined}
-        >
-          <Input
-            id="full-name"
-            ref={controls.name}
-            autoComplete="name"
-            required
-            className={cn("font-display text-[19px]", name.fits && "border-sh-success dark:border-badge-completed-foreground")}
-            value={fields.name}
-            onChange={(event) => change("name")(event.target.value)}
-            aria-invalid={wrong.name && !name.fits ? true : undefined}
-            aria-describedby={name.red ? "full-name-error" : "full-name-hint"}
-          />
-        </Field>
+        <NameField ref={controls.name} value={fields.name} onChange={change("name")} refused={wrong.name} />
         <EmailField id="email" ref={controls.email} value={fields.email} onChange={change("email")} error={wrong.email} />
         <Field label={words.password} htmlFor="password" required hint={strings.auth.common.passwordRule} error={wrong.password}>
           <PasswordInput
@@ -214,29 +192,11 @@ export function SignupForm() {
           </Button>
         </WithHumanCheck>
         <div role="alert" className="empty:hidden">
-          {wrong.name && !name.fits ? <p className="text-[13px] text-destructive">{words.noName}</p> : null}
+          {wrong.name && nameMistake(fields.name) ? <p className="text-[13px] text-destructive">{words.noName}</p> : null}
         </div>
       </form>
     </AuthPage>
   );
-}
-
-/** What stands under the name while it is typed. */
-function nameHint(typed: string): { text: string; fits?: true; red?: true } {
-  const hints = words.nameHint;
-  if (typed.trim() === "") return { text: hints.empty };
-  switch (nameMistake(typed)) {
-    case null:
-      return { text: hints.fits, fits: true };
-    case "LETTERS_ONLY":
-      return { text: onlyMarks(typed) ? hints.marks : hints.letters, red: true };
-    case "TOO_FEW_WORDS":
-      return { text: hints.fewWords(nameWords(typed)) };
-    case "TOO_SHORT":
-      return { text: hints.short };
-    case "TOO_LONG":
-      return { text: hints.long, red: true };
-  }
 }
 
 /** The fields that the server refused, or null when it said something else. */

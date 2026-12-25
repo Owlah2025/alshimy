@@ -372,7 +372,7 @@ x-robots-tag: noindex, nofollow
 cache-control: private, no-store
 HEADERS
     # Nothing that Cloudflare could keep by mistake.
-    for path in / /series /about /auth/login /api/v1/home /api/v1/session/bootstrap; do
+    for path in / /series /about /auth/login /me /api/v1/home /api/v1/session/bootstrap; do
       asked cloudflare "$path" -o /dev/null -D - | grep -i '^cache-control:' | grep -qiE 'no-store|private' || fail "$path could be stored: $(asked cloudflare "$path" -o /dev/null -D - | grep -i '^cache-control')"
     done
     seen "no connection without the certificate; www; the headers of contracts/edge.md; no page can be stored"

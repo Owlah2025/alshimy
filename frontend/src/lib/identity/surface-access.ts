@@ -13,12 +13,13 @@ import type { SessionResolution } from "./session";
  *
  * - A visitor with no session is sent to sign in, carrying the page they asked for so they land
  *   there afterwards.
- * - A signed-in principal of another role is left where they are: the admin layout asks the server
- *   and shows the "not allowed" page itself (`contracts/ui-routes.md`).
+ * - A signed-in principal of another role is left where they are: the page asks the server, and shows
+ *   the "not allowed" page or leads to the panel itself (`contracts/ui-routes.md`).
  * - An unresolved session decides nothing yet.
  */
 const workspaceRoles: Record<string, SessionRole> = {
   admin: "ADMIN",
+  me: "STUDENT",
 };
 
 /** The role a path's area belongs to, or null when the path is not a role area. */

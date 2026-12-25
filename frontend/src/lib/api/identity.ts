@@ -99,6 +99,25 @@ export type OwnSession = {
   ends_at: string;
 };
 
+/** The student's own account, as `GET /me` has it. */
+export type StudentProfile = {
+  name: string;
+  /** Three words, as an exam asks for. An account of before may have fewer. */
+  name_complete: boolean;
+  name_locked: boolean;
+  email: string;
+  /** Null while the site has no bot. */
+  telegram: { linked: boolean; dropped: boolean } | null;
+};
+
+/** One series that the student began (`GET /me/series`). */
+export type BegunSeries = { title: string; slug: string; image: string | null; heard: number; lessons: number; at: string | null };
+
+/** Corrects the student's own name, while it is open (BR-A3). */
+export function renameStudent(name: string, csrf: string) {
+  return authenticatedRequest<StudentProfile>("/me", "PATCH", csrf, { name }) as Promise<StudentProfile>;
+}
+
 /** Ends every session of the account, this one too, then clears the cookie. */
 export function deleteAllSessions(csrf: string) {
   return authenticatedRequest<null>("/sessions", "DELETE", csrf);

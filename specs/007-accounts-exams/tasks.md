@@ -86,9 +86,9 @@ Ahmed: the assumed answers are built.
 
 - [x] T018 [P] [US3] Integration tests: `GET /me` and `PATCH /me` with every kind of name, locked, an admin; the change is in the security events without the names; the list of devices and ending all of them (FR-009, FR-010)
 - [x] T019 [P] [US3] The sweep of T007 with its cases: nobody, an admin, a stopped and a deleted student, a second student; nothing under `/me` is stored on the way; an unknown field in a body is refused (FR-009, FR-046)
-- [ ] T020 [US3] `identity/student.go` with its handlers; `GET /me/series` and `GET /me/exams` with what exists by then (FR-009, FR-010)
-- [ ] T021 [US3] Page `/me` with `components/account/`, `lib/identity/require-student.ts`; opened in `navigation.ts` with `accountSection`, `roleRoot`, the icon in the header and the turned-round tests (FR-009, FR-010, FR-050, D7–D10)
-- [ ] T022 [US3] Playwright: a full and an empty account; the name corrected, too short, locked; signed out from another device; an admin and a visitor at `/me`; a series and an exam from here; axe (US3)
+- [x] T020 [US3] `identity/student.go` with its handlers; `GET /me/series` and `GET /me/exams` with what exists by then (FR-009, FR-010)
+- [x] T021 [US3] Page `/me` with `components/account/`, `lib/identity/require-student.ts`; opened in `navigation.ts` with `accountSection`, `roleRoot`, the icon in the header and the turned-round tests (FR-009, FR-010, FR-050, D7–D10)
+- [x] T022 [US3] Playwright: a full and an empty account; the name corrected, too short, locked; signed out from another device; an admin and a visitor at `/me`; a series and an exam from here; axe (US3)
 
 ---
 
