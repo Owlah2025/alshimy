@@ -1,12 +1,14 @@
-import type { StoredAnswer } from "@/lib/api/admin-questions";
-import { formatDuration } from "@/lib/formatters/size";
+"use client";
+
+import { questionsApi, type StoredAnswer } from "@/lib/api/admin-questions";
 import { lessonLink } from "@/lib/questions/track";
 import { strings } from "@/lib/strings";
+import { RecordingRow } from "./recording-row";
 
 const words = strings.desk;
 
-/** An answer to read: its text, its recording and its lesson, whichever there are. */
-export function AnswerView({ answer }: { answer: StoredAnswer }) {
+/** The answer that the server has for a question: its text, its recording and its lesson, whichever there are. */
+export function AnswerView({ questionID, answer }: { questionID: string; answer: StoredAnswer }) {
   const { text, voice, lesson } = answer;
   return (
     <div className="flex flex-col gap-2" data-testid="answer-view">
@@ -15,7 +17,7 @@ export function AnswerView({ answer }: { answer: StoredAnswer }) {
           {text}
         </p>
       ) : null}
-      {voice ? <p className="rounded-md bg-background px-3 py-2 text-[13px]">{words.voice(formatDuration(voice.duration_sec))}</p> : null}
+      {voice ? <RecordingRow key={voice.id} duration={voice.duration_sec} fetchFile={(signal) => questionsApi.recording(questionID, signal)} /> : null}
       {lesson ? (
         <div className="rounded-md bg-sh-navy-50 px-3 py-2 text-[13px] text-sh-navy-700 dark:bg-secondary dark:text-primary">
           <p className="font-semibold">{lesson.title}</p>

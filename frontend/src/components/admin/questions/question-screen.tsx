@@ -84,7 +84,11 @@ function Desk({
   const [fields, setFields] = React.useState(() => fieldsOf(initial.answer));
   const [saving, setSaving] = React.useState<{ state: DraftState; error?: unknown }>({ state: "same" });
   const [asking, setAsking] = React.useState<"close" | "discard" | null>(null);
-  const { setDirty, dialog } = useLeaveGuard(words.leave, { links: true });
+  /** A recording that the draft does not have yet. */
+  const [recording, setRecording] = React.useState(false);
+  /** How often the draft was thrown away: a recording on its way goes with it. */
+  const [thrownAway, setThrownAway] = React.useState(0);
+  const { setDirty, dialog } = useLeaveGuard(recording ? words.recorder.leave : words.leave, { links: true });
 
   const { id } = initial;
   const [saver] = React.useState(() => {
@@ -119,8 +123,8 @@ function Desk({
   }, [saver]);
 
   const open = question.status === "received" || question.status === "in_progress";
-  // A draft that cannot be saved is lost with the page.
-  const unsaved = open && ["failed", "refused", "conflict"].includes(saving.state);
+  // A draft that cannot be saved is lost with the page, and so is a recording that has not arrived.
+  const unsaved = open && (recording || ["failed", "refused", "conflict"].includes(saving.state));
   React.useEffect(() => setDirty(unsaved), [unsaved, setDirty]);
 
   /** Every other change of the question, in its turn. */
@@ -195,6 +199,7 @@ function Desk({
             </p>
           ) : null}
           <DraftForm
+            key={thrownAway}
             question={question}
             telegram={telegram}
             fields={fields}
@@ -206,6 +211,7 @@ function Desk({
               setFields(next);
               saver.change(inputOf(next));
             }}
+            onPending={setRecording}
             onSent={(after) => {
               onNotice(null);
               setQuestion(after);
@@ -291,6 +297,7 @@ function Desk({
         onConfirm={() => {
           setAsking(null);
           setFields(fieldsOf(null));
+          setThrownAway((times) => times + 1);
           saver.change(emptyAnswer);
           saver.flush();
           onNotice({ ok: words.discarded });

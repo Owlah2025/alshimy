@@ -109,7 +109,7 @@ export function SentAnswer({
             .filter(Boolean)
             .join(" · ")}
         </p>
-        <AnswerView answer={answer} />
+        <AnswerView questionID={id} answer={answer} />
       </section>
       {lines.length > 0 ? (
         <ul aria-label={words.deliveries} data-testid="deliveries" className="flex flex-col gap-1 border-t border-table-line pt-3 text-small">

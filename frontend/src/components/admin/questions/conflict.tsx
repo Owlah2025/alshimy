@@ -45,7 +45,7 @@ export function Conflict({
             {theirs.status === "closed" ? (
               <p className="text-small">{words.theirsClosed}</p>
             ) : theirs.answer ? (
-              <AnswerView answer={theirs.answer} />
+              <AnswerView questionID={id} answer={theirs.answer} />
             ) : (
               <p className="text-small text-muted-foreground">{words.theirsEmpty}</p>
             )}

@@ -6,30 +6,37 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { formatDuration } from "@/lib/formatters/size";
 import { secondOf, type AnswerFields } from "@/lib/questions/desk";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 import { describe, textButtonClass } from "../panel";
 import { RadioSegmented } from "../radio-segmented";
 import { LessonPicker } from "./lesson-picker";
+import { AnswerRecorder, type VoicePending } from "./recorder";
 
 const words = strings.desk;
 
 export type AnswerErrors = Partial<Record<"text" | "voice_id" | "item_id" | "item_at_sec" | "visibility", string>>;
 
-/** The fields of an answer (Admin artboard): its text, the lesson it points to, and who can read it. */
+/** The fields of an answer (Admin artboard): its text, its recording, the lesson it points to, and who can read it. */
 export function AnswerEditor({
   id,
+  questionID,
+  recorded,
   fields,
   onChange,
+  onPending,
   errors,
   staysPrivate = false,
   saved,
 }: {
   id: string;
+  questionID: string;
+  /** The recording that the server has for this question. */
+  recorded: string | null;
   fields: AnswerFields;
   onChange: (fields: AnswerFields) => void;
+  onPending: (pending: VoicePending) => void;
   errors: AnswerErrors;
   /** The answer was sent to the asker alone, and that does not change any more (BR-N4). */
   staysPrivate?: boolean;
@@ -69,9 +76,21 @@ export function AnswerEditor({
         />
       </Field>
       {saved}
-      {voice ? (
-        <p className="rounded-md bg-background px-3 py-2 text-[13px]">{words.voice(formatDuration(voice.duration_sec))}</p>
-      ) : null}
+      <AnswerRecorder
+        questionID={questionID}
+        voice={voice}
+        stored={recorded}
+        error={errors.voice_id}
+        onChange={(next) => edit({ voice: next })}
+        onPending={onPending}
+      >
+        {lesson ? null : (
+          <Button type="button" variant="secondary" className="h-[52px] rounded-[10px] border-input bg-card text-small" onClick={() => setPicking(true)}>
+            <Link2 aria-hidden />
+            {words.link}
+          </Button>
+        )}
+      </AnswerRecorder>
       {lesson ? (
         <div role="group" aria-label={words.linkedAria} data-testid="linked-lesson" className="flex flex-col gap-2 rounded-md bg-sh-navy-50 px-3 py-2.5 dark:bg-secondary">
           <div className="flex flex-wrap items-center justify-between gap-x-3">
@@ -113,12 +132,7 @@ export function AnswerEditor({
             <p className="text-[13px] text-muted-foreground">{words.lessonHidden}</p>
           )}
         </div>
-      ) : (
-        <Button type="button" variant="secondary" size="sm" className="self-start border-input bg-card text-small" onClick={() => setPicking(true)}>
-          <Link2 aria-hidden />
-          {words.link}
-        </Button>
-      )}
+      ) : null}
       <RadioSegmented
         id={`${id}-visibility`}
         label={words.visibility}

@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { useAction } from "../use-action";
 import { AnswerEditor, type AnswerErrors } from "./answer-editor";
 import { Conflict } from "./conflict";
+import type { VoicePending } from "./recorder";
 
 const words = strings.desk;
 
@@ -22,6 +23,7 @@ export function DraftForm({
   saving,
   saver,
   onFields,
+  onPending,
   onSent,
   onTake,
   onKeep,
@@ -32,6 +34,8 @@ export function DraftForm({
   saving: { state: DraftState; error?: unknown };
   saver: DraftSaver;
   onFields: (fields: AnswerFields) => void;
+  /** Whether there is a recording that the answer does not have yet. */
+  onPending: (pending: boolean) => void;
   onSent: (question: Question) => void;
   onTake: (theirs: Question) => void;
   onKeep: (theirs: Question) => void;
@@ -39,6 +43,11 @@ export function DraftForm({
   const id = React.useId();
   const { busy, error, setError, run } = useAction();
   const [missing, setMissing] = React.useState<AnswerErrors>({});
+  const [voice, setVoice] = React.useState<VoicePending>(null);
+  React.useEffect(() => {
+    onPending(voice !== null);
+    return () => onPending(false);
+  }, [voice, onPending]);
   const { state } = saving;
   const refused = error ?? (state === "refused" ? saving.error : null);
   const errors: AnswerErrors = { ...answerErrors(refused), ...missing };
@@ -80,7 +89,10 @@ export function DraftForm({
       {overtaken ? <Conflict id={question.id} onTake={onTake} mayKeep={(theirs) => !theirsIsOver(theirs)} onKeep={onKeep} /> : null}
       <AnswerEditor
         id={id}
+        questionID={question.id}
+        recorded={question.answer?.voice?.id ?? null}
         fields={fields}
+        onPending={setVoice}
         errors={errors}
         onChange={(next) => {
           setMissing({});
@@ -100,9 +112,9 @@ export function DraftForm({
       ) : null}
       <div className="flex flex-col gap-1.5">
         <p id={`${id}-way`} className="text-[13px] text-muted-foreground">
-          {words.way[nextWay(question, telegram)]}
+          {voice ? words.recorder[voice] : words.way[nextWay(question, telegram)]}
         </p>
-        <Button type="submit" className="w-full" disabled={busy || overtaken} aria-describedby={`${id}-way`}>
+        <Button type="submit" className="w-full" disabled={busy || overtaken || voice !== null} aria-describedby={`${id}-way`}>
           {busy ? words.sending : words.send}
         </Button>
       </div>
