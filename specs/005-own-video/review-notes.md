@@ -186,3 +186,57 @@ Lines of Go, code and tests apart:
 - **`updated_at` moves only for a published lesson**, because it is the date of the site map.
 - **Test turned round on purpose**: `publicsite/series_integration_test.go` said that a film of ours is not offered.
   `own_video_integration_test.go` beside it says what is offered.
+
+## The player (T033 to T040, T043, T044)
+
+- **One set of rules for sound and film.** `use-audio.ts` became `use-media.ts`: the machine of 003 for any media element.
+  `useFilm` gives it the picture's source. The provider holds both, and the one that played last has the lock screen and the
+  other tabs. No test of 003 changed.
+- **What the device remembers** (`alshimy.listening.v1`) has three new fields that may be missing: place and length of the
+  film, and that it was used last. An entry from before is read as it was. Taking «سمعته» back clears both places.
+- **Handing over inside one visit goes by the place itself** and not by the memory, because the memory offers no place in the
+  last half minute of a lesson. After a reload the rule of 003 holds: such a lesson begins at 0.
+- **Two faults that only the browser showed**, each with a unit test now: the second film of a visit stayed paused with
+  «بيحمّل…», because hls.js was at hand and its source came in the same moment as the press; and «صوت فقط» near the end
+  began the lesson again.
+- **hls.js tries for about half a minute** before it calls a storage that does not answer an error. Until then the ring turns.
+- **Full screen** is the browser's own, with its own buttons, and only there. On an iPhone it is Apple's.
+- **`VideoObject`** of our film names the file (`contentUrl`, the list of all levels) and the film's own length. Google's page
+  asks for the file where there is one and allows an M3U8. With YouTube it is the player's address, as before.
+- **A word that contracts/ui-routes.md does not have**: «افتح الدرس التالي», the name a screen reader hears for the button at the
+  end of a film. In the sound panel the button is «شغّل الدرس التالي», but here it only opens the page.
+- **Not tried**: a real iPhone, a Mac and Safari. Apple's own player is covered by unit tests of the address, the place and the
+  change of quality; T064 tries it on the devices.
+
+## The sound of a lesson, and a note for 006 (T041, T042)
+
+- The rules were there with T025 and T032. T041 found nothing to repair; its tests stay.
+- **For 006: a lesson's sound can be one of two.** `sound` in the admin's answers is `file` (uploaded by hand, `audio`), `video`
+  (made from our film, `own_video.sound_url`) or null. Whoever counts lessons without a sound asks `sound` and never
+  `audio_asset_id` alone.
+
+## From YouTube to our film and back (T045 to T048)
+
+- **A film leaves a lesson only when the request names it** (`own_video_asset_id`). A form that was opened before the film came
+  gets 409 `edit-conflict`, and the film is still there.
+- **`previous_youtube_video_id` lives as long as the film does.** Sync and import count that video as used, so no second
+  lesson comes. Another source empties it.
+- **The window of D14 comes after the refusal of `BR-C3`**: nobody is asked about a film that would stay anyway. The form sees
+  that by itself; the server refuses it too, as before.
+- **Test turned round on purpose**: `TestVideoSource` in `service_integration_test.go` expects `OWN_VIDEO_NOT_READY` where it
+  expected `VIDEO_SOURCE_NOT_AVAILABLE`.
+- **A film that another admin sends** while a panel is open shows after the next load, not by itself: the page asks only
+  while it knows of a film on its way (contract, "Tables").
+
+## Deleting (T049 to T051)
+
+- `DeleteRetiredFilms` in the hourly run: a film that was ready 30 days after it left its lesson, one that never was at the
+  next run. Folder and Cloudflare first, then the original, then `files_deleted_at`. Anything that fails leaves the film for the
+  next run and holds up no other.
+- **A film that somebody works on waits** for the end of the claim, of the check as of the preparing. A test puts files into the
+  folder of a film that was removed meanwhile.
+- **An upload that never ended** belongs to the clean-up of uploads. `pending:…` never goes to the storage as a version.
+- **Originals go 30 days after the film was ready**, by the end of the successful try. One constant, `FilmOriginalRetention`.
+- **Seventeen changes of the code were tried**, each of a rule in "back to YouTube" and "deleting". Sixteen made a test fail at
+  once. One did not, the waiting film of a lesson in the trash, which `DeleteItem` lets go of before. The line stays,
+  because data-model.md asks for it, and has a test now.
