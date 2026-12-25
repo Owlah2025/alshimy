@@ -238,6 +238,14 @@ export function pictureName(picture: Picture, testInfo: TestInfo): string {
   return `${picture.name}-${viewport.width}-${theme}.png`;
 }
 
+/** Shows a page that was kept unpainted. */
+async function paint(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    document.adoptedStyleSheets = [];
+  });
+}
+
 /**
  * The rows of the sessions list are real: their times are the server's and every admin picture adds
  * one. The picture keeps this device and one other, with fixed times in the same writing.
@@ -270,7 +278,9 @@ const LAST_LESSONS = [
  */
 async function holdLastLessonsStill(page: Page): Promise<void> {
   for (const [title, day] of LAST_LESSONS) {
-    const row = page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+    // Hidden, because nothing is painted yet.
+    const heading = page.getByRole("heading", { name: title, exact: true, includeHidden: true });
+    const row = page.getByRole("listitem", { includeHidden: true }).filter({ has: heading });
     const written = await row.evaluate((element, words) => {
       // One line for a phone and one for a desktop; the page has both and shows one.
       const lines = Array.from(element.querySelectorAll("span")).filter(
@@ -308,8 +318,12 @@ export async function openForPicture(context: BrowserContext, { route, status = 
   if (route.endsWith("#asked")) {
     await page.addInitScript(() => {
       window.humanCheckPlan = { asks: true };
-      // The box comes after the page and moves what is below it. Painted before and after, the edge of one letter had
-      // another shade in 8 of 60 pictures; so nothing is painted until the box is there.
+    });
+  }
+  // The box of the check comes after the page and moves what is below it, and two pages get other words than they came with.
+  // Painted before and after, the edge of one letter had another shade in 8 of 60 pictures; so nothing is painted until then.
+  if (route.endsWith("#asked") || route === "/#promo" || path.endsWith("tab=admins")) {
+    await page.addInitScript(() => {
       const unpainted = new CSSStyleSheet();
       unpainted.replaceSync("body { visibility: hidden !important; }");
       document.adoptedStyleSheets = [unpainted];
@@ -337,10 +351,7 @@ export async function openForPicture(context: BrowserContext, { route, status = 
   if (route.endsWith("#asked")) {
     const box = page.getByTestId("human-check").getByRole("button", { includeHidden: true });
     await box.waitFor({ state: "attached" });
-    await page.evaluate(async () => {
-      await document.fonts.ready;
-      document.adoptedStyleSheets = [];
-    });
+    await paint(page);
     await expect(box).toBeVisible();
   }
   if (route.endsWith("#audio")) {
@@ -414,7 +425,10 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await answerAndAsk(page, "**/api/v1/live", { live: route.endsWith("-card") ? TELEGRAM_STREAM : youTubeStream() });
     await expect(page.getByTestId("live-badge")).toBeVisible();
   }
-  if (route === "/#promo") await holdLastLessonsStill(page);
+  if (route === "/#promo") {
+    await holdLastLessonsStill(page);
+    await paint(page);
+  }
   if (path === "/admin/live") {
     await answerAndAsk(page, "**/api/v1/admin/live", liveScreen(route.endsWith("#on")));
     await expect(page.getByTestId("live-usage")).toContainText("1,820");
@@ -430,12 +444,17 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await page.getByTestId("drop-zone").locator('input[type="file"]').setInputFiles(files);
     await expect(page.getByTestId("bulk-table").getByRole("row")).toHaveCount(FILES.length + 1);
   }
-  if (path.endsWith("tab=admins")) await holdOwnSessionsStill(page);
+  if (path.endsWith("tab=admins")) {
+    await holdOwnSessionsStill(page);
+    await paint(page);
+  }
   if (route.endsWith("#own-sessions")) {
     await page.getByRole("button", { name: "خروج من كل الأجهزة" }).scrollIntoViewIfNeeded();
   }
   await page.evaluate(async () => {
     await document.fonts.ready;
   });
+  // Without it the site scrolls smoothly, and a picture shows the place it had reached.
+  expect(await page.evaluate(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches), "motion is reduced").toBe(true);
   return page;
 }
