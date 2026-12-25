@@ -65,7 +65,7 @@ into this branch. The answers of [owner-checklist.md](owner-checklist.md) are th
 | `internal/httpapi`: `unsweptReads` | an address may also stand in the sweep of the private links |
 | `internal/ratelimit`: `search_policy_test.go` | the same checks for a second policy with a burst |
 | `navigation.test.ts`, `e2e/layout.spec.ts`, `e2e/public/about.spec.ts` | «اسأل الشيخ» is open: in the bottom bar, the menu, the header of the computer, and in the note on `/about` |
-| `e2e/public/pages.ts`, so every spec that walks the public pages | `/ask` is a public page: no session, no other host and no stored copy before somebody uses it |
+| `e2e/public/pages.ts`, so every spec that walks the public pages | `/ask` is a public page: no session, no other host and no stored copy before somebody uses it. The private page is there too; `pages.spec.ts` counts it to the ones that search engines do not list |
 
 **Where the code differs from the documents**
 
@@ -105,6 +105,27 @@ into this branch. The answers of [owner-checklist.md](owner-checklist.md) are th
 - The bot is called «بوت الشيخ الشيمي», with the short name of the settings, as on `/about`. `bot_name` is its name in links.
 - `/qa` opens with T055. Until then its three links («الأجوبة», «تصفّح سؤال وجواب» twice) are not shown, by themselves.
 
+**The private page (T021)**
+
+- **The page loads itself again** when it was reached without a load of its own, or when Cloudflare's script is on board: the
+  browser's "back" from the form leads there without a load, and research R4 wants both to be gone.
+- «سؤالك وصل» stands while `#left=` is in the address and nobody answered or closed; the number only on the day of the question in
+  Cairo. The ✓ is the drawn sign of the green box.
+- «هيوصلك على {way}» says «الإيميل» until Start was pressed, also when Telegram was chosen, because that is what happens then.
+- The green line of the bot is not shown beside "it could not be delivered", nor when the answer went by email.
+- The page asks again when it is seen again, in every state, and every five seconds for two minutes after «اربط تليجرام».
+- **The recording**: nothing is fetched before the first press. It is a guest of the lesson player: the lesson pauses in this tab
+  and in the others, the buttons of the lock screen belong to the recording until a lesson plays again, and its name there is
+  «تسجيل الرد» without a word of the question. A line that moves stands where the artboard draws a wave (ui-routes.md).
+- **A linked lesson opens at its beginning**: its minute is written beside it. The pages of lessons know no place in their address,
+  and no part of plan.md changes them. Asked in the pull request.
+- `/ask/track/[token]` is in the list of public pages, with a link that is nobody's, so every sweep walks it.
+- `-move-question` of the seeder does what an admin, the worker and the bot do, until their parts are built. Its rows go through
+  the rules of the database.
+- **Caddy**: tried with the image of `compose.yaml` and responses that were cut: neither the link nor the headers nor the searched
+  words are in its log; the visitor's network address still is, as before. The three headers win over those of the site also when
+  it is listed. The rehearsal checks the headers now; the log with a known link comes with T065.
+
 **New words for Ahmed**, beside those of [contracts/ui-routes.md](contracts/ui-routes.md):
 
 | Where | Words |
@@ -112,4 +133,5 @@ into this branch. The answers of [owner-checklist.md](owner-checklist.md) are th
 | name too long | «الاسم طويل. الحد 80 حرف.» |
 | a علم that was deleted meanwhile | «العلم ده مابقاش موجود. اختار غيره أو سيبه فاضي.» |
 | the bot was switched off meanwhile | «الرد على تليجرام مش متاح دلوقتي. ابعت السؤال والرد يوصلك بالإيميل.» |
+| private page | «رقم السؤال», «انسخ رقم السؤال», «مقدرناش ننسخ الرقم. اكتبه عندك.», «بنجيب سؤالك…», «الصفحة دي محتاجة جافاسكريبت شغّال في المتصفح.», «رجوع لاسأل الشيخ», «تسجيل الرد» |
 | leaving with a text | «سؤالك لسه ما اتبعتش», «لو خرجت دلوقتي، اللي كتبته هيضيع.», «اخرج», «كمّل كتابة» |

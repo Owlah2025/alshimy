@@ -4,11 +4,12 @@ import { basename, join } from "node:path";
 import { expect, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 import type { Item, OwnVideo, Series, VideoUpload } from "../../src/lib/api/content";
 import type { OwnFilm, PublicItem } from "../../src/lib/api/public-types";
+import type { Tracked } from "../../src/lib/api/questions";
 import { stillFilm } from "../films";
 import { lessonID, LISTENED, NAWAWI } from "../public/pages";
 import { ADMIN } from "../session/principals";
 import { ADMIN_PAGE_PACE_MS, issueSession, signInWithSeededSession } from "../session/sign-in";
-import { ASK_STATES, FILM_STATES, MAINTENANCE, opensMenu, OWN_STATES, type Picture } from "./pages";
+import { ASK_STATES, FILM_STATES, MAINTENANCE, opensMenu, OWN_STATES, TRACK_STATES, type Picture } from "./pages";
 
 /**
  * Shared by the review pictures (screenshots.spec.ts) and the layout baselines (baselines.spec.ts),
@@ -437,6 +438,42 @@ async function holdLastLessonsStill(page: Page): Promise<void> {
 }
 
 /** Fills the form of «اسأل الشيخ». No question of a picture is stored: the refusals are answered here. */
+/** The private page of an invented question. Its days are the Track artboard's. */
+async function openTracked(page: Page, path: string, state: (typeof TRACK_STATES)[number]): Promise<void> {
+  const received = {
+    code: "Q-7K3M9",
+    status: "received",
+    received_at: state === "sent" ? FIXED_CLOCK.toISOString() : "2026-12-16T12:00:00Z",
+    question: "سؤال تجريبي عن الجمع بين الظهر والعصر لو المسافة قصيرة",
+    category: null,
+    channel: "telegram",
+    telegram: { linked: true, url: null },
+    close_reason: null,
+    answer: null,
+    delivery: null,
+  } satisfies Tracked;
+  const byEmail = { ...received, channel: "email", telegram: null } satisfies Tracked;
+  const lesson = { title: "الحديث الثالث: بني الإسلام على خمس", series: NAWAWI, number: 3, slug: null, at_sec: 760 };
+  const answer = { answered_at: "2026-12-17T12:00:00Z", edited_at: null, text: "[نص رد الشيخ]", voice: { duration_sec: 108 }, lesson, lesson_gone: false };
+  const shown: Record<typeof state, Tracked | null> = {
+    sent: { ...received, telegram: { linked: false, url: "https://t.me/alshimy_example_bot?start=picture" } },
+    linked: { ...received, status: "in_progress" },
+    answered: { ...received, status: "answered", answer, delivery: { channel: "telegram", state: "sent" } },
+    closed: { ...byEmail, status: "closed", close_reason: "unclear" },
+    failed: {
+      ...byEmail,
+      status: "answered",
+      answer: { ...answer, edited_at: "2026-12-18T06:00:00Z", voice: null, lesson: null, lesson_gone: true },
+      delivery: { channel: "email", state: "failed" },
+    },
+    unknown: null,
+  };
+  const question = shown[state];
+  await page.route("**/api/v1/question-track", (route) => route.fulfill(question ? { json: question } : { status: 404, json: {} }));
+  await page.goto(state === "sent" ? `${path}#left=1` : path, { waitUntil: "networkidle" });
+  await expect(page.getByTestId(question ? "track-code" : "unknown-link")).toBeVisible();
+}
+
 async function showAsking(page: Page, state: (typeof ASK_STATES)[number]): Promise<void> {
   const send = page.getByRole("button", { name: "إرسال السؤال" });
   if (state === "wrong") {
@@ -505,12 +542,14 @@ export async function openForPicture(context: BrowserContext, { route, status = 
 
   const film = FILM_STATES.find((state) => route.endsWith(`#film-${state}`));
   const own = OWN_STATES.find((state) => route.endsWith(`#own-${state}`));
+  const track = TRACK_STATES.find((state) => route.endsWith(`#track-${state}`));
   if (route.endsWith("#films")) await openWithFilms(page, path, (number) => FILM_TABLE[number - 1] ?? {});
   else if (own) {
     await openOwnFilm(page, path, own);
     await animationsOver(page);
     await page.mouse.move(0, 0);
-  } else if (film) await openWithFilms(page, path, (number) => (number === 4 ? (FILMS[film] ?? {}) : {}));
+  } else if (track) await openTracked(page, path, track);
+  else if (film) await openWithFilms(page, path, (number) => (number === 4 ? (FILMS[film] ?? {}) : {}));
   else {
     const response = await page.goto(path, { waitUntil: "networkidle" });
     expect(response?.status(), route).toBe(status);

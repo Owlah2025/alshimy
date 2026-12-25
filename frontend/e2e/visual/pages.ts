@@ -23,7 +23,8 @@ import type { SeedSet } from "../seed-set";
  * `/admin/live#promo` with the form of an announcement. `/admin/series#unfound` has the question of the daily check, with its list
  * open. `#films` is the table of a series whose lessons have films of ours in every state, and `#film-…` the box «فيديو مرفوع» of one
  * lesson in the state that follows (005, D7 to D20). `#own-…` is a lesson with a film of ours at a visitor's (005, D1 to D6).
- * `/ask#ask-…` is the form of «اسأل الشيخ» with a question in it, in the state that follows (006, D1 to D5).
+ * `/ask#ask-…` is the form of «اسأل الشيخ» with a question in it, in the state that follows (006, D1 to D5), and
+ * `/ask/track/picture#track-…` the private page of a question (D2, D6 to D8).
  */
 export type Picture = {
   route: string;
@@ -53,6 +54,9 @@ export const OWN_STATES = ["closed", "playing", "audio", "quality", "resume", "e
 
 /** The states of the form of «اسأل الشيخ», beside the empty one. */
 export const ASK_STATES = ["similar", "slip", "wrong", "limit", "network", "leave"] as const;
+
+/** The states of a private page: right after sending, connected to the bot, answered with all three, and the rest of D7 and D8. */
+export const TRACK_STATES = ["sent", "linked", "answered", "closed", "failed", "unknown"] as const;
 
 const series = `/admin/series/${SEEDED_SERIES_ID}`;
 const nawawi = `/series/${NAWAWI.slug}`;
@@ -123,6 +127,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("about", "/about"),
     { ...accepted("ask", "/ask"), accepted: false },
     ...ASK_STATES.map((state) => ({ ...accepted(`ask-${state}`, `/ask#ask-${state}`), accepted: false })),
+    ...TRACK_STATES.map((state) => ({ ...accepted(`track-${state}`, `/ask/track/picture#track-${state}`), accepted: false })),
     accepted("privacy", "/privacy"),
     accepted("admin-settings-tab-schedule", "/admin/settings?tab=schedule"),
     accepted("admin-settings-tab-schedule-form", "/admin/settings?tab=schedule#cancelled"),

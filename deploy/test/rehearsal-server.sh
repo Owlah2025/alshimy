@@ -357,6 +357,15 @@ content-security-policy: frame-ancestors 'none'; base-uri 'self'; object-src 'no
 x-robots-tag: noindex, nofollow
 HEADERS
     if grep -qiE '^(server|x-powered-by|via):' /tmp/headers; then fail "a header names a program"; fi
+    # A private link of somebody who asked the sheikh, right or wrong.
+    asked cloudflare /ask/track/rehearsal -o /dev/null -D - | tr -d '\r' >/tmp/headers
+    while read -r header; do
+      [ "$(grep -i "^${header%%:*}:" /tmp/headers | tr '[:upper:]' '[:lower:]')" = "$header" ] || { cat /tmp/headers; fail "a private page has not the one header $header"; }
+    done <<'HEADERS'
+referrer-policy: no-referrer
+x-robots-tag: noindex, nofollow
+cache-control: private, no-store
+HEADERS
     # Nothing that Cloudflare could keep by mistake.
     for path in / /series /about /auth/login /api/v1/home /api/v1/session/bootstrap; do
       asked cloudflare "$path" -o /dev/null -D - | grep -i '^cache-control:' | grep -qiE 'no-store|private' || fail "$path could be stored: $(asked cloudflare "$path" -o /dev/null -D - | grep -i '^cache-control')"
