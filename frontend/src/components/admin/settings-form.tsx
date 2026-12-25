@@ -22,7 +22,8 @@ const copy = strings.settings;
 /** A field as the form holds it: one that is not set is an empty box. */
 type Form = { [K in keyof SiteSettingsInput]: string };
 
-function formOf(settings: SiteSettings): Form {
+/** The texts and links as a whole: the settings are saved as one record, also by «الأسئلة». */
+export function formOf(settings: SiteSettings): Form {
   const { site_name, sheikh_name, sheikh_short_name, mosque_line, about_text } = settings;
   return {
     site_name,

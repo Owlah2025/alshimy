@@ -92,10 +92,10 @@ export const settingsTabs = [
   { id: "general", href: "/admin/settings" },
   { id: "admins", href: "/admin/settings?tab=admins" },
   { id: "channels", href: "/admin/settings?tab=channels" },
-  { id: "questions", href: "/admin/settings?tab=questions", opensIn: "006" },
+  { id: "questions", href: "/admin/settings?tab=questions" },
   { id: "schedule", href: "/admin/settings?tab=schedule" },
 ] as const satisfies readonly (Section & { id: string })[];
-export type SettingsTab = Exclude<(typeof settingsTabs)[number], { opensIn: string }>["id"];
+export type SettingsTab = (typeof settingsTabs)[number]["id"];
 
 /** The admin sidebar's items (AdminSidebar artboard). Until the dashboard is built, `/admin` leads to السلاسل والدروس. */
 const adminLabels = strings.admin.items;

@@ -40,7 +40,7 @@ export function isOvertaken(error: unknown): boolean {
 }
 
 /** Whether nobody can say what the server did: no answer, or one that is about the server itself. */
-function isUnclear(error: unknown): boolean {
+export function isUnclear(error: unknown): boolean {
   return !(error instanceof ProblemError) || error.problem.status >= 500 || error.problem.status === 429;
 }
 

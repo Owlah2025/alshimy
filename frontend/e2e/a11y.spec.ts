@@ -31,6 +31,7 @@ const ADMIN_PAGES = [
   "/admin/settings",
   "/admin/settings?tab=admins",
   "/admin/settings?tab=channels",
+  "/admin/settings?tab=questions",
   "/admin/settings?tab=schedule",
 ];
 

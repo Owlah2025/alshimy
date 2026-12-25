@@ -42,7 +42,7 @@ export type AdminEntry = {
 };
 
 export const settingsApi = {
-  save: (version: number, input: SiteSettingsInput) =>
+  save: (version: number, input: SiteSettingsInput & Partial<QuestionSettings>) =>
     adminRequest<SiteSettings>("PUT", "/site-settings", { version, body: input }),
   addAdmin: (email: string) => adminRequest<AdminEntry>("POST", "/admins", { body: { email } }),
   removeAdmin: (email: string) => adminRequest<void>("DELETE", `/admins/${encodeURIComponent(email)}`),

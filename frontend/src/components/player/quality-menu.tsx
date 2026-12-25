@@ -14,7 +14,7 @@ export const pill =
   "relative inline-flex h-8 items-center gap-1.5 rounded-pill border border-sh-gold-500 px-3.5 text-caption font-semibold text-sh-gold-300 after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sh-gold-300 lg:h-[34px] lg:text-sm";
 
 /** The step of an arrow or another key through the list; null for a key that has nothing to do with it. */
-function stepOf(key: string, at: number, last: number): number | null {
+export function stepOf(key: string, at: number, last: number): number | null {
   if (key === "ArrowDown") return at === last ? 0 : at + 1;
   if (key === "ArrowUp") return at === 0 ? last : at - 1;
   if (key === "Home") return 0;

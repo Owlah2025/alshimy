@@ -181,3 +181,24 @@ into this branch. The answers of [owner-checklist.md](owner-checklist.md) are th
 - `navigation.test.ts` and `admin-access.spec.ts` said that `/admin/questions` does not exist; both are turned round here.
 - **New words for Ahmed**, beside those of [contracts/ui-routes.md](contracts/ui-routes.md): the line under the title, the empty lists,
   «امسح البحث» and what a search finds, the three reasons, the messages after closing and after the switch, «احفظ الرسالة».
+
+**One question (T029, T030)**
+
+- **One saver** (`lib/questions/draft.ts`, `DraftSaver`) carries every change of a question in turn: draft, علم, closing, sending,
+  correction. Each needs the version that the one before it left. The moment «إرسال الرد» is pressed no draft leaves the page any
+  more; when sending fails, they do again.
+- **No answer from the server** is not taken for "not saved": the page reads the question first. What it finds there with exactly
+  its own words was its own. The same holds for «إرسال الرد», so a repeated press sends nothing twice.
+- **Two admins**: the own text stays in the field, nothing is saved, and the page shows what the other has before one of the two is
+  thrown away. When the other one sent or closed, only their version can be taken.
+- **A page that is closed** sends what waits with `keepalive`. A browser takes 64 KB that way, and the longest text has less. When the
+  page is closed before it knows its session, in the first moment after it opened, the last two seconds are lost.
+- **A correction** has no saver. It leaves the page only by «عدّل», and leaving asks first. The button «رجوع» of the browser does not
+  ask: Next has no way to stop it.
+- **The picker** searches the site as a visitor does, so it can offer only what can be linked. Its form stands inside the form of the
+  answer for React, and pressing Enter in it sent the answer at first. `admin-question.spec.ts` found it.
+- **After sending** the page looks every 4 seconds for 2 minutes whether the answer is out, and then no more.
+- The page has no words of the question in its title or address.
+- The box «بوت تليجرام» of the settings comes with T047, which knows whether there is a bot. Until then the tab names the email only.
+- **New words for Ahmed**: `strings.desk` in `frontend/src/lib/strings.ts` (the page of a question, its picker, its states), and
+  `strings.settings.questions`.

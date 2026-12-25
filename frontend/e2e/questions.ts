@@ -8,7 +8,7 @@ import type { NewQuestion, Receipt } from "../src/lib/api/questions";
 import { DUMMY_TOKEN } from "./test";
 
 /** What an admin, the worker and the bot do to a question; `questionStates` of `backend/cmd/e2e-seed`. */
-export type QuestionState = "drafted" | "linked" | "answered" | "corrected" | "undelivered" | "closed" | "deleted";
+export type QuestionState = "drafted" | "begun" | "linked" | "answered" | "corrected" | "undelivered" | "closed" | "deleted";
 
 /**
  * Asks as a visitor does, without the screen: a spec of the panel needs questions, and the form has its own spec. One

@@ -30,6 +30,11 @@ var questionStates = []struct {
 		`INSERT INTO answers (question_id, body, visibility, drafted_by) VALUES (` + theQuestion + `, '[مسودة الرد]', 'private', '` + seededAdminID + `')`,
 		`UPDATE questions SET status = 'in_progress' WHERE code = $1`,
 	}},
+	// The same by the other admin.
+	{"begun", []string{
+		`INSERT INTO answers (question_id, body, visibility, drafted_by) VALUES (` + theQuestion + `, '[مسودة المشرف الأول]', 'private', '` + seededBootstrapAdminID + `')`,
+		`UPDATE questions SET status = 'in_progress', version = version + 1 WHERE code = $1`,
+	}},
 	{"linked", []string{`UPDATE questions SET telegram_chat_id = 100000001, telegram_linked_at = now() WHERE code = $1`}},
 	{"answered", []string{
 		`UPDATE answers SET body = '[نص رد الشيخ]', voice_version_id = '` + seededVoiceID + `', item_id = '` + nawawiSeriesLesson + `', item_at_sec = 760,
@@ -41,7 +46,8 @@ var questionStates = []struct {
 		`UPDATE answers SET body = '[نص رد الشيخ بعد التعديل]', voice_version_id = NULL, edited_at = now(), revision = 2 WHERE question_id = ` + theQuestion,
 		`INSERT INTO answer_deliveries (question_id, revision, channel, status, reason) VALUES (` + theQuestion + `, 2, 'email', 'failed', 'email_refused')`,
 	}},
-	{"undelivered", []string{`UPDATE answer_deliveries SET status = 'failed', reason = 'email_refused' WHERE question_id = ` + theQuestion}},
+	{"undelivered", []string{`UPDATE answer_deliveries SET status = 'failed', reason = 'email_refused'
+			WHERE status <> 'cancelled' AND question_id = ` + theQuestion}},
 	{"closed", []string{`UPDATE questions SET status = 'closed', finished_at = now(), close_reason = 'unclear' WHERE code = $1`}},
 	{"deleted", []string{`DELETE FROM questions WHERE code = $1`}},
 }

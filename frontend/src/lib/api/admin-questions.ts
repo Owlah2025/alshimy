@@ -1,5 +1,7 @@
 import { adminRequest } from "./admin";
-import type { Channel, Tracked } from "./questions";
+import { getPublic } from "./playback";
+import type { Search } from "./public-types";
+import type { Channel, LinkedLesson, Tracked } from "./questions";
 
 /** The questions as an admin works on them (`specs/006-ask-the-sheikh/contracts/http-api.md`). */
 
@@ -38,6 +40,41 @@ export type Inbox = {
   counts: Record<InboxTab, number>;
 };
 
+export type Delivery = {
+  channel: Channel;
+  /** `cancelled`: the answer was changed before it went out. */
+  status: "waiting" | "sending" | "sent" | "failed" | "cancelled";
+  reason: string | null;
+  created_at: string;
+  sent_at: string | null;
+  /** Only while it waits. */
+  next_attempt_at: string | null;
+};
+
+/** The answer that is written, or that was sent. */
+export type StoredAnswer = {
+  text: string;
+  voice: { id: string; duration_sec: number } | null;
+  /** When it is not `public`, the asker does not see it. */
+  lesson: (LinkedLesson & { item_id: string; public: boolean }) | null;
+  visibility: "private" | "publishable";
+  sent_at: string | null;
+  sent_by: string | null;
+  edited_at: string | null;
+};
+
+/** A question with everything that an admin may see of it. */
+export type Question = Omit<QuestionRow, "excerpt" | "voice" | "visibility" | "delivery"> & {
+  question: string;
+  /** What the asker wrote as theirs. */
+  name: string | null;
+  /** Nobody can get an answer any more: the address is gone (FR-037). */
+  personal_deleted: boolean;
+  answer: StoredAnswer | null;
+  /** The last one first. */
+  deliveries: Delivery[];
+};
+
 /** What the page sends as the answer of a question. */
 export type AnswerInput = {
   text: string;
@@ -59,6 +96,26 @@ export const questionsApi = {
   /** All of them or none. */
   close: (questions: Pick<QuestionRow, "id" | "version">[], reason: CloseReason) =>
     adminRequest<void>("POST", "/questions/close", { body: { questions: questions.map(({ id, version }) => ({ id, version })), reason } }),
+  read: (id: string) => adminRequest<Question>("GET", `/questions/${encodeURIComponent(id)}`),
+  /** The questions that nobody has begun, the longest waiting first. */
+  waiting: () => adminRequest<Inbox>("GET", "/questions?tab=new"),
+  /** An empty answer throws the draft away. `closing`: the page may be gone before the answer comes. */
+  saveDraft: (id: string, version: number, answer: AnswerInput, closing = false) =>
+    adminRequest<Question>("PUT", `/questions/${id}/draft`, { version, body: answer, keepalive: closing }),
+  send: (id: string, version: number, answer: AnswerInput) =>
+    adminRequest<Question>("POST", `/questions/${id}/answer`, { version, body: answer }),
+  /** Corrects a sent answer; `resend` sends it to the asker once more. */
+  correct: (id: string, version: number, answer: AnswerInput, resend: boolean) =>
+    adminRequest<Question>("PATCH", `/questions/${id}/answer`, { version, body: { ...answer, resend } }),
+  sendAgain: (id: string, version: number) => adminRequest<Question>("POST", `/questions/${id}/deliveries`, { version }),
+  setCategory: (id: string, version: number, category: string | null) =>
+    adminRequest<Question>("PUT", `/questions/${id}/category`, { version, body: { category_id: category } }),
+  reopen: (id: string, version: number) => adminRequest<Question>("POST", `/questions/${id}/reopen`, { version }),
+  /** Public lessons, as a visitor finds them. Null when nobody answered. */
+  lessons: async (words: string) => {
+    const found = await getPublic<Search>(`/search?q=${encodeURIComponent(words)}`);
+    return found === null || found === "gone" ? null : found.lessons.data;
+  },
   setIntake: (intake: IntakeSwitch) => adminRequest<IntakeSwitch>("PUT", "/question-intake", { body: intake }),
   attention: () => adminRequest<Attention>("GET", "/attention"),
 };

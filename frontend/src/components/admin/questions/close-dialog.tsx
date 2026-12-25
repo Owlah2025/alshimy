@@ -16,12 +16,15 @@ export function CloseDialog({
   open,
   onOpenChange,
   onClosed,
+  close = (reason) => questionsApi.close(questions, reason),
 }: {
   questions: Pick<QuestionRow, "id" | "version">[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** With what happened, in words. */
   onClosed: (said: string) => void;
+  /** Another way to close, for a page that has more to wait for. */
+  close?: (reason: CloseReason) => Promise<void>;
 }) {
   const id = React.useId();
   const [reason, setReason] = React.useState<CloseReason | null>(null);
@@ -37,10 +40,10 @@ export function CloseDialog({
     }
     onOpenChange(next);
   };
-  const close = () =>
+  const confirm = () =>
     void run(async () => {
       if (reason === null) return;
-      await questionsApi.close(questions, reason);
+      await close(reason);
       onOpenChange(false);
       onClosed(many ? words.doneMany(counted) : words.done);
       setReason(null);
@@ -56,7 +59,7 @@ export function CloseDialog({
       cancelLabel={strings.content.cancel}
       busy={busy}
       confirmDisabled={reason === null}
-      onConfirm={close}
+      onConfirm={confirm}
       error={error ? adminMessage(error) : undefined}
       testID="close-questions"
     >
