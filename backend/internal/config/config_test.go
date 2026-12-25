@@ -288,14 +288,14 @@ func TestMediaOperatingModeIsExplicitAndValidated(t *testing.T) {
 }
 
 func TestMediaTranscodeConcurrencyIsPositiveAndConfigurable(t *testing.T) {
-	if cfg := mustLoad(t, nil); cfg.MediaTranscodeConcurrency() != 2 {
-		t.Fatalf("default transcode concurrency = %d, want 2", cfg.MediaTranscodeConcurrency())
+	if cfg := mustLoad(t, nil); cfg.MediaTranscodeConcurrency() != 1 {
+		t.Fatalf("default transcode concurrency = %d, want 1", cfg.MediaTranscodeConcurrency())
 	}
 	configured := mustLoad(t, func(settings map[string]string, _ MapSecretResolver) {
-		settings["MEDIA_TRANSCODE_CONCURRENCY"] = "1"
+		settings["MEDIA_TRANSCODE_CONCURRENCY"] = "2"
 	})
-	if configured.MediaTranscodeConcurrency() != 1 {
-		t.Fatalf("configured transcode concurrency = %d, want 1", configured.MediaTranscodeConcurrency())
+	if configured.MediaTranscodeConcurrency() != 2 {
+		t.Fatalf("configured transcode concurrency = %d, want 2", configured.MediaTranscodeConcurrency())
 	}
 
 	for _, invalid := range []struct {

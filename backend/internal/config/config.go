@@ -589,7 +589,7 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 		ffmpegBinaryPath:          p.str("FFMPEG_BINARY_PATH", "ffmpeg"),
 		ffprobeBinaryPath:         p.str("FFPROBE_BINARY_PATH", "ffprobe"),
 		mediaProcessingTimeout:    p.duration("MEDIA_PROCESSING_TIMEOUT", 15*time.Minute),
-		mediaTranscodeConcurrency: int(p.integer("MEDIA_TRANSCODE_CONCURRENCY", 2)),
+		mediaTranscodeConcurrency: int(p.integer("MEDIA_TRANSCODE_CONCURRENCY", 1)),
 		mediaOperatingMode:        MediaOperatingMode(p.str("MEDIA_OPERATING_MODE", string(MediaOperatingModeScanner))),
 		mediaScannerMode:          MediaScannerMode(p.str("MEDIA_SCANNER_MODE", string(MediaScannerModeUnavailable))),
 

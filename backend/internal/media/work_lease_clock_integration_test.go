@@ -33,8 +33,9 @@ func skewableWorker(t *testing.T, f *mediaFixture, now *time.Time) *Worker {
 	worker, err := NewWorker(WorkerOptions{
 		DB: f.pool, Scanner: scanner, Process: integrationProcessorFunc(successfulAttemptProcessor),
 		Outbox: f.writer,
-		// A one-hour lease: nothing in these tests can expire it by elapsed real
-		// time, so any expiry observed is one the test caused in the database.
+		// A one-hour lease for scans, and three minutes for films: nothing in these
+		// tests can expire it by elapsed real time, so any expiry observed is one
+		// the test caused in the database.
 		ProcessingTimeout: time.Second, WorkLeaseDuration: time.Hour,
 		Now: func() time.Time { return *now },
 	})
@@ -96,7 +97,7 @@ func TestD103LeaseWindowIsMintedByTheDatabaseClock(t *testing.T) {
 	if claimedAt.Sub(databaseNow).Abs() > time.Minute {
 		t.Fatalf("work_claimed_at %s is not database time %s — the worker clock minted it", claimedAt, databaseNow)
 	}
-	expected := databaseNow.Add(time.Hour)
+	expected := databaseNow.Add(filmClaimLease)
 	if expiresAt.Sub(expected).Abs() > time.Minute {
 		t.Fatalf("work_lease_expires_at %s is not database now()+lease %s", expiresAt, expected)
 	}

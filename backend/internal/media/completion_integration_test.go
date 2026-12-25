@@ -460,8 +460,8 @@ func TestSmallOriginalsBecomeReadyWithFewerLevels(t *testing.T) {
 				t.Fatalf("CompleteUpload: %v", err)
 			}
 			markValidated(t, f, request.AssetVersionID)
-			if err := worker.transcode(f.ctx, request.AssetVersionID, uuid.NewString()); err != nil {
-				t.Fatalf("worker.transcode: %v", err)
+			if err := worker.Transcode(f.ctx, request.AssetVersionID, uuid.NewString()); err != nil {
+				t.Fatalf("worker.Transcode: %v", err)
 			}
 			if got := mediaState(t, f.pool, request.AssetVersionID); got != StateReady {
 				t.Fatalf("state = %s, want READY", got)

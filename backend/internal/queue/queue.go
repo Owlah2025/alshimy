@@ -4,6 +4,8 @@ package queue
 
 import (
 	"context"
+	"errors"
+	"time"
 
 	"github.com/hibiken/asynq"
 	redis "github.com/redis/go-redis/v9"
@@ -47,6 +49,45 @@ func (c *Connection) NewServer(options ServerOptions) *asynq.Server {
 			},
 		},
 	)
+}
+
+// ErrNotYet is what the job of a film answers when it came before its turn, or
+// while the disk has no room for the film. It is no failure: the job comes back
+// after NotYetDelay, keeps all its tries and is not written into the log.
+var ErrNotYet = errors.New("it is not the turn of this film yet")
+
+// NotYetDelay is how long a job that came too early stays away. So the next
+// film starts within a minute after the one before it.
+const NotYetDelay = time.Minute
+
+// NewVideoServer serves the queue of films and nothing else, with a place for
+// each film that may be prepared at the same time. A queue inside the other
+// server would have a weight and no limit, and ten waiting films would take the
+// ten places from every sound file.
+func (c *Connection) NewVideoServer(options ServerOptions, places int) *asynq.Server {
+	return asynq.NewServer(c.asynqOptions(), videoConfig(options, places))
+}
+
+func videoConfig(options ServerOptions, places int) asynq.Config {
+	return asynq.Config{
+		Concurrency: places,
+		Queues:      map[string]int{VideoQueueName: 1},
+		IsFailure:   func(err error) bool { return err != nil && !errors.Is(err, ErrNotYet) },
+		RetryDelayFunc: func(tries int, err error, task *asynq.Task) time.Duration {
+			if errors.Is(err, ErrNotYet) {
+				return NotYetDelay
+			}
+			return asynq.DefaultRetryDelayFunc(tries, err, task)
+		},
+		// asynq tells its handler about every error, also about one that is no failure.
+		ErrorHandler: asynq.ErrorHandlerFunc(func(ctx context.Context, task *asynq.Task, err error) {
+			if options.ErrorHandler != nil && !errors.Is(err, ErrNotYet) {
+				options.ErrorHandler.HandleError(ctx, task, err)
+			}
+		}),
+		HealthCheckFunc: options.HealthCheckFunc,
+		Logger:          options.Logger,
+	}
 }
 
 type discardRedisLogger struct{}

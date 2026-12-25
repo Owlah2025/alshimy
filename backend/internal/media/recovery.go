@@ -20,12 +20,18 @@ const (
 	failureScanRejected       failureCategory = "SCAN_REJECTED"
 	failureScanUnavailable    failureCategory = "SCAN_UNAVAILABLE"
 	failureWorkerInterrupted  failureCategory = "WORKER_INTERRUPTED"
+	failureVideoStalled       failureCategory = "VIDEO_STALLED"
+	failureOriginalChanged    failureCategory = "ORIGINAL_CHANGED"
 )
 
 func processingFailureCategory(err error) failureCategory {
 	switch {
 	case errors.Is(err, ErrStorageUnavailable):
 		return failureStorageUnavailable
+	case errors.Is(err, ErrFilmStalled):
+		return failureVideoStalled
+	case errors.Is(err, ErrOriginalChanged):
+		return failureOriginalChanged
 	case errors.Is(err, ErrProcessTimeout), errors.Is(err, context.DeadlineExceeded):
 		return failureProcessTimeout
 	case errors.Is(err, ErrInvalidMedia):
@@ -132,11 +138,12 @@ func (w *Worker) RecoverStale(ctx context.Context, limit int) (int, error) {
 	// before 0035 introduced the lease columns is in flight with nothing left to
 	// expire, and leaving it unrecovered would strand it forever.
 	rows, err := w.db.Query(ctx, `
-		SELECT id::text
-		FROM media_asset_versions
-		WHERE state IN ('SCANNING', 'PROCESSING')
-		  AND (work_lease_expires_at IS NULL OR work_lease_expires_at <= now())
-		ORDER BY COALESCE(work_lease_expires_at, created_at), id
+		SELECT v.id::text
+		FROM media_asset_versions v JOIN media_assets a ON a.id = v.logical_asset_id
+		WHERE v.state IN ('SCANNING', 'PROCESSING')
+		  AND (v.work_lease_expires_at IS NULL OR v.work_lease_expires_at <= now())
+		  AND NOT (v.kind = 'VIDEO' AND a.retired_at IS NOT NULL)
+		ORDER BY COALESCE(v.work_lease_expires_at, v.created_at), v.id
 		LIMIT $1
 	`, limit)
 	if err != nil {

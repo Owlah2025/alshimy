@@ -1066,8 +1066,9 @@ func TestD7CommittedMediaOutboxDispatchesToRedis(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading dispatched transcode task: %v", err)
 	}
-	if transcodeTask.Type != queue.TypeMediaTranscode || transcodeTask.Timeout != processingTimeout {
-		t.Fatalf("transcode task = type %q timeout %s; want %q/%s", transcodeTask.Type, transcodeTask.Timeout, queue.TypeMediaTranscode, processingTimeout)
+	// A film has hours, whatever the general limit is (spec 005).
+	if transcodeTask.Type != queue.TypeMediaTranscode || transcodeTask.Timeout != filmJobTimeout {
+		t.Fatalf("transcode task = type %q timeout %s; want %q/%s", transcodeTask.Type, transcodeTask.Timeout, queue.TypeMediaTranscode, filmJobTimeout)
 	}
 	if dispatched, err := dispatcher.DispatchPending(f.ctx, 10); err != nil || dispatched != 0 {
 		t.Fatalf("repeated dispatch count=%d err=%v; want zero after receipt", dispatched, err)
@@ -1195,11 +1196,11 @@ func TestD7ProcessingTimeoutBecomesProcessFailed(t *testing.T) {
 	})
 	worker, err := NewWorker(WorkerOptions{
 		DB: f.pool, Scanner: scanner, Process: processor, Outbox: f.writer,
-		ProcessingTimeout: 20 * time.Millisecond,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	worker.films.total = 20 * time.Millisecond
 	if err := worker.Scan(f.ctx, request.AssetVersionID); err != nil {
 		t.Fatalf("scan: %v", err)
 	}
