@@ -104,6 +104,12 @@ export const questionsApi = {
     adminRequest<Question>("PUT", `/questions/${id}/draft`, { version, body: answer, keepalive: closing }),
   send: (id: string, version: number, answer: AnswerInput) =>
     adminRequest<Question>("POST", `/questions/${id}/answer`, { version, body: answer }),
+  /** The recording of the draft or of the answer, whole. */
+  recording: async (id: string, signal: AbortSignal): Promise<Blob> => {
+    const response = await fetch(`/api/v1/admin/questions/${id}/voice`, { cache: "no-store", credentials: "same-origin", signal });
+    if (!response.ok) throw new Error(`The recording was refused with ${response.status}.`);
+    return response.blob();
+  },
   /** Corrects a sent answer; `resend` sends it to the asker once more. */
   correct: (id: string, version: number, answer: AnswerInput, resend: boolean) =>
     adminRequest<Question>("PATCH", `/questions/${id}/answer`, { version, body: { ...answer, resend } }),

@@ -12,6 +12,7 @@ import { useAction } from "../use-action";
 import { AnswerEditor, type AnswerErrors } from "./answer-editor";
 import { Conflict } from "./conflict";
 import { answerErrors, whatIsMissing } from "./draft-form";
+import type { VoicePending } from "./recorder";
 
 const words = strings.desk.correction;
 const { leave, answer: name } = strings.desk;
@@ -44,10 +45,11 @@ export function CorrectionForm({
   const [missing, setMissing] = React.useState<AnswerErrors>({});
   /** The version that this correction may take the place of, when it is not the page's. */
   const [instead, setInstead] = React.useState<number | null>(null);
+  const [voice, setVoice] = React.useState<VoicePending>(null);
   const { busy, error, setError, run } = useAction();
   const errors: AnswerErrors = { ...answerErrors(error), ...missing };
 
-  const dirty = resend || !sameAnswer(inputOf(fields), inputOf(fieldsOf(answer)));
+  const dirty = resend || voice !== null || !sameAnswer(inputOf(fields), inputOf(fieldsOf(answer)));
   React.useEffect(() => {
     onDirty(dirty);
     return () => onDirty(false);
@@ -97,7 +99,10 @@ export function CorrectionForm({
       ) : null}
       <AnswerEditor
         id={id}
+        questionID={question.id}
+        recorded={answer.voice?.id ?? null}
         fields={fields}
+        onPending={setVoice}
         errors={errors}
         staysPrivate={answer.visibility === "private"}
         onChange={(next) => {
@@ -117,8 +122,13 @@ export function CorrectionForm({
           {adminMessage(error)}
         </p>
       ) : null}
+      {voice ? (
+        <p id={`${id}-voice`} className="text-[13px] text-muted-foreground">
+          {strings.desk.recorder[voice]}
+        </p>
+      ) : null}
       <div className="flex gap-2">
-        <Button type="submit" className="flex-1" disabled={busy || isOvertaken(error)}>
+        <Button type="submit" className="flex-1" disabled={busy || isOvertaken(error) || voice !== null} aria-describedby={voice ? `${id}-voice` : undefined}>
           {busy ? words.saving : words.submit}
         </Button>
         <Button type="button" variant="secondary" disabled={busy} onClick={() => (dirty ? setAsking("leave") : onDone(null))}>

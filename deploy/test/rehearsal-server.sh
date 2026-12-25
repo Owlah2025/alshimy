@@ -352,11 +352,16 @@ MUTE
 strict-transport-security: max-age=86400
 x-content-type-options: nosniff
 referrer-policy: strict-origin-when-cross-origin
-permissions-policy: camera=(), microphone=(), geolocation=(), payment=()
+permissions-policy: camera=(), microphone=(self), geolocation=(), payment=()
 content-security-policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-src https://www.youtube-nocookie.com https://www.facebook.com https://challenges.cloudflare.com
 x-robots-tag: noindex, nofollow
 HEADERS
     if grep -qiE '^(server|x-powered-by|via):' /tmp/headers; then fail "a header names a program"; fi
+    # An admin who records an answer came to that page from another one of ours, and a page keeps what the first one said.
+    for path in /admin /ask/track/rehearsal; do
+      [ "$(asked cloudflare "$path" -o /dev/null -D - | tr -d '\r' | grep -i '^permissions-policy:' | tr '[:upper:]' '[:lower:]')" = "permissions-policy: camera=(), microphone=(self), geolocation=(), payment=()" ] \
+        || fail "$path says something else about the microphone"
+    done
     # A private link of somebody who asked the sheikh, right or wrong.
     asked cloudflare /ask/track/rehearsal -o /dev/null -D - | tr -d '\r' >/tmp/headers
     while read -r header; do

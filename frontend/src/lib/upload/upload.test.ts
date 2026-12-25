@@ -289,6 +289,37 @@ test("a file the server refuses after looking inside is told apart from one it c
   assert.deepEqual(slow.sentParts, [], "the stored bytes are not sent again");
 });
 
+test("a recording that the server does not take says why, and is not offered again", async () => {
+  for (const code of ["VOICE_FORMAT", "VOICE_TOO_LONG", "VOICE_SILENT"]) {
+    const server = new FakeServer();
+    server.statuses = [{ status: "failed", error: code, retryable: false }];
+    await assert.rejects(server.upload(mp3(PART)), (error: unknown) => error instanceof UploadError && error.code === code && !error.retryAssetID);
+  }
+});
+
+test("a recording is known by its ending, and by its type when it has none", () => {
+  const typeOf = (name: string, type = "", size = 10) => {
+    try {
+      return contentTypeOf("VOICE", { name, type, size });
+    } catch (error) {
+      return (error as UploadError).code;
+    }
+  };
+  assert.equal(typeOf("مذكرة.M4A", "audio/x-m4a"), "audio/mp4");
+  assert.equal(typeOf("PTT-20261225-WA0001.opus"), "audio/ogg");
+  assert.equal(typeOf("recording.webm", "video/webm"), "audio/webm");
+  assert.equal(typeOf("recording", "audio/webm;codecs=opus"), "audio/webm");
+  assert.equal(typeOf("recording", "audio/x-m4a"), "audio/mp4");
+  assert.equal(typeOf("recording", "audio/wav"), "FILE_TYPE_NOT_ALLOWED");
+  assert.equal(typeOf("film.mp4", "video/mp4"), "FILE_TYPE_NOT_ALLOWED");
+  assert.equal(typeOf("a.mp3", "", 30 * 1024 * 1024), "audio/mpeg");
+  assert.equal(typeOf("a.mp3", "", 30 * 1024 * 1024 + 1), "FILE_TOO_LARGE");
+  assert.match(acceptOf("VOICE"), /\.m4a.*audio\/x-m4a/);
+  // The other kinds go by the name alone, as before.
+  assert.throws(() => contentTypeOf("AUDIO", { name: "sound", type: "audio/mpeg", size: 10 }), UploadError);
+  assert.doesNotMatch(acceptOf("AUDIO"), /m4a/);
+});
+
 test("the obvious refusals are answered before anything is sent", () => {
   const refusal = (kind: Parameters<typeof contentTypeOf>[0], name: string, size: number) => {
     try {
