@@ -144,6 +144,11 @@
     scroll-padding-bottom: 8rem;
   }
 
+  /* The line of a film that is being sent, at the bottom of every admin page. */
+  html:has([data-testid="upload-line"]) {
+    scroll-padding-bottom: 7rem;
+  }
+
   /* The bar of the library has a row of tabs under it. */
   html:has([data-bar="tabs"]) {
     scroll-padding-top: 6.5rem;

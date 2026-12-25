@@ -19,9 +19,11 @@ import {
   type VideoSource,
 } from "@/lib/api/content";
 import { strings } from "@/lib/strings";
+import { followSource, takesThePlace } from "@/lib/upload/film-view";
 import { westernDigits } from "@/lib/upload/match";
 import { Attachments } from "./attachments";
 import { Notice, type NoticeValue } from "./notice";
+import { OwnVideoField, useFilmView } from "./own-video-field";
 import { describe, Panel, textButtonClass } from "./panel";
 import { SourceSegmented } from "./source-segmented";
 import { StateSelect } from "./state-select";
@@ -137,10 +139,32 @@ export function LessonPanel({
   const [deleting, setDeleting] = React.useState(false);
   const action = useAction();
   const removal = useAction();
+  const film = useFilmView(item);
+  // «فيديو مرفوع» only opens its box. It is no edit: what is saved about the video stays as it is.
+  const [ownOpen, setOwnOpen] = React.useState(film.kind !== "none");
+  const source = ownOpen ? "r2" : form.source;
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
     setNotice(null);
+  };
+
+  // Our film arrived while the form was open: the saved source is another one now (spec 005, FR-022).
+  const savedSource = item?.video_source ?? "none";
+  const savedURL = item?.youtube_url ?? "";
+  React.useEffect(() => {
+    if (!item) return;
+    const now = { source: savedSource, youtubeURL: savedURL };
+    setForm((current) => followSource(current, base, now));
+    setBase((current) => ({ ...current, ...now }));
+    // Only when the lesson changed. What the admin types is compared at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedSource, savedURL]);
+
+  const chooseSource = (next: VideoSource) => {
+    setOwnOpen(next === "r2");
+    setNotice(null);
+    setForm((current) => ({ ...current, source: next === "r2" ? base.source : next, youtubeURL: next === "r2" ? base.youtubeURL : current.youtubeURL }));
   };
 
   const edits = changesOf(form, item ? base : null, context.kind);
@@ -315,12 +339,14 @@ export function LessonPanel({
 
         <SourceSegmented
           id={`${id}-source`}
-          source={form.source}
-          onSource={(source) => set("source", source)}
+          source={source}
+          onSource={chooseSource}
           url={form.youtubeURL}
           onURL={(url) => set("youtubeURL", url)}
           error={fields.youtube_url ?? fields.video_source}
           audioOnlyNote={own.audioOnly}
+          ownVideo={<OwnVideoField item={item} href={isLesson ? `/admin/series/${context.series.id}?lesson=${item?.number}` : `/admin/items/${item?.id}`} />}
+          ownOnItsWay={takesThePlace(film)}
         />
 
         <UploadField

@@ -9,6 +9,7 @@ import { StarMark } from "@/components/brand/star-mark";
 import { activeAdminItem, adminItems, openItems } from "@/components/layout/navigation";
 import { useSite } from "@/components/site-provider";
 import { strings } from "@/lib/strings";
+import { useSendingFilms } from "@/lib/upload/upload-provider";
 import { cn } from "@/lib/utils";
 
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sh-gold-300";
@@ -31,6 +32,8 @@ function AdminBrand() {
 /** The open sections in order (navigation.ts says which feature brings each of the others), and «عرض الموقع» at the foot. */
 function AdminLinks({ onChoose }: { onChoose?: () => void }) {
   const active = activeAdminItem(usePathname() ?? "/admin");
+  // The site is outside the admin area, and leaving it would stop a film that is being sent.
+  const sending = useSendingFilms();
   return (
     <>
       {openItems(adminItems).map((item) => {
@@ -56,6 +59,7 @@ function AdminLinks({ onChoose }: { onChoose?: () => void }) {
       <div className="flex-1" />
       <Link
         href="/"
+        target={sending ? "_blank" : undefined}
         className={cn(
           "mt-4 flex h-11 shrink-0 items-center gap-2.5 rounded-md border border-on-navy-border px-3 text-on-navy-muted hover:text-white",
           focus,

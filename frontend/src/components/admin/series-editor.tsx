@@ -9,10 +9,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { contentApi, type Item, type Series, type Term } from "@/lib/api/content";
 import { youTubeApi } from "@/lib/api/youtube";
-import { videoLength } from "@/lib/formatters/count";
 import { strings } from "@/lib/strings";
+import { useFilms, useUploads } from "@/lib/upload/upload-provider";
 import { cn } from "@/lib/utils";
-import { FileName } from "./file-name";
 import { LessonPanel } from "./lesson-panel";
 import { useLeaveGuard } from "./leave-guard";
 import { MissingVideos } from "./missing-videos";
@@ -21,6 +20,7 @@ import { SeriesForm } from "./series-form";
 import { SeriesYouTube } from "./series-youtube";
 import { StateLabel, WithReview } from "./state-label";
 import { AdminTable, Cell, RowHead, rowActionClass } from "./table";
+import { SoundCell, useHasVideoBadge, VideoBadges } from "./video-badges";
 
 const copy = strings.content.series;
 /** The white buttons of the artboard's header: a sand border and navy text at weight 500. */
@@ -28,16 +28,24 @@ const quietAction = "border-input bg-card px-4 text-small font-medium text-prima
 
 type Selection = { kind: "series" } | { kind: "new" } | { kind: "lesson"; id: string };
 
-/** The badge of a video, with its length once YouTube has told it. */
-function WithLength({ seconds, children }: { seconds: number | null; children: React.ReactNode }) {
-  if (seconds === null) return children;
+/** The column «الفيديو» of one lesson. */
+function VideoCell({ lesson, onTint }: { lesson: Item; onTint: boolean }) {
+  if (useHasVideoBadge(lesson)) {
+    return (
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <VideoBadges item={lesson} onTint={onTint} />
+      </span>
+    );
+  }
+  if (!lesson.audio) return copy.noMedia;
   return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      {children}
-      <span>{videoLength(seconds)}</span>
-    </span>
+    <Badge size="sm" className="px-2" variant="quiet">
+      {copy.video.none}
+    </Badge>
   );
 }
+
+const noLessons: Item[] = [];
 
 /** A lesson the server returned after a change takes its place, and the counts follow. */
 function withLessons(series: Series, lessons: Item[]): Series {
@@ -67,7 +75,10 @@ export function SeriesEditor({
   const router = useRouter();
   const guard = useLeaveGuard();
   const [series, setSeries] = React.useState(initial);
-  const lessons = series.lessons ?? [];
+  const lessons = series.lessons ?? noLessons;
+  useFilms(lessons, (itemID, change) =>
+    setSeries((current) => ({ ...current, lessons: current.lessons?.map((lesson) => (lesson.id === itemID ? change(lesson) : lesson)) })),
+  );
   const [selection, setSelection] = React.useState<Selection>(() => {
     const first = lessons.find((lesson) => lesson.number === lessonNumber) ?? lessons.at(-1);
     return first ? { kind: "lesson", id: first.id } : { kind: "series" };
@@ -90,6 +101,19 @@ export function SeriesEditor({
     setSelection(next);
   };
   const select = (next: Selection) => guard.leave(() => open(next));
+
+  // «افتح الدرس» in the line at the bottom, for a lesson of this page.
+  const { onOpen } = useUploads();
+  const openLesson = React.useRef<(itemID: string) => boolean>(() => false);
+  React.useEffect(() => {
+    openLesson.current = (itemID) => {
+      if (!lessons.some((lesson) => lesson.id === itemID)) return false;
+      if (selection.kind !== "lesson" || selection.id !== itemID) select({ kind: "lesson", id: itemID });
+      else heading.current?.focus();
+      return true;
+    };
+  });
+  React.useEffect(() => onOpen((itemID) => openLesson.current(itemID)), [onOpen]);
 
   // A change to the series answers without its lessons, which it did not touch.
   const keepLessons = (saved: Series) => setSeries((current) => withLessons(saved, current.lessons ?? []));
@@ -202,24 +226,10 @@ export function SeriesEditor({
                       </WithReview>
                     </RowHead>
                     <Cell>
-                      {lesson.video_source === "none" && !lesson.audio ? (
-                        copy.noMedia
-                      ) : (
-                        <WithLength seconds={lesson.video_duration_sec}>
-                          <Badge size="sm" className="px-2" variant={lesson.video_source === "youtube" ? "youtube" : "quiet"}>
-                            {copy.video[lesson.video_source]}
-                          </Badge>
-                        </WithLength>
-                      )}
+                      <VideoCell lesson={lesson} onTint={on} />
                     </Cell>
                     <Cell className="break-words">
-                      {lesson.audio ? (
-                        <>
-                          <FileName name={lesson.audio.filename ?? "MP3"} /> {copy.uploaded}
-                        </>
-                      ) : (
-                        copy.noMedia
-                      )}
+                      <SoundCell item={lesson} />
                     </Cell>
                     <Cell>
                       <StateLabel state={lesson.state} />

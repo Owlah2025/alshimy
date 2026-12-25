@@ -25,8 +25,8 @@ test("every common YouTube link form is stored as the same video, and anything e
   // The columns are number, title (a row heading), video, audio and state.
   const video = row.getByRole("cell").nth(1);
 
-  await expect(panel.getByRole("radio", { name: "رفع على R2" })).toBeDisabled();
-  await expect(panel).toContainText("رفع الفيديو في مرحلة لاحقة.");
+  // Since spec 005 our own film is the third source; its suite is admin-own-video.spec.ts.
+  await expect(panel.getByRole("radio", { name: "فيديو مرفوع" })).toBeEnabled();
 
   for (const link of LINKS) {
     await test.step(link, async () => {

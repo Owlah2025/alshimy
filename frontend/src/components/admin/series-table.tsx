@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { EmptyState } from "@/components/common/empty-state";
 import { Badge } from "@/components/ui/badge";
-import type { Item, Series } from "@/lib/api/content";
-import { videoLength } from "@/lib/formatters/count";
+import type { Series } from "@/lib/api/content";
 import { formatDate } from "@/lib/formatters/date";
 import { strings } from "@/lib/strings";
 import { StateLabel, WithReview } from "./state-label";
@@ -56,70 +55,6 @@ export function SeriesTable({ series, filtered }: { series: Series[]; filtered: 
           </Cell>
           <Cell>{row.lesson_count === 0 ? strings.content.none : copy.lessons(row.published_lesson_count, row.lesson_count)}</Cell>
           <Cell>{row.last_lesson_on ? formatDate(row.last_lesson_on) : strings.content.none}</Cell>
-        </tr>
-      ))}
-    </AdminTable>
-  );
-}
-
-const itemCopy = strings.content.item;
-
-/** The standalone items, newest first (AdminImport table pattern; not drawn in the prototype). */
-export function ItemsTable({ items, filtered }: { items: Item[]; filtered: boolean }) {
-  if (items.length === 0) {
-    return (
-      <EmptyState
-        headingLevel={2}
-        title={filtered ? itemCopy.noMatch : itemCopy.empty}
-        description={filtered ? itemCopy.noMatchBody : itemCopy.emptyBody}
-      />
-    );
-  }
-  return (
-    <AdminTable
-      caption={itemCopy.caption}
-      testID="items-table"
-      minWidth="min-w-[760px]"
-      columns={[
-        { label: itemCopy.columns.title, className: "w-[34%]" },
-        { label: itemCopy.columns.type, className: "w-[12%]" },
-        { label: itemCopy.columns.category, className: "w-[12%]" },
-        { label: itemCopy.columns.date, className: "w-[15%]" },
-        { label: itemCopy.columns.media, className: "w-[17%]" },
-        { label: itemCopy.columns.state, className: "w-[10%]" },
-      ]}
-    >
-      {items.map((item) => (
-        <tr key={item.id}>
-          <RowHead>
-            <WithReview needed={item.review_reason !== null}>
-              <Link href={`/admin/items/${item.id}`} className={rowActionClass}>
-                {item.title}
-              </Link>
-            </WithReview>
-          </RowHead>
-          <Cell>{item.item_type_name}</Cell>
-          <Cell>{item.category_name}</Cell>
-          <Cell>{formatDate(item.recorded_at)}</Cell>
-          <Cell>
-            <span className="flex flex-wrap items-center gap-1">
-              {item.video_source === "youtube" ? (
-                <Badge size="sm" className="px-2" variant="youtube">
-                  {strings.content.series.video.youtube}
-                </Badge>
-              ) : null}
-              {item.video_duration_sec !== null ? <span>{videoLength(item.video_duration_sec)}</span> : null}
-              {item.audio ? (
-                <Badge size="sm" className="px-2" variant="quiet">
-                  {itemCopy.audio}
-                </Badge>
-              ) : null}
-              {item.video_source !== "youtube" && !item.audio ? itemCopy.noMedia : null}
-            </span>
-          </Cell>
-          <Cell>
-            <StateLabel state={item.state} />
-          </Cell>
         </tr>
       ))}
     </AdminTable>

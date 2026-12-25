@@ -1,5 +1,4 @@
 import { isProblem, ProblemError } from "../api/problem";
-import { sha256OfBlob } from "./sha256";
 
 /**
  * Sending one file to storage (FR-011, SC-002).
@@ -8,9 +7,14 @@ import { sha256OfBlob } from "./sha256";
  * is sent again on its own; parts that arrived are never sent twice, not even after the tab was
  * closed, because storage is asked what it holds before anything is sent. When every part is there
  * the server checks the real bytes, publishes the file and reports it ready.
+ *
+ * A film goes the same way (spec 005), except that it belongs to a lesson from the start and that
+ * nobody waits here for its preparing, which takes hours.
  */
 
-export type FileKind = "AUDIO" | "DOCUMENT" | "IMAGE";
+/** The files that a form attaches when it is saved. */
+export type AttachedKind = "AUDIO" | "DOCUMENT" | "IMAGE";
+export type FileKind = AttachedKind | "VIDEO";
 
 const MB = 1024 * 1024;
 
@@ -22,6 +26,7 @@ export const FILE_KINDS: Record<FileKind, { maxBytes: number; types: Record<stri
     maxBytes: 5 * MB,
     types: { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" },
   },
+  VIDEO: { maxBytes: 4096 * MB, types: { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime" } },
 };
 
 export function acceptOf(kind: FileKind): string {
@@ -33,12 +38,17 @@ export type UploadErrorCode =
   | "FILE_TYPE_NOT_ALLOWED"
   | "FILE_TOO_LARGE"
   | "FILE_EMPTY"
+  | "FILM_TOO_LARGE"
+  /** Its first bytes are not those of an MP4 or MOV, whatever its name says. */
+  | "NOT_A_VIDEO"
   /** The connection did not come back in time. Starting again continues from the parts that arrived. */
   | "INTERRUPTED"
   /** The server looked inside the file and it is not what its name says. */
   | "CONTENT_REFUSED"
   /** Preparing the file failed on the server; it may work if asked again. */
   | "PROCESSING_FAILED"
+  /** The lesson no longer waits for this film: somebody removed it or sent another one. */
+  | "ENDED"
   | "REFUSED";
 
 export class UploadError extends Error {
@@ -84,6 +94,10 @@ export type UploadDeps = {
   /** Sends one part to its signed address, reporting bytes as they leave. */
   putPart(url: string, body: Blob, onSent: (bytes: number) => void, signal: AbortSignal): Promise<void>;
   sleep(ms: number, signal: AbortSignal): Promise<void>;
+  /** Runs something later, unless the function it returns is called first. */
+  after(ms: number, run: () => void): () => void;
+  /** The file's SHA-256. A film's is taken in a thread of its own. */
+  digest(file: Blob, signal: AbortSignal): Promise<string>;
   /** Remembers which upload a file belongs to, so a closed tab can continue it. */
   memory: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   newID(): string;
@@ -93,6 +107,11 @@ export const PARALLEL_PARTS = 3;
 /** The waits between tries of one part: about two minutes in all before giving up. */
 const RETRY_WAITS_MS = [1_000, 2_000, 4_000, 8_000, 15_000, 30_000, 60_000];
 const POLL_MS = 1_000;
+/**
+ * A part is given up when nothing of it moved for this long. There is no limit for the whole part:
+ * on a slow line 8 MB take minutes, and a limit would send them again and again without an end.
+ */
+export const STALL_MS = 60_000;
 
 /** The file's type from its name, or the refusal the server would give. */
 export function contentTypeOf(kind: FileKind, file: Pick<File, "name" | "size">): string {
@@ -101,8 +120,62 @@ export function contentTypeOf(kind: FileKind, file: Pick<File, "name" | "size">)
   const type = dot > 0 ? types[file.name.slice(dot + 1).toLowerCase()] : undefined;
   if (!type) throw new UploadError("FILE_TYPE_NOT_ALLOWED");
   if (file.size === 0) throw new UploadError("FILE_EMPTY");
-  if (file.size > maxBytes) throw new UploadError("FILE_TOO_LARGE");
+  if (file.size > maxBytes) throw new UploadError(kind === "VIDEO" ? "FILM_TOO_LARGE" : "FILE_TOO_LARGE");
   return type;
+}
+
+/** The brands the server takes for a film (`media/format.go`). */
+const FILM_BRANDS = new Set(["isom", "iso2", "iso4", "iso5", "iso6", "avc1", "mp41", "mp42", "dash", "qt  ", "M4V "]);
+
+/** Refuses a file that is no film before hours are spent on sending it. The server looks again. */
+export async function checkFilm(file: Pick<File, "name" | "size" | "slice">): Promise<string> {
+  const type = contentTypeOf("VIDEO", file);
+  const start = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const text = (from: number, to: number) => String.fromCharCode(...start.slice(from, to));
+  if (start.length < 16 || text(4, 8) !== "ftyp" || !FILM_BRANDS.has(text(8, 12))) throw new UploadError("NOT_A_VIDEO");
+  return type;
+}
+
+/**
+ * A signal that ends with the first of these, and the way to let go of them. iPhones before iOS 17.4
+ * have no `AbortSignal.any`.
+ */
+function firstOf(...signals: AbortSignal[]): { signal: AbortSignal; release: () => void } {
+  const both = new AbortController();
+  const undo = signals.map((signal) => {
+    const end = () => both.abort(signal.reason);
+    if (signal.aborted) end();
+    else signal.addEventListener("abort", end);
+    return () => signal.removeEventListener("abort", end);
+  });
+  return { signal: both.signal, release: () => undo.forEach((step) => step()) };
+}
+
+/** Sends one part, and gives it up when it stops moving. */
+async function putMoving(deps: UploadDeps, url: string, body: Blob, onSent: (bytes: number) => void, signal: AbortSignal) {
+  const stalled = new AbortController();
+  const either = firstOf(signal, stalled.signal);
+  const giveUp = () => stalled.abort(new Error("the connection stalled"));
+  let cancel = deps.after(STALL_MS, giveUp);
+  let moved = 0;
+  try {
+    await deps.putPart(
+      url,
+      body,
+      (bytes) => {
+        if (bytes > moved) {
+          moved = bytes;
+          cancel();
+          cancel = deps.after(STALL_MS, giveUp);
+        }
+        onSent(bytes);
+      },
+      either.signal,
+    );
+  } finally {
+    cancel();
+    either.release();
+  }
 }
 
 function isRefusal(error: unknown): error is ProblemError {
@@ -111,12 +184,54 @@ function isRefusal(error: unknown): error is ProblemError {
 
 export async function uploadFile(
   deps: UploadDeps,
-  kind: FileKind,
+  kind: AttachedKind,
   file: File,
   onProgress: (progress: UploadProgress) => void,
   signal: AbortSignal,
 ): Promise<UploadedFile> {
-  const contentType = contentTypeOf(kind, file);
+  const memoryKey = `alshimy-upload:${kind}:${file.name}:${file.size}:${file.lastModified}`;
+  const { assetID, sentNow } = await sendFile(deps, { kind, file, contentType: contentTypeOf(kind, file), memoryKey }, onProgress, signal);
+  try {
+    return await waitUntilReady(deps, assetID, signal);
+  } catch (error) {
+    // The file arrived in an earlier try whose answer was lost, and was refused: it is sent anew.
+    if (!sentNow && error instanceof UploadError && error.code === "CONTENT_REFUSED") deps.memory.removeItem(memoryKey);
+    throw error;
+  }
+}
+
+/** Where a film goes, and how an upload that has begun goes on. */
+export type FilmTarget = {
+  itemID: string;
+  /** The upload to go on with. When it has ended, nothing else is begun in its place. */
+  requestID?: string;
+  onOpened: (upload: { requestID: string; assetID: string }) => void;
+};
+
+/** Sends a film and ends when the server has it all; the lesson shows how its preparing goes on. */
+export async function sendFilm(
+  deps: UploadDeps,
+  file: File,
+  target: FilmTarget,
+  onSent: (sentBytes: number) => void,
+  signal: AbortSignal,
+): Promise<string> {
+  const contentType = await checkFilm(file);
+  const memoryKey = `alshimy-upload:VIDEO:${target.itemID}:${file.name}:${file.size}:${file.lastModified}`;
+  const job = { kind: "VIDEO" as const, file, contentType, memoryKey, target };
+  const { assetID } = await sendFile(deps, job, (step) => (step.phase === "uploading" ? onSent(step.sentBytes) : undefined), signal);
+  return assetID;
+}
+
+type SendJob = { kind: FileKind; file: File; contentType: string; memoryKey: string; target?: FilmTarget };
+
+/** Sends what is missing of a file and takes the last step. `sentNow` is false when it had all arrived before. */
+async function sendFile(
+  deps: UploadDeps,
+  { kind, file, contentType, memoryKey, target }: SendJob,
+  onProgress: (progress: UploadProgress) => void,
+  signal: AbortSignal,
+): Promise<{ assetID: string; sentNow: boolean }> {
 
   /** Repeats a step while the connection is the problem; a refusal ends it at once. */
   async function persist<T>(step: () => Promise<T>): Promise<T> {
@@ -133,36 +248,51 @@ export async function uploadFile(
     }
   }
 
-  const memoryKey = `alshimy-upload:${kind}:${file.name}:${file.size}:${file.lastModified}`;
+  const refused = (error: unknown) => (target ? filmRefusalOf(error) : refusalOf(error));
   const open = (requestID: string) =>
     persist(() =>
       deps.request<Ticket>("POST", "/uploads", {
-        body: { client_request_id: requestID, kind, filename: file.name.slice(-255), content_type: contentType, size: file.size },
+        body: {
+          client_request_id: requestID,
+          kind,
+          ...(target ? { item_id: target.itemID } : {}),
+          filename: file.name.slice(-255),
+          content_type: contentType,
+          size: file.size,
+        },
         signal,
       }),
     );
 
   let ticket: Ticket | null = null;
-  const remembered = deps.memory.getItem(memoryKey);
-  if (remembered) {
-    // An upload that ended meanwhile (expired, removed, or finished in another tab) starts over.
-    ticket = await open(remembered).catch((error) => {
-      if (isRefusal(error)) return null;
-      throw error;
-    });
-    if (ticket && ticket.status !== "ACTIVE") ticket = null;
+  let requestID = target?.requestID ?? deps.memory.getItem(memoryKey);
+  if (requestID) {
+    try {
+      ticket = await open(requestID);
+      // COMPLETING and ASSEMBLED: every byte is there, and the answer to the last step was lost.
+      if (!["ACTIVE", "COMPLETING", "ASSEMBLED"].includes(ticket.status)) ticket = null;
+    } catch (error) {
+      if (!isRefusal(error) || error.problem.status === 401 || target?.requestID) throw refused(error);
+    }
+    if (!ticket && target?.requestID) throw new UploadError("ENDED");
   }
-  if (!ticket) {
-    const requestID = deps.newID();
+  // An upload that ended meanwhile (expired, removed, or finished in another tab) starts over.
+  if (!ticket || !requestID) {
+    requestID = deps.newID();
     try {
       ticket = await open(requestID);
     } catch (error) {
-      throw refusalOf(error);
+      throw refused(error);
     }
     deps.memory.setItem(memoryKey, requestID);
   }
 
   const { asset_version_id: assetID, part_size_bytes: partSize } = ticket;
+  target?.onOpened({ requestID, assetID });
+  if (ticket.status === "ASSEMBLED") {
+    if (target) deps.memory.removeItem(memoryKey);
+    return { assetID, sentNow: false };
+  }
   const partCount = Math.ceil(file.size / partSize);
   const sliceOf = (number: number) => file.slice((number - 1) * partSize, number * partSize);
 
@@ -175,7 +305,7 @@ export async function uploadFile(
   };
 
   // The digest is taken while the parts travel. Its failure is raised below, where it is awaited.
-  const digest = sha256OfBlob(file, signal);
+  const digest = deps.digest(file, signal);
   digest.catch(() => undefined);
 
   let stored = ticket.parts;
@@ -194,7 +324,7 @@ export async function uploadFile(
     // Storage lost a part it had acknowledged, twice over: stop rather than loop.
     if (round === 3) throw new UploadError("INTERRUPTED");
     const stop = new AbortController();
-    const partSignal = AbortSignal.any([signal, stop.signal]);
+    const { signal: partSignal, release } = firstOf(signal, stop.signal);
     const worker = async () => {
       for (let number = queue.shift(); number !== undefined; number = queue.shift()) {
         const part = number;
@@ -206,7 +336,8 @@ export async function uploadFile(
           const { url } = await deps.request<{ url: string }>("POST", `/uploads/${assetID}/multipart/parts/${part}`, {
             signal: partSignal,
           });
-          await deps.putPart(
+          await putMoving(
+            deps,
             url,
             sliceOf(part),
             (bytes) => {
@@ -228,9 +359,10 @@ export async function uploadFile(
         }),
       ),
     );
+    release();
     signal.throwIfAborted();
     const failure = results.find((result) => result.status === "rejected");
-    if (failure) throw refusalOf((failure as PromiseRejectedResult).reason);
+    if (failure) throw refused((failure as PromiseRejectedResult).reason);
     stored = (await persist(() => deps.request<Ticket>("GET", `/uploads/${assetID}/multipart`, { signal }))).parts;
   }
 
@@ -256,10 +388,10 @@ export async function uploadFile(
     );
   } catch (error) {
     if (isRefusal(error)) deps.memory.removeItem(memoryKey);
-    throw refusalOf(error);
+    throw refused(error);
   }
   deps.memory.removeItem(memoryKey);
-  return waitUntilReady(deps, assetID, signal);
+  return { assetID, sentNow: true };
 }
 
 /** Asks how the file is doing until the server has published it or refused it. */
@@ -297,6 +429,12 @@ export async function retryProcessing(deps: UploadDeps, assetID: string, signal:
     }
   }
   return waitUntilReady(deps, assetID, signal);
+}
+
+/** A film whose lesson waits for another one, or for none, is over; it is not a bad file. */
+function filmRefusalOf(error: unknown): unknown {
+  if (error instanceof ProblemError && [404, 409].includes(error.problem.status)) return new UploadError("ENDED");
+  return refusalOf(error);
 }
 
 function refusalOf(error: unknown): unknown {

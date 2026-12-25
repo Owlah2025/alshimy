@@ -116,3 +116,18 @@ Lines of Go, code and tests apart:
 - **Assertions turned round on purpose** (T012): two in `format_test.go`, which said that a MOV is no accepted film, and the
   case «video is spec 005» of `media_router_test.go`, which is now a film without its lesson.
 - **The end-to-end tests run in the mode of the site** (`TRUSTED_UPLOAD`) instead of the scan mode with its empty scanner.
+
+## The panel (T015 to T019)
+
+- **Words that contracts/ui-routes.md does not have**, added because a state had none: «ده مش نفس الملف. اختار الملف اللي بدأت
+  بيه.» (another file is chosen to go on), «الرفع ده اتلغى. ارفع الملف من الأول.» (the server ended the upload meanwhile), and the
+  names a screen reader hears for the two bars, «رفع {الملف}» and «تجهيز {الملف}». All other words are the contract's.
+- **A name between Arabic words keeps its order**: «درس تجريبي 4.mp4» turned into «mp4.4 درس تجريبي» inside «اختار نفس الملف».
+  `AroundFileName` puts the component of 002 into the sentence.
+- **Assertions turned round on purpose**: two in `admin-lesson-details.spec.ts`. «رفع على R2» could not be chosen and stood beside
+  «رفع الفيديو في مرحلة لاحقة.»; «فيديو مرفوع» can be chosen.
+- **The pictures of the states** come from given answers (`frontend/e2e/films.ts`). The page of a series is built on the server,
+  so `openWithFilms` opens the list first and changes the answer of the page's own data on the way to the browser.
+- **Five accepted pictures changed**, compared one by one with those of `8572038`: `admin-series-one-lesson-4`, `admin-items-one`,
+  `admin-series-link-check`, `admin-series-video-gone` and `admin-series-missing`. In each of them only the word «فيديو مرفوع»
+  is new and the line «رفع الفيديو في مرحلة لاحقة.» is gone. They wait for Ahmed again.
