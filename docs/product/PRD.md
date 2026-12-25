@@ -328,7 +328,7 @@ templates.
 | OQ-10 | How is a student told about an ijazah decision (emails are restricted)? | In `/me` + Telegram if linked; no email |
 | OQ-11 | Who owns the accounts (domain, Cloudflare, Google Cloud, Telegram bot, Resend)? | A project account controlled by Ahmed; sheikh gets access |
 | OQ-12 | Sheikh's photo on the site? | No photo until he decides |
-| OQ-13 | How long to keep askers' emails? | Delete 180 days after the question is answered or closed; keep them as long as it waits. Built like this in `006`, and waits for Ahmed before the intake opens (006 Q1) |
+| OQ-13 | How long to keep askers' emails? | Delete 180 days after the question is answered or closed; keep them as long as it waits. Accepted on 2026-12-25 (006 Q1) |
 | OQ-14 | **Resolved:** any admin (the sheikh, his supervisor, or Ahmed) answers questions and approves an ijazah | — |
 | OQ-15 | **Resolved 2026-12-18:** graded exam results are not emailed; they go to `/me` and Telegram if linked. Essay default 5 points; no new attempt while one awaits grading | — |
 | OQ-16 | **Resolved:** no 2FA for admins (Ahmed, 2026-12-18) | Mitigations in `ARCHITECTURE.md` security section; `009` builds the two that are missing: Turnstile and the sessions list |
