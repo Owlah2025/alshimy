@@ -63,6 +63,9 @@ All were fixed in the documents, except O1–O6, which are open.
 | V3 | Found by the reviewer | MEDIUM | SC-010, «الخصوصية» | The address of a former admin stays in the audit log | Said in research R5, SC-010 and on the page |
 | V4 | Found by the reviewer | MEDIUM | FR-005, the day's emails | Two locks do not cover the day: 50 forms at once would write 50 at 90 | A third lock, the day; research R3, T012 |
 | V5 | Found by the reviewer | LOW | `email_code_requests`, FR-047, «الخصوصية», R18 | What a network is, how long the lines stay, whose address stays, and how the process counts without Redis were not said exactly | Said; data-model.md, FR-047, ui-routes.md, research R18 |
+| M1 | Found with the built 005 | HIGH | `listening_progress`, FR-013 | 005 gives a lesson two places, in the sound and in our film. The account had one: the other would be lost, or offered in the wrong recording | Two places with a time each; what was used last follows from them; research R7, data-model.md, http-api.md, T023–T027 |
+| M2 | Found with the built 005 | MEDIUM | `GET /me/listening` | It did not name the series, and the device counts «9 من 24» by it | `series` in the answer; T023, T024, T027 |
+| M3 | Found with the built 005 | MEDIUM | FR-015 | The small player keeps its lesson under a key of its own, also after signing out | Closed before the box changes; research R7, T026, T027 |
 | E1 | Coverage | MEDIUM | FR-050, FR-006 | Tests in more than fifteen files hold the old way | Named in plan.md, each in the task that changes the way |
 | E2 | Coverage | MEDIUM | SC-005, SC-010 | A look at the API's answers only would miss logs, queue and pages | The search over everything, before and after deleting; T062 |
 | I1 | Inconsistent | LOW | ARCHITECTURE §4 | Tables for questions and options | Documents; research R8, T003 |

@@ -108,8 +108,10 @@ docker compose -f backend/docker-compose.yml exec telegram-fixture wget -qO- --h
 ### A10. Listening
 
 1. Without an account listen to a lesson for a minute, mark another one. Sign in: both are in `/me` and in the series.
-2. In a second browser with the same account the lesson goes on at the same place.
-3. Sign out: `localStorage` has no `alshimy.listening.account.v1`, and the two marks of the device are there.
+2. In a second browser with the same account the lesson goes on at the same place, and the series says how many are heard.
+   Then a lesson with our film and a sound file by hand: each of them goes on at its own place.
+3. Sign out while a lesson plays: it stops, `localStorage` has no `alshimy.listening.account.v1` and no `alshimy.player.v1`,
+   and the two marks of the device are there.
 4. As a visitor, with the network tab open, play a lesson: no request to `/me`.
 
 ### A11. Leave

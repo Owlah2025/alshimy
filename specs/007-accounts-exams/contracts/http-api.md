@@ -60,7 +60,7 @@ admin gets 403, a signed-out caller 401. Its sweep: every route of the group, wi
 | `DELETE /me/telegram` | 204 |
 | `GET /me/listening` | `{data: [place]}`, the newest 2,000 |
 | `POST /me/listening` | `{changes: [change]}`, 1–200, one for each lesson → 204. Unknown lessons are left out without a word |
-| `GET /me/series` | series that were begun: `{data: [{title, slug, image, heard, lessons, at}]}`, public ones only, the newest first, at most 50 |
+| `GET /me/series` | series that were begun, by a mark or by 10 seconds of a lesson's sound or film: `{data: [{title, slug, image, heard, lessons, at}]}`, public ones only, the newest first, at most 50 |
 | `GET /me/exams` | `{data: [{series: {title, slug|null}, *standing*, attempts: [*line*]}]}`: every exam with an attempt |
 | `GET /me/exams/:slug` | *standing*, also without an attempt; 404 without a published exam |
 | `POST /me/attempts` | `{series}` (its slug) → 201 or 200 `{id}`; 409 with a code of [attempts.md](attempts.md) |
@@ -70,8 +70,9 @@ admin gets 403, a signed-out caller 401. Its sweep: every route of the group, wi
 | `POST /me/attempts/:id/submission` | the same body → *attempt* |
 
 ```text
-place      {item, sec, duration, heard, at}
-change     {item, place: {sec, duration, ago}|null, heard: {value, ago}|null}          ago in seconds
+place      {item, series: id|null, sound: {sec, duration}|null, film: {sec, duration}|null, last: "sound"|"film", heard, at}
+change     {item, sound: *moved*|null, film: *moved*|null, heard: {value, ago}|null}
+moved      {sec, duration, ago|null}          ago in seconds; null: not known, taken only when the account has none there
 
 standing   {state: "open"|"running"|"waiting"|"passed"|"no_attempts"|"closed",
             attempts_used, attempts_left, best: {points, total, percent, passed}|null, running: id|null}

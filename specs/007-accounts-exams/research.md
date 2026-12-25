@@ -170,18 +170,35 @@ who; a made-up one only leads to one question more, answered with 401.
 
 **Two boxes on the device.** `alshimy.listening.v1` stays what the device knows without an account. While a student is
 signed in, `alshimy.listening.account.v1` is used instead: filled from the server, changed at once by the player, sent on.
-Signing out, a 401 and deleting remove it, and the old box is there again. The store has one place that chooses the box, so
-the player and the pages do not change.
+Signing out, a 401 and deleting remove it, and the old box is there again. The store has one place that chooses the box and
+gives it out in the shape of 005, so the player and the pages do not change.
 
-**One table on the server**, one row for each student and lesson, with two values that do not touch each other:
+**One table on the server**, one row for each student and lesson, with three values that do not touch each other:
 
 | Value | Changes with |
 |---|---|
-| place and its time | the player, every 15 seconds, at a pause and when the page goes away |
+| place in the sound and its time | the player, every 15 seconds, at a pause and when the page goes away |
+| place in our film and its time | the same, while the film plays |
 | heard, and its time | «علّم كمسموع», its taking back, and the end of a lesson |
 
 For each the newest wins. So an old tab that never knew of the mark cannot take it away: it sends no change of the mark
 (FR-014).
+
+**Why two places**: since 005 the device keeps one for the sound and one for the film, because a sound file by hand can begin
+elsewhere (005, research R12). With one on the server, 12:30 in the film would be offered in that file, and a device that
+fetches would lose one of its two. Which of them was used last is not stored: it is the one with the newer time, and the
+sound when both are the same.
+
+- **At signing in** the old box has one time for a whole lesson, that of its last change. It goes with the place that was
+  used last. The other place is sent without a time, and the account takes it only when it has none there.
+- **Taking a mark back** empties both places, as on the device, but none that is newer.
+- **What is not sent yet** stands in the box of the account beside the lesson: sound, film and mark, each with its own
+  moment. A reload does not lose it, and fetching does not overwrite it.
+- **The series** of a lesson comes with the answer, as it is now. The device counts «9 من 24» and shows «أكمل» by it, and a
+  device that never heard the lesson does not know it.
+- **The small player** remembers its lesson under a key of its own, `alshimy.player.v1`. Signing out and deleting the account
+  on this device close it before the box changes, so nothing of it is written into the old box. After a 401 the sound goes
+  on, only its lesson is forgotten; from there on it is kept as for every visitor.
 
 **No clock of a device is used.** The page sends how many seconds ago a change was, not when; the server subtracts it from its
 own time. A wrong clock is wrong by the same amount for both moments. Negative values count as "now".
@@ -387,12 +404,12 @@ Found by the reviewer.
   a counter is away.
 - 12,000 a minute is 200 indexed reads a second. 200 students who load five pages each are 1,000. One network with made-up
   sessions passes 3,000 times (tried), so it takes a quarter, and the others still pass.
-- **Without Redis** these questions go on, while signing in refuses (`FailClosed`). Each group of routes has a limiter of its
-  own (`cmd/api/main.go`), which then remembers up to 4,096 names, for all its policies together. Asking who is signed in and
-  the list of devices need at most four for a student, 800 for 200. Two networks of made-up sessions fill it, and then new
-  sessions get 503 until the minute is over. That takes an attacker in the minutes in which Redis is away, and today 12 questions a minute are enough for it.
-  A larger bound for these two policies alone would not mend it: each policy compares its own bound with the whole list, so
-  the panel's question, in the same list, would be refused first.
+- **Without Redis** these questions go on, while signing in refuses (`FailClosed`). Each group of routes has a limiter of
+  its own (`cmd/api/main.go`), which then remembers up to 4,096 names, for all its policies together. Asking who is signed
+  in and the list of devices need at most four for a student, 800 for 200. Two networks of made-up sessions fill it, and
+  then new sessions get 503 until the minute is over. That takes an attacker in the minutes in which Redis is away, and
+  today 12 questions a minute are enough for it. A larger bound for these two policies alone would not mend it: each policy
+  compares its own bound with the whole list, so the panel's question, in the same list, would be refused first.
 - **So the routes under `/me` get a limiter of their own**, as every group has. A flood of made-up sessions does not touch the
   list in which the attempts are counted. They need five names for a student.
 - 009 said "none becomes looser" about its numbers. This one does, for a use that did not exist then. The table test of the

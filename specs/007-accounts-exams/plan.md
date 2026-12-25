@@ -22,7 +22,7 @@ as their plans have them.
 | `publicRead`, the views, `source_guard_test.go` (003) | The public side of an exam |
 | `internal/telegram`, the webhook, the fake Telegram, the ledger as a model (006) | Connecting and results |
 | The day's count of emails, `service_checks`, dashboard, attention (006) | FR-005, FR-044 |
-| `listening-store.ts`, `player-provider.tsx`, `useSeriesProgress` (003) | Listening. One place in the store chooses the box |
+| `listening-store.ts`, `player-provider.tsx`, `useSeriesProgress` (003, 005) | Listening, with the film's own place. One place in the store chooses the box |
 | `components/admin/own-sessions.tsx`, `withReturnTo`, `require-admin.ts` | «الأجهزة المفتوحة», going back, the model for `require-student.ts` |
 | `components/layout/navigation.ts` and its README (009) | Opening the sections |
 

@@ -90,13 +90,19 @@ R3), and it outlives the row in `email_codes`.
 |---|---|---|
 | `account_id` | uuid, → `accounts`, deleted with it | primary key with the next |
 | `item_id` | uuid, → `items`, deleted with it | |
-| `position_sec`, `duration_sec` | integer, ≥ 0 | |
-| `position_at` | timestamptz | time of the server |
+| `position_sec`, `duration_sec` | integer, ≥ 0, null | place in the sound; both or none |
+| `position_at` | timestamptz, null | time of the server; empty with a place = older than every other, its time is not known |
+| `film_position_sec`, `film_duration_sec`, `film_position_at` | the same | place in our film (005) |
 | `heard` | boolean | |
 | `heard_at` | timestamptz, null | the last change of the mark; empty = never touched |
 
-Writing one lesson: the place is taken when its time is newer than `position_at`, the mark when its time is newer than
-`heard_at`. Taking a mark back also sets the place to 0, as on the device.
+Writing one lesson: each of the two places is taken when its time is newer than the stored one, or when none is stored; a
+place without a time only when none is stored. The mark is taken when its time is newer than `heard_at`. Taking a mark back
+also sets both places to 0 with the time of the taking back, except one that is newer. So an old place that arrives later
+does not bring the lesson back.
+
+Used last is the film when `film_position_at` is there and newer than `position_at`, or `position_at` is empty. Otherwise it
+is the sound.
 
 ## `exams`
 

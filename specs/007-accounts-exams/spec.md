@@ -148,6 +148,8 @@ A student listens to half a lesson on the phone and goes on at the same place on
    mark stays.
 5. **Given** a phone whose clock is a day wrong, **When** it sends its places, **Then** they are neither preferred nor lost.
 6. **Given** a visitor without an account, **When** they listen, **Then** nothing about it is sent anywhere, as today.
+7. **Given** a lesson with our film and a sound file of its own, **When** the student watched to 12:30 on the phone and
+   listened to 5:00 on the laptop, **Then** a third device offers 12:30 in the film and 5:00 in the sound.
 
 ---
 
@@ -381,11 +383,14 @@ A student deletes the account with everything in it, without asking anybody.
 
 **Listening**
 
-- **FR-013**: For a signed-in student, places and marks MUST be kept in the account and offered on every device (PRD §4.4).
-  Without an account nothing MUST be sent, and no public page MUST ask who the visitor is.
-- **FR-014**: What the device remembered MUST be added to the account at signing in `[Q4]`. The newest place wins; a mark
-  «مسموع» MUST go only when somebody takes it back; the clock of a device MUST NOT matter.
-- **FR-015**: Signing out MUST take everything of the account from the device, and leave what the device had without it.
+- **FR-013**: For a signed-in student, places and marks MUST be kept in the account and offered on every device (PRD §4.4),
+  with a place of its own for the sound of a lesson and for our film (005, FR-028). Without an account nothing MUST be sent,
+  and no public page MUST ask who the visitor is.
+- **FR-014**: What the device remembered MUST be added to the account at signing in `[Q4]`. The newest place wins, in the
+  sound and in the film apart; a mark «مسموع» MUST go only when somebody takes it back; the clock of a device MUST NOT
+  matter.
+- **FR-015**: Signing out MUST take everything of the account from the device, also the lesson in the small player, and leave
+  what the device had without it.
 
 **Building**
 
@@ -476,7 +481,7 @@ A student deletes the account with everything in it, without asking anybody.
 
 - **Account**: name, email, password, role, state, chat; when the name was locked.
 - **Code**: one form for sign-up or one wish for a new password, with its address, tries and end. It is gone after a day.
-- **Place**: how far one student is in one lesson, and whether it is heard.
+- **Place**: how far one student is in the sound and in our film of one lesson, and whether it is heard.
 - **Exam**: belongs to a series; settings, a draft, and the version that students get.
 - **Version**: the questions as they were published.
 - **Attempt**: one student, one version, start, end, state, points, verdict, who graded.
