@@ -2,29 +2,18 @@ import AxeBuilder from "@axe-core/playwright";
 import { execFileSync } from "child_process";
 import fs from "fs";
 import path from "path";
-import type { BrowserContext, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { signedInAdmin } from "./public/admin-api";
 import { askAs, moveQuestion } from "./questions";
-import { ADMIN } from "./session/principals";
-import { signInWithSeededSession } from "./session/sign-in";
+import { hear, INVENTED_MICROPHONE, POLICY, ready, record, recorder, signInToRecord as signIn, speak, stop } from "./recorder";
 import { expect, test } from "./test";
 
-/**
- * 006, US4 — an answer with the voice (D14, FR-018, FR-019, FR-022). Chromium's own invented microphone beeps once a second
- * and is always allowed, except by the page's own header, which says here what the server says.
- */
+/** 006, US4 — an answer with the voice (D14, FR-018, FR-019, FR-022). */
 test.describe.configure({ mode: "serial" });
-test.use({ viewport: { width: 390, height: 844 }, launchOptions: { args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] } });
+test.use({ viewport: { width: 390, height: 844 }, launchOptions: { args: INVENTED_MICROPHONE } });
 
-const caddyfile = fs.readFileSync(path.join(__dirname, "../../deploy/caddy/Caddyfile"), "utf-8");
-const POLICY = /^\s*Permissions-Policy "(.+)"$/m.exec(caddyfile)?.[1] ?? "";
-
-const recorder = (page: Page) => page.getByTestId("recorder");
-const record = (page: Page) => recorder(page).getByRole("button", { name: "سجّل صوت" });
-const stop = (page: Page) => recorder(page).getByRole("button", { name: /^إيقاف · / });
 const row = (page: Page) => page.getByTestId("recording");
 const send = (page: Page) => page.getByRole("button", { name: "إرسال الرد" });
-const ready = (page: Page) => recorder(page).getByText("جاهز", { exact: true });
 const saved = (page: Page) => expect(page.getByTestId("draft-state")).toHaveText("اتحفظ");
 
 async function expectAccessible(page: Page, label: string) {
@@ -44,30 +33,6 @@ async function asked(who: string) {
   const [{ id }] = (await admin.send("POST", "/questions/search", { q: code, category: null, page: 1 })).data as { id: string }[];
   await admin.close();
   return { id, page: `/admin/questions/${id}`, track: `/ask/track/${track}` };
-}
-
-/** Signs in on pages that carry the server's word about the microphone. */
-async function signIn(context: BrowserContext, policy = POLICY) {
-  await context.route(/\/admin(\/|\?|$)/, async (route) => {
-    if (route.request().resourceType() !== "document") return route.fallback();
-    const response = await route.fetch();
-    await route.fulfill({ response, headers: { ...response.headers(), "permissions-policy": policy } });
-  });
-  // Chromium does not know where a page came from that a test hands it, and asks before it may talk to this machine.
-  await context.grantPermissions(["local-network-access"]);
-  return signInWithSeededSession(context, ADMIN);
-}
-
-async function speak(page: Page, seconds: number) {
-  await record(page).click();
-  await expect(stop(page)).toContainText(`0:0${seconds}`);
-}
-
-/** Presses play and waits until something of it was heard. */
-async function hear(page: Page) {
-  const audio = page.locator("audio").first();
-  await page.getByRole("button", { name: /^(اسمع التسجيل|تشغيل)$/ }).first().click();
-  await expect.poll(() => audio.evaluate((element: HTMLAudioElement) => element.currentTime)).toBeGreaterThan(0.3);
 }
 
 /** What this browser is told about the page, as a phone that is locked tells it. */
