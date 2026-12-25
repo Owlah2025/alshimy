@@ -39,10 +39,12 @@ type Worker struct {
 	audioProber AudioDurationProber
 
 	// How films are prepared (film_work.go).
-	films  filmLimits
-	room   func(sizeBytes int64) error
-	ending chan struct{}
-	end    sync.Once
+	films         filmLimits
+	room          func(sizeBytes int64) error
+	folders       PublicFolders
+	cleanupFailed func(error)
+	ending        chan struct{}
+	end           sync.Once
 }
 
 // TranscodePhase identifies the bounded lifecycle observations emitted around
@@ -86,6 +88,13 @@ type WorkerOptions struct {
 	// Room answers with queue.ErrNotYet while the disk has no room for a film of
 	// this size (spec 005). Without it there is always room.
 	Room func(sizeBytes int64) error
+
+	// Folders deletes what earlier tries of a film left where visitors read, and
+	// the copies of it that Cloudflare keeps. Without it these folders stay.
+	Folders PublicFolders
+	// CleanupFailed hears that something a try left could not be deleted. It
+	// changes nothing about the film.
+	CleanupFailed func(error)
 }
 
 func NewWorker(options WorkerOptions) (*Worker, error) {
@@ -131,7 +140,8 @@ func NewWorker(options WorkerOptions) (*Worker, error) {
 		processingTimeout: timeout, workLeaseDuration: lease, now: now,
 		transcodeGate: newConcurrencyGate(concurrency), observeTranscode: options.ObserveTranscode,
 		publisher: options.Publisher, audioProber: options.AudioProber,
-		films: defaultFilmLimits, room: options.Room, ending: make(chan struct{}),
+		films: defaultFilmLimits, room: options.Room, folders: options.Folders, cleanupFailed: options.CleanupFailed,
+		ending: make(chan struct{}),
 	}, nil
 }
 
@@ -694,7 +704,7 @@ func (w *Worker) recordSuccessfulProcessing(ctx context.Context, tx pgx.Tx, comp
 	commandTag, err := tx.Exec(ctx, `
 		UPDATE media_asset_versions
 		SET trusted_duration_ms = $1, successful_processing_attempt_id = $2::uuid, state = 'READY',
-		    public_key = $5,
+		    public_key = $5, sound_key = NULLIF($6, ''), sound_size_bytes = NULLIF($7, 0),
 		    processing_stage = 'PACKAGING',
 		    processing_progress_percent = 100,
 		    processing_updated_at = now(),
@@ -709,7 +719,8 @@ func (w *Worker) recordSuccessfulProcessing(ctx context.Context, tx pgx.Tx, comp
 		  AND active_processing_attempt_kind = 'FULL'
 		  AND work_lease_expires_at > now()
 		  AND (successful_scan_attempt_id IS NOT NULL OR successful_validation_attempt_id IS NOT NULL)
-	`, completion.result.TrustedDurationMS, attemptID, completion.assetVersionID, completion.operationID, completion.result.PublicKey)
+	`, completion.result.TrustedDurationMS, attemptID, completion.assetVersionID, completion.operationID, completion.result.PublicKey,
+		completion.result.SoundKey, completion.result.SoundSizeBytes)
 	if err != nil {
 		return fmt.Errorf("marking media asset ready: %w", err)
 	}
@@ -851,14 +862,14 @@ func (w *Worker) recordProcessingFailure(ctx context.Context, assetVersionID, op
 			if err := tx.Commit(ctx); err != nil {
 				return fmt.Errorf("committing processing retry: %w", err)
 			}
-			_, _ = w.CleanupAttemptSafe(ctx, failure.assetVersionID, failure.operationID)
+			w.cleanUp(ctx, failure.assetVersionID, failure.operationID)
 			return fmt.Errorf("%w: %v", ErrRetryScheduled, cause)
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("committing processing failure: %w", err)
 	}
-	_, _ = w.CleanupAttemptSafe(ctx, failure.assetVersionID, failure.operationID)
+	w.cleanUp(ctx, failure.assetVersionID, failure.operationID)
 	return cause
 }
 

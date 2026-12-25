@@ -71,8 +71,10 @@ func (c *Connection) NewVideoServer(options ServerOptions, places int) *asynq.Se
 func videoConfig(options ServerOptions, places int) asynq.Config {
 	return asynq.Config{
 		Concurrency: places,
-		Queues:      map[string]int{VideoQueueName: 1},
-		IsFailure:   func(err error) bool { return err != nil && !errors.Is(err, ErrNotYet) },
+		// Long enough to take away what a film that was stopped has stored.
+		ShutdownTimeout: 30 * time.Second,
+		Queues:          map[string]int{VideoQueueName: 1},
+		IsFailure:       func(err error) bool { return err != nil && !errors.Is(err, ErrNotYet) },
 		RetryDelayFunc: func(tries int, err error, task *asynq.Task) time.Duration {
 			if errors.Is(err, ErrNotYet) {
 				return NotYetDelay

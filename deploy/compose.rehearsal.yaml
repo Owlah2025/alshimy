@@ -20,6 +20,9 @@ services:
     networks: [world]
 
   worker:
+    environment:
+      # 2 GiB. The default of 24 is for the server's disk.
+      MEDIA_FREE_DISK_BYTES: "2147483648"
     volumes: *trust
     networks: [world]
 

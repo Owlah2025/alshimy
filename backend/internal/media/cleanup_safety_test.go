@@ -7,7 +7,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -391,28 +390,21 @@ func TestCleanupSafety_RecoveryReferencedPrefix_PreservesObjects(t *testing.T) {
 // 9. PROCESSOR FAILURE
 // Processor failure cannot independently blind-delete a prefix without DB-aware authorization.
 func TestCleanupSafety_ProcessorFailure_DoesNotBlindDelete(t *testing.T) {
-	store := &timeoutProcessingStore{t: t}
-	// Use an invalid script to trigger probe/transcode failure immediately
-	processor, err := NewFFmpegProcessor(store, "false", "false", 2*time.Second)
-	if err != nil {
-		t.Fatalf("NewFFmpegProcessor: %v", err)
+	// ffmpeg fails after the original was fetched and looked at.
+	k := newKitchen(t, "exit 1\n")
+	var deleted []string
+	k.files.Before = func(_ context.Context, operation, key string) error {
+		if strings.HasPrefix(operation, "delete") {
+			deleted = append(deleted, key)
+		}
+		return nil
 	}
-	ctx := context.Background()
-	operationID := "op-fail-no-delete"
-	object := ObjectVersion{
-		AssetVersionID:        uuid.NewString(),
-		StorageObjectKey:      "quarantine/source.mp4",
-		StorageObjectVersion:  "v1",
-		ProcessingOperationID: operationID,
-	}
-
-	_, err = processor.Transcode(ctx, object)
-	if err == nil {
-		t.Fatal("expected processor.Transcode to fail")
+	if _, err := k.Transcode(context.Background(), k.object); !errors.Is(err, ErrTranscodeFailed) {
+		t.Fatalf("expected ffmpeg to fail, got %v", err)
 	}
 	// Crucial invariant: processor failure must NOT have deleted the prefix!
-	if got := store.deletedPrefixes(); len(got) != 0 {
-		t.Fatalf("processor unexpectedly blind-deleted attempt prefix on failure: %v", got)
+	if len(deleted) != 0 {
+		t.Fatalf("processor unexpectedly blind-deleted attempt prefix on failure: %v", deleted)
 	}
 }
 

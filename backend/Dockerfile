@@ -73,7 +73,10 @@ ARG ALSHIMY_REVISION=unknown
 LABEL org.opencontainers.image.revision=$ALSHIMY_REVISION
 
 COPY --from=build /out/alshimy-api /usr/local/bin/alshimy-api
-COPY --from=build /out/alshimy-worker /usr/local/bin/alshimy-worker
+# Nobody but root may read this one. Linux then also hides what a process of it
+# was started with from other processes of the same user, and those are the keys:
+# a film that breaks out of ffmpeg must not find them (005, research R15).
+COPY --from=build --chmod=0711 /out/alshimy-worker /usr/local/bin/alshimy-worker
 COPY --from=build /out/alshimy-migrate /usr/local/bin/alshimy-migrate
 # The first Administrator and the check of the email account are made on the
 # server itself, where PostgreSQL has no address outside the Compose network and

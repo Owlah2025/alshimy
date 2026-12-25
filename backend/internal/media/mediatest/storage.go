@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"slices"
@@ -292,6 +293,18 @@ func (s *Storage) HashObjectVersion(ctx context.Context, key, version string) (s
 		err = errNoObject
 	}
 	return digest(body), err
+}
+
+// OpenObjectVersion reads an original from the byte at offset on.
+func (s *Storage) OpenObjectVersion(ctx context.Context, key, version string, offset int64) (io.ReadCloser, error) {
+	body, ok, err := s.read(ctx, "open", key, version)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, fmt.Errorf("%w: %q", storage.ErrObjectGone, key)
+	}
+	return io.NopCloser(bytes.NewReader(body[min(offset, int64(len(body))):])), nil
 }
 
 func (s *Storage) DownloadToFileVersion(ctx context.Context, key, version string) (string, func(), error) {

@@ -52,6 +52,11 @@ func (w *Worker) Transcode(ctx context.Context, assetVersionID, operationID stri
 		return fmt.Errorf("%w: transcode operation ID is required", ErrValidation)
 	}
 	err := w.transcodeGate.run(ctx, func() error {
+		select {
+		case <-w.ending:
+			return queue.ErrNotYet
+		default:
+		}
 		version, claimed, err := w.beginTranscode(ctx, assetVersionID, operationID)
 		if err != nil || !claimed {
 			return err
@@ -120,7 +125,7 @@ func (w *Worker) prepareFilm(ctx context.Context, version versionRecord, operati
 			err = fmt.Errorf("%w: %v", cause, err)
 		default:
 			// Removed, taken over, or the end of the worker: nothing is recorded.
-			_, _ = w.CleanupAttemptSafe(ctx, version.ID, operationID)
+			w.cleanUp(ctx, version.ID, operationID)
 			return cause
 		}
 		return w.failTranscode(ctx, version.ID, operationID, err)
@@ -132,8 +137,12 @@ func (w *Worker) prepareFilm(ctx context.Context, version versionRecord, operati
 		return w.failTranscode(ctx, version.ID, operationID, err)
 	}
 	if err := w.CompleteTranscode(ctx, version.ID, operationID, result); err != nil {
-		_, _ = w.CleanupAttemptSafe(ctx, version.ID, operationID)
+		w.cleanUp(ctx, version.ID, operationID)
 		return err
+	}
+	// The film is ready whatever comes of this. The hourly run does it again.
+	if err := w.removeEarlierTries(ctx, &version.ID); err != nil {
+		w.tellCleanupFailed(err)
 	}
 	return nil
 }
@@ -186,20 +195,21 @@ func (w *Worker) beginTranscode(ctx context.Context, assetVersionID, operationID
 	err = tx.QueryRow(ctx, `
 		SELECT mav.id::text, mav.kind, mav.state, mav.storage_object_key,
 		       mav.storage_object_version, COALESCE(mav.sha256_hex, ''), mav.size_bytes,
-		       ma.owner_account_id::text, ma.retired_at IS NOT NULL
+		       ma.owner_account_id::text, ma.retired_at IS NOT NULL,
+		       COALESCE((SELECT i.title FROM items i WHERE i.pending_video_asset_id = mav.id), '')
 		FROM media_asset_versions mav
 		JOIN media_assets ma ON ma.id = mav.logical_asset_id
 		WHERE mav.id = $1::uuid
 		FOR UPDATE OF mav
 	`, assetVersionID).Scan(&version.ID, &version.Kind, &version.State, &version.Object.StorageObjectKey,
-		&version.Object.StorageObjectVersion, &version.Object.ExpectedSHA256Hex, &sizeBytes, &version.OwnerID, &removed)
+		&version.Object.StorageObjectVersion, &version.Object.ExpectedSHA256Hex, &sizeBytes, &version.OwnerID, &removed, &version.Object.Title)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return versionRecord{}, false, ErrNotFound
 	}
 	if err != nil {
 		return versionRecord{}, false, fmt.Errorf("loading media version for transcode: %w", err)
 	}
-	version.Object.AssetVersionID = version.ID
+	version.Object.AssetVersionID, version.Object.SizeBytes = version.ID, sizeBytes
 	// Only a version that already holds its own safety evidence may be claimed.
 	// A quarantined, scanning, failed, removed or arbitrary version is left alone.
 	if removed || (version.State != StateScanPassed && version.State != StateValidated) {
@@ -246,7 +256,7 @@ func (w *Worker) beginTranscode(ctx context.Context, assetVersionID, operationID
 	claimed, err := tx.Exec(ctx, `
 		UPDATE media_asset_versions
 		SET state = 'PROCESSING',
-		    processing_stage = 'TRANSCODING',
+		    processing_stage = 'CHECKING',
 		    processing_progress_percent = 0,
 		    processing_updated_at = now(),
 		    processing_attempt_token = $3,

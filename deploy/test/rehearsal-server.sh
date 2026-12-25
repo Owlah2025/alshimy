@@ -256,7 +256,9 @@ MUTE
     [ "$(last result)" = live ] || fail "history has no live line"
     ends 2 "$(scripts)/release.sh" --install "$A"
     [ "$(docker ps --format '{{.Names}} {{.Ports}}' | grep alshimy- | grep -c -- '->')" = 1 ] || fail "not exactly one service has a port"
-    seen "an empty folder became a site; it cannot be installed a second time"
+    docker exec -i alshimy-worker-1 env -i PATH=/usr/bin:/bin sh -s <"$SOURCE/deploy/test/look-for-keys.sh" >/tmp/said 2>&1 \
+      || { sed 's/^/    | /' /tmp/said && fail "a program in the worker's container can read its keys, or nobody looked"; }
+    seen "an empty folder became a site; it cannot be installed a second time; $(cut -d : -f 2- /tmp/said | xargs)"
     ;;
 
   admin)

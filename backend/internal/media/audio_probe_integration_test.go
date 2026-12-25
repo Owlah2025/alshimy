@@ -13,7 +13,7 @@ import (
 
 // fileProcessingStore serves testdata files as exact object versions, so the
 // real ffprobe can read them.
-type fileProcessingStore struct{}
+type fileProcessingStore struct{ ProcessingStore }
 
 func (fileProcessingStore) DownloadToFileVersion(_ context.Context, key, _ string) (string, func(), error) {
 	path, err := filepath.Abs(filepath.Join("testdata", key))
@@ -25,11 +25,6 @@ func (fileProcessingStore) DownloadToFileVersion(_ context.Context, key, _ strin
 	}
 	return path, func() {}, nil
 }
-func (fileProcessingStore) PutObject(context.Context, string, []byte, string) error { return nil }
-func (fileProcessingStore) HeadObject(context.Context, string) (int64, bool, error) {
-	return 0, false, nil
-}
-func (fileProcessingStore) DeletePrefix(context.Context, string) error { return nil }
 
 // T009 against the real ffprobe (installed in CI's integration job).
 func TestFFprobeReadsAudioDuration(t *testing.T) {

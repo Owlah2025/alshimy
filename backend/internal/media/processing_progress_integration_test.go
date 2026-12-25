@@ -128,7 +128,7 @@ func TestProcessingProgressStartsAtZeroAdvancesAndSettlesAtReady(t *testing.T) {
 				time.Sleep(progressMinInterval + 50*time.Millisecond)
 				observed = append(observed, readProgress(t, f, object.AssetVersionID))
 			}
-			sink.Progress(ctx, StagePackaging, 99)
+			sink.Progress(ctx, StageStoring, 99)
 			observed = append(observed, readProgress(t, f, object.AssetVersionID))
 		},
 	}
@@ -139,7 +139,7 @@ func TestProcessingProgressStartsAtZeroAdvancesAndSettlesAtReady(t *testing.T) {
 	}
 
 	wantStages := []ProcessingStage{
-		StageTranscoding, StageTranscoding, StageTranscoding, StageTranscoding, StagePackaging,
+		StageChecking, StageTranscoding, StageTranscoding, StageTranscoding, StageStoring,
 	}
 	wantPercents := []int{0, 7, 41, 88, 99}
 	if len(observed) != len(wantPercents) {
@@ -205,6 +205,17 @@ func TestProcessingProgressIsThrottledClampedAndMonotonic(t *testing.T) {
 			sink.Progress(ctx, StageTranscoding, 3)
 			if row = readProgress(t, f, object.AssetVersionID); row.percent == nil || *row.percent != 10 {
 				t.Errorf("percent after a backwards report = %v, want it held at 10", row.percent)
+			}
+			// Neither does the next step of the same try, which is told all the same.
+			sink.Progress(ctx, StageStoring, 3)
+			if row = readProgress(t, f, object.AssetVersionID); row.percent == nil || *row.percent != 10 || *row.stage != string(StageStoring) {
+				t.Errorf("after a step that begins lower = %v %v, want STORING held at 10", row.stage, row.percent)
+			}
+			// The database holds it too, for a writer that begins anew.
+			fresh := newProgressWriter(f.pool, object.AssetVersionID, object.ProcessingOperationID)
+			fresh.Progress(ctx, StageTranscoding, 3)
+			if row = readProgress(t, f, object.AssetVersionID); row.percent == nil || *row.percent != 10 || *row.stage != string(StageStoring) {
+				t.Errorf("after another writer = %v %v, want STORING held at 10", row.stage, row.percent)
 			}
 			// Out-of-range reports are clamped rather than written or refused.
 			sink.Progress(ctx, StageTranscoding, 4000)

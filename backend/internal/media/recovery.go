@@ -20,12 +20,20 @@ const (
 	failureScanRejected       failureCategory = "SCAN_REJECTED"
 	failureScanUnavailable    failureCategory = "SCAN_UNAVAILABLE"
 	failureWorkerInterrupted  failureCategory = "WORKER_INTERRUPTED"
+	failureVideoFormat        failureCategory = "VIDEO_FORMAT"
+	failureVideoTooLong       failureCategory = "VIDEO_TOO_LONG"
+	failureVideoTooBig        failureCategory = "VIDEO_TOO_BIG"
+	failureVideoNoPicture     failureCategory = "VIDEO_NO_PICTURE"
+	failureVideoSound         failureCategory = "VIDEO_SOUND"
 	failureVideoStalled       failureCategory = "VIDEO_STALLED"
 	failureOriginalChanged    failureCategory = "ORIGINAL_CHANGED"
 )
 
 func processingFailureCategory(err error) failureCategory {
+	var ofTheFile *filmFault
 	switch {
+	case errors.As(err, &ofTheFile):
+		return ofTheFile.category
 	case errors.Is(err, ErrStorageUnavailable):
 		return failureStorageUnavailable
 	case errors.Is(err, ErrFilmStalled):

@@ -275,7 +275,10 @@ type TranscodeResult struct {
 	OutputPrefix string
 	// PublicKey is the list of levels in the public folder of the film. The
 	// transaction that makes the film READY records it.
-	PublicKey          string
+	PublicKey string
+	// SoundKey is the MP3 beside it. A film without any sound track has none.
+	SoundKey           string
+	SoundSizeBytes     int64
 	TrustedDurationMS  int64
 	Renditions         []Rendition
 	ExpectedRenditions []string

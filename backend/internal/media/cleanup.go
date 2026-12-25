@@ -115,3 +115,68 @@ func cleanupAttemptSafeWithDB(ctx context.Context, q queryRower, process any, as
 	}
 	return true, nil
 }
+
+// PublicFolders deletes folders of the public storage and returns those that are
+// gone whole.
+type PublicFolders interface {
+	DeletePublicFolders(ctx context.Context, folders ...string) (gone []string, err error)
+}
+
+// cleanUp deletes the folder of a try that ended without a film. What it cannot
+// delete goes when the film becomes ready, or with the film.
+func (w *Worker) cleanUp(ctx context.Context, assetVersionID, operationID string) {
+	if _, err := w.CleanupAttemptSafe(ctx, assetVersionID, operationID); err != nil {
+		w.tellCleanupFailed(err)
+	}
+}
+
+func (w *Worker) tellCleanupFailed(err error) {
+	if w.cleanupFailed != nil {
+		w.cleanupFailed(err)
+	}
+}
+
+// RemoveEarlierTries deletes what the earlier tries of a film left in the public
+// storage, for every film that became ready in the last 24 hours. Each film does
+// it once itself; this is for a worker that was killed or a storage that did not
+// answer (spec 005, contracts/media-pipeline.md step 11).
+func (w *Worker) RemoveEarlierTries(ctx context.Context) error { return w.removeEarlierTries(ctx, nil) }
+
+func (w *Worker) removeEarlierTries(ctx context.Context, only *string) error {
+	if w.folders == nil {
+		return nil
+	}
+	// Every try has its row, also the try of a worker that was killed: the
+	// recovery writes it before the film is given out again.
+	rows, err := w.db.Query(ctx, `
+		SELECT v.id::text, earlier.operation_id, v.public_key
+		  FROM media_asset_versions v
+		  JOIN processing_attempts made ON made.id = v.successful_processing_attempt_id
+		  JOIN processing_attempts earlier ON earlier.asset_version_id = v.id AND earlier.id <> made.id
+		 WHERE v.kind = 'VIDEO' AND v.state = 'READY'
+		   AND CASE WHEN $1::uuid IS NULL THEN made.completed_at > now() - interval '24 hours' ELSE v.id = $1::uuid END
+		 ORDER BY v.id, earlier.completed_at`, only)
+	if err != nil {
+		return fmt.Errorf("listing the earlier tries of films: %w", err)
+	}
+	var folders []string
+	var versionID, operationID, publicKey string
+	if _, err := pgx.ForEachRow(rows, []any{&versionID, &operationID, &publicKey}, func() error {
+		folder := processingOutputPrefix(versionID, operationID) + "/"
+		if !strings.HasPrefix(publicKey, folder) {
+			folders = append(folders, folder)
+		}
+		return nil
+	}); err != nil {
+		return fmt.Errorf("listing the earlier tries of films: %w", err)
+	}
+	if len(folders) == 0 {
+		return nil
+	}
+	deleting, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	if _, err := w.folders.DeletePublicFolders(deleting, folders...); err != nil {
+		return fmt.Errorf("deleting what earlier tries left: %w", err)
+	}
+	return nil
+}

@@ -244,7 +244,9 @@ export default async function globalSetup(config?: { workers?: number }) {
     // the row was written, so the run owns a worker whose SMTP target is the development Mailpit
     // instance. `EMAIL_PROVIDER=mailpit` is refused outside `APP_ENV=development` by configuration,
     // so this cannot select a development sender in production.
-    // The same worker checks and publishes what the admin specs upload.
+    // The same worker checks and publishes what the admin specs upload, and prepares their films.
+    const workerScratch = `${WORKER_BINARY_PATH}-scratch`;
+    fs.mkdirSync(workerScratch, { recursive: true });
     const workerEnv = {
       ...env,
       SERVICE_ROLE: "worker",
@@ -254,6 +256,10 @@ export default async function globalSetup(config?: { workers?: number }) {
       EMAIL_SMTP_ADDR: process.env.ALSHIMY_E2E_MAILPIT_SMTP || "127.0.0.1:1025",
       EMAIL_FROM_ADDRESS: "no-reply@alshimy.test",
       EMAIL_FROM_NAME: "alshimy",
+      // The disk of a developer or of CI is not the server's.
+      MEDIA_FREE_DISK_BYTES: String(2 * 1024 ** 3),
+      // A worker empties its scratch folder when it starts, so it gets one of its own.
+      TMPDIR: workerScratch,
     };
 
     console.log("[E2E Setup] Starting Go worker (email and media)...");

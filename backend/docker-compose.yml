@@ -34,6 +34,8 @@ x-backend-environment: &backend-environment
   MEDIA_OPERATING_MODE: TRUSTED_UPLOAD
   MEDIA_SCANNER_MODE: DEVELOPMENT_NO_OP
   MEDIA_TRANSCODE_CONCURRENCY: "1"
+  # 2 GiB. The default of 24 is for the server's disk.
+  MEDIA_FREE_DISK_BYTES: "2147483648"
   STUDENT_REGISTRATION_ENABLED: "true"
   PASSWORD_SCREEN_MODE: deterministic
   HUMAN_CHECK_MODE: fixture
