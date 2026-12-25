@@ -119,8 +119,12 @@ test("the quality is chosen from a list, by touch and by keyboard, and stays on 
   await expect.poll(() => lines(page), { timeout: 20_000 }).toBe(480);
   expect(await position(page), "it goes on, and does not start over").toBeGreaterThanOrEqual(before);
 
+  await page.setViewportSize({ width: 1440, height: 900 });
   await button(page, "الجودة: 480").click();
+  const [opener, list] = [await button(page, "الجودة: 480").boundingBox(), await menu.boundingBox()];
+  expect(list!.y, "the list is under the buttons").toBeGreaterThanOrEqual(opener!.y + opener!.height);
   await menu.getByRole("menuitemradio", { name: "عالية · 720" }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(() => lines(page), { timeout: 20_000 }).toBe(720);
   await button(page, "الجودة: 720").click();
   await page.keyboard.press("Escape");
