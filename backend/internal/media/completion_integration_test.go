@@ -33,6 +33,7 @@ func renditionFixture(versionID, operationID, name string, width, height, bitrat
 func twoLevels(versionID, operationID string) TranscodeResult {
 	return TranscodeResult{
 		OutputPrefix:      processingOutputPrefix(versionID, operationID),
+		PublicKey:         testFilmAddress(versionID),
 		TrustedDurationMS: 10000,
 		Renditions: []Rendition{
 			renditionFixture(versionID, operationID, "720p", 1280, 720, 2800, 10000),
@@ -427,7 +428,7 @@ type ladderStubProcessor struct{ height int }
 
 func (p ladderStubProcessor) Transcode(_ context.Context, object ObjectVersion) (TranscodeResult, error) {
 	prefix := processingOutputPrefix(object.AssetVersionID, object.ProcessingOperationID)
-	result := TranscodeResult{OutputPrefix: prefix, TrustedDurationMS: 60000}
+	result := TranscodeResult{OutputPrefix: prefix, PublicKey: testFilmAddress(object.AssetVersionID), TrustedDurationMS: 60000}
 	for _, rung := range hlsRungsForHeight(p.height) {
 		result.ExpectedRenditions = append(result.ExpectedRenditions, rung.Name)
 		result.Renditions = append(result.Renditions, Rendition{

@@ -286,9 +286,9 @@ func TestProductionRouterWiringAndMutationSecurity(t *testing.T) {
 	}
 }
 
-func TestRequiredSchemaVersionIsTheYouTubeSchema(t *testing.T) {
-	if got := requiredSchemaVersion(nil); got != db.YouTubeSchemaVersion || got > db.MaxSchemaVersion {
-		t.Fatalf("required schema = %d, want 0004_youtube (%d)", got, db.YouTubeSchemaVersion)
+func TestRequiredSchemaVersionIsTheOwnVideoSchema(t *testing.T) {
+	if got := requiredSchemaVersion(nil); got != db.OwnVideoSchemaVersion || got > db.MaxSchemaVersion {
+		t.Fatalf("required schema = %d, want 0005_ownvideo (%d)", got, db.OwnVideoSchemaVersion)
 	}
 }
 

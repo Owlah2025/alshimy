@@ -35,7 +35,9 @@ func (k AssetKind) Valid() bool {
 // Public reports whether a READY version of this kind is served from the
 // public bucket (BR-C6): lesson audio, PDFs and series covers. Each is copied
 // there only after its private copy passed validation (and a malware scan
-// where a scanner is configured).
+// where a scanner is configured). A film is public too, but it is not copied:
+// its prepared folder is written there, so it does not pass the publishing step
+// that this decides.
 func (k AssetKind) Public() bool {
 	return k == KindAudio || k == KindDocument || k == KindImage
 }
@@ -264,8 +266,11 @@ type Rendition struct {
 }
 
 type TranscodeResult struct {
-	OperationID        string
-	OutputPrefix       string
+	OperationID  string
+	OutputPrefix string
+	// PublicKey is the list of levels in the public folder of the film. The
+	// transaction that makes the film READY records it.
+	PublicKey          string
 	TrustedDurationMS  int64
 	Renditions         []Rendition
 	ExpectedRenditions []string

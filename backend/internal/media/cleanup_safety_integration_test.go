@@ -17,8 +17,8 @@ func TestIntegrationCleanupSafety_DurablePostgreSQLReferenceCheck(t *testing.T) 
 
 	// Seed a media_asset and media_asset_version for foreign key constraints
 	if _, err := f.pool.Exec(f.ctx, `
-		INSERT INTO media_assets (id, owner_kind, owner_id, owner_account_id, kind)
-		VALUES ($1::uuid, 'series', $2::uuid, $3::uuid, 'VIDEO')
+		INSERT INTO media_assets (id, owner_kind, owner_id, owner_account_id, kind, visibility)
+		VALUES ($1::uuid, 'series', $2::uuid, $3::uuid, 'VIDEO', 'PUBLIC')
 	`, versionID, f.ownerID, f.uploaderID); err != nil {
 		t.Fatalf("seeding media_asset: %v", err)
 	}

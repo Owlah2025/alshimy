@@ -66,7 +66,14 @@ func TestTrustedValidationRequiresProcessingForEveryVideoKind(t *testing.T) {
 	}
 }
 
-// BR-C6: only audio, documents and images are served from the public bucket.
+// testFilmAddress is an address like the one that a processor gives a film.
+func testFilmAddress(assetVersionID string) string {
+	return "media/" + assetVersionID + "/hls/0123456789abcdef01234567/master.m3u8"
+}
+
+// BR-C6: every file of the site is public once it is ready. Sound, PDFs and
+// pictures are copied there by the publishing step; a film is prepared into its
+// own folder and never enters that step.
 func TestPublicKinds(t *testing.T) {
 	for kind, want := range map[AssetKind]bool{
 		KindVideo: false, AssetKind("THUMBNAIL"): false, KindAudio: true, KindDocument: true, KindImage: true,
@@ -74,7 +81,7 @@ func TestPublicKinds(t *testing.T) {
 		if kind.Public() != want {
 			t.Errorf("%s.Public() = %v, want %v", kind, kind.Public(), want)
 		}
-		if got := visibilityForKind(kind); (got == "PUBLIC") != want {
+		if got := visibilityForKind(kind); (got == "PUBLIC") != (want || kind == KindVideo) {
 			t.Errorf("visibilityForKind(%s) = %s", kind, got)
 		}
 	}

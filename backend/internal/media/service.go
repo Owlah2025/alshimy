@@ -1228,8 +1228,10 @@ func isAllowedContentType(kind AssetKind, contentType string) bool {
 	return ok
 }
 
+// visibilityForKind says where the finished file of this kind is served from.
+// Films are public like every file of the site (BR-C6).
 func visibilityForKind(kind AssetKind) string {
-	if kind.Public() {
+	if kind.Public() || kind == KindVideo {
 		return "PUBLIC"
 	}
 	return "PRIVATE"

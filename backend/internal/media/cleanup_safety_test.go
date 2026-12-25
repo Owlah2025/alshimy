@@ -429,6 +429,7 @@ func TestCleanupSafety_CurrentSuccessPathContract(t *testing.T) {
 	result := TranscodeResult{
 		OperationID:       operationID,
 		OutputPrefix:      prefix,
+		PublicKey:         testFilmAddress(assetVersionID),
 		TrustedDurationMS: 60000,
 		Renditions: []Rendition{
 			{

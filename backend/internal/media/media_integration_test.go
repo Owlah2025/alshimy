@@ -302,8 +302,8 @@ func mediaState(t *testing.T, pool *pgxpool.Pool, versionID string) AssetVersion
 	return state
 }
 
-// Audio, documents and images are stored PUBLIC (served from the public bucket
-// once READY); video stays PRIVATE. Every upload keeps its owner reference.
+// Every kind is stored PUBLIC: it is served from the public bucket once READY
+// (BR-C6). Every upload keeps its owner reference.
 func TestUploadsAreStoredWithTheirVisibilityAndOwnerReference(t *testing.T) {
 	f := newMediaFixture(t)
 	for kind, contentType := range map[AssetKind]string{
@@ -323,11 +323,7 @@ func TestUploadsAreStoredWithTheirVisibilityAndOwnerReference(t *testing.T) {
 			JOIN media_assets ma ON ma.id = mav.logical_asset_id
 			WHERE mav.id = $1::uuid
 		`, ticket.AssetVersionID).Scan(&storedKind, &visibility, &ownerKind, &ownerID)
-		want := "PRIVATE"
-		if kind.Public() {
-			want = "PUBLIC"
-		}
-		if err != nil || storedKind != string(kind) || visibility != want || ownerKind != "series" || ownerID != f.ownerID {
+		if err != nil || storedKind != string(kind) || visibility != "PUBLIC" || ownerKind != "series" || ownerID != f.ownerID {
 			t.Fatalf("stored %s kind=%q visibility=%q owner=%s/%s err=%v", kind, storedKind, visibility, ownerKind, ownerID, err)
 		}
 	}
@@ -421,6 +417,7 @@ func TestD7PipelineReachesReadyWithTrustedVersionEvidence(t *testing.T) {
 		return TranscodeResult{
 			TrustedDurationMS:  123456,
 			OutputPrefix:       prefix,
+			PublicKey:          testFilmAddress(object.AssetVersionID),
 			Renditions:         []Rendition{{Name: "720p", StorageObjectKey: prefix + "/720p/playlist.m3u8", Width: 1280, Height: 720, BitrateKbps: 2800, DurationMS: 123456}},
 			ExpectedRenditions: []string{"720p"},
 		}, nil
@@ -448,6 +445,7 @@ func TestD7PipelineReachesReadyWithTrustedVersionEvidence(t *testing.T) {
 	duplicateResult := TranscodeResult{
 		TrustedDurationMS:  123456,
 		OutputPrefix:       processingOutputPrefix(request.AssetVersionID, operationID),
+		PublicKey:          testFilmAddress(request.AssetVersionID),
 		Renditions:         []Rendition{{Name: "720p", StorageObjectKey: processingOutputPrefix(request.AssetVersionID, operationID) + "/720p/playlist.m3u8", Width: 1280, Height: 720, BitrateKbps: 2800, DurationMS: 123456}},
 		ExpectedRenditions: []string{"720p"},
 	}

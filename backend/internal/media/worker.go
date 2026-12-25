@@ -761,6 +761,9 @@ func validateTranscodeCompletion(assetVersionID, operationID string, result Tran
 	if result.OutputPrefix != expectedPrefix {
 		return fmt.Errorf("%w: transcode output prefix is not scoped to this attempt (got %q, want %q)", ErrValidation, result.OutputPrefix, expectedPrefix)
 	}
+	if !strings.HasPrefix(result.PublicKey, "media/"+assetVersionID+"/hls/") {
+		return fmt.Errorf("%w: transcode names no address in the folder of its own film (got %q)", ErrValidation, result.PublicKey)
+	}
 	for i, rendition := range result.Renditions {
 		if rendition.Name != result.ExpectedRenditions[i] {
 			return fmt.Errorf("%w: rendition at index %d (%q) does not match expected ladder (%q)", ErrValidation, i, rendition.Name, result.ExpectedRenditions[i])
@@ -840,6 +843,7 @@ func (w *Worker) recordSuccessfulProcessing(ctx context.Context, tx pgx.Tx, comp
 	commandTag, err := tx.Exec(ctx, `
 		UPDATE media_asset_versions
 		SET trusted_duration_ms = $1, successful_processing_attempt_id = $2::uuid, state = 'READY',
+		    public_key = $5,
 		    processing_stage = 'PACKAGING',
 		    processing_progress_percent = 100,
 		    processing_updated_at = now(),
@@ -854,7 +858,7 @@ func (w *Worker) recordSuccessfulProcessing(ctx context.Context, tx pgx.Tx, comp
 		  AND active_processing_attempt_kind = 'FULL'
 		  AND work_lease_expires_at > now()
 		  AND (successful_scan_attempt_id IS NOT NULL OR successful_validation_attempt_id IS NOT NULL)
-	`, completion.result.TrustedDurationMS, attemptID, completion.assetVersionID, completion.operationID)
+	`, completion.result.TrustedDurationMS, attemptID, completion.assetVersionID, completion.operationID, completion.result.PublicKey)
 	if err != nil {
 		return fmt.Errorf("marking media asset ready: %w", err)
 	}
