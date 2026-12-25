@@ -228,6 +228,13 @@ jobs:
         # Each package owns a distinctly named disposable database.
         # internal/storage runs against a real S3 server in the Storage job.
         run: go test -timeout=45m -p 2 -tags=integration $(go list ./... | grep -v '/internal/storage$')
+      # The same tests of internal/media again, with the ffmpeg of the image
+      # that is shipped and not Ubuntu's (005, FR-039).
+      - name: Media tests in the shipped image
+        env:
+          DATABASE_URL: postgres://alshimy:alshimy@localhost:5432/alshimy?sslmode=disable
+          REDIS_URL: redis://localhost:6379/0
+        run: ./scripts/media-test.sh
 
   storage:
     name: Storage (MinIO)

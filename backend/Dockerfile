@@ -21,7 +21,16 @@ RUN CGO_ENABLED=0 go test -c -trimpath -o /out/alshimy-e2e-seed ./cmd/e2e-seed \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-storage-fixture ./cmd/storage-fixture \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/alshimy-youtube-fixture ./cmd/youtube-fixture
 
-FROM alpine:3.22.5 AS runtime-base
+# The tests of internal/media with the ffmpeg that is shipped (005, FR-039). They
+# read their files and the migrations by the path they were built from, so this
+# program keeps it: no -trimpath here.
+FROM build AS media-test-build
+
+RUN CGO_ENABLED=0 go test -c -tags=integration -o /out/media.test ./internal/media
+
+# Its ffmpeg reads files that people upload, so this has to be a version of
+# Alpine whose community part still gets repairs (005, research R15).
+FROM alpine:3.24.4 AS runtime-base
 
 ARG ALSHIMY_REVISION=unknown
 LABEL org.opencontainers.image.revision=$ALSHIMY_REVISION
@@ -46,6 +55,18 @@ COPY --from=build /out/alshimy-bootstrap-admin /usr/local/bin/alshimy-bootstrap-
 COPY --from=build /src/internal/db/migrations ./internal/db/migrations
 
 ENTRYPOINT ["alshimy-e2e-seed"]
+
+# Never shipped: scripts/media-test.sh builds and runs it, against a database and
+# a Redis of its caller.
+FROM runtime-base AS media-test
+
+COPY --from=media-test-build /out/media.test /usr/local/bin/media.test
+COPY --from=media-test-build /src/internal/media/testdata /src/internal/media/testdata
+COPY --from=media-test-build /src/internal/db/migrations /src/internal/db/migrations
+
+WORKDIR /src/internal/media
+
+ENTRYPOINT ["media.test"]
 
 FROM runtime-base AS runtime
 
