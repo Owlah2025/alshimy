@@ -305,11 +305,12 @@ twenty a day and the other specs of the panel ask too.
 - **A film whose sound ends first** gets silence in its two levels, and the MP3 stays as it was. Ten minutes of 720p with 5 seconds of sound:
   382 MB at most before, 213 MB now.
 - What is filled up is exactly the time between the two ends, so a stream that lost a part is still found too short.
+- The picture `admin-film-back-1440` differed between two runs, because the line under the address changes half a second after the choice.
+  `b1e1239` waits for it; the comparison of the two runs is as strict as before.
 - **`host-check.sh`** says `media-storage` when the film of a published lesson answers 404 or 5xx (review of `b506293`), with a section in the
   runbook. No answer at all still says nothing: that may be the server's own line.
 
 ## Still to do, from the reviews
 
-- T058 deletes the rows of `question_counters` that are older than yesterday, with a test (review of `d2cc569`).
-- The picture `admin-film-back-1440` differed between two runs. It gets steady without a wider tolerance (reviewer, 2026-12-25).
+- T058: the hourly job empties the details of askers. The counts of earlier days go already (`questions/purge.go`; review of `d2cc569`).
 - T049: the look for the asker's name finds «للسيد» when the name is «السيد» (review of the plan).

@@ -20,6 +20,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/questions"
 	"github.com/Owlah2025/alshimy/backend/internal/queue"
 	"github.com/Owlah2025/alshimy/backend/internal/storage"
 )
@@ -276,6 +277,7 @@ func main() {
 				return err
 			}},
 			{"film_cleanup", worker.RemoveEarlierTries},
+			{"question_purge", func(ctx context.Context) error { return questions.Purge(ctx, pool, time.Now()) }},
 		})
 	}()
 	lostFilmsDone := make(chan struct{})
