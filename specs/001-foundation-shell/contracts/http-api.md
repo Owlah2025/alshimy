@@ -113,6 +113,7 @@ PATCH /api/v1/admin/items/:id
 POST /api/v1/admin/items/:id/state
 POST /api/v1/admin/items/:id/video-review
 DELETE /api/v1/admin/items/:id/video-upload/:assetID
+POST /api/v1/admin/items/:id/video-upload/:assetID/acceptance
 DELETE /api/v1/admin/items/:id
 POST /api/v1/admin/items/:id/restore
 POST /api/v1/admin/items/:id/attachments

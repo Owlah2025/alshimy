@@ -96,10 +96,12 @@ func (o *Optional[T]) UnmarshalJSON(data []byte) error {
 type Actor struct {
 	AccountID, CorrelationID string
 	System                   string
+	// reason says why System changed something. An admin's is always the same.
+	reason string
 }
 
 // youTubeSync is the site keeping lessons in step with YouTube (spec 004).
-var youTubeSync = Actor{System: "youtube-sync"}
+var youTubeSync = Actor{System: "youtube-sync", reason: "Follows YouTube"}
 
 // account is NULL for the site itself.
 func (a Actor) account() *string {
@@ -191,7 +193,7 @@ func (s *Service) audit(ctx context.Context, tx pgx.Tx, actor Actor, action, tar
 		Reason: "Changed in the admin area", Metadata: metadata,
 	}
 	if actor.System != "" {
-		event.ActorRole, event.ActorDescriptor, event.Reason = "SYSTEM", actor.System, "Follows YouTube"
+		event.ActorRole, event.ActorDescriptor, event.Reason = "SYSTEM", actor.System, actor.reason
 	}
 	if revision > 0 {
 		event.TargetRevision = &revision

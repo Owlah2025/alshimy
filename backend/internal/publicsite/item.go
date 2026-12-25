@@ -11,25 +11,48 @@ import (
 func (s *Store) item(ctx context.Context, where string, args ...any) (Item, error) {
 	var item Item
 	var source string
-	var youtubeID *string
+	var youtubeID, filmID, filmKey *string
+	var filmSeconds *int
+	var soundIsFromVideo bool
 	var audio storedFile
 	err := s.db.QueryRow(ctx, `
 		SELECT i.id::text, i.title, i.description, to_char(i.recorded_at, `+dateAsText+`), i.duration_sec, i.updated_at,
-		       i.video_source, i.youtube_video_id, audio.public_key, audio.content_type, audio.size_bytes
-		  FROM public_items i
-		  LEFT JOIN media_asset_versions audio ON audio.id = i.audio_asset_id
+		       i.video_source, i.youtube_video_id, film.id::text, film.public_key, ((film.trusted_duration_ms + 500) / 1000)::int, `+soundColumns+`
+		  FROM public_items i`+soundTables+`
 		 WHERE `+where, args...,
 	).Scan(&item.ID, &item.Title, &item.Description, &item.RecordedAt, &item.DurationSec, &item.UpdatedAt,
-		&source, &youtubeID, &audio.key, &audio.contentType, &audio.size)
+		&source, &youtubeID, &filmID, &filmKey, &filmSeconds, &audio.key, &audio.contentType, &audio.size, &soundIsFromVideo)
 	if err := one(err, "a lesson"); err != nil {
 		return Item{}, err
 	}
-	if source == youtubeVideo && youtubeID != nil {
+	switch {
+	case source == youtubeVideo && youtubeID != nil:
 		item.Video = &Video{Source: youtubeVideo, YouTubeID: *youtubeID}
+	case source == ownVideo && filmKey != nil && filmSeconds != nil:
+		levels, err := s.levels(ctx, *filmID)
+		if err != nil {
+			return Item{}, err
+		}
+		item.Video = &Video{Source: "own", Film: &Film{
+			URL: s.publicURL(*filmKey), Levels: levels, DurationSec: *filmSeconds, SoundIsFromVideo: soundIsFromVideo,
+		}}
 	}
 	item.Audio = s.file(audio)
 	item.Attachments, err = s.attachments(ctx, item.ID)
 	return item, err
+}
+
+// levels are the sizes of a film, the largest first.
+func (s *Store) levels(ctx context.Context, filmID string) ([]Level, error) {
+	return collect(ctx, s.db, "the levels of a film", func(row pgx.CollectableRow) (Level, error) {
+		var level Level
+		var key string
+		err := row.Scan(&level.Lines, &key)
+		level.URL = s.publicURL(key)
+		return level, err
+	}, `
+		SELECT rtrim(r.name, 'p')::int AS lines, r.storage_object_key
+		  FROM video_renditions r WHERE r.asset_version_id = $1::uuid ORDER BY lines DESC`, filmID)
 }
 
 func (s *Store) attachments(ctx context.Context, itemID string) ([]Attachment, error) {

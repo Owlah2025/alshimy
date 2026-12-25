@@ -274,6 +274,11 @@ func main() {
 			return err
 		}}})
 	}()
+	ownVideosDone := make(chan struct{})
+	go func() {
+		defer close(ownVideosDone)
+		runEvery(ctx, 5*time.Second, logger, []job{{"own_video", contentService.MoveReadyFilms}})
+	}()
 	youTubeFailures := newYouTubeFailures(logger)
 	youTubeSyncDone := make(chan struct{})
 	go func() { defer close(youTubeSyncDone); runYouTubeSync(ctx, contentService, youTubeFailures) }()
@@ -314,6 +319,7 @@ func main() {
 	server.Shutdown()
 	<-dispatcherDone
 	<-lostFilmsDone
+	<-ownVideosDone
 	<-mediaRecoveryDone
 	<-multipartCleanupDone
 	<-verificationDone

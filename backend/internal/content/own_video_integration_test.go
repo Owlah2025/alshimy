@@ -26,8 +26,10 @@ import (
 // behind it, and a storage in memory.
 type filmFixture struct {
 	*fixture
-	media *media.Service
-	store *mediatest.Storage
+	media   *media.Service
+	store   *mediatest.Storage
+	outbox  *outbox.Writer
+	scanner *media.ScannerAdapter
 }
 
 func newFilmFixture(t *testing.T) *filmFixture {
@@ -44,6 +46,7 @@ func newFilmFixture(t *testing.T) *filmFixture {
 		MaxUploadBytes: 5 << 30, OperatingMode: media.OperatingModeTrustedUpload,
 	})
 	f.must(err)
+	f.outbox, f.scanner = writer, scanner
 	return f
 }
 

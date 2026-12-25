@@ -136,6 +136,65 @@ func TestAFilmOverHTTP(t *testing.T) {
 	}
 }
 
+// prepared ends the preparation of a film without any sound, and the lesson was
+// public once.
+func (h *youTubeHTTP) prepared(lesson, film string) {
+	h.Helper()
+	ctx := context.Background()
+	tx, err := h.pool.Begin(ctx)
+	if err != nil {
+		h.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	for _, change := range []struct{ query, id string }{
+		{`SET LOCAL session_replication_role = replica`, ""},
+		{`UPDATE media_asset_versions SET state = 'READY', trusted_duration_ms = 60000, public_key = 'media/' || id || '/hls/0123456789abcdef01234567/master.m3u8' WHERE id = $1::uuid`, film},
+		{`UPDATE items SET state = 'hidden', hidden_reason = 'manual', published_at = now() WHERE id = $1::uuid`, lesson},
+	} {
+		var arguments []any
+		if change.id != "" {
+			arguments = append(arguments, change.id)
+		}
+		if _, err := tx.Exec(ctx, change.query, arguments...); err != nil {
+			h.Fatal(err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		h.Fatal(err)
+	}
+}
+
+// 005, FR-019: the yes to a film without any sound.
+func TestAcceptingAFilmWithoutSoundOverHTTP(t *testing.T) {
+	h := newYouTubeHTTP(t, "test-key")
+	lesson, version := h.lecture("درس تجريبي بلا صوت")
+	body := []byte("\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isommp41film")
+	ticket := decode[httpTicket](t, h.want(http.MethodPost, "/uploads", filmBody(lesson, uuid.NewString(), len(body)), http.StatusCreated, ""))
+	yes := "/items/" + lesson + "/video-upload/" + ticket.AssetVersionID + "/acceptance"
+	h.want(http.MethodPost, yes, "", http.StatusConflict, "unsupported-state-transition")
+	h.send(ticket, "video/mp4", body)
+	h.check(h.media.VerifyPendingFilm)
+	h.want(http.MethodPost, yes, "", http.StatusConflict, "unsupported-state-transition")
+
+	h.prepared(lesson, ticket.AssetVersionID)
+	h.want(http.MethodGet, "/items/"+lesson, "", http.StatusOK, `"status":"no_sound"`)
+	h.want(http.MethodPost, "/items/"+lesson+"/video-upload/"+uuid.NewString()+"/acceptance", "", http.StatusConflict, "edit-conflict")
+	h.want(http.MethodPost, "/items/"+uuid.NewString()+"/video-upload/"+ticket.AssetVersionID+"/acceptance", "", http.StatusNotFound, "")
+	for range 2 {
+		answer := h.want(http.MethodPost, yes, "", http.StatusOK, `"video_source":"r2"`)
+		if text := answer.Body.String(); !strings.Contains(text, `"state":"hidden"`) || strings.Contains(text, ticket.StorageObjectKey) {
+			t.Errorf("the lesson reads %s", text)
+		}
+	}
+	// The form that was open all the time saves, and cannot take the film away.
+	if saved := h.callWith(http.MethodPatch, "/items/"+lesson, `{"title":"درس تجريبي آخر"}`, version); saved.Code != http.StatusOK {
+		t.Errorf("saving the form that was open = %d %s", saved.Code, saved.Body)
+	}
+	if taken := h.callWith(http.MethodPatch, "/items/"+lesson, `{"video_source":"none"}`, version+1); taken.Code != http.StatusConflict {
+		t.Errorf("taking the film away unseen = %d %s", taken.Code, taken.Body)
+	}
+}
+
 // The other files of a lesson go the way they went before films came.
 func TestSoundAndPDFStillArriveWithoutALesson(t *testing.T) {
 	h := newYouTubeHTTP(t, "test-key")

@@ -32,7 +32,7 @@ export function recordingData(site: SiteConfig, item: PublicItem): Thing | null 
     creator: teacher(site),
     inLanguage: "ar",
   };
-  if (item.video) {
+  if (item.video?.source === "youtube") {
     return {
       "@type": "VideoObject",
       ...common,
