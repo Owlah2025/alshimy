@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { AdminsList } from "@/components/admin/admins-list";
 import { OwnSessions } from "@/components/admin/own-sessions";
+import { QuestionSettingsForm } from "@/components/admin/question-settings-form";
 import { ScheduleList } from "@/components/admin/schedule-list";
 import { SettingsForm } from "@/components/admin/settings-form";
 import { SettingsHeader } from "@/components/admin/settings-tabs";
-import { openItems, settingsTabs, type SettingsTab } from "@/components/layout/navigation";
+import { settingsTabs, type SettingsTab } from "@/components/layout/navigation";
 import type { LiveStatus } from "@/lib/api/admin-live";
 import { adminGet, ownSessions } from "@/lib/api/admin-server";
 import type { Series } from "@/lib/api/content";
@@ -17,10 +18,10 @@ export const metadata: Metadata = { title: strings.settings.title };
 
 type Query = Record<string, string | string[] | undefined>;
 
-/** `/admin/settings`: الإعدادات and its tabs; الأسئلة comes with 006 (AdminSettings artboard; `contracts/ui-routes.md` of 002 and 003). */
+/** `/admin/settings`: الإعدادات and its tabs (AdminSettings artboard; `contracts/ui-routes.md` of 002, 003 and 006). */
 export default async function Page({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
-  const tab: SettingsTab = (openItems<(typeof settingsTabs)[number]>(settingsTabs).find(({ id }) => id === query.tab)?.id ?? "general") as SettingsTab;
+  const tab: SettingsTab = settingsTabs.find(({ id }) => id === query.tab)?.id ?? "general";
   if (tab === "general" || tab === "channels") {
     const [settings, live] = await Promise.all([
       adminGet<SiteSettings>("/site-settings"),
@@ -29,6 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
     // Keyed, so each tab starts from what is stored now.
     return <SettingsForm key={tab} tab={tab} initial={settings} youTubeConnected={live?.detection.connected} />;
   }
+  if (tab === "questions") return <QuestionSettingsForm initial={await adminGet<SiteSettings>("/site-settings")} />;
   if (tab === "schedule") return <ScheduleTab />;
   return (
     <>

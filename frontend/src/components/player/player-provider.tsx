@@ -23,6 +23,9 @@ export type LessonTrack = Track & {
   oneRecording: boolean;
 };
 
+/** A recording that is no lesson: the sheikh's answer (spec 006). It has no memory, no speed and no small player. */
+export type Guest = Pick<MediaPlayer, "play" | "pause" | "skip" | "seek"> & { title: string };
+
 /** The sound, which goes on from page to page, and the film of ours on this page. One of them plays at a time. */
 type Player = MediaPlayer<LessonTrack, HTMLAudioElement> & {
   /** Plays a lesson from a place, instead of the one before it. It must run inside the press itself. */
@@ -40,6 +43,10 @@ type Player = MediaPlayer<LessonTrack, HTMLAudioElement> & {
   };
   /** «صوت فقط»: the sound takes over from the film of the lesson. Inside the press itself. */
   listenInstead: (sound: LessonTrack) => void;
+  /** A guest plays now: the lessons pause, in the other tabs too, and it has the lock screen until one of them plays again. */
+  lend: (guest: Guest) => void;
+  /** The guest is gone. */
+  takeBack: (guest: Guest) => void;
 };
 
 const PlayerContext = React.createContext<Player | null>(null);
@@ -163,17 +170,37 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
 
   // One thing plays at a time over all the tabs (FR-018).
   const tabs = React.useRef<TabsChannel | null>(null);
+  const guest = React.useRef<Guest | null>(null);
+  const [guestTitle, setGuestTitle] = React.useState<string | null>(null);
   React.useEffect(() => {
     const channel = openTabsChannel(() => {
       pauseSound();
       pauseFilm();
+      guest.current?.pause();
     });
     tabs.current = channel;
     return () => channel.close();
   }, [pauseSound, pauseFilm]);
+  const receive = React.useCallback((next: Guest | null) => {
+    if (guest.current !== next) guest.current?.pause();
+    guest.current = next;
+    setGuestTitle(next && next.title);
+  }, []);
+  const lend = React.useCallback(
+    (next: Guest) => {
+      pauseSound();
+      pauseFilm();
+      receive(next);
+      tabs.current?.take();
+    },
+    [pauseSound, pauseFilm, receive],
+  );
+  const takeBack = React.useCallback((gone: Guest) => guest.current === gone && receive(null), [receive]);
   React.useEffect(() => {
-    if (running) tabs.current?.take();
-  }, [running]);
+    if (!running) return;
+    receive(null);
+    tabs.current?.take();
+  }, [running, receive]);
 
   // The same function always, because the panel of the film calls it when it goes away.
   const { keep: keepFilm } = picture;
@@ -249,6 +276,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
       const own = heard().track?.id === lesson.id ? heard().position : remembered(lesson);
       player.start(lesson, place ?? own);
     },
+    lend,
+    takeBack,
   };
 
   // The lock screen and the headset (FR-020).
@@ -256,24 +285,26 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     controls.current = owner === film ? player.film : player;
   });
-  React.useEffect(
-    () =>
-      listenToLockScreen(lockScreen(), {
-        play: () => controls.current.play(),
-        pause: () => controls.current.pause(),
-        skip: (direction) => controls.current.skip(direction),
-        seek: (position) => controls.current.seek(position),
-      }),
-    [],
-  );
   React.useEffect(() => {
-    showLesson(lockScreen(), track && { title: track.title, series: track.subtitle, sheikh: sheikhName });
-  }, [track, sheikhName]);
+    const onIt = () => guest.current ?? controls.current;
+    return listenToLockScreen(lockScreen(), {
+      play: () => onIt().play(),
+      pause: () => onIt().pause(),
+      skip: (direction) => onIt().skip(direction),
+      seek: (position) => onIt().seek(position),
+    });
+  }, []);
+  React.useEffect(() => {
+    const lesson = track && { title: track.title, series: track.subtitle, sheikh: sheikhName };
+    showLesson(lockScreen(), guestTitle === null ? lesson : { title: guestTitle, series: "", sheikh: sheikhName });
+  }, [track, sheikhName, guestTitle]);
   const { now } = owner;
   const step = Math.floor(owner.state.position / KEEP_EVERY_SECONDS);
   React.useEffect(() => {
-    showPlace(lockScreen(), track && { running, position: now().position, duration, speed });
-  }, [track, running, duration, speed, step, now]);
+    // The browser finds out by itself how far a guest is.
+    const hasIt = guestTitle === null && track !== null;
+    showPlace(lockScreen(), hasIt ? { running, position: now().position, duration, speed } : null);
+  }, [track, running, duration, speed, step, now, guestTitle]);
 
   return (
     <PlayerContext.Provider value={player}>

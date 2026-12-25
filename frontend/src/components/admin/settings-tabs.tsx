@@ -6,7 +6,7 @@ import { PageHeader } from "./page-header";
 
 const copy = strings.settings;
 
-/** The head of the AdminSettings artboard, the same over every tab. الأسئلة comes with 006. */
+/** The head of the AdminSettings artboard, the same over every tab. */
 export function SettingsHeader({
   active,
   actions,

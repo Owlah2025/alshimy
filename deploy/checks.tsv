@@ -11,5 +11,6 @@
 @lesson	200	-	-
 /auth/login	200	-	-
 /api/v1/session/bootstrap	200	"site_key":"	-
-/ask	404	-	-
+/ask	200	اسأل الشيخ	-
+/no-such-page	404	-	-
 @listed	-	-	-

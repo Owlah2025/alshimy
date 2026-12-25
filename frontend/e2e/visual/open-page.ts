@@ -4,11 +4,12 @@ import { basename, join } from "node:path";
 import { expect, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 import type { Item, OwnVideo, Series, VideoUpload } from "../../src/lib/api/content";
 import type { OwnFilm, PublicItem } from "../../src/lib/api/public-types";
+import type { Tracked } from "../../src/lib/api/questions";
 import { stillFilm } from "../films";
 import { lessonID, LISTENED, NAWAWI } from "../public/pages";
 import { ADMIN } from "../session/principals";
 import { ADMIN_PAGE_PACE_MS, issueSession, signInWithSeededSession } from "../session/sign-in";
-import { FILM_STATES, MAINTENANCE, opensMenu, OWN_STATES, type Picture } from "./pages";
+import { ASK_STATES, FILM_STATES, MAINTENANCE, opensMenu, OWN_STATES, TRACK_STATES, type Picture } from "./pages";
 
 /**
  * Shared by the review pictures (screenshots.spec.ts) and the layout baselines (baselines.spec.ts),
@@ -436,6 +437,72 @@ async function holdLastLessonsStill(page: Page): Promise<void> {
   }
 }
 
+/** Fills the form of «اسأل الشيخ». No question of a picture is stored: the refusals are answered here. */
+/** The private page of an invented question. Its days are the Track artboard's. */
+async function openTracked(page: Page, path: string, state: (typeof TRACK_STATES)[number]): Promise<void> {
+  const received = {
+    code: "Q-7K3M9",
+    status: "received",
+    received_at: state === "sent" ? FIXED_CLOCK.toISOString() : "2026-12-16T12:00:00Z",
+    question: "سؤال تجريبي عن الجمع بين الظهر والعصر لو المسافة قصيرة",
+    category: null,
+    channel: "telegram",
+    telegram: { linked: true, url: null },
+    close_reason: null,
+    answer: null,
+    delivery: null,
+  } satisfies Tracked;
+  const byEmail = { ...received, channel: "email", telegram: null } satisfies Tracked;
+  const lesson = { title: "الحديث الثالث: بني الإسلام على خمس", series: NAWAWI, number: 3, slug: null, at_sec: 760 };
+  const answer = { answered_at: "2026-12-17T12:00:00Z", edited_at: null, text: "[نص رد الشيخ]", voice: { duration_sec: 108 }, lesson, lesson_gone: false };
+  const shown: Record<typeof state, Tracked | null> = {
+    sent: { ...received, telegram: { linked: false, url: "https://t.me/alshimy_example_bot?start=picture" } },
+    linked: { ...received, status: "in_progress" },
+    answered: { ...received, status: "answered", answer, delivery: { channel: "telegram", state: "sent" } },
+    closed: { ...byEmail, status: "closed", close_reason: "unclear" },
+    failed: {
+      ...byEmail,
+      status: "answered",
+      answer: { ...answer, edited_at: "2026-12-18T06:00:00Z", voice: null, lesson: null, lesson_gone: true },
+      delivery: { channel: "email", state: "failed" },
+    },
+    unknown: null,
+  };
+  const question = shown[state];
+  await page.route("**/api/v1/question-track", (route) => route.fulfill(question ? { json: question } : { status: 404, json: {} }));
+  await page.goto(state === "sent" ? `${path}#left=1` : path, { waitUntil: "networkidle" });
+  await expect(page.getByTestId(question ? "track-code" : "unknown-link")).toBeVisible();
+}
+
+async function showAsking(page: Page, state: (typeof ASK_STATES)[number]): Promise<void> {
+  const send = page.getByRole("button", { name: "إرسال السؤال" });
+  if (state === "wrong") {
+    await page.getByRole("textbox", { name: "سؤالك" }).fill("سؤال");
+    await send.click();
+    await expect(page.getByText("اكتب إيميلك.")).toBeVisible();
+    return;
+  }
+  const refusal = { limit: { code: "QUESTION_LIMIT_EMAIL", limit: 2 }, network: { code: "QUESTION_LIMIT_NETWORK" } }[state as string];
+  if (refusal) {
+    await page.route("**/api/v1/questions", (route) =>
+      route.fulfill({ status: 409, contentType: "application/problem+json", json: { type: "about:blank", title: "Refused", status: 409, ...refusal } }),
+    );
+  }
+  await page.getByRole("textbox", { name: "البريد الإلكتروني" }).fill(state === "slip" ? "name@gmial.com" : "name@example.com");
+  await page.getByRole("textbox", { name: "سؤالك" }).fill("سؤال تجريبي عن الجمع بين الصلاتين لو السفر قصير");
+  await expect(page.getByTestId("similar-questions").getByRole("link").first()).toBeVisible();
+  if (state === "slip") await expect(page.getByRole("button", { name: /تقصد/ })).toBeVisible();
+  if (refusal) await send.click();
+  if (state === "limit") await expect(page.getByTestId("ask-card")).toBeFocused();
+  if (state === "network") await expect(page.getByText(/وصل من الشبكة دي/)).toBeInViewport();
+  if (state === "leave") {
+    await page.locator('a[href="/"]:visible').first().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await animationsOver(page);
+  }
+  await page.mouse.move(0, 0);
+}
+
 export async function openForPicture(context: BrowserContext, { route, status = 200 }: Picture): Promise<Page> {
   if (route === MAINTENANCE) {
     const page = await context.newPage();
@@ -475,12 +542,14 @@ export async function openForPicture(context: BrowserContext, { route, status = 
 
   const film = FILM_STATES.find((state) => route.endsWith(`#film-${state}`));
   const own = OWN_STATES.find((state) => route.endsWith(`#own-${state}`));
+  const track = TRACK_STATES.find((state) => route.endsWith(`#track-${state}`));
   if (route.endsWith("#films")) await openWithFilms(page, path, (number) => FILM_TABLE[number - 1] ?? {});
   else if (own) {
     await openOwnFilm(page, path, own);
     await animationsOver(page);
     await page.mouse.move(0, 0);
-  } else if (film) await openWithFilms(page, path, (number) => (number === 4 ? (FILMS[film] ?? {}) : {}));
+  } else if (track) await openTracked(page, path, track);
+  else if (film) await openWithFilms(page, path, (number) => (number === 4 ? (FILMS[film] ?? {}) : {}));
   else {
     const response = await page.goto(path, { waitUntil: "networkidle" });
     expect(response?.status(), route).toBe(status);
@@ -551,6 +620,8 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await page.getByLabel("رابط الفيديو").evaluate((element) => element.scrollIntoView({ block: "center" }));
     await page.mouse.move(0, 0);
   }
+  const asking = ASK_STATES.find((state) => route.endsWith(`#ask-${state}`));
+  if (asking) await showAsking(page, asking);
   if (route.endsWith("#missing") || route.endsWith("#unfound")) {
     await page.getByTestId("missing-videos").getByText("اعرض الدروس (").click();
     await page.mouse.move(0, 0);
@@ -571,7 +642,11 @@ export async function openForPicture(context: BrowserContext, { route, status = 
       await expect(page.getByRole("dialog")).toBeVisible();
     }
     if (film === "replace") await box.getByRole("button", { name: "استبدال" }).click();
-    if (film === "back") await page.getByRole("radio", { name: "يوتيوب" }).check();
+    if (film === "back") {
+      await page.getByRole("radio", { name: "يوتيوب" }).check();
+      // Half a second later the server says whether the video plays, and the line under its address changes.
+      await expect(page.getByTestId("link-check")).toContainText("التضمين متاح");
+    }
     if (film === "remove") await box.getByRole("button", { name: "شيل" }).click();
     if (film === "back" || film === "remove") await page.getByRole("button", { name: "حفظ الدرس" }).click();
     if (film === "sound") {

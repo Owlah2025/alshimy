@@ -214,16 +214,18 @@ func (s *publicSeeder) series(id, title, slug, description, category, status, aw
 // The public series of the prototype (Series.dc.html), with its numbers of
 // lessons and its hours.
 const (
-	tawhidSeriesID    = "5e000000-0000-0000-0000-000000000001"
-	nawawiSeriesID    = "5e000000-0000-0000-0000-000000000002"
-	juzAmmaSeriesID   = "5e000000-0000-0000-0000-000000000003"
-	abiShujaSeriesID  = "5e000000-0000-0000-0000-000000000004"
-	riyadSeriesID     = "5e000000-0000-0000-0000-000000000005"
-	seededYouTubeID   = "xxxxxxxxxxx"
-	secretYouTubeID   = "SECRET-0001"
-	secretIDPrefix    = "5ec2e7"
-	nawawiMatnSize    = 1_258_291 // 1.2 MB, as drawn
-	onePagePDFFixture = "../frontend/e2e/fixtures/one-page.pdf"
+	tawhidSeriesID   = "5e000000-0000-0000-0000-000000000001"
+	nawawiSeriesID   = "5e000000-0000-0000-0000-000000000002"
+	juzAmmaSeriesID  = "5e000000-0000-0000-0000-000000000003"
+	abiShujaSeriesID = "5e000000-0000-0000-0000-000000000004"
+	riyadSeriesID    = "5e000000-0000-0000-0000-000000000005"
+	seededYouTubeID  = "xxxxxxxxxxx"
+	// Lesson 3 of the Forty, which the Track artboard's answer points into.
+	nawawiSeriesLesson = "1e550000-0000-0000-0002-000000000003"
+	secretYouTubeID    = "SECRET-0001"
+	secretIDPrefix     = "5ec2e7"
+	nawawiMatnSize     = 1_258_291 // 1.2 MB, as drawn
+	onePagePDFFixture  = "../frontend/e2e/fixtures/one-page.pdf"
 )
 
 func lessonID(series, number int) string {
@@ -241,7 +243,7 @@ func seedPublicContent(ctx context.Context, tx pgx.Tx) error {
 		run  func() error
 	}{
 		{"settings", s.settings}, {"taxonomy", s.taxonomy}, {"الأربعين", s.nawawi}, {"the other series", s.otherSeries},
-		{"standalone items", s.standalone}, {"secrets", s.secrets}, {"schedule", s.schedule},
+		{"standalone items", s.standalone}, {"secrets", s.secrets}, {"schedule", s.schedule}, {"questions", s.questions},
 	} {
 		if err := step.run(); err != nil {
 			return fmt.Errorf("%s: %w", step.name, err)
@@ -251,9 +253,13 @@ func seedPublicContent(ctx context.Context, tx pgx.Tx) error {
 }
 
 // settings are the prototype's own words (Schedule.dc.html, About.dc.html), and
-// links that lead to nobody's channel.
+// links that lead to nobody's channel. The intake is open, as an admin opens it,
+// and a bot is there, as the worker writes down once Telegram named it.
 func (s *publicSeeder) settings() error {
-	return s.exec(`UPDATE site_settings SET mosque_name = 'مسجد الدفراوي', mosque_address = '[عنوان المسجد]',
+	if err := s.exec(`INSERT INTO service_checks (name, ok, detail) VALUES ('telegram', true, '{"username": "alshimy_example_bot"}')`); err != nil {
+		return err
+	}
+	return s.exec(`UPDATE site_settings SET question_intake_open = true, mosque_name = 'مسجد الدفراوي', mosque_address = '[عنوان المسجد]',
 		mosque_map_url = 'https://maps.example.com/mosque', sheikh_role_line = 'مدرّس بمسجد الدفراوي',
 		about_text = '[نشأة الشيخ وطلبه للعلم وشيوخه ومؤلفاته، بالنص اللي يكتبه الشيخ]',
 		youtube_url = 'https://youtube.example.com/channel', facebook_url = 'https://facebook.example.com/page',
@@ -490,6 +496,65 @@ func (s *publicSeeder) schedule() error {
 			        CASE WHEN $8::text IS NOT NULL THEN DATE '2099-12-31' END, $8::text IS NOT NULL)`,
 			v.weekday, v.time, v.title, v.note, v.slug, order+1, v.active, v.notice); err != nil {
 			return fmt.Errorf("%s: %w", v.title, err)
+		}
+	}
+	return nil
+}
+
+// voice is a recorded answer that belongs to no question yet.
+func (s *publicSeeder) voice() error {
+	if err := s.store.PutObject(s.ctx, seededVoiceFolder+"answer.mp3", silentMP3(seededVoiceLength), "audio/mpeg"); err != nil {
+		return err
+	}
+	if err := s.exec(`INSERT INTO media_assets (id, kind, owner_account_id) VALUES ($1::uuid, 'VOICE', $2::uuid)`, seededVoiceID, seededAdminID); err != nil {
+		return err
+	}
+	return s.exec(`
+		INSERT INTO media_asset_versions (id, logical_asset_id, kind, state, storage_object_key, storage_object_version,
+		                                  content_type, size_bytes, duration_sec, voice_folder)
+		VALUES ($1::uuid, $1::uuid, 'VOICE', 'READY', 'source/' || $1::text, 'v1', 'audio/webm', 1000, $2, $3)`,
+		seededVoiceID, seededVoiceLength, seededVoiceFolder)
+}
+
+// questions are published answers, whose askers are gone already, and two that
+// nobody but an admin may see: one that waits, and one with a private answer.
+func (s *publicSeeder) questions() error {
+	if err := s.voice(); err != nil {
+		return fmt.Errorf("recording: %w", err)
+	}
+	for i, v := range []struct{ title, body, category, visibility string }{
+		{"سؤال تجريبي عن الجمع بين الصلاتين في السفر", "[نص رد الشيخ]", "فقه", "publishable"},
+		{"سؤال تجريبي عن قصر الصلاة في السفر القصير", "[نص رد الشيخ]", "فقه", "publishable"},
+		{"سؤال تجريبي عن فضل سورة الكهف", "[نص رد الشيخ]", "تفسير", "publishable"},
+		{"", "SECRET-الصلاة رد خاص", "فقه", "private"},
+		{"", "", "SECRET-علم", ""},
+	} {
+		asked := "SECRET-الصلاة سؤال تجريبي كما كتبه صاحبه"
+		if err := s.exec(`
+			INSERT INTO questions (id, request_id, code, track_hash, email, body, category_id, channel, created_at)
+			VALUES ($1::uuid, $1::uuid, $2, sha256($2::text::bytea), 'SECRET-asker@example.com', $3, (SELECT id FROM categories WHERE slug = $4), 'email',
+			        now() - make_interval(days => $5))`,
+			fmt.Sprintf("%s0a-0000-0000-0000-%012d", secretIDPrefix, 900+i), fmt.Sprintf("Q-SEED%d", 2+i), asked, v.category, 20-i); err != nil {
+			return fmt.Errorf("question %d: %w", i, err)
+		}
+		if v.body == "" {
+			continue
+		}
+		id := fmt.Sprintf("%s0a-0000-0000-0000-%012d", secretIDPrefix, 900+i)
+		if err := s.exec(`INSERT INTO answers (question_id, body, visibility, drafted_by, sent_by, sent_at)
+			VALUES ($1::uuid, $2, $3, $4::uuid, $4::uuid, now() - make_interval(days => $5))`, id, v.body, v.visibility, seededAdminID, 10-i); err != nil {
+			return fmt.Errorf("answer %d: %w", i, err)
+		}
+		if err := s.exec(`UPDATE questions SET status = 'answered', finished_at = now() - make_interval(days => $2) WHERE id = $1::uuid`, id, 10-i); err != nil {
+			return fmt.Errorf("answered %d: %w", i, err)
+		}
+		if v.title == "" {
+			continue
+		}
+		if err := s.exec(`UPDATE questions SET email = NULL, personal_deleted_at = now(), public_title = $2,
+				public_number = nextval('question_public_numbers'), published_at = now() - make_interval(days => $4), published_by = $3::uuid
+			WHERE id = $1::uuid`, id, v.title, seededAdminID, 9-i); err != nil {
+			return fmt.Errorf("published %d: %w", i, err)
 		}
 	}
 	return nil

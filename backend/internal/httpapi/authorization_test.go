@@ -18,6 +18,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/auth"
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/content"
+	"github.com/Owlah2025/alshimy/backend/internal/dashboard"
 	"github.com/Owlah2025/alshimy/backend/internal/health"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/live"
@@ -25,6 +26,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 	"github.com/Owlah2025/alshimy/backend/internal/publicsite"
+	"github.com/Owlah2025/alshimy/backend/internal/questions"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 	"github.com/Owlah2025/alshimy/backend/internal/schedule"
 	"github.com/Owlah2025/alshimy/backend/internal/settings"
@@ -240,6 +242,32 @@ func productionRouter(
 		t.Fatalf("creating public foundation: %v", err)
 	}
 
+	links, err := questions.NewLinks(config.NewSecret(strings.Repeat("5a", 32)))
+	if err != nil {
+		t.Fatalf("creating the links of questions: %v", err)
+	}
+	questionService, err := questions.NewService(pool, links, storedRecordings{})
+	if err != nil {
+		t.Fatalf("creating question service: %v", err)
+	}
+	bot, err := questions.NewBot(pool, links, "https://alshimy.example")
+	if err != nil {
+		t.Fatalf("creating the bot: %v", err)
+	}
+	questionFoundation, err := NewQuestionFoundation(questionService, bot, testWebhookSecret)
+	if err != nil {
+		t.Fatalf("creating question foundation: %v", err)
+	}
+
+	dashboardService, err := dashboard.NewService(pool, contentService)
+	if err != nil {
+		t.Fatalf("creating the dashboard: %v", err)
+	}
+	dashboardFoundation, err := NewDashboardFoundation(dashboardService)
+	if err != nil {
+		t.Fatalf("creating dashboard foundation: %v", err)
+	}
+
 	var routeAuthenticator auth.Authenticator = sessionFoundation.authenticator
 	if authenticator != nil {
 		routeAuthenticator = authenticator
@@ -254,6 +282,8 @@ func productionRouter(
 		WithScheduleFoundation(scheduleFoundation),
 		WithLiveFoundation(liveFoundation),
 		WithPublicFoundation(publicFoundation),
+		WithQuestionFoundation(questionFoundation),
+		WithDashboardFoundation(dashboardFoundation),
 	)
 	if err != nil {
 		t.Fatalf("router: %v", err)
@@ -336,9 +366,18 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 	"GET /api/v1/series/:slug/lessons/:number": {Method: http.MethodGet, Path: "/api/v1/series/:slug/lessons/:number", Class: ClassAnonymous},
 	"GET /api/v1/schedule":                     {Method: http.MethodGet, Path: "/api/v1/schedule", Class: ClassAnonymous},
 	"GET /api/v1/about":                        {Method: http.MethodGet, Path: "/api/v1/about", Class: ClassAnonymous},
-	"GET /api/v1/sitemap":                      {Method: http.MethodGet, Path: "/api/v1/sitemap", Class: ClassAnonymous},
-	"GET /api/v1/search":                       {Method: http.MethodGet, Path: "/api/v1/search", Class: ClassAnonymous},
-	"GET /api/v1/items/:id/playback":           {Method: http.MethodGet, Path: "/api/v1/items/:id/playback", Class: ClassAnonymous},
+	// Asking the sheikh (spec 006). All belong to people without an account.
+	"GET /api/v1/ask":                {Method: http.MethodGet, Path: "/api/v1/ask", Class: ClassAnonymous},
+	"POST /api/v1/questions":         {Method: http.MethodPost, Path: "/api/v1/questions", Class: ClassAnonymous},
+	"POST /api/v1/questions/similar": {Method: http.MethodPost, Path: "/api/v1/questions/similar", Class: ClassAnonymous},
+	// The private page of a question. Its link is the right to see it.
+	"GET /api/v1/question-track":       {Method: http.MethodGet, Path: "/api/v1/question-track", Class: ClassAnonymous},
+	"GET /api/v1/question-track/voice": {Method: http.MethodGet, Path: "/api/v1/question-track/voice", Class: ClassAnonymous},
+	// Telegram has no account. The secret in its header stands before everything (telegram_webhook_integration_test.go).
+	"POST /api/v1/telegram/webhook":  {Method: http.MethodPost, Path: "/api/v1/telegram/webhook", Class: ClassAnonymous},
+	"GET /api/v1/sitemap":            {Method: http.MethodGet, Path: "/api/v1/sitemap", Class: ClassAnonymous},
+	"GET /api/v1/search":             {Method: http.MethodGet, Path: "/api/v1/search", Class: ClassAnonymous},
+	"GET /api/v1/items/:id/playback": {Method: http.MethodGet, Path: "/api/v1/items/:id/playback", Class: ClassAnonymous},
 
 	"GET /api/v1/session":           {Method: http.MethodGet, Path: "/api/v1/session", Class: ClassAuthenticatedSessionLifecycle},
 	"POST /api/v1/session-renewals": {Method: http.MethodPost, Path: "/api/v1/session-renewals", Class: ClassAuthenticatedSessionLifecycle},
@@ -803,7 +842,8 @@ func assertDenyLogged(t *testing.T, buf *syncBuffer, wantReason string) {
 	}
 }
 
-func TestRouterRefusesToBuildWithoutAPrincipalResolver(t *testing.T) {
+func testRouterParts(t *testing.T) (*config.Config, *logging.Logger, *health.Reporter) {
+	t.Helper()
 	cfg, err := config.LoadFrom(config.MapLookup(map[string]string{
 		"APP_ENV": "development", "REDIS_ADDR": "localhost:6379",
 		"S3_ENDPOINT": "http://localhost:9000", "S3_BUCKET": "alshimy-test",
@@ -814,9 +854,11 @@ func TestRouterRefusesToBuildWithoutAPrincipalResolver(t *testing.T) {
 		t.Fatalf("config: %v", err)
 	}
 
-	logger := logging.New(&syncBuffer{}, "alshimy-api-test", "development", logging.LevelFromString("info"))
-	reporter := health.New(time.Second)
+	return cfg, logging.New(&syncBuffer{}, "alshimy-api-test", "development", logging.LevelFromString("info")), health.New(time.Second)
+}
 
+func TestRouterRefusesToBuildWithoutAPrincipalResolver(t *testing.T) {
+	cfg, logger, reporter := testRouterParts(t)
 	if _, err := NewRouter(cfg, logger, reporter, fakeAuth{}, nil); err == nil {
 		t.Fatal("a router was built with no principal resolver")
 	}

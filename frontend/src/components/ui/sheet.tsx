@@ -37,6 +37,9 @@ const sheetVariants = cva(
         start:
           "inset-y-0 start-0 h-full w-[86vw] max-w-[340px] border-e border-border data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
         end: "inset-y-0 end-0 h-full w-[86vw] max-w-[340px] border-s border-border data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left",
+        // From below, under the thumb; on a computer it is as wide as the column of a page.
+        bottom:
+          "inset-x-0 bottom-0 mx-auto max-h-[88dvh] w-full max-w-[760px] rounded-t-xl border-t border-border data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
       },
     },
     defaultVariants: { side: "start" },

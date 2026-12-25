@@ -60,8 +60,8 @@ test("everything that is filled shows, and a link opens its channel", async ({ p
   await expect(page.getByTestId("channels").getByRole("link")).toHaveText([/يوتيوب/, /فيسبوك/, /قناة تليجرام/, /بوت الشيخ الشيمي/]);
   await expect(page.getByTestId("channels").getByRole("link", { name: /فيسبوك/ })).toHaveAttribute("href", seeded.facebook);
   await expect(page.getByTestId("mosque-card")).toContainText("مسجد الدفراوي");
-  // The note about questions comes back with its page (006).
-  await expect(page.getByRole("main")).not.toContainText("اسأل الشيخ");
+  // The note about questions came back with its page (006).
+  await expect(page.getByRole("main").getByRole("link", { name: "اسأل الشيخ" })).toHaveAttribute("href", "/ask");
 });
 
 test("a saved text is shown as it was typed, and a part without a value is left out", async ({ page }) => {

@@ -6,7 +6,7 @@ import { activeBottomItem, bottomItems, openItems } from "@/components/layout/na
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
-/** اسأل الشيخ comes back with 006; the open places share the width equally. */
+/** The open places share the width equally. */
 const places = openItems(bottomItems);
 const itemBox = "flex min-h-16 flex-col items-center justify-center gap-[3px] text-center text-xs";
 

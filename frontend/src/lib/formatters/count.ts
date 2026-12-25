@@ -24,6 +24,10 @@ const nouns = {
   // The admin pages are written in the Egyptian dialect (AdminImport artboard: «استورد 24 درس», «2 فيديو»).
   adminLesson: { zero: "0 درس", one: "درس واحد", two: "درسين", few: "دروس", many: "درس", other: "درس" },
   video: { zero: "0 فيديو", one: "فيديو واحد", two: "2 فيديو", few: "فيديو", many: "فيديو", other: "فيديو" },
+  // «اسأل الشيخ» speaks the dialect too: «الحد سؤالين في اليوم» (BR-Q3).
+  question: { zero: "0 سؤال", one: "سؤال واحد", two: "سؤالين", few: "أسئلة", many: "سؤال", other: "سؤال" },
+  // The last seconds of a recording: «باقي 30 ثانية».
+  second: { zero: "0 ثانية", one: "ثانية واحدة", two: "ثانيتين", few: "ثواني", many: "ثانية", other: "ثانية" },
   result: { zero: "لا نتائج", one: "نتيجة واحدة", two: "نتيجتان", few: "نتائج", many: "نتيجة", other: "نتيجة" },
 } satisfies Record<string, Noun>;
 

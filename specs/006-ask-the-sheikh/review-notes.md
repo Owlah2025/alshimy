@@ -1,0 +1,315 @@
+# Notes for the reviewer: 006 Ask the Sheikh
+
+Part A of [tasks.md](tasks.md) is built in six parts, each with a review of its own:
+
+1. Setup and foundation (T001–T009)
+2. Ask and follow (T010–T022)
+3. Answer with text, lesson and voice (T023–T037)
+4. Delivery by email and Telegram (T038–T048)
+5. Publishing, privacy, dashboard (T049–T063)
+6. Speed, rehearsal, pictures (T064–T068)
+
+Built on 005 at `855a9cb`, before 005 is merged, as Ahmed asked on 2026-12-25. Findings on 005 are repaired there and merged
+into this branch. The answers of [owner-checklist.md](owner-checklist.md) are the planner's proposals until Ahmed answers.
+
+## Before any code
+
+- **T001, 005 as it was built against `1b87782`.** A1 to A8 hold; the next migration is `0006`. What moved, or was not said:
+  - `fromOutside()` (`media/probe.go`) has the reader `mov` and the decoders of films written into it. T033 makes them
+    arguments. `filmTool()` is used as it is.
+  - The function `media_asset_versions_enforce_immutability` of `0005` names `THUMBNAIL` in three places, as data-model.md says.
+  - Three more kept tests of `internal/db` take the newest migration for 0005: `TestSchemaVersionRange`,
+    `TestOwnVideoMigration` ("nothing to do the second time") and `TestOwnVideoGoingBack`. They now say 0005 where they mean it.
+    Nothing they check is weaker.
+  - Since 005 the original of a film goes some days after it is ready (`DeleteFilmOriginals`), and its version stays `READY`.
+    Nothing in 006 reads originals of films.
+- **T002, T003.** No `[DECIDED]` rule changed a word. `BR-Q4` says 20 instead of 5 (Q5), `BR-N7` and `BR-D1` have the sentences of
+  Q9 and Q1. The contracts of 009 name the new header, the new log and the four new settings.
+
+## Part 1: setup and foundation (T001–T009)
+
+**Kept tests that were turned round or extended**, each named in its commit:
+
+| Test | Why |
+|---|---|
+| `internal/db`: `content_schema_test.go`, `own_video_schema_test.go`, `schema_test.go` | the kinds, the audit modules and the newest migration are others now; where 0005 was meant, it is said |
+| `internal/config`, `cmd/api`, `cmd/bootstrap-admin`, `internal/queue` | outside development two new keys are required, so their complete environments have them |
+| `cmd/migrate`: "6 6" | the schema's number |
+| `cmd/api`: `TestRequiredSchemaVersionIsTheQuestionsSchema`; `internal/content`: `TestSyncGoesOnAfterTheMigrationWasTakenBack` | both took 0005 for the newest migration |
+| `internal/publicsite/source_guard_test.go` | stricter: no public query may read `questions` or `answers`, only the view |
+
+**More than the plan says**
+
+- The way back (`0006_questions.down.sql`) refuses while rows stand in `public_voice_copies`: they are the only place that
+  knows the addresses of recordings that everybody can open.
+- `EMAIL_DAILY_LIMIT` refuses 1 to 20: 20 emails of a day are kept for codes, so an answer could never leave. 0 is "no limit".
+- In development the two keys have values that are written in the code, and everywhere else exactly these are refused.
+- `log_error_verbosity=terse` has its own test (`deploy/test/postgres-log_test.sh`, in the job Guards). It also starts
+  PostgreSQL once without the setting and expects the row in the log then, so it would notice if it looked in the wrong place.
+
+**What to look at**
+
+- `internal/telegram`: `Unclear` is the answer for everything that is not known for certain. `Network` needs a proof, that no
+  connection was opened; therefore every call opens its own.
+- The texts in `aboutTheChat` are how Telegram says it today, and they are on none of its pages (O3 of analysis.md). An unknown
+  one becomes `Refused` or `VoiceRefused`, never `ChatGone`.
+- The Telegram in memory runs in every end-to-end run from now on, although no spec uses it yet.
+
+## Part 2: ask and follow (T010–T022)
+
+**Kept tests that were turned round or extended**
+
+| Test | Why |
+|---|---|
+| `internal/httpapi`: the frozen list, the matrix of routes, the public sweep, `checkedForms` and the table of actions | five new routes, one of them with the human check |
+| `internal/httpapi`: `unsweptReads` | an address may also stand in the sweep of the private links |
+| `internal/ratelimit`: `search_policy_test.go` | the same checks for a second policy with a burst |
+| `navigation.test.ts`, `e2e/layout.spec.ts`, `e2e/public/about.spec.ts` | «اسأل الشيخ» is open: in the bottom bar, the menu, the header of the computer, and in the note on `/about` |
+| `e2e/public/pages.ts`, so every spec that walks the public pages | `/ask` is a public page: no session, no other host and no stored copy before somebody uses it. The private page is there too; `pages.spec.ts` counts it to the ones that search engines do not list |
+
+**Where the code differs from the documents**
+
+- **The same press twice** (FR-004): the presses with one `request_id` wait for each other with an advisory lock, and the second
+  finds the row of the first before it meets any rule. Research R2 lets the second one run into the unique id, which would have
+  happened after the counting.
+- **`GET /ask` also gives `categories`** (`id` and `name`): the form needs the ids, and no public route had them. It names only
+  the علوم that visitors can already see on the site (003: a name that is only prepared is not public). So «أخرى» of the artboard
+  is offered when such a علم exists and has content; who finds none leaves the field empty. Asked in the pull request.
+- **An unknown field in the form** is 400 `MALFORMED_JSON`, as in every other form, not 422.
+- **The index `questions_public_title`** cannot serve "the title inside the typed text" (`word_similarity(title, typed)`), so
+  similar questions read the whole view, as research R11 tried it. T064 measures it with 5,000.
+- **The limits of requests** count one visitor's network address and all together. Nothing that is made from an email address
+  goes into Redis; the two of a day are counted in PostgreSQL.
+
+**The private link (T018–T020)**
+
+- `trackingReads` in `question_track_sweep_test.go` is the list. A test reads the source of the package: every function that
+  names the header must be the handler of a route in the list. A helper or a middleware that reads it fails as well.
+- "The same bytes" leaves out the id of the request, as the sweep of 003 does: every answer of the API has its own.
+- `lesson_gone` is also true for a lesson that was deleted for good and left nothing in the row: its minute stays, and an answer
+  without any part cannot have been sent.
+- `telegram.url` is computed and compared with the stored hash, so after a change of the key no link is offered that the bot
+  would not know (research R4).
+- The recording is read whole, without `Range`: the page plays it from memory (ui-routes.md).
+
+**The form (T016)**
+
+- Nothing is asked of Cloudflare and no session begins before the form gets the focus: `useHumanCheck` can begin later now.
+- The fields have no `name`. A form that is sent before the page is ready would otherwise write an address and a question into the
+  page's own address.
+- The refusal of the day's limit and of a closed intake stands above the form, because "what was typed stays in the form" (US1).
+  The artboard shows the card alone.
+- Leaving asks for every link of the page (`useLeaveGuard` with `links`; the hook moved to `components/common/`) and when the tab is
+  closed. **The browser's "back" does not ask**, as in the forms of the panel.
+- Telegram is chosen at first, as drawn. Without a connection the answer goes by email (delivery.md).
+- The bot is called «بوت الشيخ الشيمي», with the short name of the settings, as on `/about`. `bot_name` is its name in links.
+- `/qa` opens with T055. Until then its three links («الأجوبة», «تصفّح سؤال وجواب» twice) are not shown, by themselves.
+
+**The private page (T021)**
+
+- **The page loads itself again** when it was reached without a load of its own, or when Cloudflare's script is on board: the
+  browser's "back" from the form leads there without a load, and research R4 wants both to be gone.
+- «سؤالك وصل» stands while `#left=` is in the address and nobody answered or closed; the number only on the day of the question in
+  Cairo. The ✓ is the drawn sign of the green box.
+- «هيوصلك على {way}» says «الإيميل» until Start was pressed, also when Telegram was chosen, because that is what happens then.
+- The green line of the bot is not shown beside "it could not be delivered", nor when the answer went by email.
+- The page asks again when it is seen again, in every state, and every five seconds for two minutes after «اربط تليجرام».
+- **The recording**: nothing is fetched before the first press. It is a guest of the lesson player: the lesson pauses in this tab
+  and in the others, the buttons of the lock screen belong to the recording until a lesson plays again, and its name there is
+  «تسجيل الرد» without a word of the question. A line that moves stands where the artboard draws a wave (ui-routes.md).
+- **A linked lesson opens at its beginning**: its minute is written beside it. The pages of lessons know no place in their address,
+  and no part of plan.md changes them. Asked in the pull request.
+- `/ask/track/[token]` is in the list of public pages, with a link that is nobody's, so every sweep walks it.
+- `-move-question` of the seeder does what an admin, the worker and the bot do, until their parts are built. Its rows go through
+  the rules of the database.
+- **Caddy**: tried with the image of `compose.yaml` and responses that were cut: neither the link nor the headers nor the searched
+  words are in its log; the visitor's network address still is, as before. The three headers win over those of the site also when
+  it is listed. The rehearsal checks the headers now; the log with a known link comes with T065.
+
+**New words for Ahmed**, beside those of [contracts/ui-routes.md](contracts/ui-routes.md):
+
+| Where | Words |
+|---|---|
+| name too long | «الاسم طويل. الحد 80 حرف.» |
+| a علم that was deleted meanwhile | «العلم ده مابقاش موجود. اختار غيره أو سيبه فاضي.» |
+| the bot was switched off meanwhile | «الرد على تليجرام مش متاح دلوقتي. ابعت السؤال والرد يوصلك بالإيميل.» |
+| private page | «رقم السؤال», «انسخ رقم السؤال», «مقدرناش ننسخ الرقم. اكتبه عندك.», «بنجيب سؤالك…», «الصفحة دي محتاجة جافاسكريبت شغّال في المتصفح.», «رجوع لاسأل الشيخ», «تسجيل الرد» |
+| leaving with a text | «سؤالك لسه ما اتبعتش», «لو خرجت دلوقتي، اللي كتبته هيضيع.», «اخرج», «كمّل كتابة» |
+
+## Part 3: answering in writing (T023–T030)
+
+**What an admin does with a question (T023–T026)**
+
+- **Every change** goes through one function, `changeOne`: it locks the row, checks the state, then the version, changes, raises the
+  version and writes the audit entry in the same transaction. So a draft that is saved in the moment of the sending waits for it and
+  is refused.
+- **The draft route on an answered, published or closed question** is tried with four contents and always the right version. The test
+  compares every column of the question, its deliveries, its published row, the public view and its recordings before and after.
+- **Two sendings at once**: one answer, one delivery, one audit entry, the other one gets 409.
+- **Saving the same content changes nothing**: no version, no audit entry, no delivery. A page that saves twice makes no conflict.
+- **The audit log** has the start and the throwing away of a draft, not each saving: a draft is saved every two seconds and the log
+  can only grow. Its entries carry the number of the question, the way, the visibility, the reason or the id of the علم, never a
+  word of a text. A test looks for the words of question, name, email and answer in the whole table.
+- **A linked lesson** must be on the site when the answer goes out. A draft and a correction may keep one that was hidden
+  meanwhile, otherwise nobody could correct the text; choosing another hidden one is refused. Its minute may not lie behind the
+  length of the lesson, when that is known.
+- **A correction of a published answer** takes it from the site in the same transaction (Q9), also when only the lesson changed.
+- **Search in the panel** finds a code, or questions that have every word in question, title or answer, in every spelling of 003.
+  A name or an address finds nothing. `SearchWords` moved from `publicsite` to `content`, unchanged, because both use it.
+- `KindVoice` exists as a name, because the draft can hold a recording. No upload accepts it before T033 and T034.
+
+**The routes (T027)**
+
+- They are under `adminBoundary`, so the kept sweeps (signed out, student, restricted admin, form protection) walk them by themselves.
+- `TestAnsweringOverHTTP` walks every route of the questions that the frozen list has and looks for the address, the chat and the
+  network of the asker in every answer. A route that is added later and not walked there makes it fail.
+- `GET /admin/attention` stands in `internal/dashboard/`, which T060 completes. `auth.AskedByItself` has it, with its test.
+- The switch of the intake needs `CONTENT_MANAGEMENT`, as every route of the inbox; the settings still need their own capability.
+
+**The list (T028)**
+
+- The words of a search are in the state of the page only: not in its address, not in the storage of the browser. Coming back from a
+  question therefore shows the tab, the علم and the page, without the search. `admin-questions.spec.ts` looks through every address
+  that the page asks for.
+- Boxes stand only beside questions that can be closed. Tabs whose questions have an answer show no «اختار».
+- The three reasons in the window are the beginnings of the sentences that the asker reads. None is chosen beforehand.
+- The switch acts at once and sends what stands in the field of the message, also when it was not saved yet.
+- The number in the sidebar counts the questions that nobody began. It is asked for once a minute while the page is visible, and at
+  once after closing. The other numbers of `GET /admin/attention` are for the dashboard (T060).
+- The tabs of the panel can carry a number now, and the pages of a long list are one component (`pager.tsx`) for both lists.
+- On a phone the five tabs take two rows.
+- `navigation.test.ts` and `admin-access.spec.ts` said that `/admin/questions` does not exist; both are turned round here.
+- **New words for Ahmed**, beside those of [contracts/ui-routes.md](contracts/ui-routes.md): the line under the title, the empty lists,
+  «امسح البحث» and what a search finds, the three reasons, the messages after closing and after the switch, «احفظ الرسالة».
+
+**One question (T029, T030)**
+
+- **One saver** (`lib/questions/draft.ts`, `DraftSaver`) carries every change of a question in turn: draft, علم, closing, sending,
+  correction. Each needs the version that the one before it left. The moment «إرسال الرد» is pressed no draft leaves the page any
+  more; when sending fails, they do again.
+- **No answer from the server** is not taken for "not saved": the page reads the question first. What it finds there with exactly
+  its own words was its own. The same holds for «إرسال الرد», so a repeated press sends nothing twice.
+- **Two admins**: the own text stays in the field, nothing is saved, and the page shows what the other has before one of the two is
+  thrown away. When the other one sent or closed, only their version can be taken.
+- **A page that is closed** sends what waits with `keepalive`. A browser takes 64 KB that way, and the longest text has less. When the
+  page is closed before it knows its session, in the first moment after it opened, the last two seconds are lost.
+- **A correction** has no saver. It leaves the page only by «عدّل», and leaving asks first. The button «رجوع» of the browser does not
+  ask: Next has no way to stop it.
+- **The picker** searches the site as a visitor does, so it can offer only what can be linked. Its form stands inside the form of the
+  answer for React, and pressing Enter in it sent the answer at first. `admin-question.spec.ts` found it.
+- **After sending** the page looks every 4 seconds for 2 minutes whether the answer is out, and then no more.
+- The page has no words of the question in its title or address.
+- The box «بوت تليجرام» of the settings came with T047: part 5, "The bot".
+- **New words for Ahmed**: `strings.desk` in `frontend/src/lib/strings.ts` (the page of a question, its picker, its states), and
+  `strings.settings.questions`.
+
+## Part 4: answering with the voice (T031–T037)
+
+**What is made of a recording (T031–T034)**
+
+- `voice.go` has its own two lists of arguments, for reader and decoders, beside those of the films. `fromOutside()` stays as it is:
+  with arguments it would have been two functions in one.
+- One run of ffmpeg makes the MP3, the OGG and the bare sound that the loudness is taken from. The bare sound goes into a program
+  that only looks for its loudest place, so it is on no disk.
+- **Ten minutes** take 9.7 seconds in the shipped image with one processor and without a network (T032). The three seconds that are
+  forgiven are measured from the result.
+- **What is written inside** is taken off at each output. The test writes five marks into four kinds of files and looks for them in
+  both results. An OGG has only one place for a title, and the name of the track takes it, so four of the five are in that original.
+- Both files are private: `voice/{id}/{24 random characters}/`. Each try has a folder of its own, and the jobs that delete a recording
+  delete `voice/{id}/` whole.
+- **A refused recording is not offered again**: `VOICE_FORMAT`, `VOICE_TOO_LONG` and `VOICE_SILENT` answer `retryable: false`.
+  Everything else that goes wrong can be tried again with the same file, as for the other kinds.
+- **A new entry in the audit log**: `MEDIA_VOICE_PREPARED`, with the id of the file and nothing about the question.
+- **Tests that say more now**: the kinds that an admin may send without a scanner (Q17), and the frozen list with
+  `GET /admin/questions/:id/voice`.
+
+**The microphone (T035)**
+
+- Only one value changed in the Caddyfile. The rehearsal looks for it on `/`, `/admin` and a private page. The development server
+  sets no such header, so there was nothing to change there; `admin-recording.spec.ts` gives its pages the header of the Caddyfile,
+  and shows that the one from before would have refused every recording.
+
+**The recorder (T036)**
+
+- `lib/questions/recorder.ts` knows no browser and takes no event for granted: five signs end a recording, and each of them keeps
+  what was said. When a phone slept, the length is the one until the last piece and not until it woke up.
+- **It belongs to the answer from «جاهز» on.** Until then the one before it stays, also after «إعادة»: a new one that turns out to be
+  silent or too long takes nothing away.
+- **«إرسال الرد» and «عدّل» wait** while a recording runs, goes up or is prepared, and also beside one that the server refused:
+  otherwise the answer would go out without it and nobody would notice.
+- **«شيله» asks as well**, not only «إعادة»: a slip of the finger would cost ten minutes. A refused one goes without a question.
+- «امسح المسودة» takes a recording along that is still on its way.
+- What was recorded is heard from the browser. A chosen file of a kind that this browser does not play is heard from the server,
+  as soon as the draft has it.
+- «اختار ملف صوت» always stands under the two buttons, not only after a refusal (FR-018 names it as a way of its own).
+- Only the round button is drawn, no line that moves; while it plays the place is written beside the length.
+- **Not tried by anybody**: a real iPhone. What it does when it is locked or called is T073.
+
+**The browser tests (T037)** use the invented microphone of Chromium, which beeps. They ask four questions, because a network has
+twenty a day and the other specs of the panel ask too.
+
+**New words for Ahmed**, beside those of [contracts/ui-routes.md](contracts/ui-routes.md):
+
+| Where | Words |
+|---|---|
+| no microphone, or another program has it | «مفيش مايك شغال. اتأكد إنه متوصل ومفيش برنامج تاني بيستخدمه، أو اختار ملف.» |
+| «إعادة» | «تسجّل من الأول؟», «التسجيل الجديد هياخد مكان اللي موجود.», «سجّل من الأول» |
+| «شيله» | «تشيل التسجيل؟», «الرد هيبقى من غير صوت.» or «التسجيل اللي قبله هيرجع.» |
+| above «إرسال الرد» | «استنى لحد ما التسجيل يبقى «جاهز».», «التسجيل ده مش هيتبعت. سجّله تاني أو شيله.» |
+| leaving | «تسيب التسجيل؟», «التسجيل لسه مابقاش «جاهز»، ولو سبت الصفحة هيضيع.», «سيبه», «استنى» |
+| while it plays, and when it does not | «تسجيل صوتي · 0:12 من 2:14», «التسجيل مش راضي يشتغل. حاول تاني.» |
+| the empty answer | «اكتب الرد أو سجّله أو اربطه بدرس الأول.» |
+
+## Part 5: the answer arrives (T038–T048), begun
+
+**Email (T038–T042)**
+
+- The worker brings one answer every two seconds, on a loop of its own, and none while emails are switched off.
+- `SendFailure` has the number of the provider's answer now. "401, 403" of the contract cannot be told by the names alone:
+  Resend calls a domain that ended `validation_error`, as it does a refused address.
+- When the day's emails are used up, the waiting answers say so in the panel at once, not only when Resend refused one.
+- Codes of a provider that is not used any more do not hold up the answers.
+- An answer whose only part was a lesson that is hidden now is still announced: the page says what happened.
+- A recording alone is announced with «الرد صوتي (3:05). اسمعه في صفحة المتابعة.», because «فيه كمان» needs something before it.
+- `email-preview` counts three emails now, and its test with it (BR-T1).
+- The journey through the browser is `e2e/ask-and-answer.spec.ts`. Two older specs of the panel say now what comes after «بيتبعت…»: the
+  answer is really on its way in them.
+- **New words for Ahmed**: the sentence about a recording alone, «رقم السؤال: …» under the title, «درس ليه علاقة بسؤالك: …، من الدقيقة …», and
+  the preview line «تقدر تشوف الرد كله في صفحة متابعة سؤالك.»
+
+**The bot (T043–T048)**
+
+- A start connects a finished question too. Its button leads to the private page, so only the chat that came first gets it.
+- The webhook is set again after an error of the last hour, not only when the address is another one: a changed
+  `TELEGRAM_WEBHOOK_SECRET` would never be told to Telegram otherwise. `delivery.md` says so now.
+- A start is taken while Telegram is switched off in the settings too. The answer goes by email then.
+- A cut of a long answer is only made in the second half of a message. An empty line right at its beginning would leave a message with a
+  title in it and nothing else.
+- An unclear part is no failed try: `repeated` alone limits it to one more. The panel says «مش متأكدين إن الرد وصل كله» while it waits.
+- A message that Telegram does not understand (400 for a text) is in no line of the table of `delivery.md`. It ends as `service` and is
+  followed by email.
+- The last part and the end of a sending are written in one step. A lesson that is hidden between two tries makes the text shorter, and
+  the recording after it would be taken for sent otherwise.
+- What waits when the bot is gone changes its way in its own row. The panel shows one line, «اتبعت بالإيميل».
+- **The settings** read the bot's state with the record (`telegram_bot`), and no visitor's answer has it. Without a bot the box is empty and
+  what is stored stays, so the choice of before counts again when there is a bot. "There is one" is the rule of the form: it has a name.
+- **New words for Ahmed**: «رد صوتي على سؤالك …. اسمعه في صفحة المتابعة.» for who forbids recordings in Telegram, and
+  `strings.settings.questions.bot`.
+
+## Repairs of 005 that came with this branch
+
+- **A film whose picture ends before its sound** keeps its last picture until the sound ends, and a film with one picture of a thirtieth of a
+  second is taken like the others (decided on PR #10, 2026-12-25). Tried with the shipped ffmpeg: 10 seconds, one second, half a minute and
+  a thirtieth of a second of picture under 40 seconds of sound; each of the 7 pieces has its picture and its sound. A picture stream that
+  says it has no length at all is still refused with `VIDEO_FORMAT`; no program here could be made to write one.
+- **A film whose sound ends first** gets silence in its two levels, and the MP3 stays as it was. Ten minutes of 720p with 5 seconds of sound:
+  382 MB at most before, 213 MB now.
+- What is filled up is exactly the time between the two ends, so a stream that lost a part is still found too short.
+- **`host-check.sh`** says `media-storage` when the film of a published lesson answers 404 or 5xx (review of `b506293`), with a section in the
+  runbook. No answer at all still says nothing: that may be the server's own line.
+
+## Still to do, from the reviews
+
+- T058 deletes the rows of `question_counters` that are older than yesterday, with a test (review of `d2cc569`).
+- The picture `admin-film-back-1440` differed between two runs. It gets steady without a wider tolerance (reviewer, 2026-12-25).
+- T049: the look for the asker's name finds «للسيد» when the name is «السيد» (review of the plan).

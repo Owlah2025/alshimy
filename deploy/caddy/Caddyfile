@@ -8,6 +8,16 @@
 	# Compose asks the admin address every ten seconds whether Caddy is well.
 	log default {
 		exclude admin.api
+		# There is no line for a request, but one for each response that is cut,
+		# and it names the request. A private link, Telegram's secret and the
+		# words of a search do not go into it (specs/006-ask-the-sheikh, R4).
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				request>uri regexp (/ask/|\?).* $1-
+			}
+		}
 	}
 	servers {
 		# Cloudflare does not speak HTTP/3 to a server.
@@ -36,7 +46,7 @@
 		Strict-Transport-Security "max-age={$HSTS_MAX_AGE:86400}"
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
-		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Permissions-Policy "camera=(), microphone=(self), geolocation=(), payment=()"
 		Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-src https://www.youtube-nocookie.com https://www.facebook.com https://challenges.cloudflare.com"
 		-Server
 		-X-Powered-By
@@ -44,6 +54,14 @@
 		defer
 	}
 	import listed_{$SITE_LISTED:no}
+	# A private link opens the question of one person: no other site learns it
+	# from a link on the page, and no search engine lists it.
+	header /ask/track/* {
+		Referrer-Policy no-referrer
+		X-Robots-Tag "noindex, nofollow"
+		Cache-Control "private, no-store"
+		defer
+	}
 }
 
 # Only the word "yes" opens the site to search engines. Another word than these

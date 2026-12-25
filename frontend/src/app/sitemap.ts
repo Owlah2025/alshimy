@@ -6,7 +6,7 @@ import { absoluteUrl } from "@/lib/public-links";
 export const dynamic = "force-dynamic";
 
 /** The pages of the site itself that have content. The ones still to come and the search are not here. */
-const SITE_PAGES = ["/", "/series", "/lectures", "/schedule", "/about", "/privacy"];
+const SITE_PAGES = ["/", "/series", "/lectures", "/schedule", "/ask", "/about", "/privacy"];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages = await readSitemap();

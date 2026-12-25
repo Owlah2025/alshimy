@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { apiOrigin } from "@/lib/identity/require-admin";
+import type { Intake } from "./questions";
 import { lessonNumberParam, publicPath, slugParam } from "./public-params";
 import type {
   About,
@@ -56,6 +57,11 @@ export async function readHome(): Promise<Home> {
 /** The sheikh's biography, the line under his name and the mosque. */
 export async function readAbout(): Promise<About> {
   return (await publicRead("/about")) as About;
+}
+
+/** Whether questions are taken now, and what the form says and offers. */
+export async function readIntake(): Promise<Intake> {
+  return (await publicRead("/ask")) as Intake;
 }
 
 /** Every page of public content, for search engines. */

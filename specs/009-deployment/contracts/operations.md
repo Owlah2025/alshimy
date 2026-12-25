@@ -120,7 +120,8 @@ rollback to an older version is measured by what that version promised, and "`/a
 | the first series and its first lesson from the site map; skipped when there is none | 200 |
 | `/auth/login` | 200 |
 | `/api/v1/session/bootstrap` | 200, has a site key |
-| `/ask` | 404 (until 006) |
+| `/ask` | 200, has «اسأل الشيخ» (404 until 006) |
+| `/no-such-page` | 404, which `/ask` stood for before |
 | `X-Robots-Tag` | as `SITE_LISTED` says |
 
 `release.sh restart` is for a change of an env file: steps 1, 2, the `-check-config` of 3, 6 and 7 with the running commit.

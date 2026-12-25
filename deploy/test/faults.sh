@@ -160,11 +160,11 @@ honest curl
 media "access-control-allow-origin: https://alshimy.com"
 row fine "$lesson" "$no_lesson"
 honest curl
-# A storage without the film, or with a fault, says nothing about its rules, and
-# neither does one that does not answer.
+# A storage without the film, or with a fault, says nothing about its rules, but the
+# film does not play. One that does not answer at all may be a fault of this line.
 for status in 404 503; do
   media "content-type: text/plain" "$status"
-  row fine "$lesson" "$no_lesson"
+  row media-storage "$lesson" "$no_lesson"
   honest curl
 done
 pretend curl "case \"\$*\" in *media.alshimy.com*) exit 6 ;; *) exec $(command -v curl) \"\$@\" ;; esac"

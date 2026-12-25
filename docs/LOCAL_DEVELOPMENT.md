@@ -107,9 +107,10 @@ cd frontend && npx playwright test --project chromium
 cd frontend && npm run test:e2e:public
 
 # Screenshots at 390×844 and 1440×900, light and dark, into frontend/screenshots/<branch>/: every
-# page of the data set (frontend/e2e/visual/pages.ts), or the given paths alone
+# page of the data set (frontend/e2e/visual/pages.ts), or the given paths or the given width alone
 cd frontend && npm run screenshots -- /admin /styleguide
 cd frontend && ALSHIMY_E2E_SEED=public npm run screenshots
+cd frontend && npm run screenshots -- 390
 
 # The layout baselines (frontend/e2e/visual/baselines/) are checked in CI only, against CI's own
 # pictures of a production build; fonts render differently on other machines. To accept a new

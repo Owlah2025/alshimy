@@ -100,7 +100,6 @@ export default async function AboutPage() {
             </PageSection>
           ) : null}
           {about.mosque ? <MosqueCard mosque={about.mosque} /> : null}
-          {/* 006 opens this note with its page. */}
           {isOpen(askSection) ? (
             <p className="rounded-lg border border-sh-gold-300 bg-sh-gold-50 p-3.5 text-sm leading-[1.8] text-sh-ink-600 dark:border-border dark:bg-card dark:text-foreground">
               {words.ask.before}

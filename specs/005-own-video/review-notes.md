@@ -251,7 +251,8 @@ Lines of Go, code and tests apart:
   pages say that Cloudflare keeps a copy of its own for each `Origin`, so an iPhone's copy never reaches hls.js.
 - **`media-rules`** in `host-check.sh` asks for one published film. Without one, or without any answer, it says nothing. The same with an
   answer that is not the film (404, 5xx): the way out is to clear all copies, and during a fault of the storage they are what still plays.
-  `faults.sh` causes it twice (no header, another site's header) and shows four times that something is no fault.
+  Such an answer is called **`media-storage`** since the review of `b506293`. `faults.sh` causes each of the two twice (no header, another
+  site's header; 404, 503) and shows twice that something is no fault.
 - **The rehearsal has a part `film`**, also for each release: a film drawn by the site's own image is uploaded in the browser,
   prepared on the server, published and watched. `media.alshimy.com` answers other sites there by `cors-public.json`.
 - **Seen failing with that file emptied**, with the same Caddyfile and MinIO as in the rehearsal and hls.js in Chromium: with the file
@@ -457,7 +458,7 @@ same commit beside it was green. **The pause fix `5a48ab1` is not the cause**; i
   picture, 208 and 1,208 pieces. The runs of four hours were stopped after 44 and 18 minutes of the film, when the memory no longer grew, so
   their pieces were not looked at. `TestEachPieceHoldsTheSoundOfItsPicture` has three more films: a minute
   without a new picture, a new one every 8 seconds, one for the whole of it. All three failed before.
-- **Left open: a film whose picture ends long before its sound.** Some programs give the last picture no length of its own, so the file says
+- **A film whose picture ends long before its sound** (left open here, repaired with 006: `specs/006-ask-the-sheikh/review-notes.md`). Some programs give the last picture no length of its own, so the file says
   that the picture ends there. With 10 seconds of picture and 90 of sound the list ends after 10 seconds and its last piece holds the rest of
   the sound; «صوت فقط» is whole. With a single picture of a thirtieth of a second the film is refused. It was so before, and it needs a rule
   of its own (step 8 measures each stream against itself), so it is not in this repair. Proposal: the last picture stays until the sound ends.

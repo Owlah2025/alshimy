@@ -91,23 +91,27 @@ func RemoveFilmsTx(ctx context.Context, tx pgx.Tx, at time.Time, versionIDs ...s
 }
 
 // RetiredFileStore deletes the two copies of a file: the public one and the
-// private upload it was made from.
+// private upload it was made from. What is made of a recorded answer is private
+// too (voice.go).
 type RetiredFileStore interface {
 	DeletePublicObject(ctx context.Context, publicKey string) error
 	// DeletePublicFolders deletes the folders of films and returns those that
 	// are gone whole. Each stands for itself: the error tells of the others.
 	DeletePublicFolders(ctx context.Context, folders ...string) (gone []string, err error)
 	DeleteMultipartObject(ctx context.Context, key, version string) error
+	// DeletePrefix deletes a folder of the private storage.
+	DeletePrefix(ctx context.Context, prefix string) error
 }
 
-// RetireUnattachedFiles retires audio files, PDFs and images that no lesson,
-// item or series took within the retention time: an admin uploaded the file and
-// never saved the form, or its check failed and nobody retried it. A file still
+// RetireUnattachedFiles retires audio files, PDFs, images and recorded answers
+// that no lesson, item, series or question took within the retention time: an
+// admin uploaded the file and never saved the form, or its check failed and nobody
+// retried it. A file still
 // being checked is left until it ends in one of these states.
 func RetireUnattachedFiles(ctx context.Context, pool *pgxpool.Pool, now time.Time) error {
 	if _, err := pool.Exec(ctx, `
 		UPDATE media_assets ma SET retired_at = ma.created_at
-		 WHERE ma.kind IN ('AUDIO', 'DOCUMENT', 'IMAGE') AND ma.owner_id IS NULL
+		 WHERE ma.kind IN ('AUDIO', 'DOCUMENT', 'IMAGE', 'VOICE') AND ma.owner_id IS NULL
 		   AND ma.retired_at IS NULL AND ma.created_at < $1
 		   AND EXISTS (SELECT 1 FROM media_asset_versions v WHERE v.logical_asset_id = ma.id
 		                AND v.state IN ('READY', 'SCAN_FAILED', 'SCAN_ERROR', 'PROCESS_FAILED'))
@@ -117,26 +121,29 @@ func RetireUnattachedFiles(ctx context.Context, pool *pgxpool.Pool, now time.Tim
 	return nil
 }
 
-// DeleteRetiredFiles deletes the stored objects of sounds, PDFs and pictures
-// retired longer than RetiredFileRetention ago; films have DeleteRetiredFilms. It
+// DeleteRetiredFiles deletes the stored objects of sounds, PDFs, pictures and
+// recorded answers retired longer than RetiredFileRetention ago; films have DeleteRetiredFilms. It
 // returns how many files it finished. A file whose deletion fails does not hold
 // up the others: every failure is returned, and the next run tries again, because
 // a file is marked only after both its copies are gone.
 func DeleteRetiredFiles(ctx context.Context, pool *pgxpool.Pool, store RetiredFileStore, now time.Time) (int, error) {
 	rows, err := pool.Query(ctx, `
-		SELECT ma.id::text, v.storage_object_key, v.storage_object_version, COALESCE(v.public_key, '')
+		SELECT ma.id::text, ma.kind, v.id::text, v.storage_object_key, v.storage_object_version, COALESCE(v.public_key, '')
 		  FROM media_assets ma JOIN media_asset_versions v ON v.logical_asset_id = ma.id
-		 WHERE ma.kind IN ('AUDIO', 'DOCUMENT', 'IMAGE')
+		 WHERE ma.kind IN ('AUDIO', 'DOCUMENT', 'IMAGE', 'VOICE')
 		   AND ma.retired_at < $1 AND ma.files_deleted_at IS NULL
 		 ORDER BY ma.retired_at, ma.id
 	`, now.Add(-RetiredFileRetention))
 	if err != nil {
 		return 0, fmt.Errorf("listing retired files: %w", err)
 	}
-	type file struct{ asset, key, version, publicKey string }
+	type file struct {
+		asset, id, key, version, publicKey string
+		kind                               AssetKind
+	}
 	files, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (file, error) {
 		var f file
-		err := row.Scan(&f.asset, &f.key, &f.version, &f.publicKey)
+		err := row.Scan(&f.asset, &f.kind, &f.id, &f.key, &f.version, &f.publicKey)
 		return f, err
 	})
 	if err != nil {
@@ -145,6 +152,12 @@ func DeleteRetiredFiles(ctx context.Context, pool *pgxpool.Pool, store RetiredFi
 	remove := func(f file) error {
 		if f.publicKey != "" {
 			if err := store.DeletePublicObject(ctx, f.publicKey); err != nil {
+				return err
+			}
+		}
+		if f.kind == KindVoice {
+			// All that was ever made of it, also by a try that was cut off.
+			if err := store.DeletePrefix(ctx, voicesOf(f.id)); err != nil {
 				return err
 			}
 		}

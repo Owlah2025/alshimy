@@ -69,7 +69,7 @@ export const desktopItems: Omit<NavItem, "icon">[] = [
 export const bottomItems: NavItem[] = [
   { id: "home", label: strings.nav.home, href: "/", icon: House },
   { id: "series", label: strings.nav.series, href: "/series", icon: BookOpen },
-  { id: "ask", label: strings.nav.ask, href: "/ask", icon: MessageCircleQuestion, opensIn: "006" },
+  { id: "ask", label: strings.nav.ask, href: "/ask", icon: MessageCircleQuestion },
   { id: "search", label: strings.nav.search, href: "/search", icon: Search },
 ];
 
@@ -83,17 +83,19 @@ export const footerItems: Omit<NavItem, "icon">[] = [
 
 /** The two buttons of the menu and the desktop header; `/about` names the second one too. */
 export const accountSection: Section = { href: "/me", opensIn: "007" };
-export const askSection: Section = { href: "/ask", opensIn: "006" };
+export const askSection: Section = { href: "/ask" };
+/** The published answers, where «اسأل الشيخ» leads to them. */
+export const answersSection: Section = { href: "/qa", opensIn: "006" };
 
 /** The tabs of الإعدادات (AdminSettings artboard). */
 export const settingsTabs = [
   { id: "general", href: "/admin/settings" },
   { id: "admins", href: "/admin/settings?tab=admins" },
   { id: "channels", href: "/admin/settings?tab=channels" },
-  { id: "questions", href: "/admin/settings?tab=questions", opensIn: "006" },
+  { id: "questions", href: "/admin/settings?tab=questions" },
   { id: "schedule", href: "/admin/settings?tab=schedule" },
 ] as const satisfies readonly (Section & { id: string })[];
-export type SettingsTab = Exclude<(typeof settingsTabs)[number], { opensIn: string }>["id"];
+export type SettingsTab = (typeof settingsTabs)[number]["id"];
 
 /** The admin sidebar's items (AdminSidebar artboard). Until the dashboard is built, `/admin` leads to السلاسل والدروس. */
 const adminLabels = strings.admin.items;
@@ -101,7 +103,7 @@ export const adminItems: NavItem[] = [
   { id: "dashboard", label: adminLabels.dashboard, href: "/admin", icon: House, opensIn: "006" },
   { id: "series", label: adminLabels.series, href: "/admin/series", icon: BookOpen },
   { id: "import", label: adminLabels.import, href: "/admin/import", icon: Download },
-  { id: "questions", label: adminLabels.questions, href: "/admin/questions", icon: MessageCircleQuestion, opensIn: "006" },
+  { id: "questions", label: adminLabels.questions, href: "/admin/questions", icon: MessageCircleQuestion },
   { id: "ijazah", label: adminLabels.ijazah, href: "/admin/ijazah", icon: Award, opensIn: "008" },
   { id: "exams", label: adminLabels.exams, href: "/admin/exams", icon: ClipboardCheck, opensIn: "007" },
   { id: "grading", label: adminLabels.grading, href: "/admin/grading", icon: PenLine, opensIn: "007" },

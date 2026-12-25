@@ -26,10 +26,12 @@ const ADMIN_PAGES = [
   `/admin/series/${SEEDED_SERIES_ID}/bulk-audio`,
   "/admin/items/new",
   "/admin/import",
+  "/admin/questions",
   `/admin/items/${SEEDED_ITEM_ID}`,
   "/admin/settings",
   "/admin/settings?tab=admins",
   "/admin/settings?tab=channels",
+  "/admin/settings?tab=questions",
   "/admin/settings?tab=schedule",
 ];
 

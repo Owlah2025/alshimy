@@ -299,7 +299,7 @@ MUTE
       [ "$(allowed https://another.example)" = 0 ] || fail "another site's page may read $name"
     done
     "$(scripts)/host-check.sh" >/tmp/said 2>&1 || fail "the check of the server ended with an error"
-    if grep -q '^media-rules' /tmp/said; then fail "the check misses a rule that is there"; fi
+    if grep -qE '^media-(rules|storage)' /tmp/said; then fail "the check misses a rule or a film that is there"; fi
     seen "a film was uploaded, prepared and watched, and only the site's page may read its pieces"
     ;;
 
@@ -352,11 +352,25 @@ MUTE
 strict-transport-security: max-age=86400
 x-content-type-options: nosniff
 referrer-policy: strict-origin-when-cross-origin
-permissions-policy: camera=(), microphone=(), geolocation=(), payment=()
+permissions-policy: camera=(), microphone=(self), geolocation=(), payment=()
 content-security-policy: frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'; frame-src https://www.youtube-nocookie.com https://www.facebook.com https://challenges.cloudflare.com
 x-robots-tag: noindex, nofollow
 HEADERS
     if grep -qiE '^(server|x-powered-by|via):' /tmp/headers; then fail "a header names a program"; fi
+    # An admin who records an answer came to that page from another one of ours, and a page keeps what the first one said.
+    for path in /admin /ask/track/rehearsal; do
+      [ "$(asked cloudflare "$path" -o /dev/null -D - | tr -d '\r' | grep -i '^permissions-policy:' | tr '[:upper:]' '[:lower:]')" = "permissions-policy: camera=(), microphone=(self), geolocation=(), payment=()" ] \
+        || fail "$path says something else about the microphone"
+    done
+    # A private link of somebody who asked the sheikh, right or wrong.
+    asked cloudflare /ask/track/rehearsal -o /dev/null -D - | tr -d '\r' >/tmp/headers
+    while read -r header; do
+      [ "$(grep -i "^${header%%:*}:" /tmp/headers | tr '[:upper:]' '[:lower:]')" = "$header" ] || { cat /tmp/headers; fail "a private page has not the one header $header"; }
+    done <<'HEADERS'
+referrer-policy: no-referrer
+x-robots-tag: noindex, nofollow
+cache-control: private, no-store
+HEADERS
     # Nothing that Cloudflare could keep by mistake.
     for path in / /series /about /auth/login /api/v1/home /api/v1/session/bootstrap; do
       asked cloudflare "$path" -o /dev/null -D - | grep -i '^cache-control:' | grep -qiE 'no-store|private' || fail "$path could be stored: $(asked cloudflare "$path" -o /dev/null -D - | grep -i '^cache-control')"
@@ -690,10 +704,10 @@ HEADERS
     grep -q '"READY"' /srv/world/log/containers.log || fail "the logs of the containers are not there"
     : >/tmp/secrets
     for name in POSTGRES_PASSWORD DATABASE_URL REDIS_PASSWORD SESSION_CSRF_KEY ANONYMOUS_COOKIE_SIGNING_KEY ANONYMOUS_CSRF_KEY IDENTITY_OTP_PEPPER \
-      ADMISSION_LIMITER_HMAC_KEY OUTBOX_PROTECTED_PAYLOAD_KEY; do
+      ADMISSION_LIMITER_HMAC_KEY OUTBOX_PROTECTED_PAYLOAD_KEY QUESTION_KEY TELEGRAM_WEBHOOK_SECRET; do
       echo "$name $(env_value "$ROOT/env/generated.env" "$name")" >>/tmp/secrets
     done
-    for name in S3_SECRET_KEY EMAIL_API_KEY HUMAN_CHECK_SECRET_KEY CLOUDFLARE_PURGE_TOKEN YOUTUBE_API_KEY; do echo "$name $(env_value "$ROOT/env/providers.env" "$name")" >>/tmp/secrets; done
+    for name in S3_SECRET_KEY EMAIL_API_KEY HUMAN_CHECK_SECRET_KEY CLOUDFLARE_PURGE_TOKEN YOUTUBE_API_KEY TELEGRAM_BOT_TOKEN; do echo "$name $(env_value "$ROOT/env/providers.env" "$name")" >>/tmp/secrets; done
     echo "BACKUP_SECRET_KEY $(env_value "$ROOT/env/backup.env" BACKUP_SECRET_KEY)" >>/tmp/secrets
     echo "backup.key $(grep '^AGE-SECRET-KEY' "$ROOT/env/backup.key")" >>/tmp/secrets
     echo "first-password $REHEARSAL_FIRST_PASSWORD" >>/tmp/secrets

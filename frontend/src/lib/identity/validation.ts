@@ -47,7 +47,7 @@ export function validPassword(value: string) {
  * Drops what surrounds a pasted address, as the server does: whitespace, and the invisible direction
  * marks that come along when it is copied from Arabic text. Nothing inside the address is touched.
  */
-function trimEmail(value: string) {
+export function trimEmail(value: string) {
   return value.replace(/^[\s\p{Bidi_Control}]+|[\s\p{Bidi_Control}]+$/gu, "");
 }
 

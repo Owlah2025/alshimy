@@ -108,6 +108,18 @@ func developmentAPIConfig(t *testing.T, registration bool) *config.Config {
 	return cfg
 }
 
+func apiStorage(t *testing.T, cfg *config.Config) *storage.Client {
+	t.Helper()
+	client, err := storage.New(context.Background(), storage.Options{
+		Endpoint: cfg.S3Endpoint(), AccessKey: cfg.S3AccessKey().Expose(), SecretKey: cfg.S3SecretKey().Expose(),
+		Bucket: cfg.S3Bucket(), Region: cfg.S3Region(), UsePathStyle: cfg.S3UsePathStyle(),
+	})
+	if err != nil {
+		t.Fatalf("building test storage client: %v", err)
+	}
+	return client
+}
+
 func TestProductionRegistrationFoundationsStartWithHIBP(t *testing.T) {
 	freshAPISchema(t)
 	pool, _ := apiPool(t)
@@ -116,7 +128,7 @@ func TestProductionRegistrationFoundationsStartWithHIBP(t *testing.T) {
 	if err != nil {
 		t.Fatalf("building production Redis configuration: %v", err)
 	}
-	foundations, err := buildProductionFoundations(cfg, pool, redisConnection)
+	foundations, err := buildProductionFoundations(cfg, pool, redisConnection, apiStorage(t, cfg))
 	if err != nil {
 		t.Fatalf("production registration composition did not start: %v", err)
 	}
@@ -139,7 +151,7 @@ func TestRecoveryMountsWithoutStudentRegistration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Redis connection configuration: %v", err)
 	}
-	pf, err := buildProductionFoundations(cfg, pool, redisConnection)
+	pf, err := buildProductionFoundations(cfg, pool, redisConnection, apiStorage(t, cfg))
 	if err != nil {
 		t.Fatalf("buildProductionFoundations: %v", err)
 	}
@@ -162,6 +174,8 @@ func TestRecoveryMountsWithoutStudentRegistration(t *testing.T) {
 		"POST /api/v1/password-resets",
 		"GET /api/v1/session/bootstrap",
 		"GET /api/v1/admin/ping",
+		"GET /api/v1/ask",
+		"POST /api/v1/questions",
 	} {
 		if !mounted[route] {
 			t.Fatalf("route %q is not mounted while Student registration is disabled", route)
@@ -191,19 +205,12 @@ func TestProductionRouterWiringAndMutationSecurity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Redis connection configuration: %v", err)
 	}
-	pf, err := buildProductionFoundations(cfg, pool, redisConnection)
+	pf, err := buildProductionFoundations(cfg, pool, redisConnection, apiStorage(t, cfg))
 	if err != nil {
 		t.Fatalf("buildProductionFoundations: %v", err)
 	}
 	defer pf.Close()
-	storageClient, err := storage.New(context.Background(), storage.Options{
-		Endpoint: cfg.S3Endpoint(), AccessKey: cfg.S3AccessKey().Expose(), SecretKey: cfg.S3SecretKey().Expose(),
-		Bucket: cfg.S3Bucket(), Region: cfg.S3Region(), UsePathStyle: cfg.S3UsePathStyle(),
-	})
-	if err != nil {
-		t.Fatalf("building test storage client: %v", err)
-	}
-	mediaFoundation, err := buildMediaFoundation(context.Background(), cfg, pool, storageClient)
+	mediaFoundation, err := buildMediaFoundation(context.Background(), cfg, pool, apiStorage(t, cfg))
 	if err != nil {
 		t.Fatalf("building test media foundation: %v", err)
 	}
@@ -225,6 +232,7 @@ func TestProductionRouterWiringAndMutationSecurity(t *testing.T) {
 		"POST /api/v1/sessions",
 		"POST /api/v1/student-registrations",
 		"POST /api/v1/password-reset-requests",
+		"POST /api/v1/questions",
 		"POST /api/v1/password-changes",
 		"GET /api/v1/admin/ping",
 		"POST /api/v1/admin/uploads",
@@ -286,9 +294,9 @@ func TestProductionRouterWiringAndMutationSecurity(t *testing.T) {
 	}
 }
 
-func TestRequiredSchemaVersionIsTheOwnVideoSchema(t *testing.T) {
-	if got := requiredSchemaVersion(nil); got != db.OwnVideoSchemaVersion || got > db.MaxSchemaVersion {
-		t.Fatalf("required schema = %d, want 0005_ownvideo (%d)", got, db.OwnVideoSchemaVersion)
+func TestRequiredSchemaVersionIsTheQuestionsSchema(t *testing.T) {
+	if got := requiredSchemaVersion(nil); got != db.QuestionsSchemaVersion || got > db.MaxSchemaVersion {
+		t.Fatalf("required schema = %d, want 0006_questions (%d)", got, db.QuestionsSchemaVersion)
 	}
 }
 

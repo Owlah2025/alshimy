@@ -37,6 +37,11 @@ func (s AssetStatus) Upload() (status UploadStatus, failure string, retryable bo
 	if s.Kind == KindVideo && failure != "" {
 		failure, retryable = filmReason(failure)
 	}
+	switch failureCategory(failure) {
+	case failureVoiceFormat, failureVoiceTooLong, failureVoiceSilent:
+		// The same recording would be refused again.
+		retryable = false
+	}
 	return status, failure, retryable
 }
 

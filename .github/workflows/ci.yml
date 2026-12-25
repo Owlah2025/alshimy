@@ -2,17 +2,21 @@ name: CI
 
 # Every guarantee this repository claims has to hold on a clean machine. Jobs are
 # separate so a failure names its own area.
+#
+# A commit is tested once: in its pull request, merged with the branch it goes to,
+# or on main. A branch without a pull request, or one that conflicts with its
+# base, has no run.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# Read-only, except the Screenshots job, which may commit its pictures to a pull request's own
-# branch (see that job). No job needs a production credential: every value below is a disposable
+# Read-only, except the job "Review pictures", which may commit them to a pull request's own branch
+# (see that job). No job needs a production credential: every value below is a disposable
 # CI fixture.
 permissions:
   contents: read
@@ -164,6 +168,8 @@ jobs:
           ANONYMOUS_COOKIE_SIGNING_KEY: ci-anonymous-cookie-key-for-the-refusal-check
           ANONYMOUS_CSRF_KEY: ci-anonymous-csrf-key-for-the-refusal-check-only
           ADMISSION_LIMITER_HMAC_KEY: ci-admission-limiter-key-for-the-refusal-check
+          QUESTION_KEY: c100000000000000000000000000000000000000000000000000000000000001
+          TELEGRAM_WEBHOOK_SECRET: ci-telegram-webhook-secret-for-the-refusal-check
         run: |
           if go run ./cmd/migrate down 1; then
             echo "A production down migration was permitted." >&2
@@ -253,7 +259,7 @@ jobs:
         # refusal of unsigned reads of protected objects.
         run: go test -tags=integration ./internal/storage/...
 
-  # Two jobs with the same time each: together the suites came close to the limit of one.
+  # Three jobs of about the same time. Playwright divides the panel's files: each is in exactly one half.
   e2e:
     name: End-to-end (${{ matrix.suite }})
     runs-on: ubuntu-latest
@@ -263,10 +269,15 @@ jobs:
       matrix:
         include:
           # The kept auth suites, the layout, admin and accessibility suites.
-          - suite: panel
-            command: npx playwright test --project chromium
+          - suite: panel 1 of 2
+            report: panel-1
+            command: npx playwright test --project chromium --shard=1/2
+          - suite: panel 2 of 2
+            report: panel-2
+            command: npx playwright test --project chromium --shard=2/2
           # The public pages, on the public data and the production build (spec 003, research R15).
           - suite: public
+            report: public
             command: npm run test:e2e:public
     services:
       postgres:
@@ -333,24 +344,25 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
-          name: playwright-report-${{ matrix.suite }}-${{ github.sha }}
+          name: playwright-report-${{ matrix.report }}-${{ github.sha }}
           path: ${{ runner.temp }}/playwright-report
           retention-days: 14
 
-  # Two jobs with the same time each: one takes the pictures twice, the other compares the accepted ones.
+  # "pictures" takes the pictures twice, "baselines" compares the accepted ones. Each is divided by
+  # the data sets of frontend/e2e/visual/pages.ts, and the largest one, the panel's, also by the width.
   visual:
-    name: Screenshots (${{ matrix.part }})
+    name: Screenshots (${{ matrix.part }}, ${{ matrix.of }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        part: [pictures, baselines]
-    # Write access for this job only, so it can commit the review pictures to the pull request's
-    # branch (last step). The token is handed to that step alone; checkout keeps no credential, so
-    # the code the job builds and runs never sees it.
-    permissions:
-      contents: write
+        include:
+          - { part: pictures, of: panel 390, id: panel-390, sets: panel, widths: "390" }
+          - { part: pictures, of: panel 1440, id: panel-1440, sets: panel, widths: "1440" }
+          - { part: pictures, of: public and youtube, id: public-youtube, sets: public youtube, widths: 390 1440 }
+          - { part: baselines, of: panel, id: panel, sets: panel, widths: 390 1440 }
+          - { part: baselines, of: public and youtube, id: public-youtube, sets: public youtube, widths: 390 1440 }
     services:
       postgres:
         image: postgres:16
@@ -423,8 +435,9 @@ jobs:
           APP_ENV: development
         run: |
           for run in 1 2; do
-            for set in "" public youtube; do
-              ALSHIMY_E2E_SEED="$set" ALSHIMY_SCREENSHOT_DIR="$RUNNER_TEMP/shots-$run" npm run screenshots
+            for set in ${{ matrix.sets }}; do
+              ALSHIMY_E2E_SEED="${set#panel}" ALSHIMY_SCREENSHOT_DIR="$RUNNER_TEMP/shots-$run" \
+                npm run screenshots -- ${{ matrix.widths }}
             done
           done
       # The whole length of the long pages (the folder full) is for reading, not for comparing.
@@ -443,30 +456,78 @@ jobs:
         if: always() && matrix.part == 'pictures'
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
-          name: screenshots-${{ github.sha }}
+          name: screenshots-${{ matrix.id }}-${{ github.sha }}
           path: ${{ runner.temp }}/shots-1
           retention-days: 30
-      # Publish the pictures in the pull request itself, under specs/<feature>/screenshots/, where
-      # <feature> is the branch name (001-foundation-shell). Only for a pull request from this
-      # repository (a fork's token cannot write), only when the pictures are byte-identical across
-      # the two runs (the steps above), only while the branch still points at the commit that was
-      # photographed, and only when a picture changed. A push made with GITHUB_TOKEN starts no new
-      # workflow run, so this cannot loop.
+      # Only a part whose two runs were the same hands its pictures to the job that commits them.
+      - name: Hand over the pictures
+        if: success() && matrix.part == 'pictures'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: review-pictures-${{ matrix.id }}
+          path: ${{ runner.temp }}/shots-1/*/*.png
+          retention-days: 1
+      # T072 (constitution II): the accepted layouts are committed baselines in
+      # frontend/e2e/visual/baselines/. Any changed pixel on a layout page fails here. The review
+      # pictures are committed all the same, so a failing change can still be looked at.
+      - name: Check the layouts against their baselines
+        if: matrix.part == 'baselines'
+        working-directory: frontend
+        env:
+          ALSHIMY_E2E_FRONTEND_MODE: production
+          APP_ENV: development
+        run: |
+          status=0
+          for set in ${{ matrix.sets }}; do
+            ALSHIMY_E2E_SEED="${set#panel}" ALSHIMY_PLAYWRIGHT_OUTPUT_DIR="$RUNNER_TEMP/baseline-diff/$set" \
+              npx playwright test e2e/visual/baselines.spec.ts \
+              --project visual-390-light --project visual-390-dark \
+              --project visual-1440-light --project visual-1440-dark || status=1
+          done
+          exit "$status"
+      - name: Upload the baseline differences
+        if: failure() && matrix.part == 'baselines'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: baseline-diff-${{ matrix.id }}-${{ github.sha }}
+          path: ${{ runner.temp }}/baseline-diff
+          retention-days: 30
+
+  # Publish the pictures in the pull request itself, under specs/<feature>/screenshots/, where
+  # <feature> is the branch name (001-foundation-shell). Only for a pull request from this repository
+  # (a fork's token cannot write), only when all parts gave the same bytes twice, only while the
+  # branch still points at the commit that was photographed, and only when a picture changed. A push
+  # made with GITHUB_TOKEN starts no new workflow run, so this cannot loop.
+  review-pictures:
+    name: Review pictures
+    needs: visual
+    # Also when a baseline differs: then the pictures are what somebody wants to look at.
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The only job that may write. It builds and runs nothing of the repository.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          pattern: review-pictures-*
+          path: ${{ runner.temp }}/parts
       - name: Commit the pictures to the pull request branch
-        if: >-
-          success() && matrix.part == 'pictures' && github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          if [ ! -d "specs/$HEAD_REF" ]; then
-            echo "No specs/$HEAD_REF folder, so there is no feature to publish the pictures for."
-            exit 0
-          fi
-          shots="$(find "$RUNNER_TEMP/shots-1" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          for part in panel-390 panel-1440 public-youtube; do
+            if [ ! -d "$RUNNER_TEMP/parts/review-pictures-$part" ]; then
+              echo "The part $part gave no pictures, so none are committed. Its own job says why."
+              exit 0
+            fi
+          done
           remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           work="$RUNNER_TEMP/branch"
           git init -q "$work"
@@ -476,10 +537,14 @@ jobs:
             exit 0
           fi
           git -C "$work" checkout -q FETCH_HEAD
+          if [ ! -d "$work/specs/$HEAD_REF" ]; then
+            echo "No specs/$HEAD_REF folder, so there is no feature to publish the pictures for."
+            exit 0
+          fi
           target="$work/specs/$HEAD_REF/screenshots"
           rm -rf "$target"
           mkdir -p "$target"
-          cp "$shots"/*.png "$target"/
+          find "$RUNNER_TEMP/parts" -name '*.png' -type f -exec cp {} "$target"/ \;
           git -C "$work" add -A "specs/$HEAD_REF/screenshots"
           if git -C "$work" diff --cached --quiet; then
             echo "The pictures are unchanged; nothing to commit."
@@ -490,31 +555,6 @@ jobs:
             commit -q -m "chore(screenshots): review pictures for ${HEAD_SHA:0:7}"
           git -C "$work" push -q "$remote" "HEAD:refs/heads/$HEAD_REF"
           echo "Committed $(ls "$target" | wc -l) pictures to $HEAD_REF."
-      # T072 (constitution II): the accepted layouts are committed baselines in
-      # frontend/e2e/visual/baselines/. Any changed pixel on a layout page fails here. The other
-      # part commits the review pictures all the same, so a failing change can still be looked at.
-      - name: Check the layouts against their baselines
-        if: matrix.part == 'baselines'
-        working-directory: frontend
-        env:
-          ALSHIMY_E2E_FRONTEND_MODE: production
-          APP_ENV: development
-        run: |
-          status=0
-          for set in "" public youtube; do
-            ALSHIMY_E2E_SEED="$set" ALSHIMY_PLAYWRIGHT_OUTPUT_DIR="$RUNNER_TEMP/baseline-diff/${set:-base}" \
-              npx playwright test e2e/visual/baselines.spec.ts \
-              --project visual-390-light --project visual-390-dark \
-              --project visual-1440-light --project visual-1440-dark || status=1
-          done
-          exit "$status"
-      - name: Upload the baseline differences
-        if: failure() && matrix.part == 'baselines'
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
-        with:
-          name: baseline-diff-${{ github.sha }}
-          path: ${{ runner.temp }}/baseline-diff
-          retention-days: 30
 
   lighthouse:
     name: Lighthouse
@@ -672,6 +712,8 @@ jobs:
           ./scripts/deploy-guard-test.sh
       - name: The secrets of the server
         run: ./deploy/test/make-secrets_test.sh
+      - name: The database's log shows no row
+        run: ./deploy/test/postgres-log_test.sh
 
   rehearsal:
     name: Rehearsal
