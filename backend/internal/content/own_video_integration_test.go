@@ -34,7 +34,12 @@ type filmFixture struct {
 
 func newFilmFixture(t *testing.T) *filmFixture {
 	t.Helper()
-	f := &filmFixture{fixture: newFixture(t), store: mediatest.New()}
+	return withFilms(newFixture(t))
+}
+
+func withFilms(base *fixture) *filmFixture {
+	base.Helper()
+	f := &filmFixture{fixture: base, store: mediatest.New()}
 	writer, err := outbox.NewWriter("test", bytes.Repeat([]byte{0x42}, 32))
 	f.must(err)
 	unavailable, err := media.NewUnavailableScanner("this site has no scanner")

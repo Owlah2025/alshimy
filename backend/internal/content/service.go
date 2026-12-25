@@ -59,7 +59,7 @@ const (
 	CodeNotPlaylist = "NOT_A_PLAYLIST"
 	// CodePersonalPlaylist is a mix or a list only its owner can open.
 	CodePersonalPlaylist = "PERSONAL_PLAYLIST"
-	CodeSourceLater      = "VIDEO_SOURCE_NOT_AVAILABLE"
+	CodeOwnVideoNotReady = "OWN_VIDEO_NOT_READY"
 	CodeFileNotReady     = "FILE_NOT_ATTACHABLE"
 )
 

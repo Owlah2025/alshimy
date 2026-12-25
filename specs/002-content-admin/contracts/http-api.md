@@ -46,7 +46,7 @@ is audited (FR-019). The builder adds each route to the frozen list in
 Files are attached by id: `cover_asset_id`, `matn_asset_id`, `audio_asset_id` in a create or edit
 (`null` removes), `asset_id` for an attachment. A refused field is a 422 with `#/<field>` and one of
 `REQUIRED`, `INVALID_VALUE`, `TOO_LONG`, `SLUG_TAKEN`, `NUMBER_TAKEN`, `UNKNOWN_REFERENCE`,
-`NOT_A_YOUTUBE_VIDEO`, `VIDEO_SOURCE_NOT_AVAILABLE` (R2 before spec 005), `FILE_NOT_ATTACHABLE` (not
+`NOT_A_YOUTUBE_VIDEO`, `OWN_VIDEO_NOT_READY` (spec 005), `FILE_NOT_ATTACHABLE` (not
 finished, wrong kind, or used elsewhere).
 
 ## Uploads (adapted from the kept media endpoints)
