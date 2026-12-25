@@ -16,7 +16,7 @@ Order as today: body limit and strict JSON, form protection, human check where 0
 | `POST /password-reset-requests` | `{email}`, human check `reset` → 202 *challenge*, for every address |
 | `POST /password-reset-codes` | new. `{challenge_id, code}` → 200 `{token, expires_at}` |
 | `POST /password-resets` | `{token, password}`, unchanged |
-| `GET /session/bootstrap` | gains `email_until`: null, or the time from which codes are sent again. The API counts at most twice a minute |
+| `GET /session/bootstrap` | gains `email_until`: null, or the time from which codes are sent again. The API counts at most twice a minute, as research R3 says, with decoys |
 | ~~`POST /email-verification-requests`~~, ~~`POST /email-verifications`~~ | removed with the human check's action `verify` (research R4) |
 
 ```text

@@ -2,7 +2,8 @@
 
 Run on 2026-12-25 following `/speckit-analyze` over spec.md, plan.md and tasks.md (and the design documents beside them)
 against constitution v1.1.0, and against the code at `ad61b42`. The planner wrote and analysed these documents in one
-session. **This is not a review.**
+session. **This is not a review.** Afterwards the foundation of 005 as built (`8572038`) was merged in: it removes nothing
+that this plan names, and touches neither accounts nor the outbox.
 
 The SpecKit shell scripts could not run in this environment (its command list does not allow them), so the folder, the
 templates and the prerequisites were handled by hand, in the same order: specify, clarify, plan, tasks, analyze.
@@ -41,6 +42,7 @@ All were fixed in the documents, except O1–O6, which are open.
 | U5 | Underspecified | HIGH | FR-028 | A request that was thought lost could arrive late and bring back an old text | A rising number and a holder; research R10, T038 |
 | U6 | Underspecified | HIGH | FR-029 | A task in the queue at the end of an attempt is lost with Redis | The worker looks into the table, and every reading does too; research R9, T039 |
 | U7 | Underspecified | HIGH | FR-005 | At the day's limit the loop would try for 42 minutes and give up, and the student would wait for a code | Asked before the form; research R3, T012 |
+| U20 | Underspecified | MEDIUM | FR-004 with FR-005 | At 99 of 100 emails the next answer would have told whether the form before sent one | Decoys count too; research R3, T012 |
 | U8 | Underspecified | HIGH | FR-006, six digits | A code can be guessed, a link could not | Three tries, six codes a day; the calculation is in research R3; Q9 |
 | U9 | Underspecified | HIGH | FR-032 | Shapes that are cut out of the stored question send a new field by themselves | Built field by field, with a test over the names; T041 |
 | U10 | Underspecified | MEDIUM | FR-034 | A percentage that is rounded up shows a failed 60% | Compared as whole numbers, shown cut down; D15, T042 |
@@ -61,7 +63,7 @@ All were fixed in the documents, except O1–O6, which are open.
 | O2 | Open | HIGH | SC-004 | What real phones do with a page during an exam | T074, before the first exam that counts |
 | O3 | Open | MEDIUM | Q9 | 30 codes a day for a network is a guess | T076 counts the refusals |
 | O4 | Open | MEDIUM | FR-026 | A second account gives more attempts. Nothing here prevents it | said to Ahmed in owner-checklist.md; awards are approved by name |
-| O5 | Open | MEDIUM | 005, 006 | They are planned and not built. The bot, the count of emails and the dashboard are used here | T001 |
+| O5 | Open | MEDIUM | 005, 006 | 006 is planned and not built, 005 has its foundation. The bot, the count of emails and the dashboard are used here | T001 |
 | O6 | Open | LOW | `main` until 007 | C1 and C2 are in the program that 009 will put on the server. Before 007 an account is good for nothing except for admins, and their rights do not depend on it | said to Ahmed with this plan; the fix is this feature |
 
 ## Constitution

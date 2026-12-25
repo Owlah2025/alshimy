@@ -81,9 +81,15 @@ A code has 6 digits. What protects it is how often somebody may try.
 - The limiter in Redis and the human check stay in front, unchanged.
 
 **The day's emails**: 006 counts accepted codes and answers from midnight UTC and stops answers at 80. When 100 are
-reached, today's loop would try a code for 42 minutes and give up, and the student would wait for nothing. So the forms ask
-the same count first: at the limit, or while Resend's own limit has paused the sending, they refuse everybody with the time
-at which it goes on (FR-005). The count says nothing about an address.
+reached, today's loop would try a code for 42 minutes and give up, and the student would wait for nothing. So the forms
+count first: at the limit, or while Resend's own limit has paused the sending, they refuse everybody with the time at which
+it goes on (FR-005).
+
+They count differently from 006: accepted answers, and the `sends` of all rows of `email_codes` whose last code is of this
+UTC day, **decoys included**. With 006's sum somebody could send a form at 99 and look at the next page: it is refused only
+when an email went out, so the address was new. The rows also count at once, and an email only when it is accepted, so a rush
+of forms does not run past the limit. The price is that a form for a known address uses up one of the 100 without an email.
+006's own sum, on the dashboard and before an answer, stays as it is.
 
 ## R4. A new password with a code
 
