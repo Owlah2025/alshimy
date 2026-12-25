@@ -526,11 +526,15 @@ one.
 
 ## Questions and answers
 
-⛔ marks what must be answered before 007 is released. The rest can be answered at the pictures.
+⛔ marks what had to be answered before 007 is released.
+
+**Answered by Ahmed on 2026-12-25: all sixteen as proposed.** With Q1, "link" becomes "code" in `BR-A6`, and nothing else in that rule
+changes. For the emails (Q10 here, ٣ in [owner-checklist.md](owner-checklist.md)): nothing is bought now. The pictures (D1–D27)
+still wait for him.
 
 | # | Question | Answer the plan assumes | What it changes |
 |---|---|---|---|
-| Q1 ⛔ | `BR-A6` says that a new admin sets the password "from the **link** emailed to them". Since `BR-A4` it is a **code**. May the sentence be corrected? | yes: "with the code emailed to them". The decision itself stays: rights begin only with a new password, chosen after the address was listed and with the mailbox at hand | the words of a `[DECIDED]` rule. Until his yes T002 leaves them and puts a note beside them |
+| Q1 ⛔ | `BR-A6` says that a new admin sets the password "from the **link** emailed to them". Since `BR-A4` it is a **code**. May the sentence be corrected? | yes: "with the code emailed to them". The decision itself stays: rights begin only with a new password, chosen after the address was listed and with the mailbox at hand | the words of a `[DECIDED]` rule. Changed after his yes, in T002 |
 | Q2 ⛔ | Deleting an account (`BR-D2`): at once, by the student alone? And an account nobody uses? | at once, with the password, without a way back; attempts and results go too. Accounts that nobody uses stay until their owner deletes them | asking an admin first is slower and leaves the details longer. A period for unused accounts can be added later |
 | Q3 | May somebody who passed take the exam again for a better mark? | no. The right answers are shown after passing, so a second time would prove nothing. The prototype offers a retry only after failing | one condition |
 | Q4 | Are the marks of the device added to a new account? | yes, at every signing in, the newest wins | on a computer that is shared at home, somebody else's marks can come along; they can be taken back one by one |

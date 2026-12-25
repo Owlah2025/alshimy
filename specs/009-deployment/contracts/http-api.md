@@ -5,13 +5,13 @@ Base path `/api/v1`. Errors are problem+json as before. The two new routes go in
 
 ## The human check
 
-Four existing routes ask for it. Their bodies and answers do not change. The fifth came with 006.
+These routes ask for it. The one of 006 came later, and 007 removed `POST /email-verification-requests` with its action `verify`:
+a code is asked for with the form of sign-up or of a new password, and sent again without a new check.
 
 | Route | Action |
 |---|---|
 | `POST /sessions` | `signin` |
 | `POST /student-registrations` | `signup` |
-| `POST /email-verification-requests` | `verify` |
 | `POST /password-reset-requests` | `reset` |
 | `POST /questions` | `ask` |
 
@@ -22,10 +22,10 @@ session and is in neither table fails it.
 
 | Route | Why not |
 |---|---|
-| `POST /email-verification-codes` | needs a challenge that a checked request created; six tries |
+| `POST /email-verification-codes` | needs a challenge that a checked request created; five tries, and six codes a day |
 | `POST /email-verification-code-resends` | the same, with its own waiting time |
-| `POST /email-verifications` | needs the secret from an email |
-| `POST /password-resets` | the same, with the strictest limits of all |
+| `POST /password-reset-codes` (007) | the same as the first; three tries |
+| `POST /password-resets` | needs the one-time token that a right code gives, with the strictest limits of all |
 | `POST /questions/similar` | stores nothing and sends nothing: it looks in what everybody can read, 30 a minute for one address |
 
 ### Order on such a route
@@ -51,16 +51,16 @@ logged as an error and answered with 503.
 ### `GET /session/bootstrap`
 
 ```json
-{ "csrf_token": "…", "human_check": { "site_key": "0x4AAA…" } }
+{ "csrf_token": "…", "human_check": { "site_key": "0x4AAA…" }, "email_until": null }
 ```
 
 `human_check` is always there. The site key is public. In fixture mode (development, CI) it is Cloudflare's published test
-key `1x00000000000000000000AA`.
+key `1x00000000000000000000AA`. `email_until` (007) is null, or the time from which codes are sent again.
 
 ## Own sessions
 
-Both need a signed-in account whose password is not waiting to be changed (`ADMIN_OPERATIONS`, role admin): the only screen
-is in the admin panel. 007 can open them to students for حسابي.
+Both need a signed-in account whose password is not waiting to be changed. 009 built them for admins; since 007 students have them
+in حسابي.
 
 ### `GET /sessions`
 
@@ -83,4 +83,4 @@ Newest first, at most 50. Only the caller's own. `id` is the session's row id, n
 Header `X-CSRF-Token` as for signing out. Ends every session of the account, this one too: `204`, and the session cookie is
 cleared. One audit event. A second call from any of them answers `401`.
 
-Both use the limits of the session routes (`session-list-v1`, `session-end-all-v1`).
+Both use the limits of the session routes (`session-list-v2`, whose numbers are in research R18 of 007, and `session-end-all-v1`).
