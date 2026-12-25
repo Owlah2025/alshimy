@@ -65,7 +65,7 @@ app, which repeats the value it received from Caddy when it asks the API for an 
 | Public media, new files | `public, max-age=2592000, s-maxage=31536000, immutable` | up to a year, cleared on delete | 30 days |
 | The maintenance page | `no-store`, status 503, `Retry-After: 120` | never | never |
 
-No cache rule is made at Cloudflare. "Always Online", "Rocket Loader", email obfuscation and automatic script injection are
+009 makes no cache rule at Cloudflare; 005 makes one, for films (at the end of this page). "Always Online", "Rocket Loader", email obfuscation and automatic script injection are
 switched off: they change the pages.
 
 ## Clearing the copies of a deleted file
@@ -88,4 +88,6 @@ that builds it for the pages.
 Request bodies over 1 MB are refused by Caddy (413): uploads never pass here. Caddy waits up to 20 seconds for a restarting
 part, reads headers for at most 10 seconds, and answers in `zstd` or `gzip`.
 
-For 005: Cloudflare does not store `.m3u8`, `.ts` and `.m4s` by default, so video will need a cache rule.
+Cloudflare does not store `.m3u8` and `.ts` by default, so films need a cache rule, and browsers other than Apple's read them only
+with a rule for other sites on the public storage. Both come with 005 and are written in
+[its contract](../../005-own-video/contracts/media-pipeline.md), "Rules at Cloudflare".

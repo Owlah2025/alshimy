@@ -183,8 +183,9 @@ func TestContentSchema(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertStatementFails(t, pool, ctx, `INSERT INTO media_assets (kind, owner_account_id, visibility) VALUES ('AUDIO', $1, 'PRIVATE')`, ownerID)
-		assertStatementFails(t, pool, ctx, `INSERT INTO media_assets (kind, owner_account_id, visibility) VALUES ('VIDEO', $1, 'PUBLIC')`, ownerID)
-		for _, kind := range []string{"AUDIO", "DOCUMENT", "IMAGE"} {
+		assertStatementFails(t, pool, ctx, `INSERT INTO media_assets (kind, owner_account_id, visibility) VALUES ('VIDEO', $1, 'PRIVATE')`, ownerID)
+		assertStatementFails(t, pool, ctx, `INSERT INTO media_assets (kind, owner_account_id, visibility) VALUES ('THUMBNAIL', $1, 'PUBLIC')`, ownerID)
+		for _, kind := range []string{"AUDIO", "DOCUMENT", "IMAGE", "VIDEO"} {
 			if _, err := pool.Exec(ctx, `INSERT INTO media_assets (kind, owner_account_id, visibility) VALUES ($1::media_asset_kind, $2, 'PUBLIC')`, kind, ownerID); err != nil {
 				t.Fatalf("a public %s asset was refused: %v", kind, err)
 			}

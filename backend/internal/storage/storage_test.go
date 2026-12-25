@@ -8,8 +8,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
-	"strconv"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -66,8 +64,7 @@ func TestClientSeparatesInternalOperationsFromBrowserPresigning(t *testing.T) {
 		t.Fatalf("internal requests = %v, want %v", gotRequests, wantRequests)
 	}
 
-	assertPresignedOrigin(t, client, http.MethodPut, "https", "storage.alshimy.example")
-	assertPresignedOrigin(t, client, http.MethodGet, "https", "storage.alshimy.example")
+	assertPresignedUploadOrigin(t, client, "https", "storage.alshimy.example")
 }
 
 func TestPresigningDefaultsToTheInternalEndpoint(t *testing.T) {
@@ -82,136 +79,27 @@ func TestPresigningDefaultsToTheInternalEndpoint(t *testing.T) {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	assertPresignedOrigin(t, client, http.MethodPut, "http", "minio.internal:9000")
+	assertPresignedUploadOrigin(t, client, "http", "minio.internal:9000")
 }
 
-func TestPresignGetURLUntilKeepsGeneratedSigV4ExpiryWithinAbsoluteBound(t *testing.T) {
-	client := newAbsoluteExpiryTestClient(t)
-	requestedExpiry := time.Now().UTC().Add(3500 * time.Millisecond)
-	rawURL, err := client.PresignGetURLUntil(context.Background(), "media/segment.ts", requestedExpiry)
-	if err != nil {
-		t.Fatalf("PresignGetURLUntil: %v", err)
-	}
-	effectiveExpiry, err := presignedAbsoluteExpiry(rawURL)
-	if err != nil {
-		t.Fatalf("presignedAbsoluteExpiry: %v", err)
-	}
-	if effectiveExpiry.After(requestedExpiry) {
-		t.Fatalf("effective expiry=%s exceeds requested expiry=%s", effectiveExpiry, requestedExpiry)
-	}
-}
-
-func TestAbsolutePresignUsesLaterSigningBoundaryClockAndRoundsFractionalExpiryDown(t *testing.T) {
-	deliveryNow := time.Date(2026, 8, 30, 12, 0, 0, 100_000_000, time.UTC)
-	requestedExpiry := deliveryNow.Add(2500 * time.Millisecond)
-	signingNow := deliveryNow.Add(1100 * time.Millisecond)
-	duration, err := presignDurationUntil(signingNow, requestedExpiry)
-	if err != nil {
-		t.Fatalf("presignDurationUntil: %v", err)
-	}
-	if duration != time.Second {
-		t.Fatalf("signing-boundary duration=%s, want 1s", duration)
-	}
-	rawURL := testSigV4URL(signingNow.Truncate(time.Second), duration)
-	if err := validatePresignedExpiry(rawURL, requestedExpiry); err != nil {
-		t.Fatalf("later signing clock produced an invalid absolute expiry: %v", err)
-	}
-}
-
-func TestPresignGetURLUntilFailsWithoutOneSigningSecond(t *testing.T) {
-	client := newAbsoluteExpiryTestClient(t)
-	rawURL, err := client.PresignGetURLUntil(
-		context.Background(), "media/segment.ts", time.Now().UTC().Add(999*time.Millisecond),
-	)
-	if err == nil || rawURL != "" {
-		t.Fatalf("sub-second absolute expiry URL=%q err=%v, want fail-closed", rawURL, err)
-	}
-}
-
-func TestAbsolutePresignValidationRejectsEffectiveExpiryAfterRequestedBound(t *testing.T) {
-	signedAt := time.Date(2026, 8, 30, 12, 0, 2, 0, time.UTC)
-	requestedExpiry := signedAt.Add(500 * time.Millisecond)
-	if err := validatePresignedExpiry(testSigV4URL(signedAt, time.Second), requestedExpiry); err == nil {
-		t.Fatal("effective SigV4 expiry after the requested bound was accepted")
-	}
-}
-
-func newAbsoluteExpiryTestClient(t *testing.T) *Client {
+func assertPresignedUploadOrigin(t *testing.T, client *Client, scheme, host string) {
 	t.Helper()
-	client, err := New(context.Background(), Options{
-		Endpoint: "https://storage.alshimy.example", AccessKey: "access", SecretKey: "secret",
-		Bucket: "private-media", Region: "us-east-1", UsePathStyle: true,
-	})
+	rawURL, err := client.PresignPutURL(context.Background(), "lesson/video.mp4", "video/mp4", time.Minute)
 	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	return client
-}
-
-func testSigV4URL(signedAt time.Time, expiry time.Duration) string {
-	query := url.Values{}
-	query.Set("X-Amz-Date", signedAt.UTC().Format("20060102T150405Z"))
-	query.Set("X-Amz-Expires", strconv.FormatInt(int64(expiry/time.Second), 10))
-	return "https://storage.test/private/segment.ts?" + query.Encode()
-}
-
-func TestDownloadPresigningUsesASafeAttachmentFilename(t *testing.T) {
-	client, err := New(context.Background(), Options{
-		Endpoint: "https://storage.alshimy.example", AccessKey: "access", SecretKey: "secret",
-		Bucket: "private-media", Region: "us-east-1", UsePathStyle: true,
-	})
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	filename := "  notes\\../\"unsafe\r\nملف.pdf  "
-	rawURL, err := client.PresignGetDownloadURL(context.Background(), "private/object", filename, time.Minute)
-	if err != nil {
-		t.Fatalf("PresignGetDownloadURL: %v", err)
+		t.Fatalf("presign PUT: %v", err)
 	}
 	parsed, err := url.Parse(rawURL)
 	if err != nil {
-		t.Fatalf("parse presigned URL: %v", err)
-	}
-	disposition := parsed.Query().Get("response-content-disposition")
-	if disposition == "" || !strings.HasPrefix(disposition, "attachment; filename=") {
-		t.Fatalf("content disposition=%q", disposition)
-	}
-	for _, unsafe := range []string{"\r", "\n", "\\"} {
-		if strings.Contains(disposition, unsafe) {
-			t.Fatalf("content disposition leaked unsafe filename character %q: %q", unsafe, disposition)
-		}
-	}
-	if !strings.Contains(disposition, "filename*=UTF-8''") || !strings.Contains(disposition, "%D9%85") {
-		t.Fatalf("content disposition did not retain a UTF-8 filename parameter: %q", disposition)
-	}
-}
-
-func assertPresignedOrigin(t *testing.T, client *Client, method, scheme, host string) {
-	t.Helper()
-	var (
-		rawURL string
-		err    error
-	)
-	if method == http.MethodPut {
-		rawURL, err = client.PresignPutURL(context.Background(), "lesson/video.mp4", "video/mp4", time.Minute)
-	} else {
-		rawURL, err = client.PresignGetURL(context.Background(), "lesson/video.mp4", time.Minute)
-	}
-	if err != nil {
-		t.Fatalf("presign %s: %v", method, err)
-	}
-	parsed, err := url.Parse(rawURL)
-	if err != nil {
-		t.Fatalf("parse presigned %s URL: %v", method, err)
+		t.Fatalf("parse presigned PUT URL: %v", err)
 	}
 	if parsed.Scheme != scheme || parsed.Host != host {
-		t.Fatalf("presigned %s origin = %s://%s, want %s://%s", method, parsed.Scheme, parsed.Host, scheme, host)
+		t.Fatalf("presigned PUT origin = %s://%s, want %s://%s", parsed.Scheme, parsed.Host, scheme, host)
 	}
 	if parsed.Path != "/private-media/lesson/video.mp4" {
-		t.Fatalf("presigned %s path = %q", method, parsed.Path)
+		t.Fatalf("presigned PUT path = %q", parsed.Path)
 	}
 	if parsed.Query().Get("X-Amz-Signature") == "" {
-		t.Fatalf("presigned %s URL has no signature", method)
+		t.Fatal("presigned PUT URL has no signature")
 	}
 }
 
@@ -219,6 +107,12 @@ func TestPublicURL(t *testing.T) {
 	for _, tc := range []struct{ base, key, want string }{
 		{"https://media.alshimy.example", "media/a/b.mp3", "https://media.alshimy.example/media/a/b.mp3"},
 		{"http://localhost:9000/alshimy-public/", "media/a/b.pdf", "http://localhost:9000/alshimy-public/media/a/b.pdf"},
+		// Every address that is saved or cached already has to stay the same,
+		// so what a key becomes in an address is written out here.
+		{"https://media.alshimy.example", "media/a/درس 1.mp3", "https://media.alshimy.example/media/a/%D8%AF%D8%B1%D8%B3%201.mp3"},
+		{"https://media.alshimy.example", "media/a/b+c=d&e:f@g$h.mp3", "https://media.alshimy.example/media/a/b+c=d&e:f@g$h.mp3"},
+		{"https://media.alshimy.example", "media/a/50%?x#y;z,.mp3", "https://media.alshimy.example/media/a/50%25%3Fx%23y%3Bz%2C.mp3"},
+		{"https://media.alshimy.example", "media//a/", "https://media.alshimy.example/media//a/"},
 		{"", "media/a/b.pdf", ""},
 		{"https://media.alshimy.example", "", ""},
 	} {

@@ -33,7 +33,7 @@ const (
 // sending the file again.
 func (s AssetStatus) Upload() (status UploadStatus, failure string, retryable bool) {
 	switch s.State {
-	case StateReady, StatePlayable:
+	case StateReady:
 		return UploadReady, "", false
 	case StateScanFailed, StateScanError, StateProcessFailed:
 		failure = failureUnknown

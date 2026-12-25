@@ -76,7 +76,7 @@ From top to bottom, on phones and on computers:
 | being prepared | bar, «جاري تجهيزه للتشغيل بجودتين · 64% · بعدها هيتعمل منه ملف صوت تلقائي» | «شيل» |
 | ready | «جاهز · 48:12 · بيشتغل بمشغّل الموقع · اتعمل منه ملف صوت تلقائي» | «شغّل الفيديو», «استبدال», «شيل» |
 | ready, no sound in it | «جاهز · 48:12 · الفيديو من غير صوت، فمفيش ملف صوت.» | the same |
-| ready, no sound in it, and the lesson is published or hidden (D20) | «الفيديو جاهز، بس مفيهوش صوت خالص. الزائر لسه بيشوف الفيديو القديم.» and «لو ده مش مقصود، راجع الملف وارفعه تاني بالصوت.» | «شغّل الفيديو», «حطّه في الدرس», «ارفع ملف تاني», «شيل» |
+| ready, no sound in it, and the lesson is published or was published before (D20) | «الفيديو جاهز، بس مفيهوش صوت خالص. الزائر لسه بيشوف الفيديو القديم.» and «لو ده مش مقصود، راجع الملف وارفعه تاني بالصوت.» | «شغّل الفيديو», «حطّه في الدرس», «ارفع ملف تاني», «شيل» |
 | failed | «التحويل فشل: {reason}» | «أعد المحاولة» when it can help, «ارفع ملف تاني», «شيل» |
 
 - Under a film on its way, while the lesson shows something else (D13): «الزائر لسه بيشوف فيديو يوتيوب لحد ما ده يجهز.» or
@@ -89,7 +89,7 @@ From top to bottom, on phones and on computers:
 - **A film without any sound on a published or hidden lesson** waits for an answer. «حطّه في الدرس» is that answer: it acts
   at once and asks nothing more, and the box then says «جاهز» with the words for a film without sound. When the lesson shows
   YouTube, the second sentence is «الزائر لسه بيشوف فيديو يوتيوب.»; when it has only sound, «الدرس لسه صوت بس.»; on a hidden
-  lesson, «الدرس لسه زي ما هو.» On a draft nobody is asked, because an admin looks at it before it is published for the
+  lesson, «الدرس لسه زي ما هو.» On a lesson that was never published nobody is asked, because an admin looks at it before it is published for the
   first time: the box says «الفيديو من غير صوت».
 - **«شيل»** under a ready film chooses «بدون فيديو». It goes out with «حفظ الدرس» and asks first (below), as «شيل» of the
   sound file does. Under a film on its way it acts at once, after its own window. **Under a film without sound that waits

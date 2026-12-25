@@ -231,7 +231,6 @@ func TestProductionRouterWiringAndMutationSecurity(t *testing.T) {
 		"POST /api/v1/admin/uploads/:id/multipart/completions",
 		"GET /api/v1/admin/uploads/:id",
 		"POST /api/v1/admin/uploads/:id/retry",
-		"POST /api/v1/admin/uploads/:id/retry-enhancements",
 	} {
 		if !mounted[route] {
 			t.Fatalf("production router built by cmd/api is missing %q", route)
@@ -259,7 +258,6 @@ func TestProductionRouterWiringAndMutationSecurity(t *testing.T) {
 		{http.MethodPost, "/api/v1/admin/uploads/:id/multipart/completions"},
 		{http.MethodDelete, "/api/v1/admin/uploads/:id/multipart"},
 		{http.MethodPost, "/api/v1/admin/uploads/:id/retry"},
-		{http.MethodPost, "/api/v1/admin/uploads/:id/retry-enhancements"},
 	} {
 		for _, securityCase := range securityCases {
 			t.Run(route.method+" "+route.path+"/"+securityCase.name, func(t *testing.T) {
@@ -288,9 +286,9 @@ func TestProductionRouterWiringAndMutationSecurity(t *testing.T) {
 	}
 }
 
-func TestRequiredSchemaVersionIsTheYouTubeSchema(t *testing.T) {
-	if got := requiredSchemaVersion(nil); got != db.YouTubeSchemaVersion || got > db.MaxSchemaVersion {
-		t.Fatalf("required schema = %d, want 0004_youtube (%d)", got, db.YouTubeSchemaVersion)
+func TestRequiredSchemaVersionIsTheOwnVideoSchema(t *testing.T) {
+	if got := requiredSchemaVersion(nil); got != db.OwnVideoSchemaVersion || got > db.MaxSchemaVersion {
+		t.Fatalf("required schema = %d, want 0005_ownvideo (%d)", got, db.OwnVideoSchemaVersion)
 	}
 }
 

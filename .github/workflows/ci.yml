@@ -228,6 +228,13 @@ jobs:
         # Each package owns a distinctly named disposable database.
         # internal/storage runs against a real S3 server in the Storage job.
         run: go test -timeout=45m -p 2 -tags=integration $(go list ./... | grep -v '/internal/storage$')
+      # The same tests of internal/media again, with the ffmpeg of the image
+      # that is shipped and not Ubuntu's (005, FR-039).
+      - name: Media tests in the shipped image
+        env:
+          DATABASE_URL: postgres://alshimy:alshimy@localhost:5432/alshimy?sslmode=disable
+          REDIS_URL: redis://localhost:6379/0
+        run: ./scripts/media-test.sh
 
   storage:
     name: Storage (MinIO)
@@ -618,7 +625,7 @@ jobs:
       - name: The backend image holds the server's programs and no test program
         run: |
           got="$(docker run --rm alshimy-backend:ci sh -c 'cd /usr/local/bin && ls alshimy-* | sort | xargs')"
-          want="alshimy-api alshimy-bootstrap-admin alshimy-email-preflight alshimy-enhancement-drain alshimy-migrate alshimy-worker"
+          want="alshimy-api alshimy-bootstrap-admin alshimy-email-preflight alshimy-migrate alshimy-worker"
           if [ "$got" != "$want" ]; then
             echo "in the image: $got" >&2
             echo "expected:     $want" >&2

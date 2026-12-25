@@ -82,7 +82,6 @@ POST /api/v1/admin/uploads/:id/multipart/parts/:partNumber
 POST /api/v1/admin/uploads/:id/multipart/completions
 DELETE /api/v1/admin/uploads/:id/multipart
 POST /api/v1/admin/uploads/:id/retry
-POST /api/v1/admin/uploads/:id/retry-enhancements
 POST /api/v1/admin/uploads/:id/out-of-band-scan-evidence
 POST /api/v1/admin/uploads/catalogue-loads
 POST /api/v1/admin/uploads/catalogue-loads/:id/completions

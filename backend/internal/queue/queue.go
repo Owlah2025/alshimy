@@ -9,20 +9,19 @@ import (
 	redis "github.com/redis/go-redis/v9"
 )
 
-// Job type names, colon-namespaced per asynq convention so future job types
-// (thumbnail:generate, subtitle:generate, watermark:apply, virus:scan) don't collide.
+// Job type names, colon-namespaced per asynq convention so later job types don't
+// collide.
 const (
-	TypeMediaScan        = "media:scan"
-	TypeMediaTranscode   = "media:transcode"
-	TypeMediaEnhancement = "media:enhancement"
+	TypeMediaScan      = "media:scan"
+	TypeMediaTranscode = "media:transcode"
 	// TypeMediaPublish copies a validated audio file, PDF or image to the
 	// public bucket and marks it ready (spec 002, T008).
 	TypeMediaPublish = "media:publish"
 )
 
 // DefaultQueueName is the one asynq queue this deployment enqueues to and
-// serves. Release tooling that has to prove a queue is drained needs the name
-// from the same authority the server uses, not a second literal that can drift.
+// serves. A test that looks into the queue takes the name from here, not from a
+// second literal that can drift.
 const DefaultQueueName = "default"
 
 type ServerOptions struct {

@@ -33,9 +33,9 @@ type ObjectVersion struct {
 	AssetVersionID       string
 	StorageObjectKey     string
 	StorageObjectVersion string
-	// ExpectedSHA256Hex is populated by enhancement recovery when the
-	// immutable upload evidence is available. Full processing keeps it empty
-	// for backwards-compatible callers.
+	// ExpectedSHA256Hex is the checksum taken at upload. The publishing of a
+	// file sets it, so the bytes are proven to be the same; the processing of a
+	// film keeps it empty.
 	ExpectedSHA256Hex string
 	// ProcessingOperationID is set only at the Processor boundary. It scopes
 	// output to one attempt so a worker that outlives its lease cannot overwrite

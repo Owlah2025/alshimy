@@ -256,8 +256,8 @@ func TestSeriesAndLessonFiles(t *testing.T) {
 	if header.ShareImageURL != nil {
 		t.Errorf("a cover over 600 KB is shared: %s", *header.ShareImageURL)
 	}
-	// A video that is stored on R2 cannot be played before 005.
-	s.exec(`UPDATE items SET video_source = 'r2', youtube_video_id = NULL WHERE number = 2`)
+	// A film of ours is not offered before the page has a player for it.
+	s.exec(`UPDATE items SET video_source = 'r2', youtube_video_id = NULL, video_asset_id = $1::uuid WHERE number = 2`, s.film())
 	next, err = s.store.Lesson(s.ctx, "الأربعون", 2)
 	s.must(err)
 	if next.Video != nil {

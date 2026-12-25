@@ -1,0 +1,99 @@
+# Notes for the reviewer: 005 Our Own Video
+
+Part A of [tasks.md](tasks.md) is built in four parts, each with a review of its own:
+
+1. Setup and foundation (T001–T010)
+2. Upload, preparing, the video gets into its lesson (T011–T032)
+3. Player, sound only, back to YouTube, deleting (T033–T051)
+4. Rules, rehearsal, pictures (T052–T057)
+
+## Before any code
+
+- **T001, the reviewer's note on PR #9.** The limit was there already, on the whole group (`youtube_handlers.go`). Now
+  `TestYouTubeRoutesEndBeforeTheProxyDoes` reads the time that the service's own queries are given, on all three routes. Each
+  case was seen failing once with its `answerInTime()` taken out, and only that case.
+- **T002, `main` against `ea0ae06`.** `main` is `ea0ae06`, so A1 to A9, the parts table and its line counts hold as written. The
+  next migration is `0005`. `items.video_asset_id` and the value `r2` are there and unused. Nothing had to be corrected.
+- **The two open notes of the plan's third review** are in the documents: the question about a film without sound hangs on
+  `published_at` and no longer on `state`, and a stream without a start counts as starting at 0.
+
+## The new ffmpeg (T003)
+
+The image moved from Alpine 3.22 with ffmpeg 6.1.2 to Alpine 3.24.4 with **ffmpeg 8.1.4**. `scripts/media-test.sh` runs the tests
+of `internal/media` in the shipped image, in the job "Backend Integration". It refuses an ffmpeg older than 8.1 and a skipped
+test. Both refusals were tried by their parts: a test that skips ends the program with 0 and its line is found; "6.1" sorts
+before "8.1", and so does an empty version.
+
+- **002 is unchanged**: all 216 tests of the package pass in the image, none skipped, among them the length of MP3s and the
+  publishing of sound, PDFs and pictures.
+- **The line of [media-pipeline.md](contracts/media-pipeline.md) works with 8.1.4 as with 6.1.2**, tried with invented films of 8
+  seconds in the image, with the worker's 2 processors and 2 GB:
+
+| Film | Result |
+|---|---|
+| 1080p | 1280×720 and 854×480, H.264 Main, `yuv420p`, 8 s; MP3 with one channel, 8 s |
+| HDR (HLG, 10 bits, H.265) | `bt709`, 8 bits |
+| 10 bits that do not say which colours | works without the conversion |
+| stored lying, shown upright | 406×720 and 270×480 |
+| 60 pictures a second | 30 |
+| two sound tracks, the first one Opus | the second is taken; ffmpeg only says that Opus is not on the list |
+| PCM in a MOV, MP3 in an MP4 | both work |
+| a cover picture beside the film | left out; ffmpeg only says that PNG is not on the list |
+| no sound | both levels, no MP3 |
+| **4K, HDR, 20 s** | works; **917 MB** was the most memory, less than half of what the worker has |
+
+  The memory is more than the 665 MB of research R15, which was measured for one level without HDR.
+
+## What went (T006, T007)
+
+Lines of Go, code and tests apart:
+
+| Package | at `ea0ae06` | after T006 | after T007 |
+|---|---|---|---|
+| `internal/media`, code | 9,380 | 7,032 | 6,406 |
+| `internal/media`, tests | 12,768 | 9,250 | 8,858 |
+| `internal/storage`, code | 1,089 | 1,089 | 759 |
+| `internal/storage`, tests | 1,291 | 1,291 | 1,030 |
+
+- **Levels are stored in one place now**, `insertRenditions`, inside the transaction that makes the film `READY`. It refuses
+  when any row of that film is there already. Before, each level had its own transaction and `PLAYABLE` stood between.
+- **Tests turned round on purpose** are named in the message of the commit of T006. The rules they held are kept where they
+  still have a meaning: all levels or none, fewer levels for small originals, every row names its try, a worker whose claim
+  ran out writes nothing.
+- **Tables stay.** `media_auto_enhancement_recovery`, `media_copy_jobs` and the two of thumbnails are in `0001` and in its list
+  of tables. Nothing reads or writes them any more. Taking them out would be a migration that no task asks for.
+- **Addresses are the same as before** (T007): `PublicURL` was given Arabic names, spaces and the signs `%?#;,+=&:@$` first,
+  on the old code, and then `escapeKey` moved.
+- `golang.org/x/image` and `disintegration/imaging` left `go.mod`. `go mod tidy` wanted to change two more lines that have
+  nothing to do with 005; they are as they were.
+- **`scripts/product-guard.sh`** refuses the words of protected playback. Two files may hold them, because they are tests that
+  forbid the same words: `hls-engine.test.ts` and `test_support_test.go`. Its search was seen finding them before two
+  comments were reworded.
+
+## The schema (T008, T009)
+
+- **Every rule was seen failing once**: 19 changes were made to a copy of `0005`, one at a time, and 18 were caught by
+  `own_video_schema_test.go`. The one that was not: YouTube's length before the one of our film. Both can never be there
+  together, because a lesson with a film of ours has no YouTube number (`items_youtube_id`).
+- **"Changes no existing row"** holds for lessons, sounds, PDFs and pictures, compared as whole rows before and after, both
+  ways. One statement touches uploads of films and makes them `PUBLIC`: without it a database that went back to `0004` and
+  still holds an upload that failed could not come up again. On the site there is no such row.
+- **Going back** gives such uploads their old visibility and puts the seven new reasons and two new steps into words that
+  `0004` has, because its checks know no others. That is the only thing lost, and only of uploads that never became films.
+- **The address and the kind belong together** in the check itself: a film cannot have the address of one file, nor a sound
+  the address of a folder. data-model.md only asks for the form.
+- **Until T026 the real processor names no address**, and the last step refuses a result without one with a sentence of its
+  own. No page offers a film yet, so none arrives.
+
+## Folders (T010)
+
+- `DeletePublicFolders` takes many folders and answers which are gone **whole**, in the storage and at Cloudflare. One that is
+  not does not hold up the others. So the hourly run can clear up to 100 films with one request (FR-033).
+- It takes only `media/{id}/` and `media/{id}/hls/{24 letters}/`. A shorter name would delete the sound of every lesson.
+- `DeletePrefix` ignored the files that the storage refused to delete, because S3 answers 200 for them too. It names them now,
+  after it tried all the others.
+- **5 requests a minute** are kept by a gap of 12 seconds between two of them, inside the one client of the worker.
+- `edgecache.Store` without its own `DeletePublicFolders` lets the call through to the storage and skips Cloudflare without a
+  word: taken out once, and `TestFoldersGoFirstAndTheirCopiesAfter` failed.
+- Tried on a real storage (MinIO): a folder with more than 1,000 files, the headers of each kind of file, and the film beside
+  it that stays.

@@ -24,5 +24,7 @@ The dashboard has fields for the last two and no place to paste a file:
 
 **The locks come last**, after the first backup and restore have worked (T073): what is locked cannot be cleaned up.
 
-`alshimy-media` needs no rule here. Its files are public, its address is `media.alshimy.com`, and the worker clears
-Cloudflare's copies when a file is deleted.
+`alshimy-media` needs no rule for sound, PDFs and pictures. Its files are public, its address is `media.alshimy.com`, and the
+worker clears Cloudflare's copies when a file is deleted. **Films need two rules**, one for other sites here and one for the
+cache at Cloudflare, before the first film goes online. They come with 005 (T053, T061), and until then this folder has no file
+for them.

@@ -30,8 +30,8 @@ resume    {client_request_id, expires_at}          only for the admin who began 
 - `percent` only for `preparing`. How much of an upload arrived is known in the browser that sends it.
 - `before` only for `waiting`: how many films are prepared first.
 - `mine` is false for an upload of another admin: they can remove it, not continue it.
-- `no_sound`: the film is ready, has no sound at all, and its lesson is no draft, so an admin is asked. Only then `url` has
-  the address of the film, so that somebody can watch it before saying yes.
+- `no_sound`: the film is ready, has no sound at all, and its lesson was published once, whatever it is now, so an admin is asked. Only
+  then `url` has the address of the film, so that somebody can watch it before saying yes.
 - Otherwise no address, and never a storage key or an internal state, is in *upload*. A film in its lesson has its address
   in `own_video`.
 

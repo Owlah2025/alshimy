@@ -224,6 +224,7 @@ func TestTrustedVideoValidatesThenProcessesToReady(t *testing.T) {
 		return TranscodeResult{
 			TrustedDurationMS: 90000,
 			OutputPrefix:      prefix,
+			PublicKey:         testFilmAddress(object.AssetVersionID),
 			Renditions: []Rendition{{
 				Name: "720p", StorageObjectKey: prefix + "/720p/playlist.m3u8",
 				Width: 1280, Height: 720, BitrateKbps: 2800, DurationMS: 90000,

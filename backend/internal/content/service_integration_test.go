@@ -603,6 +603,14 @@ func (d *deletedObjects) DeletePublicObject(_ context.Context, key string) error
 	return nil
 }
 
+func (d *deletedObjects) DeletePublicFolders(_ context.Context, folders ...string) ([]string, error) {
+	if d.fail != nil {
+		return nil, d.fail
+	}
+	d.public = append(d.public, folders...)
+	return folders, nil
+}
+
 func (d *deletedObjects) DeleteMultipartObject(_ context.Context, key, _ string) error {
 	if d.broken != "" && strings.Contains(key, d.broken) {
 		return errors.New("this object cannot be deleted")
@@ -671,6 +679,11 @@ type clearedEdge struct {
 
 func (e *clearedEdge) Clear(_ context.Context, address string) error {
 	e.addresses = append(e.addresses, address)
+	return e.fail
+}
+
+func (e *clearedEdge) ClearFolders(_ context.Context, addresses ...string) error {
+	e.addresses = append(e.addresses, addresses...)
 	return e.fail
 }
 

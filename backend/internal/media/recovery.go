@@ -131,33 +131,11 @@ func (w *Worker) RecoverStale(ctx context.Context, limit int) (int, error) {
 	// NULL lease is genuinely recoverable work: a row that entered either state
 	// before 0035 introduced the lease columns is in flight with nothing left to
 	// expire, and leaving it unrecovered would strand it forever.
-	//
-	// PLAYABLE is the opposite case, because it is the one in-flight state that
-	// an asset stays in after its work ends. A PLAYABLE row holding no claim is
-	// not abandoned work: it is the terminal, already-recorded shape of a failed
-	// enhancement — its attempt was made terminal and its claim cleared by
-	// `markProcessingFailed` or by `recoverStalePlayable` itself. Recovering it
-	// again has nothing to terminalize, so it would mint a fresh
-	// `recovery:<uuid>` operation identity, slip past the
-	// `ON CONFLICT DO NOTHING` that only deduplicates a repeated identity, and
-	// append another FAILED `processing_attempts` row on every tick, without
-	// bound. PLAYABLE therefore requires positive evidence of a claimed
-	// operation that has since expired. Scheduling enhancement retry for those
-	// terminal rows is deliberately not done here; it is Phase 3C's separate
-	// concern.
 	rows, err := w.db.Query(ctx, `
 		SELECT id::text
 		FROM media_asset_versions
-		WHERE (
-		        state IN ('SCANNING', 'PROCESSING')
-		        AND (work_lease_expires_at IS NULL OR work_lease_expires_at <= now())
-		      )
-		   OR (
-		        state = 'PLAYABLE'
-		        AND work_claim_token IS NOT NULL
-		        AND work_lease_expires_at IS NOT NULL
-		        AND work_lease_expires_at <= now()
-		      )
+		WHERE state IN ('SCANNING', 'PROCESSING')
+		  AND (work_lease_expires_at IS NULL OR work_lease_expires_at <= now())
 		ORDER BY COALESCE(work_lease_expires_at, created_at), id
 		LIMIT $1
 	`, limit)
@@ -196,9 +174,6 @@ func (w *Worker) recoverOne(ctx context.Context, assetVersionID string) (bool, e
 	}
 	defer tx.Rollback(ctx)
 	var work staleWork
-	// autoRecovered is filled in only when a stale PLAYABLE claim turned out to be
-	// a linked automatic recovery execution. It is emitted after the commit.
-	var autoRecovered AutoRecoveryObservation
 	// leaseStillLive is computed by PostgreSQL inside this transaction, against
 	// the row this statement has just locked. Reading the timestamp out and
 	// comparing it in Go would reintroduce the worker clock as the authority for
@@ -215,42 +190,23 @@ func (w *Worker) recoverOne(ctx context.Context, assetVersionID string) (bool, e
 	if err != nil {
 		return false, fmt.Errorf("locking stale media work: %w", err)
 	}
-	if work.state != StateScanning && work.state != StateProcessing && work.state != StatePlayable {
+	if work.state != StateScanning && work.state != StateProcessing {
 		return false, nil
 	}
 	if leaseStillLive {
-		return false, nil
-	}
-	// The same rule the selection applies, re-asserted under the row lock. The
-	// selection ran in an earlier snapshot, so a PLAYABLE row that held a claim
-	// when it was chosen may have had that claim cleared — and its attempt made
-	// terminal — by its own worker's failure path between the two. Without this
-	// the recovered-again row would be given a fresh recovery operation identity
-	// and append a second, invented FAILED attempt for work that already
-	// recorded its own outcome.
-	if work.state == StatePlayable && work.token == nil {
 		return false, nil
 	}
 	if work.state == StateScanning {
 		if err := w.recoverStaleScan(ctx, tx, work); err != nil {
 			return false, err
 		}
-	} else if work.state == StateProcessing {
-		if err := w.recoverStaleProcessing(ctx, tx, work); err != nil {
-			return false, err
-		}
-	} else if work.state == StatePlayable {
-		if err := w.recoverStalePlayable(ctx, tx, work, &autoRecovered); err != nil {
-			return false, err
-		}
+	} else if err := w.recoverStaleProcessing(ctx, tx, work); err != nil {
+		return false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return false, fmt.Errorf("committing stale media recovery: %w", err)
 	}
-	if autoRecovered.Phase != "" {
-		w.observeAutoRecovery(autoRecovered)
-	}
-	if (work.state == StateProcessing || work.state == StatePlayable) && work.token != nil {
+	if work.state == StateProcessing && work.token != nil {
 		// Data correctness no longer depends on this prefix: the recovered
 		// attempt has a new identity. Prefer a bounded leak over undoing the
 		// committed recovery when object deletion is unavailable. Only delete
@@ -374,56 +330,4 @@ func (w *Worker) recoverStaleProcessing(ctx context.Context, tx pgx.Tx, work sta
 	return appendScanWorkAt(ctx, tx, w.outbox, workSchedule{
 		assetVersionID: work.id, kind: work.kind, correlation: "stale-processing-rescan", availableAt: &availableAt,
 	})
-}
-
-func (w *Worker) recoverStalePlayable(ctx context.Context, tx pgx.Tx, work staleWork, observed *AutoRecoveryObservation) error {
-	if work.token == nil || work.processingKind == nil {
-		return errors.New("claimed PLAYABLE operation lacks durable processing kind")
-	}
-	operationID := *work.token
-	attribution := w.autoRecoveryAttribution()
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO processing_attempts (asset_version_id, operation_id, state, attempt_kind, rendition_count, error_reason`+attribution.column+`)
-		VALUES ($1::uuid,$2,'FAILED',$3::media_processing_attempt_kind,0,'worker lease expired before processing completion'`+attribution.value+`)
-		ON CONFLICT (asset_version_id, operation_id) DO NOTHING
-	`, work.id, operationID, *work.processingKind); err != nil {
-		return fmt.Errorf("recording interrupted processing attempt: %w", err)
-	}
-
-	if _, err := tx.Exec(ctx, `
-		UPDATE media_asset_versions SET
-		  work_claim_token=NULL, work_claimed_at=NULL, work_lease_expires_at=NULL,
-		  active_processing_attempt_kind=NULL,
-		  last_failure_category='WORKER_INTERRUPTED'
-		WHERE id=$1::uuid AND state='PLAYABLE'
-	`, work.id); err != nil {
-		return fmt.Errorf("clearing claim for interrupted playable: %w", err)
-	}
-	// This is the crash-survival edge of the linkage. The worker that took the
-	// claim is gone, so it will never report its own outcome — but the claim token
-	// IS the operation id the scheduler row was bound to, so the interrupted
-	// automatic attempt is still attributable here, in the same transaction that
-	// terminalises it. Without this an automatic intent would stay EXECUTING
-	// forever after a crash.
-	//
-	// WORKER_INTERRUPTED is a budgeted category, so this charges an attempt unless
-	// the operation had already committed a new canonical rung, which counts as
-	// progress and resets the budget instead.
-	if w.autoRecoveryStateAvailable {
-		observation, err := reconcileAutoRecoveryFailure(ctx, tx, autoRecoveryOutcome{
-			assetVersionID: work.id, operationID: operationID,
-			category: failureWorkerInterrupted,
-		})
-		if err != nil {
-			return err
-		}
-		if observation.Phase != "" {
-			// Handed back to recoverOne so it is emitted after the commit. It is not
-			// stashed on the Worker: several recoveries can be in flight, and shared
-			// mutable telemetry state would be both a data race and a way to report
-			// one asset's outcome against another's.
-			*observed = observation
-		}
-	}
-	return nil
 }

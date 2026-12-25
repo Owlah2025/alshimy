@@ -109,6 +109,16 @@ func (s *site) file(kind, contentType, suffix string, size int64) (version, url 
 	return version, mediaURL + key
 }
 
+// film stores a READY film with its address, as the end of a preparation does.
+func (s *site) film() string {
+	s.Helper()
+	asset, version := uuid.NewString(), uuid.NewString()
+	s.exec(`INSERT INTO media_assets (id, kind, owner_account_id, visibility) VALUES ($1::uuid, 'VIDEO', $2::uuid, 'PUBLIC')`, asset, s.account)
+	s.exec(`INSERT INTO media_asset_versions (id, logical_asset_id, kind, state, storage_object_key, storage_object_version, content_type, size_bytes, trusted_duration_ms, public_key)
+		VALUES ($1::uuid, $2::uuid, 'VIDEO', 'READY', 'source/' || $1, $1, 'video/mp4', 1000, 60000, 'media/' || $1 || '/hls/0123456789abcdef01234567/master.m3u8')`, version, asset)
+	return version
+}
+
 // series stores a published series whose address name is its title with hyphens.
 func (s *site) series(title, category, status, publishedAt string) string {
 	s.Helper()
