@@ -312,14 +312,14 @@ func (r *Renderer) answerParts(answer Answer) answerParts {
 	}
 	switch {
 	case answer.VoiceSec > 0 && answer.Text == "":
-		parts.Voice = "الرد صوتي (" + clock(answer.VoiceSec) + "). اسمعه في صفحة المتابعة."
+		parts.Voice = "الرد صوتي (" + Clock(answer.VoiceSec) + "). اسمعه في صفحة المتابعة."
 	case answer.VoiceSec > 0:
-		parts.Voice = "فيه كمان رد صوتي (" + clock(answer.VoiceSec) + ")."
+		parts.Voice = "فيه كمان رد صوتي (" + Clock(answer.VoiceSec) + ")."
 	}
 	if answer.Lesson != nil {
 		parts.LessonTitle, parts.LessonURL = answer.Lesson.Title, r.publicOrigin+answer.Lesson.Page
 		if answer.Lesson.AtSec > 0 {
-			parts.LessonAt = "، من الدقيقة " + clock(answer.Lesson.AtSec)
+			parts.LessonAt = "، من الدقيقة " + Clock(answer.Lesson.AtSec)
 		}
 	}
 	return parts
@@ -339,8 +339,8 @@ func (r *Renderer) answerText(page messagePage) string {
 	return strings.Join(append(blocks, page.Action+": "+page.ActionURL, page.Footer, footerLabel(r.siteName)), "\n\n")
 }
 
-// clock is a length or a place as the site writes it: 3:05, 1:02:05.
-func clock(seconds int) string {
+// Clock is a length or a place as the site writes it: 3:05, 1:02:05.
+func Clock(seconds int) string {
 	minutes := seconds / 60
 	if minutes < 60 {
 		return fmt.Sprintf("%d:%02d", minutes, seconds%60)

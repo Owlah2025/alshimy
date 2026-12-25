@@ -52,20 +52,28 @@ func lookAfterBot(ctx context.Context, pool *pgxpool.Pool, bot *telegram.Client,
 }
 
 // buildCourier is who brings answers to their askers, and nil while emails are
-// switched off.
-func buildCourier(pool *pgxpool.Pool, cfg *config.Config) (*questions.Courier, error) {
-	if !cfg.Email().Enabled() {
+// switched off and there is no bot.
+func buildCourier(pool *pgxpool.Pool, cfg *config.Config, bot *telegram.Client, recordings questions.Recordings) (*questions.Courier, error) {
+	var post *questions.Post
+	if cfg.Email().Enabled() {
+		renderer, sender, err := buildEmail(cfg)
+		if err != nil {
+			return nil, err
+		}
+		post = &questions.Post{Sender: sender, Renderer: renderer, DailyLimit: cfg.Questions().EmailDailyLimit()}
+	}
+	var chats *questions.Chats
+	if bot != nil {
+		chats = &questions.Chats{Bot: bot, Recordings: recordings, PublicOrigin: cfg.PublicOrigin()}
+	}
+	if post == nil && chats == nil {
 		return nil, nil
 	}
 	links, err := questions.NewLinks(cfg.Questions().Key())
 	if err != nil {
 		return nil, err
 	}
-	renderer, sender, err := buildEmail(cfg)
-	if err != nil {
-		return nil, err
-	}
-	return questions.NewCourier(pool, links, &questions.Post{Sender: sender, Renderer: renderer, DailyLimit: cfg.Questions().EmailDailyLimit()})
+	return questions.NewCourier(pool, links, post, chats)
 }
 
 // answerJobs brings one answer at each turn.

@@ -197,7 +197,7 @@ func main() {
 		exitWorker(logger, "telegram_bot_build", logging.ErrorClassOf(err))
 		return
 	}
-	courier, err := buildCourier(pool, cfg)
+	courier, err := buildCourier(pool, cfg, bot, storageClient)
 	if err != nil {
 		exitWorker(logger, "answer_courier_build", logging.ErrorClassOf(err))
 		return

@@ -78,6 +78,15 @@ func ReasonOf(err error) Reason {
 	return Unclear
 }
 
+// RetryAfter is how long Telegram asks to wait, and 0 when it does not.
+func RetryAfter(err error) time.Duration {
+	var failure *Error
+	if errors.As(err, &failure) {
+		return failure.RetryAfter
+	}
+	return 0
+}
+
 type Options struct {
 	Token         config.Secret
 	WebhookSecret config.Secret

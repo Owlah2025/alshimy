@@ -283,6 +283,15 @@ twenty a day and the other specs of the panel ask too.
 - The webhook is set again after an error of the last hour, not only when the address is another one: a changed
   `TELEGRAM_WEBHOOK_SECRET` would never be told to Telegram otherwise. `delivery.md` says so now.
 - A start is taken while Telegram is switched off in the settings too. The answer goes by email then.
+- A cut of a long answer is only made in the second half of a message. An empty line right at its beginning would leave a message with a
+  title in it and nothing else.
+- An unclear part is no failed try: `repeated` alone limits it to one more. The panel says «مش متأكدين إن الرد وصل كله» while it waits.
+- A message that Telegram does not understand (400 for a text) is in no line of the table of `delivery.md`. It ends as `service` and is
+  followed by email.
+- The last part and the end of a sending are written in one step. A lesson that is hidden between two tries makes the text shorter, and
+  the recording after it would be taken for sent otherwise.
+- What waits when the bot is gone changes its way in its own row. The panel shows one line, «اتبعت بالإيميل».
+- **New words for Ahmed**: «رد صوتي على سؤالك …. اسمعه في صفحة المتابعة.» for who forbids recordings in Telegram.
 
 ## Still to do, from the reviews
 
