@@ -253,10 +253,21 @@ jobs:
         # refusal of unsigned reads of protected objects.
         run: go test -tags=integration ./internal/storage/...
 
+  # Two jobs with the same time each: together the suites came close to the limit of one.
   e2e:
-    name: End-to-end
+    name: End-to-end (${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The kept auth suites, the layout, admin and accessibility suites.
+          - suite: panel
+            command: npx playwright test --project chromium
+          # The public pages, on the public data and the production build (spec 003, research R15).
+          - suite: public
+            command: npm run test:e2e:public
     services:
       postgres:
         image: postgres:16
@@ -313,27 +324,17 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
       # The admin suites upload real files.
       - uses: ./.github/actions/minio
-      # The kept auth suites, the layout, admin and accessibility suites.
       - name: Playwright
         working-directory: frontend
         env:
           ALSHIMY_PLAYWRIGHT_HTML_DIR: ${{ runner.temp }}/playwright-report
-        run: npx playwright test --project chromium
-      # The public pages, on the public data and the production build (spec 003, research R15).
-      - name: Playwright, public pages
-        if: success() || failure()
-        working-directory: frontend
-        env:
-          ALSHIMY_PLAYWRIGHT_HTML_DIR: ${{ runner.temp }}/playwright-report-public
-        run: npm run test:e2e:public
-      - name: Upload the reports on failure
+        run: ${{ matrix.command }}
+      - name: Upload the report on failure
         if: failure()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
-          name: playwright-report-${{ github.sha }}
-          path: |
-            ${{ runner.temp }}/playwright-report
-            ${{ runner.temp }}/playwright-report-public
+          name: playwright-report-${{ matrix.suite }}-${{ github.sha }}
+          path: ${{ runner.temp }}/playwright-report
           retention-days: 14
 
   visual:
