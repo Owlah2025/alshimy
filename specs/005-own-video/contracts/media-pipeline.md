@@ -31,7 +31,8 @@ would be refused whose sound goes on for 4 seconds after the picture (tried).
 
 **Second 0** of the film is where ffmpeg begins to count: the smallest start of all picture and sound streams in the file,
 also of those that are left out; subtitles and timecodes do not count (tried). The end of a stream is its start + its length
-− second 0; the first look gives all of these numbers. A recording that was cut without encoding it anew shows why the
+− second 0; the first look gives all of these numbers. A stream without a start counts as starting at 0: a fragmented MP4
+answers `N/A` for all of them, and the length that it gives is already the end (tried by the reviewer). A recording that was cut without encoding it anew shows why the
 length alone is not enough: its sound begins at 0 and lasts 51 seconds, its picture begins at the next key picture, at 7
 seconds, and lasts 44; the list is 51 seconds long (tried). And a file whose streams all begin at 5 seconds gives a list
 without these 5 seconds (tried). A film without sound has nothing before its first picture: there the length of the picture

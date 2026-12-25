@@ -14,6 +14,8 @@ Part A of [tasks.md](tasks.md) is built in four parts, each with a review of its
   case was seen failing once with its `answerInTime()` taken out, and only that case.
 - **T002, `main` against `ea0ae06`.** `main` is `ea0ae06`, so A1 to A9, the parts table and its line counts hold as written. The
   next migration is `0005`. `items.video_asset_id` and the value `r2` are there and unused. Nothing had to be corrected.
+- **The two open notes of the plan's third review** are in the documents: the question about a film without sound hangs on
+  `published_at` and no longer on `state`, and a stream without a start counts as starting at 0.
 
 ## The new ffmpeg (T003)
 
