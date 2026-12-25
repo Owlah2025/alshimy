@@ -260,6 +260,23 @@ Lines of Go, code and tests apart:
   and the second one stopped with an error. Each run has its own file now. `faults.sh` ends another run in the middle on
   purpose; a small copy of the old check failed in the same way as the rehearsal, and the new one does not.
 
+## The quickstart from the first line (T057)
+
+Walked on 2026-12-25 on a new clone with a Docker stack of its own, and all of it taken away afterwards. A small program pressed
+the buttons in Chromium, so what is written here was seen and not only read.
+
+| Step | What happened |
+|---|---|
+| First stack and first admin | **two faults, both older than 005 and both repaired**: the example key for waiting emails had the wrong length, so `api` and `worker` never started (`local_stack_test.go` checks it now); and the command for the first admin did not name everything the program asks for, so it runs inside the stack now |
+| A1 | an MP3 and a PDF by hand: ready. The suites ran in the worktree and in CI, not once more in the clone |
+| A2 | the line at the bottom goes on on another page; 20 seconds without network: goes on by itself; a closed tab with 42 of about 73 parts sent: goes on after the same file is chosen; a picture called `.mp4`: a sentence and no request; giving up: the lesson is as before |
+| A3 | three films, one is prepared and two wait; an MP3 meanwhile is ready after 5 seconds; the worker was killed, and the first film began anew after 195 seconds, before the others; ready in the order 1, 2, 3 |
+| A4 | the film plays in the form of the draft; at 390 and 1440 px nothing of it is asked for before the press; keyboard only, 480, full screen, «هنكمّل من 1:00» |
+| A5 | «صوت فقط» goes on at the same second (63.9 and 64.1) and on the front page; an MP3 by hand is heard, and after «شيل» the film's own sound is back; a film without sound asks, and one with Opus is refused with its sentence |
+| A6 | **not by hand**. `admin-own-video-back.spec.ts` does the same with the fake YouTube, and the sync with a film in the lesson has an integration test |
+| A7 | folder and original are gone |
+| A8 | **not here**: the rehearsal runs in CI, with the new part `film` |
+
 ## For 006, the dashboard and the emails (T056)
 
 - **"A video failed"** is an event that 006 can take from the database: a film of a lesson in `PROCESS_FAILED` whose lesson

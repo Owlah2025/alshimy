@@ -171,7 +171,7 @@ the maintenance page.
 - [ ] T054 The whole on a laptop, results in `review-notes.md`: Lighthouse and the answers of the site while a film is prepared; every kept test; a search for secrets, addresses and "R2" in what is shipped; the size of the code before and after (SC-004, FR-044)
 - [x] T055 Pictures of every state in contracts/ui-routes.md beside the artboards for D1–D20, at 390 and 1440 px, light and dark; the list of accepted pictures that changed. **Waits for Ahmed, still in part A**, because CI refuses a changed picture that was accepted: after his yes to D1–D20 the new ones go in as a commit of their own
 - [x] T056 [P] `docs/product/DESIGN_SYSTEM.md` (video panel, quality, line at the bottom, badges); notes for 006 in `review-notes.md`: "a video failed", and «التخزين (R2)» of the dashboard artboard without R2 (FR-044, FR-045)
-- [ ] T057 [quickstart.md](quickstart.md) part A from the first line to the last on a fresh clone
+- [x] T057 [quickstart.md](quickstart.md) part A from the first line to the last on a fresh clone
 
 ---
 
