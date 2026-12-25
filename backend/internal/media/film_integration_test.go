@@ -185,18 +185,22 @@ func TestTheSoundFileIsInStepWithThePicture(t *testing.T) {
 }
 
 // A visitor who goes to a place gets the piece of that place. When its sound
-// lies in another piece, a film that is paused waits for it for ever. ffmpeg
-// holds back a number of pictures, which are many seconds in a film that shows
-// one drawing for a whole lesson.
+// lies in another piece, a film that is paused waits for it for ever, and one
+// that plays is silent. A lesson can be a page of text or one drawing under a
+// voice, and then no new picture comes for a long time.
 func TestEachPieceHoldsTheSoundOfItsPicture(t *testing.T) {
-	for name, picture := range map[string]string{
-		"one picture a second": "testsrc2=size=1280x720:rate=1",
-		"30 pictures a second": "testsrc2=size=1280x720:rate=30",
+	const thirty = "testsrc2=size=1280x720:rate=30"
+	for name, tc := range map[string]struct{ picture, drawn string }{
+		"one picture a second":            {"testsrc2=size=1280x720:rate=1", "null"},
+		"30 pictures a second":            {thirty, "null"},
+		"a minute without a new picture":  {thirty, `select='lt(t\,10)+gt(t\,70)'`},
+		"a new picture every 8 seconds":   {"testsrc2=size=1280x720:rate=1/8", "null"},
+		"one picture for the whole of it": {"testsrc2=size=1280x720:rate=1/90", "null"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			studio := newStudio(t)
-			result, err := studio.prepare(fileBytes(t, plainFilm(t, picture, 90, "-g", "5")))
+			result, err := studio.prepare(fileBytes(t, plainFilm(t, tc.picture, 90, "-g", "5", "-vf", tc.drawn, "-fps_mode", "vfr")))
 			if err != nil {
 				t.Fatal(err)
 			}

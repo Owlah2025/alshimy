@@ -92,14 +92,16 @@ waiting files-not-cleared "SELECT count(*) FROM media_assets a WHERE a.files_del
 
 # The rule for other sites on the public storage (005, FR-042): without it a film
 # plays on an iPhone and nowhere else. One published film is enough to ask. While
-# there is none, or without an answer, there is nothing to look at.
+# there is none, there is nothing to look at. Only an answer with the film (200)
+# says something about the rule: during a fault of the storage the advice to clear
+# all copies would throw away what Cloudflare still has.
 film="$(sql alshimy "SELECT v.public_key FROM items i JOIN media_asset_versions v ON v.id = i.video_asset_id
   LEFT JOIN series s ON s.id = i.series_id WHERE i.state = 'published' AND i.deleted_at IS NULL
     AND (s.id IS NULL OR (s.state = 'published' AND s.deleted_at IS NULL)) ORDER BY v.id LIMIT 1" 2>/dev/null)" || film=""
 if [ -n "$film" ]; then
   site="$(env_value "$ROOT/env/app.env" PUBLIC_ORIGIN)"
   answer="$(curl --silent --head --max-time 10 --header "Origin: $site" "$(env_value "$ROOT/env/app.env" PUBLIC_MEDIA_BASE_URL)/$film" | tr -d '\r')" || answer=""
-  if [ -n "$answer" ] && ! grep -qixF -e "access-control-allow-origin: $site" -e "access-control-allow-origin: *" <<<"$answer"; then
+  if grep -qE '^HTTP/[0-9.]+ 200( |$)' <<<"$answer" && ! grep -qixF -e "access-control-allow-origin: $site" -e "access-control-allow-origin: *" <<<"$answer"; then
     problem "media-rules: the storage of films does not answer the pages of the site"
   fi
 fi

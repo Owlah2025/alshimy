@@ -249,8 +249,9 @@ Lines of Go, code and tests apart:
 - **The names of Cloudflare's fields** in `deploy/r2/README.md` were read from its pages on 2026-12-25. "Respect origin" of the
   contract is called "Use cache-control header if present, use default Cloudflare caching behavior if not" there. The same
   pages say that Cloudflare keeps a copy of its own for each `Origin`, so an iPhone's copy never reaches hls.js.
-- **`media-rules`** in `host-check.sh` asks for one published film. Without one, or without any answer, it says nothing.
-  `faults.sh` causes it twice (no header, another site's header) and shows twice that something is no fault.
+- **`media-rules`** in `host-check.sh` asks for one published film. Without one, or without any answer, it says nothing. The same with an
+  answer that is not the film (404, 5xx): the way out is to clear all copies, and during a fault of the storage they are what still plays.
+  `faults.sh` causes it twice (no header, another site's header) and shows four times that something is no fault.
 - **The rehearsal has a part `film`**, also for each release: a film drawn by the site's own image is uploaded in the browser,
   prepared on the server, published and watched. `media.alshimy.com` answers other sites there by `cors-public.json`.
 - **Seen failing with that file emptied**, with the same Caddyfile and MinIO as in the rehearsal and hls.js in Chromium: with the file
@@ -436,6 +437,30 @@ same commit beside it was green. **The pause fix `5a48ab1` is not the cause**; i
   refused as a file that cannot be used, because the sound filled the first piece and no picture was found in it. The worker now writes
   at least 10 pictures a second (at most 30, as before), and shows each picture as often as that needs. Repeated pictures take next to no
   room. `TestEachPieceHoldsTheSoundOfItsPicture` failed before. Films with 5, 25 and 30 pictures were right before too.
+- **A long stretch without a new picture** (the reviewer's finding on `4f37981`) needs more than that: a page of text or a slide that stays
+  under the voice. ffmpeg writes the repeats only when it has found the next picture, and after 10 seconds it no longer waited and wrote the
+  sound of the whole stretch into one piece. Two changes in `filmArguments`:
+  - `-max_interleave_delta 0` for each level: sound waits for its picture, however long.
+  - The film is opened twice, once for the picture and once for the sound. With one reader all sound of the stretch lies in memory until
+    the next picture is found. The reader of the sound now stops while the picture is behind.
+
+  Measured with the shipped ffmpeg 8.1.4 in a container with the limits of the worker (2 processors, 2 GB), 720p with 30 pictures a second,
+  the most that `ffmpeg` held:
+
+  | Stretch without a new picture | One reader | Two readers |
+  |---|---|---|
+  | 10 minutes | 269 MB | 216 MB |
+  | an hour | 572 MB | 238 MB |
+  | 4 hours less 100 seconds, about the longest film there may be | 1.4 GB, and 1.9 of the 2 GB with the copies of files that Linux keeps | 253 MB |
+
+  An hour took 11:49 minutes with one reader and 12:20 with two. In the films of ten minutes and of an hour each piece holds the sound of its
+  picture, 208 and 1,208 pieces. The runs of four hours were stopped after 44 and 18 minutes of the film, when the memory no longer grew, so
+  their pieces were not looked at. `TestEachPieceHoldsTheSoundOfItsPicture` has three more films: a minute
+  without a new picture, a new one every 8 seconds, one for the whole of it. All three failed before.
+- **Left open: a film whose picture ends long before its sound.** Some programs give the last picture no length of its own, so the file says
+  that the picture ends there. With 10 seconds of picture and 90 of sound the list ends after 10 seconds and its last piece holds the rest of
+  the sound; «صوت فقط» is whole. With a single picture of a thirtieth of a second the film is refused. It was so before, and it needs a rule
+  of its own (step 8 measures each stream against itself), so it is not in this repair. Proposal: the last picture stays until the sound ends.
 - The test film has 10 pictures a second now as well: 32 copies, made with one to twelve processors, are all right. The pictures are the
   accepted ones, and no waiting time was changed.
 - A wait for the film that fails now says where the film stands, what is loaded and which pieces were given last. With a faulty copy it
