@@ -34,7 +34,6 @@ export type Picture = {
 };
 
 const accepted = (name: string, route: string): Picture => ({ route, name, accepted: true });
-const review = (name: string, route: string): Picture => ({ route, name, accepted: false });
 
 /** Caddy shows this file while the site is closed for a release (009, D8). No address of the site leads to it. */
 export const MAINTENANCE = "maintenance.html";
@@ -47,9 +46,6 @@ export const FILM_STATES = [
   ...["new", "empty", "sending", "stopped", "queued", "away", "theirs", "checking", "waiting", "preparing"],
   ...["ready", "soundless", "silent", "failed", "cancel", "replace", "back", "remove", "sound"],
 ] as const;
-
-/** Ahmed accepted these on 2026-12-25. The others wait for him. */
-const ACCEPTED_FILM_STATES: string[] = ["empty", "sending", "away", "waiting", "preparing", "ready", "silent", "failed"];
 
 /** The states of our film on the page of its lesson. The film is a still picture, stopped at 1:15 of five minutes. */
 export const OWN_STATES = ["closed", "playing", "audio", "quality", "resume", "ended", "broken", "unplayable", "silent"] as const;
@@ -64,7 +60,8 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
   // On the same day he accepted the check's box, the maintenance page, the list of the admin's sessions, and the menus without
   // the sections that are not built (009), which are on almost every picture; and the question of the daily check (004).
   // 005 opens «فيديو مرفوع» in the form of a lesson. On 2026-12-25 he accepted that form on every picture that has it, the table
-  // with films of ours, and the changed privacy page.
+  // with films of ours, the changed privacy page, every state of a film in that form and on the page of its lesson, and the
+  // styleguide.
   base: [
     accepted("auth-login", "/auth/login"),
     accepted("human-check-box", "/auth/login#asked"),
@@ -89,15 +86,13 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("admin-live", "/admin/live#idle"),
     accepted("admin-live-on", "/admin/live#on"),
     accepted("admin-series-films", `${series}#films`),
-    ...FILM_STATES.map((state) =>
-      (ACCEPTED_FILM_STATES.includes(state) ? accepted : review)(`admin-film-${state}`, `${series}?lesson=4#film-${state}`),
-    ),
+    ...FILM_STATES.map((state) => accepted(`admin-film-${state}`, `${series}?lesson=4#film-${state}`)),
     // The base data has no schedule and no mosque details.
     accepted("schedule-empty", "/schedule"),
     accepted("about-empty", "/about"),
     accepted("admin-settings-tab-schedule-empty", "/admin/settings?tab=schedule"),
-    // A development page, never a baseline.
-    review("styleguide", "/styleguide"),
+    // A development page. It had no baseline before he accepted it with 005.
+    accepted("styleguide", "/styleguide"),
   ],
   public: [
     accepted("home", "/"),
@@ -112,7 +107,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("lesson-share", `${nawawi}/3#share`),
     accepted("lesson-resume", `${nawawi}/3#listened`),
     accepted("lesson-ended", `${nawawi}/3#ended`),
-    ...OWN_STATES.map((state) => review(`lesson-own-${state}`, `${nawawi}/3#own-${state}`)),
+    ...OWN_STATES.map((state) => accepted(`lesson-own-${state}`, `${nawawi}/3#own-${state}`)),
     accepted("series-detail-marks", `${nawawi}#listened`),
     accepted("mini-player", `/series#listened`),
     accepted("lectures", "/lectures"),

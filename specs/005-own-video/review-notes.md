@@ -245,21 +245,21 @@ Lines of Go, code and tests apart:
 
 Each picture exists at 390 and 1440 px, light and dark, in `screenshots/`.
 
-**Ahmed accepted on 2026-12-25**, from CI's pictures of `6b2266f`: `admin-series-films`; `admin-film-empty`, `-sending`, `-away`,
-`-waiting`, `-preparing`, `-ready`, `-silent` and `-failed`; the five pictures with the changed form of a lesson
-(`admin-series-one-lesson-4`, `admin-items-one`, `admin-series-video-gone`, `admin-series-link-check`, `admin-series-missing`); and
-`privacy`. They are baselines now. In «تلغي الفيديو ده؟» he wants «رجوع» on the other button, so `admin-film-cancel` waits with
-that word.
+**Ahmed accepted all of them on 2026-12-25**, in two steps, and they are baselines now:
 
-**These wait for him.** After his yes they go into `baselines/` in a commit of their own.
+- From CI's pictures of `6b2266f`: `admin-series-films`; `admin-film-empty`, `-sending`, `-away`, `-waiting`, `-preparing`,
+  `-ready`, `-silent` and `-failed`; the five pictures with the changed form of a lesson (`admin-series-one-lesson-4`,
+  `admin-items-one`, `admin-series-video-gone`, `admin-series-link-check`, `admin-series-missing`); and `privacy`. In «تلغي
+  الفيديو ده؟» he wanted «رجوع» on the other button.
+- From those of `74cf408`: everything in this table, and the styleguide, which had no baseline before.
 
 | Pictures | What they show |
 |---|---|
 | `lesson-own-closed`, `-playing`, `-quality`, `-audio` | a lesson with our film: before the press, playing, the list of the quality, sound only (D1 to D5) |
 | `lesson-own-resume`, `-ended` | going on from the last place, and the end with the next lesson (D6) |
 | `lesson-own-broken`, `-unplayable`, `-silent` | the storage does not answer, a browser that plays no film, a film without sound |
-| `admin-film-new`, `-stopped`, `-queued`, `-theirs`, `-checking`, `-soundless` | states of «فيديو مرفوع» that he has not seen (D7 to D13, D18, D20) |
-| `admin-film-cancel`, `-replace`, `-back`, `-remove` | the four windows before something is lost (D14) |
+| `admin-film-new`, `-stopped`, `-queued`, `-theirs`, `-checking`, `-soundless` | more states of «فيديو مرفوع» (D7 to D13, D18, D20) |
+| `admin-film-cancel`, `-replace`, `-back`, `-remove` | the four windows before something is lost (D14), the first one with «رجوع» |
 | `admin-film-sound` | a sound file by hand was taken away, and the film's own is back (D16) |
 
 - **The film in the pictures is a test picture of ffmpeg** that stands still, on a lesson of the test data. The states are written
@@ -278,9 +278,16 @@ that word.
   `contextOptions` now, and each picture checks that the page sees it.
 - `home-promo-390-dark`: one point at the edge of one letter. The page was painted, then the day of the last lesson was written
   over, the browser painted only that part anew, and the edges of what was there before got another shade. The same happened to
-  `lesson-own-playing` in five of six tries. The pictures are painted in whole tiles now (`--disable-partial-raster`), and that
-  one was the same five times of five. The front page also stays unpainted until the words are there.
+  `lesson-own-playing`, with two variants in five tries. The pictures are painted in whole tiles now
+  (`--disable-partial-raster`), and that one was the same five times of five. The front page also stays unpainted until the words are there.
 - `lesson-own-…`: the number in the two turning arrows was drawn before its font was there.
+
+**Two pictures of `admin-series-missing` are not the bytes that Ahmed accepted**, and the check is green all the same. At 1440 px 9
+points (light) and 7 points (dark) at one corner of the lesson's form have another shade, by 1 of 255. The accepted ones were painted
+in parts and CI's new ones in whole tiles: the same page without `--disable-partial-raster` gives the accepted bytes, and with it
+CI's. The other accepted pictures are the same to the byte. The check does not see it, because Playwright's comparison leaves out a
+difference in colour that is too small to notice (`threshold`, 0.2 by default). So "any changed pixel" in `baselines.spec.ts` means any
+pixel that looks different. The two baselines stay as he accepted them.
 
 **Time in CI.** The browser tests reached the 40 minutes of their job with every test passed, and the pictures would reach their
 60. Each is two jobs now, with the limit as it was and no test left out.
@@ -296,3 +303,18 @@ that word.
   ffmpeg on a disk of 16 KB.
 - **Found on the way, older than 005**: `returnTo` after signing in could still name another host once the browser had taken the
   dots out of the path. It is refused now, with a test that failed before.
+
+## The part that the test of a cut upload missed
+
+`admin-upload-resume.spec.ts` failed once in CI: part 8 of 8 "did not arrive". **The upload loses nothing; the test counted too
+little.** It counted the answers that a page heard. The old tab still sent the last part while it was being closed, storage took it,
+and the answer was lost with the tab. The second tab asked storage, saw the part, and rightly did not send it again. Made here on
+purpose: the same red line, storage holding part 8 at its full size, and a file that became ready.
+
+- **A file without its last part cannot become ready.** Before the parts are put together the server compares their number and
+  their sizes with what storage lists, and the worker compares the SHA-256 of the whole before it publishes. With a browser
+  that was made to forget the last part the upload ended as failed.
+- **The test now loses an answer in every run**, closes the tab while the line is cut, and takes what arrived from what
+  the server tells the second tab. It expects more than before: nothing that was answered for is gone, and each part that storage
+  lacked is sent once. Twelve runs of twelve passed, and more with two processors only.
+- `admin-own-video.spec.ts` counted the same way and would have failed one day. Both share `e2e/parts.ts`.
