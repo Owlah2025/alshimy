@@ -206,7 +206,8 @@ async function sendHalfAFilm(page: Page): Promise<void> {
   fs.truncateSync(film, 64 * 1024 ** 2);
   try {
     await page.getByTestId("own-video").locator('input[type="file"]').setInputFiles(film);
-    await expect(page.getByTestId("own-video")).toContainText("37%");
+    // 24 MB go through the test on their way, which takes a slow machine more than five seconds.
+    await expect(page.getByTestId("own-video")).toContainText("37%", { timeout: 30_000 });
   } finally {
     fs.rmSync(folder, { recursive: true });
   }

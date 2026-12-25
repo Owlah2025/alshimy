@@ -67,6 +67,21 @@ func (s *sweepStore) file(kind, contentType, suffix, name string, public bool) s
 	return version
 }
 
+// film is our own video with its sound. Its files lie under its own id, and the
+// name of its original is marked.
+func (s *sweepStore) film(public bool) string {
+	s.Helper()
+	asset, version := s.id(public), s.id(public)
+	s.exec(`INSERT INTO media_assets (id, kind, owner_account_id, visibility) VALUES ($1::uuid, 'VIDEO', $2::uuid, 'PUBLIC')`, asset, s.account)
+	s.exec(`INSERT INTO media_asset_versions (id, logical_asset_id, kind, state, storage_object_key, storage_object_version,
+			content_type, size_bytes, trusted_duration_ms, public_key, sound_key, sound_size_bytes, original_filename)
+		VALUES ($1::uuid, $2::uuid, 'VIDEO', 'READY', $3, $3, 'video/mp4', 1000, 60000, $4 || 'master.m3u8', $4 || 'sound.mp3', 480, $3)`,
+		version, asset, marked(false, "original "+version), "media/"+version+"/hls/0123456789abcdef01234567/")
+	s.exec(`INSERT INTO video_renditions (asset_version_id, name, storage_object_key) VALUES ($1::uuid, '720p', $2)`,
+		version, "media/"+version+"/hls/0123456789abcdef01234567/720p/playlist.m3u8")
+	return version
+}
+
 // state turns one of the four states into the columns that hold it.
 func (s *sweepStore) state(table, id, state string) {
 	s.Helper()
@@ -138,6 +153,8 @@ func (s *sweepStore) records() sweepRecords {
 				lessonID, id, lesson.number, lesson.marker, marked(public, "شرح"), youtubeID(public, video), audio, s.account)
 			s.exec(`INSERT INTO item_attachments (id, item_id, asset_id, title) VALUES ($1::uuid, $2::uuid, $3::uuid, $4)`,
 				s.id(public), lessonID, s.file("DOCUMENT", "application/pdf", "pdf", lesson.marker, public), marked(public, "مرفق"))
+			// A film on its way is as secret beside a public lesson as beside a draft.
+			s.exec(`UPDATE items SET pending_video_asset_id = $2::uuid WHERE id = $1::uuid`, lessonID, s.film(false))
 			s.state("items", lessonID, lessonState)
 			records.lessons = append(records.lessons, lesson)
 		}
@@ -184,11 +201,11 @@ func (s *sweepStore) records() sweepRecords {
 		if !public {
 			in = secretCategory
 		}
-		s.exec(`INSERT INTO items (id, item_type_id, category_id, slug, title, description, recorded_at, duration_sec, video_source, youtube_video_id,
-				audio_asset_id, created_by, updated_by)
-			VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, '2026-12-01', 60, 'youtube', $7, $8::uuid, $9::uuid, $9::uuid)`,
-			single.id, types[public], in, single.slug, single.marker, marked(public, "شرح"), youtubeID(public, video),
-			s.file("AUDIO", "audio/mpeg", "mp3", single.marker, public), s.account)
+		// Our own film and its sound, in place of a link from before.
+		s.exec(`INSERT INTO items (id, item_type_id, category_id, slug, title, description, recorded_at, video_source, video_asset_id,
+				previous_youtube_video_id, created_by, updated_by)
+			VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, '2026-12-01', 'r2', $7::uuid, $8, $9::uuid, $9::uuid)`,
+			single.id, types[public], in, single.slug, single.marker, marked(public, "شرح"), s.film(public), youtubeID(false, video), s.account)
 		s.exec(`INSERT INTO item_attachments (id, item_id, asset_id, title) VALUES ($1::uuid, $2::uuid, $3::uuid, $4)`,
 			s.id(public), single.id, s.file("DOCUMENT", "application/pdf", "pdf", single.marker, public), marked(public, "مرفق"))
 		s.state("items", single.id, state)
@@ -322,6 +339,17 @@ func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
 			t.Errorf("site map = %q\nwant %q", got, want)
 		}
 	})
+
+	// The public film is there, or the sweep proves nothing about films.
+	for _, single := range records.singles {
+		if single.public {
+			for path, says := range map[string]string{"/api/v1/lectures/" + url.PathEscape(single.slug): `"source":"own","url":"https://media.example/media/`, "/api/v1/items/" + single.id + "/playback": `"sound_is_from_video":true`} {
+				if _, body := get(path); !strings.Contains(body, says) || !strings.Contains(body, "/sound.mp3") {
+					t.Errorf("%s does not name the film: %s", path, body)
+				}
+			}
+		}
+	}
 
 	store.promo(true, 0, 0)
 	sweep("/api/v1/home with an announcement", []sweepRequest{

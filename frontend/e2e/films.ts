@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { RUN_STATE_FILE_PATH } from "../src/lib/api/e2e-infrastructure";
 
 type Film = {
   seconds?: number;
@@ -10,6 +11,21 @@ type Film = {
   /** The file is made this long with an empty box at its end, as cameras leave them. */
   megabytes?: number;
 };
+
+/**
+ * Holds the run's own worker while something is looked at that it would change within seconds. Nothing it holds in
+ * the database runs out in that time.
+ */
+export async function whileTheWorkerStands(look: () => Promise<void>): Promise<void> {
+  const { workerPid } = JSON.parse(fs.readFileSync(RUN_STATE_FILE_PATH, "utf8")) as { workerPid?: number | null };
+  if (!workerPid) throw new Error("this run has no worker of its own");
+  process.kill(workerPid, "SIGSTOP");
+  try {
+    await look();
+  } finally {
+    process.kill(workerPid, "SIGCONT");
+  }
+}
 
 /**
  * Draws a film with ffmpeg: moving figures and a tone. No suite uses a recording of anybody, or a film

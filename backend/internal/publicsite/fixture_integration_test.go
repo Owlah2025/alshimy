@@ -109,15 +109,24 @@ func (s *site) file(kind, contentType, suffix string, size int64) (version, url 
 	return version, mediaURL + key
 }
 
-// film stores a READY film with its address, as the end of a preparation does.
-func (s *site) film() string {
+// film stores a READY film of a minute with its address, as the end of a
+// preparation does: with these levels, and with its sound or without.
+func (s *site) film(sound bool, levels ...string) string {
 	s.Helper()
 	asset, version := uuid.NewString(), uuid.NewString()
 	s.exec(`INSERT INTO media_assets (id, kind, owner_account_id, visibility) VALUES ($1::uuid, 'VIDEO', $2::uuid, 'PUBLIC')`, asset, s.account)
-	s.exec(`INSERT INTO media_asset_versions (id, logical_asset_id, kind, state, storage_object_key, storage_object_version, content_type, size_bytes, trusted_duration_ms, public_key)
-		VALUES ($1::uuid, $2::uuid, 'VIDEO', 'READY', 'source/' || $1, $1, 'video/mp4', 1000, 60000, 'media/' || $1 || '/hls/0123456789abcdef01234567/master.m3u8')`, version, asset)
+	folder := filmFolder(version)
+	s.exec(`INSERT INTO media_asset_versions (id, logical_asset_id, kind, state, storage_object_key, storage_object_version, content_type, size_bytes,
+			trusted_duration_ms, public_key, sound_key, sound_size_bytes, original_filename)
+		VALUES ($1::uuid, $2::uuid, 'VIDEO', 'READY', 'source/' || $1, $1, 'video/mp4', 1000, 60400, $3 || 'master.m3u8',
+			CASE WHEN $4 THEN $3 || 'sound.mp3' END, CASE WHEN $4 THEN 480000 END, 'original.mp4')`, version, asset, folder, sound)
+	for _, level := range levels {
+		s.exec(`INSERT INTO video_renditions (asset_version_id, name, storage_object_key) VALUES ($1::uuid, $2, $3)`, version, level, folder+level+"/playlist.m3u8")
+	}
 	return version
 }
+
+func filmFolder(version string) string { return "media/" + version + "/hls/0123456789abcdef01234567/" }
 
 // series stores a published series whose address name is its title with hyphens.
 func (s *site) series(title, category, status, publishedAt string) string {

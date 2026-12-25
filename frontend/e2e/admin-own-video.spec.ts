@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { addLesson, createSeries, fixture, lessonPanel, lessonRow, saveLesson } from "./admin-content";
-import { makeFilm } from "./films";
+import { makeFilm, whileTheWorkerStands } from "./films";
 import { ADMIN, SEEDED_ITEM_ID } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";
 
@@ -13,12 +13,15 @@ import { signInWithSeededSession } from "./session/sign-in";
  */
 
 const PART = 8 * 1024 * 1024;
-const FILM_MB = 64;
+/** Twelve parts, three at a time: some are still to come when the tab is closed. */
+const FILM_MB = 96;
 
 const box = (page: Page): Locator => lessonPanel(page).getByTestId("own-video");
 const line = (page: Page): Locator => page.getByTestId("upload-line");
 const choose = (page: Page, file: string) => box(page).locator('input[type="file"]').setInputFiles(file);
 const openBox = (page: Page) => lessonPanel(page).getByRole("radio", { name: "فيديو مرفوع" }).check();
+/** The state, and under it the length. */
+const READY = "مرفوع · جاهز1 د";
 /** The columns are number, title (a row heading), video, sound and state. */
 const videoCell = (page: Page, title: string) => lessonRow(page, title).getByRole("cell").nth(1);
 
@@ -127,24 +130,37 @@ test("a film arrives over a cut line, other pages and a closed tab, and no part 
     await expect(line(page)).toContainText("اترفع. تجهيزه هيكمّل لوحده.", { timeout: 60_000 });
   });
 
-  await test.step("it waits to be prepared, and the page says so without a reload", async () => {
-    await expect(box(page)).toHaveAttribute("data-state", "waiting", { timeout: 60_000 });
-    await expect(box(page)).toContainText("مستني دوره · هو اللي عليه الدور");
-    await expect(videoCell(page, "درس تجريبي")).toHaveText("مستني دوره");
+  await test.step("it is checked, prepared and put into its lesson, and the page says so without a reload", async () => {
+    await expect(box(page)).toHaveAttribute("data-state", "ready", { timeout: 90_000 });
+    await expect(box(page)).toContainText("جاهز · 0:02 · بيشتغل بمشغّل الموقع · اتعمل منه ملف صوت تلقائي");
+    await expect(videoCell(page, "درس تجريبي")).toHaveText(READY);
+    await expect(lessonRow(page, "درس تجريبي").getByRole("cell").nth(2)).toHaveText("مستخرج تلقائي من الفيديو");
     await expect(line(page)).toHaveCount(0);
     // Every part that arrived was sent once; only what was in the air at a cut, at most 24 MB, went again.
-    expect([...connection.arrived].sort()).toEqual(Array.from({ length: (FILM_MB * 1024 * 1024) / PART }, (_, index) => String(index + 1)));
+    const arrived = connection.arrived.map(Number).sort((a, b) => a - b);
+    expect(arrived).toEqual(Array.from({ length: (FILM_MB * 1024 * 1024) / PART }, (_, index) => index + 1));
   });
 
-  await test.step("«شيل» takes it away after a question", async () => {
-    await box(page).getByRole("button", { name: "شيل" }).click();
-    const question = page.getByRole("dialog");
-    await expect(question).toContainText("تلغي الفيديو ده؟");
-    await question.getByRole("button", { name: "إلغاء الفيديو" }).click();
-    await expect(box(page)).toHaveAttribute("data-state", "none");
-    await expect(videoCell(page, "درس تجريبي")).toHaveText("مفيش لسه");
+  await test.step("the next film stands beside it, and «شيل» takes only that one away, after a question", async () => {
+    await whileTheWorkerStands(async () => {
+      const question = page.getByRole("dialog");
+      await box(page).getByRole("button", { name: "استبدال" }).click();
+      await expect(question).toContainText("الفيديو الحالي هيفضل شغّال لحد ما الجديد يجهز");
+      const chooser = page.waitForEvent("filechooser");
+      await question.getByRole("button", { name: "اختار ملف" }).click();
+      await (await chooser).setFiles(testInfo.outputPath("تاني.mp4"));
+      await expect(box(page)).toHaveAttribute("data-state", "checking", { timeout: 30_000 });
+      await expect(box(page)).toContainText("اترفع. بنتأكد من الملف… تقدر تقفل المتصفح.");
+      await expect(videoCell(page, "درس تجريبي")).toContainText("بنتأكد منه");
+      await box(page).getByRole("button", { name: "شيل" }).click();
+      await expect(question).toContainText("تلغي الفيديو ده؟");
+      await question.getByRole("button", { name: "إلغاء الفيديو" }).click();
+      await expect(box(page)).toHaveAttribute("data-state", "ready");
+    });
     await page.reload();
-    await expect(panel.getByRole("radio", { name: "بدون فيديو" })).toBeChecked();
+    await expect(panel.getByRole("radio", { name: "فيديو مرفوع" })).toBeChecked();
+    await expect(box(page)).toContainText("درس تجريبي 1.mp4");
+    await expect(videoCell(page, "درس تجريبي")).toHaveText(READY);
   });
 });
 
@@ -214,6 +230,8 @@ test("two films go one after the other, and a stopped one holds the other", asyn
   await expect(box(page)).toContainText(/الرفع واقف عند \d+%\. اللي اترفع محفوظ\./);
 
   await test.step("axe, with the box and the line, in both themes and on a phone", async () => {
+    // The page came without a reload, and its title comes after it.
+    await expect(page).toHaveTitle(/سلسلة بفيديوهين|السلاسل/);
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
       for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
@@ -226,15 +244,17 @@ test("two films go one after the other, and a stopped one holds the other", asyn
     }
   });
 
-  await connection.speed(50);
-  await box(page).getByRole("button", { name: "كمّل الرفع" }).click();
-  await expect(line(page)).toContainText("2 من 2", { timeout: 60_000 });
-  await expect(line(page)).toContainText("اترفع. تجهيزه هيكمّل لوحده.");
-  await expect(line(page)).toHaveCount(0, { timeout: 15_000 });
+  // The film of the item goes before it is ready, so that the seeded data stays as other suites expect it.
+  await whileTheWorkerStands(async () => {
+    await connection.speed(50);
+    await box(page).getByRole("button", { name: "كمّل الرفع" }).click();
+    await expect(line(page)).toContainText("2 من 2", { timeout: 60_000 });
+    await expect(line(page)).toContainText("اترفع. تجهيزه هيكمّل لوحده.");
+    await expect(line(page)).toHaveCount(0, { timeout: 15_000 });
 
-  // The film of the item goes, so that the seeded data stays as other suites expect it.
-  await page.goto(`/admin/items/${SEEDED_ITEM_ID}`);
-  await box(page).getByRole("button", { name: "شيل" }).click();
-  await page.getByRole("button", { name: "إلغاء الفيديو" }).click();
-  await expect(box(page)).toHaveAttribute("data-state", "none");
+    await page.goto(`/admin/items/${SEEDED_ITEM_ID}`);
+    await box(page).getByRole("button", { name: "شيل" }).click();
+    await page.getByRole("button", { name: "إلغاء الفيديو" }).click();
+    await expect(box(page)).toHaveAttribute("data-state", "none");
+  });
 });

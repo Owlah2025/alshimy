@@ -19,7 +19,10 @@ type Playback struct {
 	// take it for one that is not public and forget it.
 	Audio       *File `json:"audio"`
 	DurationSec *int  `json:"duration_sec"`
-	Page        Page  `json:"-"`
+	// SoundIsFromVideo says that the sound has the clock of the lesson's film, so
+	// a place in the one is the same place in the other.
+	SoundIsFromVideo bool `json:"sound_is_from_video"`
+	Page             Page `json:"-"`
 }
 
 // Page says which page of the site shows a record: a lesson has its series and
@@ -40,14 +43,14 @@ func (s *Store) Playback(ctx context.Context, id string) (Playback, error) {
 	var audio storedFile
 	err = s.db.QueryRow(ctx, `
 		SELECT i.id::text, i.series_id::text, i.title, COALESCE(s.title, t.name), s.slug, i.number, i.slug, i.duration_sec,
-		       audio.public_key, audio.content_type, audio.size_bytes
+		       `+soundColumns+`
 		  FROM public_items i
 		  LEFT JOIN public_series s ON s.id = i.series_id
-		  LEFT JOIN item_types t ON t.id = i.item_type_id
-		  LEFT JOIN media_asset_versions audio ON audio.id = i.audio_asset_id
+		  LEFT JOIN item_types t ON t.id = i.item_type_id`+soundTables+`
 		 WHERE i.id = $1::uuid`, parsed.String(),
 	).Scan(&playback.ID, &playback.SeriesID, &playback.Title, &playback.Subtitle,
-		&playback.Page.SeriesSlug, &playback.Page.Number, &playback.Page.Slug, &playback.DurationSec, &audio.key, &audio.contentType, &audio.size)
+		&playback.Page.SeriesSlug, &playback.Page.Number, &playback.Page.Slug, &playback.DurationSec, &audio.key, &audio.contentType, &audio.size,
+		&playback.SoundIsFromVideo)
 	if err := one(err, "a remembered lesson"); err != nil {
 		return Playback{}, err
 	}

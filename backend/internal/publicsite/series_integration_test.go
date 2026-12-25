@@ -241,7 +241,7 @@ func TestSeriesAndLessonFiles(t *testing.T) {
 	}
 	next, err := s.store.Lesson(s.ctx, "الأربعون", 2)
 	s.must(err)
-	if next.Video == nil || *next.Video != (Video{"youtube", "abcdefghijk"}) || next.Audio != nil || next.Attachments == nil || len(next.Attachments) != 0 {
+	if next.Video == nil || *next.Video != (Video{Source: "youtube", YouTubeID: "abcdefghijk"}) || next.Audio != nil || next.Attachments == nil || len(next.Attachments) != 0 {
 		t.Errorf("a video lesson = %+v", next.Item)
 	}
 	if next.Previous == nil || next.Previous.HasVideo || !next.Previous.HasAudio {
@@ -255,12 +255,5 @@ func TestSeriesAndLessonFiles(t *testing.T) {
 	s.must(err)
 	if header.ShareImageURL != nil {
 		t.Errorf("a cover over 600 KB is shared: %s", *header.ShareImageURL)
-	}
-	// A film of ours is not offered before the page has a player for it.
-	s.exec(`UPDATE items SET video_source = 'r2', youtube_video_id = NULL, video_asset_id = $1::uuid WHERE number = 2`, s.film())
-	next, err = s.store.Lesson(s.ctx, "الأربعون", 2)
-	s.must(err)
-	if next.Video != nil {
-		t.Errorf("an R2 video is offered: %+v", next.Video)
 	}
 }

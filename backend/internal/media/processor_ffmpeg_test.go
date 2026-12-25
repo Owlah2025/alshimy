@@ -244,6 +244,11 @@ func TestAFileThatCannotBeStoredEndsTheTryBeforeTheListOfLevels(t *testing.T) {
 			var mu sync.Mutex
 			k.files.Before = func(_ context.Context, operation, key string) error {
 				if operation == "publish" && strings.HasSuffix(key, refused) {
+					// The pieces are sent side by side: another one is there first, so
+					// that there is something the processor could delete.
+					for deadline := time.Now().Add(10 * time.Second); len(k.files.PublicFiles()) == 0 && time.Now().Before(deadline); {
+						time.Sleep(time.Millisecond)
+					}
 					mu.Lock()
 					defer mu.Unlock()
 					tries++
