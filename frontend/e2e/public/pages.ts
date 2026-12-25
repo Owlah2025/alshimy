@@ -51,6 +51,9 @@ export type PublicPage = {
   title: string;
 };
 
+/** A private link that is nobody's. `track.spec.ts` has real ones. */
+export const UNKNOWN_TRACK = `/ask/track/${"A".repeat(43)}`;
+
 export const PUBLIC_PAGES: PublicPage[] = [
   { file: "page.tsx", path: "/", title: TAWHID.title },
   { file: "series/page.tsx", path: "/series", title: "المكتبة" },
@@ -61,6 +64,7 @@ export const PUBLIC_PAGES: PublicPage[] = [
   { file: "category/[slug]/page.tsx", path: "/category/رقائق", title: "رقائق" },
   { file: "schedule/page.tsx", path: "/schedule", title: "جدول الدروس" },
   { file: "ask/page.tsx", path: "/ask", title: "اسأل الشيخ" },
+  { file: "ask/track/[token]/page.tsx", path: UNKNOWN_TRACK, title: "متابعة السؤال" },
   { file: "about/page.tsx", path: "/about", title: "الشيخ أحمد بن علي الشيمي" },
   { file: "privacy/page.tsx", path: "/privacy", title: "الخصوصية" },
   { file: "search/page.tsx", path: "/search", title: "البحث" },

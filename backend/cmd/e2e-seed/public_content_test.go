@@ -214,16 +214,18 @@ func (s *publicSeeder) series(id, title, slug, description, category, status, aw
 // The public series of the prototype (Series.dc.html), with its numbers of
 // lessons and its hours.
 const (
-	tawhidSeriesID    = "5e000000-0000-0000-0000-000000000001"
-	nawawiSeriesID    = "5e000000-0000-0000-0000-000000000002"
-	juzAmmaSeriesID   = "5e000000-0000-0000-0000-000000000003"
-	abiShujaSeriesID  = "5e000000-0000-0000-0000-000000000004"
-	riyadSeriesID     = "5e000000-0000-0000-0000-000000000005"
-	seededYouTubeID   = "xxxxxxxxxxx"
-	secretYouTubeID   = "SECRET-0001"
-	secretIDPrefix    = "5ec2e7"
-	nawawiMatnSize    = 1_258_291 // 1.2 MB, as drawn
-	onePagePDFFixture = "../frontend/e2e/fixtures/one-page.pdf"
+	tawhidSeriesID   = "5e000000-0000-0000-0000-000000000001"
+	nawawiSeriesID   = "5e000000-0000-0000-0000-000000000002"
+	juzAmmaSeriesID  = "5e000000-0000-0000-0000-000000000003"
+	abiShujaSeriesID = "5e000000-0000-0000-0000-000000000004"
+	riyadSeriesID    = "5e000000-0000-0000-0000-000000000005"
+	seededYouTubeID  = "xxxxxxxxxxx"
+	// Lesson 3 of the Forty, which the Track artboard's answer points into.
+	nawawiSeriesLesson = "1e550000-0000-0000-0002-000000000003"
+	secretYouTubeID    = "SECRET-0001"
+	secretIDPrefix     = "5ec2e7"
+	nawawiMatnSize     = 1_258_291 // 1.2 MB, as drawn
+	onePagePDFFixture  = "../frontend/e2e/fixtures/one-page.pdf"
 )
 
 func lessonID(series, number int) string {
@@ -499,9 +501,27 @@ func (s *publicSeeder) schedule() error {
 	return nil
 }
 
+// voice is a recorded answer that belongs to no question yet.
+func (s *publicSeeder) voice() error {
+	if err := s.store.PutObject(s.ctx, seededVoiceFolder+"answer.mp3", silentMP3(seededVoiceLength), "audio/mpeg"); err != nil {
+		return err
+	}
+	if err := s.exec(`INSERT INTO media_assets (id, kind, owner_account_id) VALUES ($1::uuid, 'VOICE', $2::uuid)`, seededVoiceID, seededAdminID); err != nil {
+		return err
+	}
+	return s.exec(`
+		INSERT INTO media_asset_versions (id, logical_asset_id, kind, state, storage_object_key, storage_object_version,
+		                                  content_type, size_bytes, duration_sec, voice_folder)
+		VALUES ($1::uuid, $1::uuid, 'VOICE', 'READY', 'source/' || $1::text, 'v1', 'audio/webm', 1000, $2, $3)`,
+		seededVoiceID, seededVoiceLength, seededVoiceFolder)
+}
+
 // questions are published answers, whose askers are gone already, and two that
 // nobody but an admin may see: one that waits, and one with a private answer.
 func (s *publicSeeder) questions() error {
+	if err := s.voice(); err != nil {
+		return fmt.Errorf("recording: %w", err)
+	}
 	for i, v := range []struct{ title, body, category, visibility string }{
 		{"سؤال تجريبي عن الجمع بين الصلاتين في السفر", "[نص رد الشيخ]", "فقه", "publishable"},
 		{"سؤال تجريبي عن قصر الصلاة في السفر القصير", "[نص رد الشيخ]", "فقه", "publishable"},
