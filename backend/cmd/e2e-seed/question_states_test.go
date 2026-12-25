@@ -46,8 +46,9 @@ var questionStates = []struct {
 		`UPDATE answers SET body = '[نص رد الشيخ بعد التعديل]', voice_version_id = NULL, edited_at = now(), revision = 2 WHERE question_id = ` + theQuestion,
 		`INSERT INTO answer_deliveries (question_id, revision, channel, status, reason) VALUES (` + theQuestion + `, 2, 'email', 'failed', 'email_refused')`,
 	}},
-	{"undelivered", []string{`UPDATE answer_deliveries SET status = 'failed', reason = 'email_refused'
-			WHERE status <> 'cancelled' AND question_id = ` + theQuestion}},
+	// Wherever the worker is with the newest one.
+	{"undelivered", []string{`UPDATE answer_deliveries SET status = 'failed', reason = 'email_refused', sent_at = NULL, claim = NULL, claimed_until = NULL
+			WHERE id = (SELECT id FROM answer_deliveries WHERE status <> 'cancelled' AND question_id = ` + theQuestion + ` ORDER BY created_at DESC, id LIMIT 1)`}},
 	{"closed", []string{`UPDATE questions SET status = 'closed', finished_at = now(), close_reason = 'unclear' WHERE code = $1`}},
 	{"deleted", []string{`DELETE FROM questions WHERE code = $1`}},
 }

@@ -192,6 +192,12 @@ func main() {
 		return
 	}
 
+	courier, err := buildCourier(pool, cfg)
+	if err != nil {
+		exitWorker(logger, "answer_courier_build", logging.ErrorClassOf(err))
+		return
+	}
+
 	mux := asynq.NewServeMux()
 	if err := worker.Register(mux); err != nil {
 		exitWorker(logger, "worker_registration", logging.ErrorClassOf(err))
@@ -309,6 +315,13 @@ func main() {
 			runEmailDispatcher(ctx, emailDispatcher, logger)
 		}
 	}()
+	answersDone := make(chan struct{})
+	go func() {
+		defer close(answersDone)
+		if courier != nil {
+			runEvery(ctx, answersTurn, logger, answerJobs(courier))
+		}
+	}()
 
 	<-ctx.Done()
 	logger.WorkerLifecycle(logging.WorkerDraining)
@@ -326,6 +339,7 @@ func main() {
 	<-verificationDone
 	<-filmCheckDone
 	<-emailDispatcherDone
+	<-answersDone
 	<-contentPurgeDone
 	<-youTubeSyncDone
 	<-youTubeVideosDone
@@ -348,14 +362,7 @@ func buildTransactionalEmailDispatcher(dependencies transactionalEmailDependenci
 	if err != nil {
 		return nil, err
 	}
-	renderer, err := transactionalemail.NewRenderer(transactionalemail.RendererOptions{
-		PublicOrigin: dependencies.config.PublicOrigin(), FromAddress: dependencies.config.Email().FromAddress(),
-		FromName: dependencies.config.Email().FromName(), ReplyTo: dependencies.config.Email().ReplyTo(),
-	})
-	if err != nil {
-		return nil, err
-	}
-	sender, err := transactionalEmailSender(dependencies.config.Email())
+	renderer, sender, err := buildEmail(dependencies.config)
 	if err != nil {
 		return nil, err
 	}
@@ -363,6 +370,19 @@ func buildTransactionalEmailDispatcher(dependencies transactionalEmailDependenci
 		Repository: repository, Outbox: dependencies.outbox, Renderer: renderer, Sender: sender,
 		Observer: dependencies.observer, LeaseDuration: dependencies.config.Email().Timeout() + time.Minute,
 	})
+}
+
+// buildEmail is what every email of the site needs: its shell and its way out.
+func buildEmail(cfg *config.Config) (*transactionalemail.Renderer, transactionalemail.Sender, error) {
+	settings := cfg.Email()
+	renderer, err := transactionalemail.NewRenderer(transactionalemail.RendererOptions{
+		PublicOrigin: cfg.PublicOrigin(), FromAddress: settings.FromAddress(), FromName: settings.FromName(), ReplyTo: settings.ReplyTo(),
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	sender, err := transactionalEmailSender(settings)
+	return renderer, sender, err
 }
 
 func transactionalEmailSender(settings config.EmailSettings) (transactionalemail.Sender, error) {

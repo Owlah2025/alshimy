@@ -120,6 +120,9 @@ test("an answer in writing is kept while it is written, goes out once, and the a
   // Longer than the two seconds of a draft: nothing comes after the answer.
   await page.waitForTimeout(3_000);
   expect(sentByPage).toEqual(["POST answer"]);
+  // The page says by itself that the answer is out.
+  await expect(page.getByTestId("sent")).toHaveText("اتبعت الرد بالإيميل. الرد خاص ومش هيتنشر.");
+  await expect(page.getByTestId("deliveries").getByRole("listitem")).toHaveText(/^اتبعت بالإيميل · /);
   await expect(page.getByTestId("answer-view")).toHaveText(ANSWER);
   await expectAccessible(page, "a question that was answered");
 
@@ -303,7 +306,9 @@ test("a sent answer changes only by «عدّل», and asks before a correction i
   await expect(page.getByTestId("deliveries")).toContainText("الرد ما وصلش. الإيميل ده مش بيستقبل.");
   await page.getByRole("button", { name: "ابعته تاني" }).click();
   await expect(said(page)).toHaveText("بيتبعت تاني.");
-  await expect(page.getByTestId("deliveries").getByRole("listitem").first()).toHaveText("بيتبعت…");
+  const newest = page.getByTestId("deliveries").getByRole("listitem").first();
+  await expect(newest).toHaveText("بيتبعت…");
+  await expect(newest).toHaveText(/^اتبعت بالإيميل · /);
 });
 
 test("the tab «الأسئلة» of the settings says how many a day, and holds the sheikh's introduction", async ({ context }) => {

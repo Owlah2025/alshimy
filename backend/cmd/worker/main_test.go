@@ -99,3 +99,14 @@ func TestWorkerClearsTheEdgeWhenItIsConfigured(t *testing.T) {
 		t.Fatalf("with Cloudflare the purge uses %T", cleared)
 	}
 }
+
+// Without emails answers stay where they are, and the worker still starts.
+func TestWorkerBuildsTheCourierWithTheEmails(t *testing.T) {
+	courier, err := buildCourier(&pgxpool.Pool{}, workerConfig(t, true, string(config.EmailProviderMailpit)))
+	if err != nil || courier == nil {
+		t.Fatalf("with emails: %v, %v", courier, err)
+	}
+	if courier, err := buildCourier(&pgxpool.Pool{}, workerConfig(t, false, string(config.EmailProviderFake))); err != nil || courier != nil {
+		t.Fatalf("without emails: %v, %v", courier, err)
+	}
+}

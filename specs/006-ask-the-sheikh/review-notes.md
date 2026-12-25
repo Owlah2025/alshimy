@@ -262,9 +262,9 @@ twenty a day and the other specs of the panel ask too.
 
 ## Part 5: the answer arrives (T038–T048), begun
 
-**Email (T038–T040, and T041 without the loop of the worker)**
+**Email (T038–T042)**
 
-- **Not finished**: `Courier` is built and tried, but nothing in `cmd/worker` calls it yet. An answer is stored and waits.
+- The worker brings one answer every two seconds, on a loop of its own, and none while emails are switched off.
 - `SendFailure` has the number of the provider's answer now. "401, 403" of the contract cannot be told by the names alone:
   Resend calls a domain that ended `validation_error`, as it does a refused address.
 - When the day's emails are used up, the waiting answers say so in the panel at once, not only when Resend refused one.
@@ -272,6 +272,8 @@ twenty a day and the other specs of the panel ask too.
 - An answer whose only part was a lesson that is hidden now is still announced: the page says what happened.
 - A recording alone is announced with «الرد صوتي (3:05). اسمعه في صفحة المتابعة.», because «فيه كمان» needs something before it.
 - `email-preview` counts three emails now, and its test with it (BR-T1).
+- The journey through the browser is `e2e/ask-and-answer.spec.ts`. Two older specs of the panel say now what comes after «بيتبعت…»: the
+  answer is really on its way in them.
 - **New words for Ahmed**: the sentence about a recording alone, «رقم السؤال: …» under the title, «درس ليه علاقة بسؤالك: …، من الدقيقة …», and
   the preview line «تقدر تشوف الرد كله في صفحة متابعة سؤالك.»
 
@@ -283,4 +285,3 @@ twenty a day and the other specs of the panel ask too.
 - In the same place: only the sounds of the two levels are filled with silence up to the end of the picture, so that memory does not grow
   with a sound that ends early. And `host-check.sh` says something when a film of the site answers 404 or 5xx (review of `b506293`).
 - T058 deletes the rows of `question_counters` that are older than yesterday, with a test (review of `d2cc569`).
-- The 28 accepted pictures that changed in more than the menu wait for Ahmed: `admin-settings*`, `own-sessions`, `admin-film-back`.
