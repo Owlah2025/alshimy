@@ -260,6 +260,46 @@ Lines of Go, code and tests apart:
   and the second one stopped with an error. Each run has its own file now. `faults.sh` ends another run in the middle on
   purpose; a small copy of the old check failed in the same way as the rehearsal, and the new one does not.
 
+## The whole on a laptop (T054)
+
+**The site while a film is prepared (SC-004).** A film of 900 seconds, 1080p, 1.68 GB, was prepared by the run's own worker. Meanwhile
+Lighthouse looked at a lesson with our film and at one from YouTube, on a phone's settings, and 200 answers of four public pages were
+asked for, four at a time. The program that prepares had two processors, as in `deploy/compose.yaml`.
+
+| | Our film | YouTube | Half of the answers | 95 of 100 | Slowest | Wrong |
+|---|---|---|---|---|---|---|
+| Before | 87 | not asked | 58 ms | 90 ms | 177 ms | 0 |
+| At 2 to 19 % | 87 | 85 | 69 ms | 108 ms | 215 ms | 0 |
+| At 19 to 27 % | 87 | 87 | 62 ms | 102 ms | 145 ms | 0 |
+| At 27 to 35 % | 86 | 86 | 61 ms | 101 ms | 135 ms | 0 |
+
+Accessibility was 100 each time. The film was ready after 328 seconds. The budget is 85 and 500 ms, so the score has little room: it is the
+same without a film being prepared, and comes from the page itself (its largest part is there after about 4 seconds on the slow line
+that Lighthouse plays).
+
+An earlier measurement, without the limit of two processors, gave **46** once, in its first round, and 85 to 88 in the six others. In that
+round the measuring browser itself had next to no processor (Lighthouse's own mark for the machine was 336 instead of about 2,000),
+and the page's own answers stayed fast (95 of 100 in 152 ms). On a visitor's phone nothing competes with the page. The number that
+counts is the server's, in T062.
+
+**Kept tests.** CI runs all of them on every push. Which tests were turned round, and why, stands in plan.md and in their commits.
+
+**What is shipped.** Everything that was added since `ea0ae06` was searched. No key, password or address of a storage. The only real
+addresses are alshimy.com and media.alshimy.com, which are public, YouTube's, and pages of documentation. "R2" is in no word that a
+screen shows (`strings.test.ts` checks it).
+
+**Size of the code**, `ea0ae06` to the end of this part, without pictures:
+
+| | Added | Taken out |
+|---|---|---|
+| `backend`, without tests | 4,436 | 4,609 |
+| Its tests | 7,626 | 6,042 |
+| `frontend/src`, without tests | 3,067 | 591 |
+| Its tests, in the browser too | 2,700 | 52 |
+| `deploy`, `scripts`, `.github` | 453 | 44 |
+
+So the server's code is smaller than before, although it can do more.
+
 ## The quickstart from the first line (T057)
 
 Walked on 2026-12-25 on a new clone with a Docker stack of its own, and all of it taken away afterwards. A small program pressed
