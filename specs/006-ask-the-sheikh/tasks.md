@@ -44,9 +44,9 @@ assumed answers are built. Q1, Q5 and the 20 emails kept for codes are one const
 
 ## Phase 1: Setup
 
-- [ ] T001 Compare the merged 005 with `1b87782`: A1–A8 of [spec.md](spec.md), the number of the migration, the parts table of [plan.md](plan.md), the text of `media_asset_versions_enforce_immutability` in `0005`, the names of 005's protection of ffmpeg, of its folder functions and of the player's owner. Correct the documents of this feature before any code when something moved
-- [ ] T002 [P] `docs/product/BUSINESS_RULES.md`: `BR-Q4` with Q5, `BR-D1` with Q1 once answered, the sentence about a changed published answer beside `BR-N7` (Q9); `docs/product/PRD.md` §4.6–§4.8, §5.1, §5.4, §5.7 (introduction), OQ-13; no `[DECIDED]` rule changes a word (FR-047)
-- [ ] T003 [P] `docs/product/ARCHITECTURE.md` §3 (jobs), §4 (tables; no `ip_hash`, no normalised email in `questions`), §9 (recordings of admins without a scan, Q17), §5.2 (address of the webhook, reply in the call, one-way link), §5.3 (own ledger, day from midnight UTC, 20 kept), §6 (recordings private until published); `docs/product/OPERATIONS_COSTS.md` (emails, recordings); `specs/009-deployment/` `edge.md` (headers, opened addresses), `configuration.md` (new names) (FR-047, SC-012)
+- [X] T001 Compare the merged 005 with `1b87782`: A1–A8 of [spec.md](spec.md), the number of the migration, the parts table of [plan.md](plan.md), the text of `media_asset_versions_enforce_immutability` in `0005`, the names of 005's protection of ffmpeg, of its folder functions and of the player's owner. Correct the documents of this feature before any code when something moved
+- [X] T002 [P] `docs/product/BUSINESS_RULES.md`: `BR-Q4` with Q5, `BR-D1` with Q1 once answered, the sentence about a changed published answer beside `BR-N7` (Q9); `docs/product/PRD.md` §4.6–§4.8, §5.1, §5.4, §5.7 (introduction), OQ-13; no `[DECIDED]` rule changes a word (FR-047)
+- [X] T003 [P] `docs/product/ARCHITECTURE.md` §3 (jobs), §4 (tables; no `ip_hash`, no normalised email in `questions`), §9 (recordings of admins without a scan, Q17), §5.2 (address of the webhook, reply in the call, one-way link), §5.3 (own ledger, day from midnight UTC, 20 kept), §6 (recordings private until published); `docs/product/OPERATIONS_COSTS.md` (emails, recordings); `specs/009-deployment/` `edge.md` (headers, opened addresses), `configuration.md` (new names) (FR-047, SC-012)
 
 ---
 
