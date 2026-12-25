@@ -148,7 +148,7 @@ func TestRealFilms(t *testing.T) {
 				}
 				return
 			}
-			if got := strings.Join(asked(t, "-show_entries", "stream=codec_name,sample_rate,channels", sound), " "); got != "mp3,48000,1" {
+			if got := strings.Join(asked(t, "-show_entries", "stream=codec_name,sample_rate,channels,bit_rate", sound), " "); got != "mp3,48000,1,64000" {
 				t.Errorf("the sound file is %s", got)
 			}
 			if got := seconds(asked(t, "-show_entries", "format=duration", sound)[0]); !sameLength(got, want) {
@@ -348,6 +348,8 @@ func TestHostileFilms(t *testing.T) {
 		{"a kind that is not allowed", made("kind.mov", drawn(small), []string{"-t", "2", "-c:v", "mjpeg", "-pix_fmt", "yuvj420p"}), []failureCategory{failureVideoFormat}},
 		{"sound of a kind that is not allowed", made("kind.mov", drawn(small), drawn(tone), []string{"-t", "2"}, h264, []string{"-c:a", "pcm_mulaw"}),
 			[]failureCategory{failureVideoSound}},
+		{"sound in Opus", made("opus.mp4", drawn(small), drawn(tone), []string{"-t", "2"}, h264, []string{"-c:a", "libopus"}), []failureCategory{failureVideoSound}},
+		{"sound in FLAC", made("flac.mp4", drawn(small), drawn(tone), []string{"-t", "2"}, h264, []string{"-c:a", "flac", "-strict", "-2"}), []failureCategory{failureVideoSound}},
 		{"five hours", made("long.mp4", drawn("testsrc2=size=64x64:rate=1/10"), []string{"-t", "18000"}, h264), []failureCategory{failureVideoTooLong}},
 		{"no byte of picture", editBox(t, good, "moov/trak:0/mdia/minf/stbl/stsz", func(box []byte) []byte {
 			clear(box[12:])

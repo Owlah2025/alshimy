@@ -434,7 +434,8 @@ func TestConcurrentLessonNumbers(t *testing.T) {
 	}
 }
 
-// BR-C4, FR-007: a YouTube link or no video now; R2 video waits for spec 005.
+// BR-C4, FR-007: a YouTube link or no video. Our film comes by itself when it is
+// ready (spec 005), so choosing it without one is refused.
 func TestVideoSource(t *testing.T) {
 	f := newFixture(t)
 	lesson := f.lesson(f.series("سلسلة", f.category("فقه")), 1)
@@ -446,7 +447,7 @@ func TestVideoSource(t *testing.T) {
 	_, err = update(1, ItemInput{VideoSource: Some("youtube"), YouTubeURL: Some("https://example.com/watch?v=dQw4w9WgXcQ")})
 	f.wantField(err, "youtube_url", CodeNotYouTube)
 	_, err = update(1, ItemInput{VideoSource: Some("r2")})
-	f.wantField(err, "video_source", CodeSourceLater)
+	f.wantField(err, "video_source", CodeOwnVideoNotReady)
 
 	item, err := update(1, ItemInput{VideoSource: Some("youtube"), YouTubeURL: Some("https://youtu.be/dQw4w9WgXcQ?t=4")})
 	f.must(err)

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { HLSPlayer } from "@/components/media/hls-player";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { adminMessage } from "@/lib/admin/messages";
 import { contentApi, type Item } from "@/lib/api/content";
@@ -28,14 +29,15 @@ export function useFilmView(item: Item | null): FilmView {
 /**
  * «فيديو مرفوع» in the form of a lesson (spec 005, D7–D13, D20): choosing a film, and what became of
  * it. Everything here acts at once and belongs to the lesson, not to the form: nothing waits for
- * «حفظ الدرس», and nothing here makes the form unsaved.
+ * «حفظ الدرس», and nothing here makes the form unsaved. Only «شيل» under the film that the lesson shows
+ * is a choice of the form, `onRemove`.
  */
-export function OwnVideoField({ item, href }: { item: Item | null; href: string }) {
+export function OwnVideoField({ item, href, onRemove }: { item: Item | null; href: string; onRemove: () => void }) {
   if (!item) return <p className="rounded-[10px] bg-background p-3 text-[13px] text-nav-muted">{copy.saveFirst}</p>;
-  return <FilmBox item={item} href={href} />;
+  return <FilmBox item={item} href={href} onRemove={onRemove} />;
 }
 
-function FilmBox({ item, href }: { item: Item; href: string }) {
+function FilmBox({ item, href, onRemove }: { item: Item; href: string; onRemove: () => void }) {
   const { queue, changed } = useUploads();
   const jobs = useFilmJobs();
   const view = useFilmView(item);
@@ -45,6 +47,8 @@ function FilmBox({ item, href }: { item: Item; href: string }) {
   const choosing = useAction();
   const removal = useAction();
   const retrial = useAction();
+  const acceptance = useAction();
+  const [playing, setPlaying] = React.useState<string | null>(null);
 
   const job = jobs.find((film) => film.itemID === item.id) ?? null;
   const upload = item.video_upload;
@@ -80,6 +84,10 @@ function FilmBox({ item, href }: { item: Item; href: string }) {
     </button>
   );
   const chooseOther = button(copy.chooseOther, pick);
+  // A film can be looked at before visitors see it (Q7).
+  const film = ready ?? (view.kind === "no_sound" ? view.upload : null);
+  const watched = film?.url && playing === film.asset_id ? film.url : null;
+  const play = film && !watched ? button(copy.play, () => setPlaying(film.asset_id)) : null;
   const remove = (label: string) => button(label, () => setAsking("cancel"), true);
 
   const bar = (fraction: number, label: string) => (
@@ -105,7 +113,7 @@ function FilmBox({ item, href }: { item: Item; href: string }) {
               ) : null}
             </>
           ),
-          buttons: button(copy.replace, () => setAsking("replace")),
+          buttons: [play, button(copy.replace, () => setAsking("replace")), button(strings.content.remove, onRemove, true)],
         };
       case "queued": {
         const first = jobs.find((film) => film.status !== "sent" && film.status !== "failed" && film.itemID !== item.id);
@@ -186,7 +194,15 @@ function FilmBox({ item, href }: { item: Item; href: string }) {
               <p className={line}>{copy.silent.body}</p>
             </>
           ),
-          buttons: [chooseOther, remove(strings.content.remove)],
+          buttons: [
+            play,
+            button(
+              copy.accept,
+              () => void acceptance.run(() => contentApi.acceptVideo(item.id, view.upload.asset_id).then(() => undefined).finally(() => changed(item.id))),
+            ),
+            chooseOther,
+            remove(strings.content.remove),
+          ],
         };
       case "failed":
         return {
@@ -219,7 +235,8 @@ function FilmBox({ item, href }: { item: Item; href: string }) {
   })();
 
   const empty = view.kind === "none" && !ready;
-  const problem = choosing.error instanceof OtherFile ? copy.notTheSame : choosing.error ? adminMessage(choosing.error) : null;
+  const refusal = choosing.error ?? retrial.error ?? acceptance.error;
+  const problem = refusal instanceof OtherFile ? copy.notTheSame : refusal ? adminMessage(refusal) : null;
   const status = copy.announce[ready ? "ready" : view.kind];
 
   return (
@@ -269,14 +286,19 @@ function FilmBox({ item, href }: { item: Item; href: string }) {
                 <span className="shrink-0 text-muted-foreground">{formatBytes(named.size)}</span>
               </div>
             ) : null}
+            {watched ? (
+              <div className="mt-2.5">
+                <HLSPlayer url={watched} label={named?.name ?? ""} unavailableLabel={copy.notPlaying} />
+              </div>
+            ) : null}
             {body.text}
             <div className="-mb-2 flex flex-wrap gap-x-3">{body.buttons}</div>
           </>
         )}
       </div>
-      {problem ?? retrial.error ? (
+      {problem ? (
         <p role="alert" className="text-[13px] font-medium text-destructive">
-          {problem ?? adminMessage(retrial.error)}
+          {problem}
         </p>
       ) : null}
       <Meanwhile item={item} view={view} />

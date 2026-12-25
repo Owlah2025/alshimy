@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createListeningStore, LISTENING_KEY, offeredPosition, PLAYER_KEY, SPEED_KEY, type Listened } from "./listening-store";
+import {
+  createListeningStore,
+  isStarted,
+  LISTENING_KEY,
+  offeredPosition,
+  opensOnSound,
+  PLAYER_KEY,
+  QUALITY_KEY,
+  SPEED_KEY,
+  type Listened,
+} from "./listening-store";
 
 function memory(start: Record<string, string> = {}) {
   const values = new Map(Object.entries(start));
@@ -124,4 +134,89 @@ test("whoever listens is told, until they leave", () => {
   leave();
   store.keep(lesson, 65, 2535);
   assert.equal(told, 2);
+});
+
+/** The film of the lesson (spec 005, FR-027, FR-028). */
+const film = { ...lesson, medium: "video" as const };
+
+test("the film and a sound file by hand keep a place each", () => {
+  const { store } = memory();
+  store.keep(lesson, 300, 2535, 1000);
+  store.keep(film, 750, 2400, 2000);
+  const watched = store.all()[lesson.id];
+  assert.deepEqual(watched, { s: "series-1", p: 300, d: 2535, v: 750, w: 2400, film: true, done: false, at: 2000 });
+  assert.deepEqual([offeredPosition(watched), offeredPosition(watched, "video")], [300, 750]);
+  // The other way round.
+  store.keep(lesson, 310, 2535, 3000);
+  const heard = store.all()[lesson.id];
+  assert.deepEqual(heard, { s: "series-1", p: 310, d: 2535, v: 750, w: 2400, done: false, at: 3000 });
+  assert.deepEqual([offeredPosition(heard), offeredPosition(heard, "video")], [310, 750]);
+});
+
+test("a film and its own sound are one recording: both offer what was used last, also after a new visit", () => {
+  const { values, store } = memory();
+  store.keep(lesson, 300, 2400);
+  store.keep(film, 1800, 2400);
+  const later = memory({ [LISTENING_KEY]: values.get(LISTENING_KEY)! }).store;
+  for (const medium of ["audio", "video"] as const) assert.equal(offeredPosition(later.all()[lesson.id], medium, true), 1800);
+  later.keep(lesson, 1900, 2400);
+  for (const medium of ["audio", "video"] as const) assert.equal(offeredPosition(later.all()[lesson.id], medium, true), 1900);
+});
+
+test("an entry from before films is about the sound", () => {
+  const old: Listened = { s: null, p: 760, d: 2535, done: false, at: 1 };
+  const { store } = memory({ [LISTENING_KEY]: JSON.stringify({ [lesson.id]: old }) });
+  const listened = store.all()[lesson.id];
+  assert.deepEqual([offeredPosition(listened), offeredPosition(listened, "video"), offeredPosition(listened, "video", true)], [760, null, 760]);
+  assert.equal(opensOnSound(listened, null), true);
+  assert.equal(opensOnSound(listened, { soundIsFromVideo: true }), true);
+});
+
+test("a lesson opens on what was used last", () => {
+  const { store } = memory();
+  assert.equal(opensOnSound(undefined, { soundIsFromVideo: true }), false);
+  store.keep(lesson, 300, 2535);
+  store.keep(film, 750, 2400);
+  for (const soundIsFromVideo of [true, false]) assert.equal(opensOnSound(store.all()[lesson.id], { soundIsFromVideo }), false);
+  // The lesson went back to YouTube, which leaves no place: its sound is what there is to go on with.
+  assert.equal(opensOnSound(store.all()[lesson.id], null), true);
+  store.keep(lesson, 310, 2535);
+  for (const soundIsFromVideo of [true, false]) assert.equal(opensOnSound(store.all()[lesson.id], { soundIsFromVideo }), true);
+});
+
+test("a lesson that was only watched is begun, and heard at 95% of the film", () => {
+  const { store } = memory();
+  store.keep(film, 9, 1000);
+  assert.deepEqual(store.all(), {});
+  store.keep(film, 40, 1000);
+  assert.deepEqual([isStarted(store.all()[lesson.id]), store.all()[lesson.id].done], [true, false]);
+  store.keep(film, 950, 1000);
+  assert.equal(store.all()[lesson.id].done, true);
+});
+
+test("a mark keeps both places, and its taking back clears both", () => {
+  const { store } = memory();
+  store.keep(lesson, 300, 2535);
+  store.keep(film, 750, 2400);
+  store.mark(lesson, true, 2400, 5);
+  assert.deepEqual(store.all()[lesson.id], { s: "series-1", p: 300, d: 2400, v: 750, w: 2400, film: true, done: true, at: 5 });
+  store.mark(lesson, false, 2400, 6);
+  assert.deepEqual(store.all()[lesson.id], { s: "series-1", p: 0, d: 2400, done: false, at: 6 });
+  assert.equal(isStarted(store.all()[lesson.id]), false);
+});
+
+test("a broken place of a film drops the record", () => {
+  const good = { s: null, p: 60, d: 2535, v: 70, w: 2400, film: true, done: false, at: 1 };
+  const broken = { a: { ...good, v: "70" }, b: { ...good, w: -1 }, c: { ...good, film: false } };
+  assert.deepEqual(memory({ [LISTENING_KEY]: JSON.stringify({ good, ...broken }) }).store.all(), { good });
+});
+
+test("the quality is remembered, and something else is «تلقائي»", () => {
+  const { store } = memory();
+  assert.equal(store.quality(), "auto");
+  store.keepQuality(480);
+  assert.equal(store.quality(), 480);
+  store.keepQuality("auto");
+  assert.equal(store.quality(), "auto");
+  for (const text of ["", "x", "-480", "4.5"]) assert.equal(memory({ [QUALITY_KEY]: text }).store.quality(), "auto");
 });

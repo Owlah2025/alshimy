@@ -318,6 +318,16 @@ export const strings = {
       cancelConfirm: "إلغاء الفيديو",
       replaceTitle: "تستبدل الفيديو؟",
       replaceBody: "الفيديو الحالي هيفضل شغّال لحد ما الجديد يجهز، وبعدها هيتمسح هو وصوته خلال 30 يوم.",
+      play: "شغّل الفيديو",
+      notPlaying: "الفيديو مش راضي يشتغل. اتأكد من النت.",
+      accept: "حطّه في الدرس",
+      /** Before the save that takes our film away (D14). `withSound`: the lesson loses the sound of the film as well. */
+      instead: {
+        title: { youtube: "ترجّع الدرس ليوتيوب؟", none: "تشيل الفيديو؟" },
+        body: (withSound: boolean) =>
+          `الفيديو المرفوع هيتشال من الدرس،${withSound ? " ومعاه الصوت المستخرج منه،" : ""} وهيتمسح بعد 30 يوم. لو احتجته تاني هترفعه من جديد.`,
+        confirm: { youtube: "رجّعه ليوتيوب", none: "شيل الفيديو" },
+      },
       /** The badges of the tables. */
       badges: {
         ready: "مرفوع · جاهز",
@@ -329,7 +339,7 @@ export const strings = {
         silent: "مرفوع · من غير صوت",
         failed: "مرفوع · فشل",
       },
-      sound: { video: "مستخرج تلقائي من الفيديو", later: "هيتعمل بعد المعالجة" },
+      sound: { video: "مستخرج تلقائي من الفيديو", later: "هيتعمل بعد المعالجة", listen: "اسمعه", isBack: "رجع الصوت المستخرج من الفيديو." },
       /** What a screen reader hears once when the state changes under an open form. */
       announce: {
         none: "",
@@ -1032,7 +1042,7 @@ export const strings = {
       noAccount: { title: "المشاهدة والاستماع بدون حساب", text: "لا يحتاج الاستماع أو المشاهدة أو البحث إلى حساب." },
       device: {
         title: "ما يبقى على جهازك",
-        text: "مكان توقفك في كل درس، والدروس التي سمعتها، وآخر درس في المشغّل، وسرعة التشغيل، واختيارك للوضع الفاتح أو الداكن. تُحفظ في متصفحك فقط ولا نحفظها عندنا، ويمكنك مسحها من إعدادات المتصفح.",
+        text: "مكان توقفك في كل درس، والدروس التي سمعتها، وآخر درس في المشغّل، وسرعة التشغيل، وجودة الفيديو، واختيارك للوضع الفاتح أو الداكن. تُحفظ في متصفحك فقط ولا نحفظها عندنا، ويمكنك مسحها من إعدادات المتصفح.",
       },
       account: {
         title: "لو أنشأت حسابًا",
@@ -1166,6 +1176,23 @@ export const strings = {
       fromStart: "من الأول",
       next: "الدرس التالي",
       playNext: "شغّل الدرس التالي",
+      /** Our own film (spec 005, contracts/ui-routes.md). */
+      site: "مشغّل الموقع",
+      openNext: "افتح الدرس التالي",
+      waiting: "بيحمّل…",
+      quality: {
+        label: "الجودة",
+        button: (quality: number | "auto") => `الجودة: ${quality === "auto" ? "تلقائي" : quality}`,
+        /** `saves`: the smallest of them. */
+        choice: (quality: number | "auto", saves: boolean) =>
+          quality === "auto" ? "تلقائي" : saves ? `أقل · ${quality} · بيوفّر نت` : `عالية · ${quality}`,
+      },
+      fullScreen: "ملء الشاشة",
+      filmError: "الفيديو مش راضي يشتغل. اتأكد من النت.",
+      cannotPlay: "المتصفح ده مش بيشغّل الفيديو.",
+      cannotPlaySound: "تقدر تسمع الدرس من «صوت فقط».",
+      lockHint: "هتقفل الشاشة؟ اختار «صوت فقط» والدرس يكمّل.",
+      needsScript: "الفيديو محتاج جافاسكريبت شغّال في المتصفح.",
     },
     share: {
       title: "مشاركة",

@@ -2,6 +2,7 @@ package content
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -250,6 +251,8 @@ func (s *Service) Purge(ctx context.Context, store media.RetiredFileStore) (Purg
 		assets, err := collect(ctx, tx, pgx.RowTo[string], `
 			SELECT asset_id::text FROM item_attachments WHERE item_id = ANY($1::uuid[])
 			UNION SELECT audio_asset_id::text FROM items WHERE id = ANY($1::uuid[]) AND audio_asset_id IS NOT NULL
+			UNION SELECT video_asset_id::text FROM items WHERE id = ANY($1::uuid[]) AND video_asset_id IS NOT NULL
+			UNION SELECT pending_video_asset_id::text FROM items WHERE id = ANY($1::uuid[]) AND pending_video_asset_id IS NOT NULL
 			UNION SELECT cover_asset_id::text FROM series WHERE id = ANY($2::uuid[]) AND cover_asset_id IS NOT NULL
 			UNION SELECT matn_asset_id::text FROM series WHERE id = ANY($2::uuid[]) AND matn_asset_id IS NOT NULL
 		`, items, series)
@@ -282,6 +285,7 @@ func (s *Service) Purge(ctx context.Context, store media.RetiredFileStore) (Purg
 	}
 	// One second past the limit, so the files retired just above are included.
 	files, err := media.DeleteRetiredFiles(ctx, s.db, store, now.Add(time.Second))
-	result.Files = files
-	return result, err
+	films, filmErr := media.DeleteRetiredFilms(ctx, s.db, store, now.Add(time.Second))
+	result.Files = files + films
+	return result, errors.Join(err, filmErr, media.DeleteFilmOriginals(ctx, s.db, store, now))
 }
