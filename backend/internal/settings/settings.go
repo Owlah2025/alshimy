@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -56,12 +57,24 @@ type Settings struct {
 	MosqueMapURL   *string `json:"mosque_map_url"`
 	SheikhRoleLine *string `json:"sheikh_role_line"`
 	AboutText      string  `json:"about_text"`
+	Questions
 	// What the live check knows of the channel in youtube_url (spec 004, FR-021).
 	// Both are null until it has looked at a new link. They are not written here.
 	YouTubeChannel        *Channel  `json:"youtube_channel"`
 	YouTubeChannelProblem *string   `json:"youtube_channel_problem"`
 	Version               int       `json:"version"`
 	UpdatedAt             time.Time `json:"updated_at"`
+}
+
+// Questions is what an admin sets for «اسأل الشيخ» (spec 006, FR-002, FR-006,
+// FR-043). The introduction is the sheikh's own, so nothing stands in its place
+// while it is empty. What a visitor may know of it is in GET /ask.
+type Questions struct {
+	IntakeOpen        bool   `json:"question_intake_open"`
+	ClosedMessage     string `json:"question_closed_message"`
+	DailyLimit        int    `json:"question_daily_limit"`
+	Intro             string `json:"question_intro"`
+	AnswersByTelegram bool   `json:"answers_by_telegram"`
 }
 
 type Channel struct {
@@ -94,8 +107,9 @@ func (v Settings) Mosque() *Mosque {
 
 // Input is a whole new set of settings. A text left out is refused rather than
 // read as empty; a link that is null, left out or blank is removed. The mosque's
-// details and the role line may be empty, so a blank one is emptied and one that
-// is null or left out keeps what is stored.
+// details, the role line and the texts for the questions may be empty, so a blank
+// one is emptied. One of these, or another setting for the questions, that is
+// null or left out keeps what is stored.
 type Input struct {
 	SiteName        *string `json:"site_name"`
 	SheikhName      *string `json:"sheikh_name"`
@@ -110,6 +124,12 @@ type Input struct {
 	MosqueAddress   *string `json:"mosque_address"`
 	MosqueMapURL    *string `json:"mosque_map_url"`
 	SheikhRoleLine  *string `json:"sheikh_role_line"`
+
+	QuestionIntakeOpen    *bool   `json:"question_intake_open"`
+	QuestionClosedMessage *string `json:"question_closed_message"`
+	QuestionDailyLimit    *int    `json:"question_daily_limit"`
+	QuestionIntro         *string `json:"question_intro"`
+	AnswersByTelegram     *bool   `json:"answers_by_telegram"`
 }
 
 const (
@@ -117,6 +137,10 @@ const (
 	CodeNotHTTPS = "NOT_AN_HTTPS_LINK"
 	maxAboutText = 20000
 	maxLink      = 500
+
+	maxClosedMessage = 300
+	maxQuestionIntro = 2000
+	maxDailyLimit    = 10
 )
 
 // linkProblem says at once what no question to YouTube is needed for.
@@ -143,12 +167,14 @@ func read(ctx context.Context, db queryer, lock string) (Settings, error) {
 		SELECT site_name, sheikh_name, sheikh_short_name, mosque_line, about_text,
 		       youtube_url, facebook_url, telegram_url, telegram_bot_url,
 		       NULLIF(mosque_name, ''), NULLIF(mosque_address, ''), mosque_map_url, NULLIF(sheikh_role_line, ''),
+		       question_intake_open, question_closed_message, question_daily_limit, question_intro, answers_by_telegram,
 		       version, updated_at, l.channel_title, l.channel_problem
 		  FROM site_settings g LEFT JOIN youtube_live l ON l.channel_link = g.youtube_url
 		 WHERE g.id = 1 `+lock).Scan(
 		&v.SiteName, &v.SheikhName, &v.SheikhShortName, &v.MosqueLine, &v.AboutText,
 		&v.YouTubeURL, &v.FacebookURL, &v.TelegramURL, &v.TelegramBotURL,
 		&v.MosqueName, &v.MosqueAddress, &v.MosqueMapURL, &v.SheikhRoleLine,
+		&v.IntakeOpen, &v.ClosedMessage, &v.DailyLimit, &v.Intro, &v.AnswersByTelegram,
 		&v.Version, &v.UpdatedAt, &channel, &v.YouTubeChannelProblem)
 	if err != nil {
 		return Settings{}, fmt.Errorf("reading site settings: %w", err)
@@ -187,12 +213,15 @@ func (s *Service) Update(ctx context.Context, actor content.Actor, version int, 
 			UPDATE site_settings SET site_name = $1, sheikh_name = $2, sheikh_short_name = $3, mosque_line = $4,
 			       about_text = $5, youtube_url = $6, facebook_url = $7, telegram_url = $8, telegram_bot_url = $9,
 			       mosque_name = $10, mosque_address = $11, mosque_map_url = $12, sheikh_role_line = $13,
+			       question_intake_open = $16, question_closed_message = $17, question_daily_limit = $18,
+			       question_intro = $19, answers_by_telegram = $20,
 			       version = version + 1, updated_by = $14::uuid, updated_at = $15
 			 WHERE id = 1`,
 			next.SiteName, next.SheikhName, next.SheikhShortName, next.MosqueLine, next.AboutText,
 			next.YouTubeURL, next.FacebookURL, next.TelegramURL, next.TelegramBotURL,
 			deref(next.MosqueName), deref(next.MosqueAddress), next.MosqueMapURL, deref(next.SheikhRoleLine),
 			actor.AccountID, s.now().UTC(),
+			next.IntakeOpen, next.ClosedMessage, next.DailyLimit, next.Intro, next.AnswersByTelegram,
 		); err != nil {
 			return fmt.Errorf("saving site settings: %w", err)
 		}
@@ -249,6 +278,24 @@ func (in Input) validate() (Settings, error) {
 		}
 		*text.into = &value
 	}
+	for _, text := range []struct {
+		field string
+		value *string
+		limit int
+		into  *string
+	}{
+		{"question_closed_message", in.QuestionClosedMessage, maxClosedMessage, &v.ClosedMessage},
+		{"question_intro", in.QuestionIntro, maxQuestionIntro, &v.Intro},
+	} {
+		value := strings.TrimSpace(deref(text.value))
+		if len([]rune(value)) > text.limit {
+			return Settings{}, &content.FieldError{Field: text.field, Code: content.CodeTooLong}
+		}
+		*text.into = value
+	}
+	if limit := in.QuestionDailyLimit; limit != nil && (*limit < 1 || *limit > maxDailyLimit) {
+		return Settings{}, &content.FieldError{Field: "question_daily_limit", Code: content.CodeInvalid}
+	}
 	for _, link := range []struct {
 		field string
 		value *string
@@ -272,8 +319,8 @@ func (in Input) validate() (Settings, error) {
 	return v, nil
 }
 
-// keepUnsent gives the fields of 003 that the form did not send their stored
-// value, so an older form cannot empty what it does not know.
+// keepUnsent gives the fields of 003 and 006 that the form did not send their
+// stored value, so an older form cannot change what it does not know.
 func (in Input) keepUnsent(stored Settings, next *Settings) {
 	if in.MosqueName == nil {
 		next.MosqueName = stored.MosqueName
@@ -287,6 +334,22 @@ func (in Input) keepUnsent(stored Settings, next *Settings) {
 	if in.SheikhRoleLine == nil {
 		next.SheikhRoleLine = stored.SheikhRoleLine
 	}
+	next.IntakeOpen = sent(in.QuestionIntakeOpen, stored.IntakeOpen)
+	next.DailyLimit = sent(in.QuestionDailyLimit, stored.DailyLimit)
+	next.AnswersByTelegram = sent(in.AnswersByTelegram, stored.AnswersByTelegram)
+	if in.QuestionClosedMessage == nil {
+		next.ClosedMessage = stored.ClosedMessage
+	}
+	if in.QuestionIntro == nil {
+		next.Intro = stored.Intro
+	}
+}
+
+func sent[T any](value *T, stored T) T {
+	if value == nil {
+		return stored
+	}
+	return *value
 }
 
 // IsHTTPSLink accepts an absolute https address of a named host. These links
@@ -315,6 +378,10 @@ func changesBetween(before, after Settings) map[string]any {
 		{"mosque_address", deref(before.MosqueAddress), deref(after.MosqueAddress)},
 		{"mosque_map_url", deref(before.MosqueMapURL), deref(after.MosqueMapURL)},
 		{"sheikh_role_line", deref(before.SheikhRoleLine), deref(after.SheikhRoleLine)},
+		{"question_intake_open", yesNo(before.IntakeOpen), yesNo(after.IntakeOpen)},
+		{"question_closed_message", before.ClosedMessage, after.ClosedMessage},
+		{"question_daily_limit", strconv.Itoa(before.DailyLimit), strconv.Itoa(after.DailyLimit)},
+		{"answers_by_telegram", yesNo(before.AnswersByTelegram), yesNo(after.AnswersByTelegram)},
 	} {
 		if text.before != text.after {
 			diff[text.field] = []any{text.before, text.after}
@@ -324,7 +391,17 @@ func changesBetween(before, after Settings) map[string]any {
 	if before.AboutText != after.AboutText {
 		diff["about_text"] = "changed"
 	}
+	if before.Intro != after.Intro {
+		diff["question_intro"] = "changed"
+	}
 	return diff
+}
+
+func yesNo(value bool) string {
+	if value {
+		return "yes"
+	}
+	return "no"
 }
 
 func deref(value *string) string {
