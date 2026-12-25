@@ -106,7 +106,7 @@ type cleaned struct {
 // plainText takes out what nobody sees: control characters, direction marks and
 // other marks without a width. Every kind of line end becomes "\n".
 func plainText(value string) string {
-	value = strings.NewReplacer("\r\n", "\n", "\r", "\n", " ", "\n", " ", "\n", "\t", " ").Replace(value)
+	value = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\u2028", "\n", "\u2029", "\n", "\t", " ").Replace(value)
 	return strings.TrimSpace(strings.Map(func(r rune) rune {
 		if r != '\n' && unicode.Is(unicode.C, r) {
 			return -1

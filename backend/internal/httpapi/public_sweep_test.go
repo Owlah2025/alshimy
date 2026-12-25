@@ -163,6 +163,9 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 	"/api/v1/about": func(sweepRecords) []sweepRequest {
 		return []sweepRequest{{path: "/api/v1/about", says: `{"about_text":null,"sheikh_role_line":null,"mosque":null}`}}
 	},
+	"/api/v1/ask": func(sweepRecords) []sweepRequest {
+		return []sweepRequest{{path: "/api/v1/ask", says: `{"open":false,"message":null,"intro":null,"daily_limit":2,"telegram":false,"bot_name":null}`}}
+	},
 	"/api/v1/sitemap": func(sweepRecords) []sweepRequest {
 		escaped := func(path string) string { return `"path":"` + path + `"` }
 		return []sweepRequest{

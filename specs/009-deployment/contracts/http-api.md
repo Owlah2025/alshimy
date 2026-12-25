@@ -5,7 +5,7 @@ Base path `/api/v1`. Errors are problem+json as before. The two new routes go in
 
 ## The human check
 
-Four existing routes ask for it. Their bodies and answers do not change.
+Four existing routes ask for it. Their bodies and answers do not change. The fifth came with 006.
 
 | Route | Action |
 |---|---|
@@ -13,6 +13,7 @@ Four existing routes ask for it. Their bodies and answers do not change.
 | `POST /student-registrations` | `signup` |
 | `POST /email-verification-requests` | `verify` |
 | `POST /password-reset-requests` | `reset` |
+| `POST /questions` | `ask` |
 
 Request header: `X-Human-Check: <token>`, 1 to 2048 characters.
 

@@ -74,6 +74,9 @@ func NewRouter(
 			return nil, fmt.Errorf("recovery foundation must share the configured anonymous admission boundary")
 		}
 	}
+	if routerConfig.questions != nil && routerConfig.admission == nil {
+		return nil, fmt.Errorf("question foundation requires an anonymous admission boundary")
+	}
 
 	v1 := r.Group("/api/v1")
 	if routerConfig.sessions != nil {
@@ -117,6 +120,9 @@ func NewRouter(
 	}
 	if routerConfig.public != nil {
 		mountPublicRoutes(v1, routerConfig.public)
+	}
+	if routerConfig.questions != nil {
+		mountQuestionRoutes(v1, routerConfig.questions, routerConfig.admission)
 	}
 
 	return r, nil
@@ -228,6 +234,7 @@ type routerOptions struct {
 	schedule             *ScheduleFoundation
 	live                 *LiveFoundation
 	public               *PublicFoundation
+	questions            *QuestionFoundation
 }
 
 // RouterOption adds a validated optional product boundary to the router.

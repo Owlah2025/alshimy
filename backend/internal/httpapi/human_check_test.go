@@ -20,10 +20,11 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/humancheck"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
+	"github.com/Owlah2025/alshimy/backend/internal/questions"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 )
 
-// checkedForms are the four forms that anyone can send, with a body that each
+// checkedForms are the five forms that anyone can send, with a body that each
 // of them accepts.
 var checkedForms = []struct {
 	path   string
@@ -34,6 +35,7 @@ var checkedForms = []struct {
 	{"/api/v1/student-registrations", humancheck.ActionSignUp, `{"display_name":"Nora Ahmed","email":"visitor@example.com","password":"correct horse battery staple","locale":"ar"}`},
 	{"/api/v1/email-verification-requests", humancheck.ActionVerify, `{"email":"visitor@example.com"}`},
 	{"/api/v1/password-reset-requests", humancheck.ActionReset, `{"email":"visitor@example.com"}`},
+	{"/api/v1/questions", humancheck.ActionAsk, `{"request_id":"6b1f0f7e-4a57-4c0e-9d0a-111111111111","email":"visitor@example.com","body":"سؤال تجريبي عن الصلاة","channel":"email"}`},
 }
 
 type countingStore struct {
@@ -61,7 +63,18 @@ func (s *countingAdmissions) RequestEmailVerification(ctx context.Context, r ide
 	return s.fakeAdmissionService.RequestEmailVerification(ctx, r)
 }
 
-// checkedSite is the four forms with everything around the check counted.
+type countingQuestions struct{ asked []questions.Submission }
+
+func (s *countingQuestions) Intake(context.Context) (questions.Intake, error) {
+	return questions.Intake{}, nil
+}
+
+func (s *countingQuestions) Ask(_ context.Context, input questions.Submission) (questions.Receipt, error) {
+	s.asked = append(s.asked, input)
+	return questions.Receipt{Code: "Q-7K3M9", Track: "track-canary", LeftToday: 1}, nil
+}
+
+// checkedSite is the five forms with everything around the check counted.
 type checkedSite struct {
 	router     *gin.Engine
 	log        *syncBuffer
@@ -71,10 +84,11 @@ type checkedSite struct {
 	admissions *countingAdmissions
 	recoveries *fakeRecoveryService
 	sessions   *fakeSessionRepository
+	questions  *countingQuestions
 }
 
 func (s *checkedSite) handled() int {
-	return s.admissions.calls + s.recoveries.requests + s.sessions.loginCalls
+	return s.admissions.calls + s.recoveries.requests + s.sessions.loginCalls + len(s.questions.asked)
 }
 
 func newCheckedSite(t *testing.T, outcome humancheck.Outcome) *checkedSite {
@@ -84,7 +98,8 @@ func newCheckedSite(t *testing.T, outcome humancheck.Outcome) *checkedSite {
 		log: &syncBuffer{}, checker: &countingChecker{outcome: outcome},
 		checks: &countingStore{allowed: true}, routes: &countingStore{allowed: true},
 		admissions: &countingAdmissions{}, recoveries: &fakeRecoveryService{},
-		sessions: &fakeSessionRepository{loginGrant: identity.SessionGrant{Session: session, Credential: credential, CSRFToken: csrf}},
+		sessions:  &fakeSessionRepository{loginGrant: identity.SessionGrant{Session: session, Credential: credential, CSRFToken: csrf}},
+		questions: &countingQuestions{},
 	}
 	limiter := func(store ratelimit.Store) *ratelimit.Limiter {
 		made, err := ratelimit.New(store, bytes.Repeat([]byte{0x31}, 32), time.Second)
@@ -134,6 +149,7 @@ func newCheckedSite(t *testing.T, outcome humancheck.Outcome) *checkedSite {
 	mountSessionRoutes(v1, sessions, fakeAuth{}, fixedPrincipals{}, logger)
 	mountStudentAdmissionRoutesWithBootstrap(v1, admission, false)
 	mountRecoveryRoutes(v1, recovery, false)
+	mountQuestionRoutes(v1, &QuestionFoundation{service: site.questions}, admission)
 	return site
 }
 

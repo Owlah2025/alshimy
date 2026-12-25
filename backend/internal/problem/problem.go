@@ -61,6 +61,10 @@ type Problem struct {
 	// Current is the manual stream that LIVE_ALREADY_ON found on, as the live
 	// screen shows it to every admin.
 	Current any `json:"current,omitempty"`
+	// Message is what the admins wrote for visitors while INTAKE_CLOSED.
+	Message string `json:"message,omitempty"`
+	// Limit is how many questions QUESTION_LIMIT_EMAIL allows in a day.
+	Limit int `json:"limit,omitempty"`
 }
 
 // New builds a problem whose `type` URI and uppercase `code` are generated
@@ -333,6 +337,39 @@ func LastAdmin() Problem {
 	return New(http.StatusConflict, "last-admin",
 		"The last admin stays",
 		"The site needs at least one active admin.")
+}
+
+// IntakeClosed refuses a question while no new ones are taken (BR-Q6).
+func IntakeClosed(message string) Problem {
+	p := New(http.StatusConflict, "intake-closed",
+		"No new questions now",
+		"Questions are not being accepted at the moment.")
+	p.Message = message
+	return p
+}
+
+// QuestionLimitEmail refuses a question after the day's last one from one
+// address (BR-Q4).
+func QuestionLimitEmail(limit int) Problem {
+	p := New(http.StatusConflict, "question-limit-email",
+		"The day's questions are used up",
+		"No more questions are accepted from this email address today.")
+	p.Limit = limit
+	return p
+}
+
+// QuestionLimitNetwork is the same for one network, which many people can share.
+func QuestionLimitNetwork() Problem {
+	return New(http.StatusConflict, "question-limit-network",
+		"Too many questions from this network",
+		"No more questions are accepted from this network today.")
+}
+
+// RequestIDReused refuses other content under the id of a stored question.
+func RequestIDReused() Problem {
+	return New(http.StatusConflict, "request-id-reused",
+		"The request id was used",
+		"This request id belongs to another submission.")
 }
 
 // NoPlayableMedia refuses a published lesson or item with neither a video nor

@@ -26,6 +26,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 	"github.com/Owlah2025/alshimy/backend/internal/publicsite"
+	"github.com/Owlah2025/alshimy/backend/internal/questions"
 	"github.com/Owlah2025/alshimy/backend/internal/queue"
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 	"github.com/Owlah2025/alshimy/backend/internal/schedule"
@@ -647,6 +648,18 @@ func (f *ProductionFoundations) Close() {
 	}
 }
 
+func buildQuestionFoundation(cfg *config.Config, pool *pgxpool.Pool) (*httpapi.QuestionFoundation, error) {
+	links, err := questions.NewLinks(cfg.Questions().Key())
+	if err != nil {
+		return nil, err
+	}
+	service, err := questions.NewService(pool, links)
+	if err != nil {
+		return nil, err
+	}
+	return httpapi.NewQuestionFoundation(service)
+}
+
 func buildProductionFoundations(
 	cfg *config.Config,
 	pool *pgxpool.Pool,
@@ -690,5 +703,11 @@ func buildProductionFoundations(
 		pf.Options = append(pf.Options, httpapi.WithAdmissionSecurityFoundation(admissionFoundation))
 	}
 	pf.Options = append(pf.Options, httpapi.WithRecoveryFoundation(recoveryFoundation))
+	questionFoundation, err := buildQuestionFoundation(cfg, pool)
+	if err != nil {
+		pf.Close()
+		return nil, err
+	}
+	pf.Options = append(pf.Options, httpapi.WithQuestionFoundation(questionFoundation))
 	return pf, nil
 }

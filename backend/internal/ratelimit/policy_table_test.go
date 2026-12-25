@@ -38,6 +38,9 @@ func TestTheLimitsOfTheSite(t *testing.T) {
 		{PasswordResetCompletionPolicy(), "password-resets-v1", map[Dimension]int64{
 			DimensionEndpoint: 20, DimensionIdentifier: 5, DimensionNetwork: 10, DimensionAnonymous: 5, DimensionGlobal: 60,
 		}, false},
+		{QuestionPolicy(), "questions-v1", map[Dimension]int64{
+			DimensionEndpoint: 60, DimensionNetwork: 30, DimensionAnonymous: 10, DimensionGlobal: 300,
+		}, false},
 		{SessionPolicy("session-resolution"), "session-resolution-v1", session, false},
 		{SessionPolicy("session-renewals"), "session-renewals-v1", session, false},
 		{SessionPolicy("session-logout"), "session-logout-v1", session, false},

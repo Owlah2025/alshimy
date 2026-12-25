@@ -1,0 +1,132 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/netip"
+
+	"github.com/gin-gonic/gin"
+
+	"github.com/Owlah2025/alshimy/backend/internal/humancheck"
+	"github.com/Owlah2025/alshimy/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/questions"
+	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
+	"github.com/Owlah2025/alshimy/backend/internal/requestid"
+)
+
+// questionBodyLimit fits 1,500 characters of four bytes, a name and an address.
+const questionBodyLimit = 8 << 10
+
+type questionService interface {
+	Intake(ctx context.Context) (questions.Intake, error)
+	Ask(ctx context.Context, input questions.Submission) (questions.Receipt, error)
+}
+
+// QuestionFoundation is «اسأل الشيخ» for anybody (spec 006).
+type QuestionFoundation struct{ service questionService }
+
+func NewQuestionFoundation(service *questions.Service) (*QuestionFoundation, error) {
+	if service == nil {
+		return nil, errors.New("the service of the questions is required")
+	}
+	return &QuestionFoundation{service: service}, nil
+}
+
+// WithQuestionFoundation mounts the routes about questions. NewRouter asks for
+// the anonymous boundary with them, whose form protection and human check stand
+// before the form.
+func WithQuestionFoundation(foundation *QuestionFoundation) RouterOption {
+	return func(options *routerOptions) error {
+		if foundation == nil || foundation.service == nil {
+			return fmt.Errorf("complete question foundation is required")
+		}
+		if options.questions != nil {
+			return fmt.Errorf("question foundation is already configured")
+		}
+		options.questions = foundation
+		return nil
+	}
+}
+
+func mountQuestionRoutes(v1 *gin.RouterGroup, foundation *QuestionFoundation, boundary *AdmissionFoundation) {
+	h := &questionHandlers{service: foundation.service}
+	publicRead(v1, "/ask", func(ctx context.Context, _ publicRequest) (questions.Intake, error) {
+		return h.service.Intake(ctx)
+	})
+	v1.POST(
+		"/questions",
+		strictJSONMiddleware(func() any { return &questionRequest{} }, questionBodyLimit),
+		boundary.security.requireAdmission(),
+		boundary.humanCheck.require(humancheck.ActionAsk),
+		boundary.requireRateDecisionOf(ratelimit.QuestionPolicy(), nil),
+		noStore(),
+		h.ask,
+	)
+}
+
+type questionHandlers struct{ service questionService }
+
+type questionRequest struct {
+	RequestID  string  `json:"request_id"`
+	Email      string  `json:"email"`
+	Name       *string `json:"name"`
+	CategoryID *string `json:"category_id"`
+	Body       string  `json:"body"`
+	Channel    string  `json:"channel"`
+}
+
+// questionReceipt holds the private link, so nobody may keep this answer.
+type questionReceipt struct {
+	Code      string `json:"code"`
+	Track     string `json:"track"`
+	LeftToday int    `json:"left_today"`
+}
+
+func (h *questionHandlers) ask(c *gin.Context) {
+	request := bound[questionRequest](c)
+	network, err := netip.ParseAddr(c.ClientIP())
+	if err != nil {
+		// Without an address the network's limit would count nobody.
+		writeQuestionProblem(c, errors.New("the visitor has no address"))
+		return
+	}
+	receipt, err := h.service.Ask(c.Request.Context(), questions.Submission{
+		RequestID: request.RequestID, Email: request.Email, Name: request.Name, CategoryID: request.CategoryID,
+		Body: request.Body, Channel: questions.Channel(request.Channel), Network: network,
+	})
+	if err != nil {
+		writeQuestionProblem(c, err)
+		return
+	}
+	status := http.StatusCreated
+	if receipt.Repeated {
+		status = http.StatusOK
+	}
+	c.JSON(status, questionReceipt{Code: receipt.Code, Track: receipt.Track, LeftToday: receipt.LeftToday})
+}
+
+func writeQuestionProblem(c *gin.Context, err error) {
+	var fields questions.FieldErrors
+	var closed *questions.ClosedError
+	var limit *questions.LimitError
+	switch {
+	case errors.As(err, &fields):
+		violations := make([]problem.Violation, len(fields))
+		for i, field := range fields {
+			violations[i] = problem.Violation{Code: field.Code, Location: problem.LocationBody, Pointer: "#/" + field.Field}
+		}
+		writeProblem(c, problem.ValidationFailed().WithViolations(violations...))
+	case errors.As(err, &closed):
+		writeProblem(c, problem.IntakeClosed(closed.Message))
+	case errors.As(err, &limit) && limit.Kind == questions.LimitEmail:
+		writeProblem(c, problem.QuestionLimitEmail(limit.Limit))
+	case errors.As(err, &limit):
+		writeProblem(c, problem.QuestionLimitNetwork())
+	case errors.Is(err, questions.ErrPressReused):
+		writeProblem(c, problem.RequestIDReused())
+	default:
+		writeProblem(c, problem.Internal(requestid.FromContext(c.Request.Context())))
+	}
+}

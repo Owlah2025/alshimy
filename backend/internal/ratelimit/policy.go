@@ -120,6 +120,26 @@ func AdmissionPolicy(endpoint string) Policy {
 	}
 }
 
+// QuestionPolicy has the numbers of AdmissionPolicy for the form «اسأل الشيخ»,
+// without the one for the address in it: the day's limit of that address is
+// counted exactly in PostgreSQL, so nothing made from it has to go into Redis
+// (spec 006, research R1 and R2).
+func QuestionPolicy() Policy {
+	return Policy{
+		ID:       "questions-v1",
+		Category: "PUBLIC_SITE",
+		Endpoint: "questions",
+		Window:   time.Minute,
+		Rules: []Rule{
+			{Dimension: DimensionEndpoint, Limit: 60, LocalLimit: 6},
+			{Dimension: DimensionNetwork, Limit: 30, LocalLimit: 4},
+			{Dimension: DimensionAnonymous, Limit: 10, LocalLimit: 2},
+			{Dimension: DimensionGlobal, Limit: 300, LocalLimit: 20},
+		},
+		LocalMaxKeys: 4096,
+	}
+}
+
 // StudentPurchaseRequestsPolicy meters the authenticated purchase route.
 //
 // It is a separate policy from PurchaseRequestsPolicy because that one budgets

@@ -162,6 +162,8 @@ func TestRecoveryMountsWithoutStudentRegistration(t *testing.T) {
 		"POST /api/v1/password-resets",
 		"GET /api/v1/session/bootstrap",
 		"GET /api/v1/admin/ping",
+		"GET /api/v1/ask",
+		"POST /api/v1/questions",
 	} {
 		if !mounted[route] {
 			t.Fatalf("route %q is not mounted while Student registration is disabled", route)
@@ -225,6 +227,7 @@ func TestProductionRouterWiringAndMutationSecurity(t *testing.T) {
 		"POST /api/v1/sessions",
 		"POST /api/v1/student-registrations",
 		"POST /api/v1/password-reset-requests",
+		"POST /api/v1/questions",
 		"POST /api/v1/password-changes",
 		"GET /api/v1/admin/ping",
 		"POST /api/v1/admin/uploads",
