@@ -20,7 +20,7 @@ export type AskFields = { email: string; name: string; category: string; body: s
 export type WrongFields = Partial<Record<"email" | "name" | "category" | "body", string>>;
 
 /** What is kept of a text: without control characters, direction marks and other marks that nobody sees. */
-function plainText(text: string): string {
+export function plainText(text: string): string {
   return text
     .replace(/\r\n|[\r\u2028\u2029]/g, "\n")
     .replace(/\t/g, " ")

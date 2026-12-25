@@ -38,6 +38,15 @@ export type Inbox = {
   counts: Record<InboxTab, number>;
 };
 
+/** What the page sends as the answer of a question. */
+export type AnswerInput = {
+  text: string;
+  voice_id: string | null;
+  item_id: string | null;
+  item_at_sec: number | null;
+  visibility: "private" | "publishable";
+};
+
 /** What waits for an admin. */
 export type Attention = { questions: number; to_publish: number; failed_deliveries: number; lessons: number };
 
