@@ -155,9 +155,9 @@ Only the panel and the page for a new password ask for the session today, becaus
 site shares (`usesSession` in `restricted-navigation.ts`). Listening and the attempts left on a card need to know it on
 public pages too.
 
-**Decision**: signing in as a student writes a mark into the browser's own storage (`alshimy.account.v1`: `1`). Only a
-browser with the mark asks on public pages. Signing out, a 401 and deleting the account take it away. It says nothing about
-who; a made-up one only leads to one question more, answered with 401.
+**Decision**: signing in as a student writes a mark into the browser's own storage (`alshimy.account.v1`: a random number, a
+new one each time). Only a browser with the mark asks on public pages. Signing out, a 401 and deleting the account take it
+away. It says nothing about who; a made-up one only leads to one question more, answered with 401.
 
 - A visitor without an account sends exactly what is sent today: nothing (FR-013). The test counts requests.
 - **The budget itself grows** (R18). Today it is meant for some admins; an exam would use it up.
@@ -190,7 +190,10 @@ fetches would lose one of its two. Which of them was used last is not stored: it
 sound when both are the same.
 
 - **At signing in** the old box has one time for a whole lesson, that of its last change. It goes with the place that was
-  used last. The other place is sent without a time, and the account takes it only when it has none there.
+  used last. The other place is sent without a time, and the account takes it only when it has none there. In a lesson that
+  is heard the time can be that of the mark: then the mark goes with it, and both places without one. A place under 10
+  seconds is not sent at all, because «علّم كمسموع» on a lesson that was never played writes 0. Otherwise that 0 would be
+  the newest and take away 30:00 of the phone.
 - **Taking a mark back** empties both places, as on the device, but none that is newer.
 - **What is not sent yet** stands in the box of the account beside the lesson: sound, film and mark, each with its own
   moment. A reload does not lose it, and fetching does not overwrite it.
@@ -199,6 +202,10 @@ sound when both are the same.
 - **The small player** remembers its lesson under a key of its own, `alshimy.player.v1`. Signing out and deleting the account
   on this device close it before the box changes, so nothing of it is written into the old box. After a 401 the sound goes
   on, only its lesson is forgotten; from there on it is kept as for every visitor.
+- **Other tabs** hear of it by the storage event and close their player without writing. The event can come after a save, so
+  each tab also compares, before it writes a place or the lesson of the small player, the mark of the account with the one it
+    began with. A tab that began with a mark and finds none or another one writes nothing and closes. So a forgotten tab writes
+  neither into the old box nor into that of the next student. A tab that began without an account goes on.
 
 **No clock of a device is used.** The page sends how many seconds ago a change was, not when; the server subtracts it from its
 own time. A wrong clock is wrong by the same amount for both moments. Negative values count as "now".

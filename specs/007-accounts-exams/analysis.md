@@ -66,6 +66,8 @@ All were fixed in the documents, except O1–O6, which are open.
 | M1 | Found with the built 005 | HIGH | `listening_progress`, FR-013 | 005 gives a lesson two places, in the sound and in our film. The account had one: the other would be lost, or offered in the wrong recording | Two places with a time each; what was used last follows from them; research R7, data-model.md, http-api.md, T023–T027 |
 | M2 | Found with the built 005 | MEDIUM | `GET /me/listening` | It did not name the series, and the device counts «9 من 24» by it | `series` in the answer; T023, T024, T027 |
 | M3 | Found with the built 005 | MEDIUM | FR-015 | The small player keeps its lesson under a key of its own, also after signing out | Closed before the box changes; research R7, T026, T027 |
+| V6 | Found by the reviewer | MEDIUM | FR-015 | A second tab that plays writes again after signing out | It hears of it, and looks at the mark of the account before each write; research R7, T026, T027 |
+| V7 | Found by the reviewer | MEDIUM | FR-014 | Marking a lesson as heard without an account wrote place 0, and it would have won at signing in | No place under 10 seconds is sent, and none with the time of a mark; research R7, T023, T027 |
 | E1 | Coverage | MEDIUM | FR-050, FR-006 | Tests in more than fifteen files hold the old way | Named in plan.md, each in the task that changes the way |
 | E2 | Coverage | MEDIUM | SC-005, SC-010 | A look at the API's answers only would miss logs, queue and pages | The search over everything, before and after deleting; T062 |
 | I1 | Inconsistent | LOW | ARCHITECTURE §4 | Tables for questions and options | Documents; research R8, T003 |
