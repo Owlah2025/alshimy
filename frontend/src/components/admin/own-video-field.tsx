@@ -321,7 +321,7 @@ function FilmBox({ item, href, onRemove }: { item: Item; href: string; onRemove:
         title={copy.cancelTitle}
         body={copy.cancelBody}
         confirmLabel={copy.cancelConfirm}
-        cancelLabel={strings.content.cancel}
+        cancelLabel={copy.cancelBack}
         busy={removal.busy}
         error={removal.error ? adminMessage(removal.error) : null}
         onConfirm={cancel}

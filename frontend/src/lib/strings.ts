@@ -316,6 +316,8 @@ export const strings = {
       cancelTitle: "تلغي الفيديو ده؟",
       cancelBody: "اللي اترفع هيتمسح.",
       cancelConfirm: "إلغاء الفيديو",
+      // Not «إلغاء», which reads like the other button here.
+      cancelBack: "رجوع",
       replaceTitle: "تستبدل الفيديو؟",
       replaceBody: "الفيديو الحالي هيفضل شغّال لحد ما الجديد يجهز، وبعدها هيتمسح هو وصوته خلال 30 يوم.",
       play: "شغّل الفيديو",

@@ -154,6 +154,11 @@ test("a film arrives over a cut line, other pages and a closed tab, and no part 
       await expect(videoCell(page, "درس تجريبي")).toContainText("بنتأكد منه");
       await box(page).getByRole("button", { name: "شيل" }).click();
       await expect(question).toContainText("تلغي الفيديو ده؟");
+      await expect(question.getByRole("button")).toHaveText(["رجوع", "إلغاء الفيديو"]);
+      await question.getByRole("button", { name: "رجوع" }).click();
+      await expect(question).toHaveCount(0);
+      await expect(box(page)).toHaveAttribute("data-state", "checking");
+      await box(page).getByRole("button", { name: "شيل" }).click();
       await question.getByRole("button", { name: "إلغاء الفيديو" }).click();
       await expect(box(page)).toHaveAttribute("data-state", "ready");
     });
