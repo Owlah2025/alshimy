@@ -9,7 +9,7 @@ First the stack and the first admin, as in sections 1 and 2 of [LOCAL_DEVELOPMEN
 the fake Telegram of 006. The token is made up.
 
 ```bash
-cd backend && TELEGRAM_BOT_TOKEN=100200300:made-up-token-for-trying TELEGRAM_API_BASE_URL=http://127.0.0.1:8092 docker compose --profile telegram up -d --build
+cd backend && TELEGRAM_BOT_TOKEN=100200300:made-up-token-for-trying-the-bot TELEGRAM_API_BASE_URL=http://127.0.0.1:8092 docker compose --profile telegram up -d --build
 ```
 
 One finished series with some lessons is needed: `/admin/series`.

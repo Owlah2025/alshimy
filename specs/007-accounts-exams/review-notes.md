@@ -245,8 +245,8 @@ The sentence of the artboard that promises to ask for the ijazah is left out unt
 
 | What changed | Where |
 |---|---|
-| «الاختبارات» and «حسابي» in the header of a desktop | every public page at 1440 px |
-| the same in the menu | `/#menu` at 390 px |
+| «حسابي» in the header of a desktop | every public page at 1440 px |
+| «الاختبارات» and «حسابي» in the menu | `/#menu` at 390 px |
 | «الاختبارات», «تصحيح المقالي» in the sidebar and the menu of the panel | every page of the panel at 1440 px, `/admin#menu` |
 | the card of the exam, and the link to it in the editor of a series | `شرح الأربعين النووية` and its lessons; `/admin/series/<id>` |
 | the tab «الطلاب» | every tab of the settings |
