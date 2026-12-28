@@ -812,7 +812,7 @@ HEADERS
       INSERT INTO exam_versions (id, exam_id, number, series_title, content, questions, essays, points, essay_points, created_by) VALUES ('$exam', '$exam', 1,
         'سلسلة تجريبية', '{\"questions\": [{\"id\": \"$exam\", \"kind\": \"true_false\", \"text\": \"سؤال تجريبي 1\", \"right\": \"true\", \"explanation\": null}]}', 1, 0, 1, 0, '$exam');
       INSERT INTO exam_attempts (id, exam_id, version_id, account_id, started_at, deadline_at, pass_pct, question_order, saved_seq, saved_at)
-        VALUES ('$exam', '$exam', '$exam', '$exam', now(), now() + interval '15 seconds', 60, '[\"$exam\"]', 1, now());
+        VALUES ('$exam', '$exam', '$exam', '$exam', now(), now() + interval '15 seconds', 60, '[{\"id\": \"$exam\"}]', 1, now());
       INSERT INTO attempt_answers (attempt_id, question_id, choice) VALUES ('$exam', '$exam', 'true');
       INSERT INTO email_codes (id, purpose, address_key, normalized_email, email, full_name, password_hash, code_digest, sent_at, expires_at)
         VALUES ('$exam', 'signup', sha256('rehearsal'), 'waits@example.com', 'waits@example.com', 'منتظر تجريبي سليم', 'rehearsal', sha256('rehearsal'), now(), now() + interval '1 hour')"

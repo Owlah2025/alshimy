@@ -319,8 +319,9 @@ test("accounts-end: a deleted account is in no page and no answer", async ({ pag
   const admin = await requestsOf(page);
   const { data: rows } = await admin.send<{ data: { series: { id: string; title: string }; exam: { id: string } | null }[] }>("GET", "/admin/exams");
   const [{ series, exam }] = rows.filter((row) => row.series.title === SERIES);
-  const { slug } = await admin.send<{ slug: string }>("GET", `/admin/series/${series.id}`);
-  const { data: lessons } = await admin.send<{ data: { id: string }[] }>("GET", "/admin/items");
+  // `/admin/items` has only what belongs to no series.
+  const { slug, lessons } = await admin.send<{ slug: string; lessons: { id: string }[] }>("GET", `/admin/series/${series.id}`);
+  expect(lessons).toHaveLength(1);
   const { data: attempts } = await admin.send<{ data: { id: string; student: { id: string } }[] }>("GET", `/admin/exams/${exam!.id}/attempts`);
   expect(attempts).toHaveLength(2);
 
