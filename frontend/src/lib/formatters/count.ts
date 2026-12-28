@@ -34,6 +34,8 @@ const nouns = {
   choiceQuestion: { zero: "0 سؤال اختيار", one: "سؤال اختيار", two: "سؤالين اختيار", few: "أسئلة اختيار", many: "سؤال اختيار", other: "سؤال اختيار" },
   essayQuestion: { zero: "0 سؤال مقالي", one: "سؤال مقالي", two: "سؤالين مقاليين", few: "أسئلة مقالية", many: "سؤال مقالي", other: "سؤال مقالي" },
   student: { zero: "0 طالب", one: "طالب واحد", two: "طالبين", few: "طلاب", many: "طالب", other: "طالب" },
+  // «3 ردود هتتبعت بكرة», on the board of the panel.
+  adminAnswer: { zero: "0 رد", one: "رد واحد", two: "ردين", few: "ردود", many: "رد", other: "رد" },
   // The last seconds of a recording: «باقي 30 ثانية».
   second: { zero: "0 ثانية", one: "ثانية واحدة", two: "ثانيتين", few: "ثواني", many: "ثانية", other: "ثانية" },
   result: { zero: "لا نتائج", one: "نتيجة واحدة", two: "نتيجتان", few: "نتائج", many: "نتيجة", other: "نتيجة" },

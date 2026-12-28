@@ -5,6 +5,7 @@ import { expect, type BrowserContext, type Page, type TestInfo } from "@playwrig
 import type { Item, OwnVideo, Series, VideoUpload } from "../../src/lib/api/content";
 import type { OwnFilm, PublicItem } from "../../src/lib/api/public-types";
 import type { Tracked } from "../../src/lib/api/questions";
+import { faultyServices, fullBoard, QUIET_BOARD, showBoard } from "../boards";
 import { stillFilm } from "../films";
 import { lessonID, LISTENED, NAWAWI } from "../public/pages";
 import { ADMIN } from "../session/principals";
@@ -554,6 +555,11 @@ export async function openForPicture(context: BrowserContext, { route, status = 
   else {
     const response = await page.goto(path, { waitUntil: "networkidle" });
     expect(response?.status(), route).toBe(status);
+  }
+  if (path === "/admin") {
+    const full = fullBoard(FIXED_CLOCK);
+    const day = route.endsWith("#full") ? full : route.endsWith("#faults") ? { ...full, services: faultyServices(FIXED_CLOCK) } : QUIET_BOARD;
+    await showBoard(page, day);
   }
   if (opensMenu(route)) {
     const admin = path.startsWith("/admin");

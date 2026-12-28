@@ -195,6 +195,8 @@ func TestTheBoardWithOneOfEverythingThatWaitsOrFails(t *testing.T) {
 
 	l := f.lessons()
 	f.exec(`UPDATE items SET review_reason = 'video_back' WHERE id = $1`, l.open)
+	f.exec(`INSERT INTO items (item_type_id, category_id, slug, title, recorded_at, review_reason)
+		SELECT t.id, c.id, 'مادة-تجريبية', 'مادة تجريبية', '2027-01-01', 'video_gone' FROM item_types t, categories c LIMIT 1`)
 	f.exec(`UPDATE series SET missing_held_at = now() WHERE id = $1`, l.series)
 	hour := func(hours int) time.Time { return noon.Add(-time.Duration(hours) * time.Hour) }
 	sent := hour(2)
@@ -233,8 +235,8 @@ func TestTheBoardWithOneOfEverythingThatWaitsOrFails(t *testing.T) {
 	if board.Live != f.site.status.Shown || board.Hero == nil || board.Hero.Title != "سلسلة تجريبية" {
 		t.Errorf("shown now: %+v, %+v", board.Live, board.Hero)
 	}
-	if board.Attention.Attention != (Attention{Questions: 2, ToPublish: 1, FailedDeliveries: 1, Lessons: 4}) ||
-		board.Attention.LessonsWhy != (LessonsWhy{Marked: 1, Missing: 1, Films: 2}) ||
+	if board.Attention.Attention != (Attention{Questions: 2, ToPublish: 1, FailedDeliveries: 1, Lessons: 5}) ||
+		board.Attention.LessonsWhy != (LessonsWhy{Marked: 1, Lectures: 1, Missing: 1, Films: 2}) ||
 		board.Attention.OldestQuestionAt == nil || !board.Attention.OldestQuestionAt.Equal(hour(50)) {
 		t.Errorf("waits: %+v", board.Attention)
 	}

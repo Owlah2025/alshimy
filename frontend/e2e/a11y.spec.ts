@@ -17,6 +17,7 @@ const DESKTOP = { width: 1440, height: 900 };
 
 /** The admin area, and the pages spec 002 added to it, with the seeded content. */
 const ADMIN_PAGES = [
+  "/admin",
   "/admin/series",
   "/admin/series?tab=items",
   "/admin/series?tab=taxonomy",

@@ -24,7 +24,8 @@ import type { SeedSet } from "../seed-set";
  * open. `#films` is the table of a series whose lessons have films of ours in every state, and `#film-…` the box «فيديو مرفوع» of one
  * lesson in the state that follows (005, D7 to D20). `#own-…` is a lesson with a film of ours at a visitor's (005, D1 to D6).
  * `/ask#ask-…` is the form of «اسأل الشيخ» with a question in it, in the state that follows (006, D1 to D5), and
- * `/ask/track/picture#track-…` the private page of a question (D2, D6 to D8).
+ * `/ask/track/picture#track-…` the private page of a question (D2, D6 to D8). `/admin#full`, `#quiet` and `#faults` are
+ * «الرئيسية» of the panel on such a day (006, D17 to D19).
  */
 export type Picture = {
   route: string;
@@ -75,6 +76,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("human-check-box", "/auth/login#asked"),
     accepted("maintenance", MAINTENANCE),
     accepted("admin-menu", "/admin#menu"),
+    ...["full", "quiet", "faults"].map((day) => ({ ...accepted(`admin-dashboard-${day}`, `/admin#${day}`), accepted: false })),
     accepted("admin-series", "/admin/series"),
     accepted("admin-series-tab-items", "/admin/series?tab=items"),
     accepted("admin-series-tab-taxonomy", "/admin/series?tab=taxonomy"),

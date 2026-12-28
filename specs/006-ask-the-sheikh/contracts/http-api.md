@@ -133,7 +133,7 @@ finding    {where: "title"|"body"|"answer", kind: "name"|"email"|"phone"|"link",
 ```text
 dashboard  {admin, live: as GET /live, hero: {title}|null,
             attention: {questions, oldest_question_at|null, to_publish, failed_deliveries, lessons,
-                        lessons_why: {marked, missing, films}},
+                        lessons_why: {marked, lectures, missing, films}},
             week: {plays, plays_before|null, questions_answered, questions_received},
             activity: [{at, kind, by|null, text|null, link|null}],                 at most 10
             services: {youtube, email, telegram, storage, video, backup}}
@@ -142,8 +142,8 @@ service    {state: "ok"|"warn"|"bad"|"off", …its numbers}
 
 - `admin` is the name of who asks, for the greeting.
 - `lessons` counts lessons with a `review_reason`, series with `missing_held_at`, and films of ours that failed (005);
-  `lessons_why` says how many of each. `oldest_question_at` is of all questions without an answer, also of those that
-  somebody began (Q1).
+  `lessons_why` says how many of each, and `lectures` are the marked ones without a series, which stand in another list.
+  `oldest_question_at` is of all questions without an answer, also of those that somebody began (Q1).
 - `hero` is what the front page opens with while nothing is live: the announcement of today, or else the series.
 - `plays_before` is null until plays were counted for fourteen days.
 - `text` in `activity` is a title of a lesson or a series, never of a question. `by` is null for what the site did itself.

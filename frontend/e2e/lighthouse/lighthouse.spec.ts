@@ -6,16 +6,16 @@ import { expect, test } from "../test";
 import { frontendOrigin } from "../../src/lib/api/e2e-ports";
 import { lessonHref, seriesHref } from "../../src/lib/public-links";
 import { signedInAdmin } from "../public/admin-api";
-import { NAWAWI } from "../public/pages";
+import { KAHF, NAWAWI } from "../public/pages";
 import { ADMIN } from "../session/principals";
 import { issueSession } from "../session/sign-in";
 import { CHANNEL, youTube } from "../youtube";
 
 /**
- * Lighthouse mobile scores for `/`, without and with a live lesson, a series, a lesson with a video and a sound, and
- * the admin page that `/admin` leads to: below 85 for performance or 95 for accessibility the check fails (spec 002, FR-024;
- * spec 003, SC-006). Run against a
- * production build with the public data:
+ * Lighthouse mobile scores for `/`, without and with a live lesson, a series, a lesson with a video and a sound, the form
+ * of «اسأل الشيخ», «سؤال وجواب» with one of its answers, and the list of series in the panel: below 85 for performance or 95
+ * for accessibility the check fails (spec 002, FR-024; spec 003, SC-006; spec 006, SC-011). Run against a production build
+ * with the public data:
  *
  *   ALSHIMY_E2E_SEED=public ALSHIMY_E2E_FRONTEND_MODE=production npx playwright test --project lighthouse
  *
@@ -78,14 +78,16 @@ async function whileLive(measure: () => Scores): Promise<Scores> {
   }
 }
 
-test("Lighthouse mobile scores for /, a series, a lesson and /admin/series", async () => {
+test("Lighthouse mobile scores for the pages of visitors and /admin/series", async () => {
   test.setTimeout(1_200_000);
   const session = issueSession(ADMIN);
   const scores = [
     audit("home", "/"),
     audit("series", seriesHref(NAWAWI.slug)),
     audit("lesson", lessonHref(NAWAWI.slug, 3)),
-    // `/admin` only leads here until 006, and Chrome does not send this header again after a redirect.
+    audit("ask", "/ask"),
+    audit("answers", "/qa"),
+    audit("answer", `/qa/${KAHF.address}`),
     audit("admin", "/admin/series", { Cookie: `${session.cookie_name}=${session.cookie_value}` }),
     await whileLive(() => audit("home-live", "/")),
   ];
