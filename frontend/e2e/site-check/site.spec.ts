@@ -1,4 +1,5 @@
 import { frontendOrigin } from "../../src/lib/api/e2e-ports";
+import { SEEDED_ANSWER } from "../public/pages";
 import { expect, test } from "../test";
 import { crawl } from "./crawl";
 
@@ -18,8 +19,8 @@ test("the site has no dead link, no placeholder and no address of a test", async
     : process.env.PUBLIC_MEDIA_BASE_URL!;
   const { pages, problems } = await crawl({ site, media, knownHosts: external ? [] : SEEDED_HOSTS });
   console.log(`site check: ${pages} addresses of ${site}`);
-  // The made-up settings hold two placeholders on purpose, so the check must find those two here.
-  const seeded = !external ? ["[عنوان المسجد]", "[نشأة الشيخ وطلبه للعلم وشيوخه ومؤلفاته، بالنص اللي يكتبه الشيخ]"] : [];
+  // The made-up settings hold two placeholders on purpose and the made-up answers one, so the check must find those here.
+  const seeded = !external ? ["[عنوان المسجد]", "[نشأة الشيخ وطلبه للعلم وشيوخه ومؤلفاته، بالنص اللي يكتبه الشيخ]", SEEDED_ANSWER] : [];
   expect(problems.filter(({ rule, found }) => !(rule === "placeholder" && seeded.includes(found)))).toEqual([]);
   expect(problems.map(({ found }) => found).sort()).toEqual(seeded.sort());
   expect(pages, "a crawl that finds almost nothing proves nothing").toBeGreaterThan(external ? 8 : 100);
