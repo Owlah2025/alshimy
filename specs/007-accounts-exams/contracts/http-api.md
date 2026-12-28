@@ -141,7 +141,7 @@ Under `/admin` with the kept rules of 002. **V** marks routes that need the load
 | `GET /admin/exams/:id/attempts` `?state=&page=` | `{data: [*row*], total, page, page_size, counts}`, the newest first, 50 on a page |
 | `GET /admin/exams/:id/attempts/file` | the CSV file of research R15, all attempts that are submitted |
 | `GET /admin/grading` `?page=` | waiting attempts of all exams, the oldest first, 50 on a page; `{data: [*row*], total, …}` |
-| `GET /admin/attempts/:id` | *whole*; 409 `STILL_RUNNING` with the end while it runs: nobody reads along |
+| `GET /admin/attempts/:id` | *whole*; 409 `STILL_RUNNING` with `ends_at` while it runs: nobody reads along |
 | **V** `PUT /admin/attempts/:id/scores` | `{question, points|null, comment|null}` → *whole* |
 | **V** `POST /admin/attempts/:id/release` | `{total}` → *whole*; 422 `NOT_ALL_SCORED`, 409 `TOTAL_CHANGED` |
 | **V** `POST /admin/attempts/:id/reopening` | → *whole*; 409 `NOTHING_TO_GRADE`, `ANOTHER_ATTEMPT_OPEN` |
@@ -151,7 +151,7 @@ Under `/admin` with the kept rules of 002. **V** marks routes that need the load
 | **V** `PATCH /admin/students/:id` | `{name}`, also a locked one |
 | **V** `POST`, `DELETE /admin/students/:id/suspension` | `{reason}` of a fixed list, `abuse`, `request`, `other` → the kept rules of `identity/suspension.go`; needs a confirmed session |
 | **V** `DELETE /admin/students/:id` | the same as `DELETE /me`; needs a confirmed session |
-| `GET /admin/dashboard` | `attention` gains `essays`, `oldest_essay_at`; `week` gains `accounts`, `accounts_before`, `exams_submitted`, `exams_passed`; `activity` gains the kinds of exams, without a name |
+| `GET /admin/dashboard` | `attention` gains `grading`, `oldest_grading_at`; `week` gains `accounts`, `accounts_before`, `exams_submitted`, `exams_passed`; `activity` gains the kinds of exams, without a name |
 | `GET /admin/attention` | gains `grading` |
 
 ```text
@@ -159,13 +159,17 @@ summary   {id, version, published, draft, questions, essays, points, waiting, at
 exam      summary + {series, settings: {duration_min|null, max_attempts|null, pass_pct, shuffle, reveal},
           questions: [*question*], published_questions: number|null, running, any_revealed, changed: "structure"|"wording"|null}
 question  as in data-model.md
-row       {id, version, student: {id, name}, series, number, attempts, state, submitted_at|null, submitted_by|null,
-          auto: {points, of}, points|null, total, percent|null, passed|null, graded_by|null, reopened}
-whole     row + {questions: [question + {mine, points|null, comment|null}], notice: state|null, graded_at|null}
+row       {id, version, student: {id, name}, series: {id|null, title}, number, attempts, state, started_at, submitted_at|null,
+          submitted_by|null, auto: {points, of}|null, points|null, total, percent|null, passed|null, graded_by|null, reopened,
+          own, notice: state|null}
+whole     row + {questions: [{question: *question*, mine|null, points|null, comment|null}], pass_pct, graded_at|null}
 ```
 
 - The routes of students answer 404 for the id of an admin.
 - A row in `GET /admin/grading` has no email. The list of students, the student and the CSV file have it (Q8).
-- Scoring, releasing, taking back and deleting an attempt of one's own: 409 `OWN_ATTEMPT`.
+- Scoring, releasing, taking back and deleting an attempt of one's own: 409 `OWN_ATTEMPT`. `own` says it before.
+- `series.id` is null when the series is purged. `graded_by` is the name of the admin, and `notice` the state of the message
+  about the last release.
+- `points` beside a question are those of an essay that an admin gave; `question.points` is the most.
 - `any_revealed`: somebody has seen the right answers. The settings use it for the warning about more attempts (R12).
 - `GET /admin/attempts/:id` first submits an attempt whose time is over, like every reading.

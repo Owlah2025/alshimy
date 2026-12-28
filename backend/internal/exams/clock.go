@@ -31,15 +31,19 @@ type attempt struct {
 	order                 []placed
 	holder                *string
 	seq                   int
-	document              Content
-	totals                totals
+	version, release      int
+	// auto and essays are the points: of the server, and of a released result.
+	auto, essays *int
+	document     Content
+	totals       totals
 }
 
 const attemptColumns = `a.id::text, a.exam_id::text, a.account_id::text, a.status, a.started_at, a.deadline_at, a.pass_pct, a.question_order,
-	a.holder::text, a.saved_seq, v.content`
+	a.holder::text, a.saved_seq, a.version, a.release, a.auto_points, a.essay_points, v.content`
 
 func (a *attempt) targets() []any {
-	return []any{&a.id, &a.examID, &a.accountID, &a.status, &a.startedAt, &a.deadlineAt, &a.passPct, &a.order, &a.holder, &a.seq, &a.document}
+	return []any{&a.id, &a.examID, &a.accountID, &a.status, &a.startedAt, &a.deadlineAt, &a.passPct, &a.order, &a.holder, &a.seq,
+		&a.version, &a.release, &a.auto, &a.essays, &a.document}
 }
 
 // over says that the time to store answers is up. The student has until

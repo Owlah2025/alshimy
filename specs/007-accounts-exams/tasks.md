@@ -143,9 +143,9 @@ Ahmed: the assumed answers are built.
 
 ## Phase 9: User Story 8 - Grade the essays (P1)
 
-- [ ] T048 [P] [US8] Integration tests: order of the list; points outside 0 to the most, half points, for a question that is not an essay; released without all, with another total, twice at once by two admins; taken back and released again, with another attempt running, waiting and graded; empty essays; an admin who was a student and finds an own attempt; the student sees nothing in between; the audit log has admin, time and both totals and no text (FR-038–FR-040, FR-045)
-- [ ] T049 [US8] `exams/grading.go` (FR-038–FR-040)
-- [ ] T050 [US8] Its routes with the permission sweep; a running attempt shows nothing to an admin (FR-038–FR-040)
+- [x] T048 [P] [US8] Integration tests: order of the list; points outside 0 to the most, half points, for a question that is not an essay; released without all, with another total, twice at once by two admins; taken back and released again, with another attempt running, waiting and graded; empty essays; an admin who was a student and finds an own attempt; the student sees nothing in between; the audit log has admin, time and both totals and no text (FR-038–FR-040, FR-045)
+- [x] T049 [US8] `exams/grading.go` (FR-038–FR-040)
+- [x] T050 [US8] Its routes with the permission sweep; a running attempt shows nothing to an admin (FR-038–FR-040)
 - [ ] T051 [US8] Pages `/admin/grading` and `…/[id]`, the number in the sidebar and in `GET /admin/attention`; opened in `navigation.ts` (FR-038–FR-040, FR-044, FR-050, D24)
 - [ ] T052 [US8] Playwright, the second half of the journey and the end of M7: a student submits essays on a phone, an admin grades on a computer, closes the page in between, releases; the student sees «ناجح» with the comment; taken back and released again; two admins; an empty essay (US8, SC-008)
 

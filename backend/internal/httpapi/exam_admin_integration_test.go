@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -203,5 +204,133 @@ func TestTheLargestExamFits(t *testing.T) {
 	d.press(http.MethodPut, "/exams/:id/order", &exam, nil, `{"questions":["`+strings.Join(order, `","`)+`"]}`, http.StatusOK, "")
 	if exam.Questions[0]["id"] != order[0] || len(exam.Questions) != exams.MaxQuestions {
 		t.Errorf("the order of %d questions was not taken", len(exam.Questions))
+	}
+}
+
+// graded is what the tests need of an attempt as the panel sees it.
+type gradedAttempt struct {
+	Version int
+	State   string
+}
+
+// US8 through every route of the contract, and every refusal with its code.
+func TestGradingOverHTTP(t *testing.T) {
+	d := newExamDesk(t)
+	ctx := context.Background()
+	response := d.press(http.MethodPost, "/series/:id/exam", nil, []string{":id", d.series("تجربة", "completed")}, "", http.StatusCreated, "")
+	var exam deskExam
+	if err := json.Unmarshal(response.Body.Bytes(), &exam); err != nil {
+		t.Fatal(err)
+	}
+	put := func(id, question string) {
+		t.Helper()
+		d.press(http.MethodPut, "/exams/:id/questions/:qid", &exam, []string{":qid", id}, question, http.StatusOK, id)
+	}
+	first, second := uuid.NewString(), uuid.NewString()
+	put(first, trueFalseJSON(first, "سؤال تجريبي 1", `"true"`))
+	put(second, `{"id":"`+second+`","kind":"essay","text":"سؤال تجريبي 2","points":5,"max_length":1500,"notes":"[نقاط الإجابة النموذجية]"}`)
+	d.press(http.MethodPatch, "/exams/:id", &exam, nil, `{"duration_min":20,"max_attempts":3}`, http.StatusOK, "")
+	d.press(http.MethodPost, "/exams/:id/publication", &exam, nil, `{"as":null}`, http.StatusOK, `"published":true`)
+
+	var student string
+	if err := d.pool.QueryRow(ctx, `INSERT INTO accounts (normalized_email, email, role, status, display_name, email_verified_at)
+		VALUES ('exam.student@example.com', 'exam.student@example.com', 'STUDENT', 'ACTIVE', 'محمد أحمد السيد', now()) RETURNING id::text`).Scan(&student); err != nil {
+		t.Fatal(err)
+	}
+	begin := func() (string, string) {
+		t.Helper()
+		id, _, err := d.service.Start(ctx, student, "تجربة", time.Now().Add(time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		paper, err := d.service.Open(ctx, student, id, exams.Page{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id, paper.Holder
+	}
+	submit := func(id, holder string) {
+		t.Helper()
+		answer, text := "true", "نص تجريبي"
+		if _, err := d.service.Submit(ctx, student, id, exams.Sheet{Holder: holder, Seq: 1, Answers: []exams.Answer{
+			{Question: first, Choice: &answer}, {Question: second, Essay: &text}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	used := map[string]bool{}
+	attempt := gradedAttempt{Version: 1}
+	press := func(method, route, id, payload string, status int, holds string) {
+		t.Helper()
+		used[method+" /api/v1/admin"+route] = true
+		version := attempt.Version
+		if method == http.MethodGet {
+			version = 0
+		}
+		response := d.callWith(method, strings.Replace(route, ":id", id, 1), payload, version)
+		if response.Code != status || !strings.Contains(response.Body.String(), holds) || response.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("%s %s = %d %s, want %d %s", method, route, response.Code, response.Body, status, holds)
+		}
+		if strings.Contains(response.Body.String(), "example.com") {
+			t.Errorf("%s %s shows an address: %s", method, route, response.Body)
+		}
+		if status == http.StatusOK {
+			if err := json.Unmarshal(response.Body.Bytes(), &attempt); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	const one, scores, release, reopening = "/attempts/:id", "/attempts/:id/scores", "/attempts/:id/release", "/attempts/:id/reopening"
+	give := func(points string) string { return `{"question":"` + second + `","points":` + points + `,"comment":null}` }
+
+	id, holder := begin()
+	press(http.MethodGet, one, id, "", http.StatusConflict, `"ends_at":"`)
+	press(http.MethodPut, scores, id, give("1"), http.StatusConflict, "STILL_RUNNING")
+	press(http.MethodGet, one, uuid.NewString(), "", http.StatusNotFound, "NOT_FOUND")
+	d.press(http.MethodGet, "/grading", nil, nil, "", http.StatusOK, `{"data":[],"total":0,"page":1,"page_size":50}`)
+	submit(id, holder)
+	list := d.press(http.MethodGet, "/grading", nil, nil, "", http.StatusOK, `"student":{"id":"`+student+`","name":"محمد أحمد السيد"}`)
+	used[http.MethodGet+" /api/v1/admin/grading"] = true
+	if strings.Contains(list.Body.String(), "example.com") || strings.Contains(list.Body.String(), "سؤال") {
+		t.Errorf("the list says too much: %s", list.Body)
+	}
+	press(http.MethodGet, one, id, "", http.StatusOK, `"auto":{"points":1,"of":1}`)
+	press(http.MethodPost, release, id, `{"total":1}`, http.StatusUnprocessableEntity, "NOT_ALL_SCORED")
+	press(http.MethodPut, scores, id, give("6"), http.StatusUnprocessableEntity, `"pointer":"#/points"`)
+	press(http.MethodPut, scores, id, give("2.5"), http.StatusBadRequest, "MALFORMED_JSON")
+	press(http.MethodPut, scores, id, give(`"3"`), http.StatusBadRequest, "MALFORMED_JSON")
+	press(http.MethodPut, scores, id, give("3"), http.StatusOK, `"points":3,"comment":null`)
+	press(http.MethodPost, release, id, `{"total":3}`, http.StatusConflict, "TOTAL_CHANGED")
+	press(http.MethodPost, release, id, `{}`, http.StatusUnprocessableEntity, `"pointer":"#/total"`)
+	press(http.MethodPost, reopening, id, "", http.StatusConflict, "UNSUPPORTED_STATE_TRANSITION")
+	attempt.Version--
+	press(http.MethodPost, release, id, `{"total":4}`, http.StatusConflict, "EDIT_CONFLICT")
+	attempt.Version++
+	press(http.MethodPost, release, id, `{"total":4}`, http.StatusOK, `"points":4,"total":6,"percent":66,"passed":true`)
+	press(http.MethodPost, reopening, id, "", http.StatusOK, `"reopened":true`)
+	press(http.MethodPut, scores, id, give("0"), http.StatusOK, `"state":"waiting"`)
+	press(http.MethodPost, release, id, `{"total":1}`, http.StatusOK, `"passed":false`)
+	other, _ := begin()
+	press(http.MethodPost, reopening, id, "", http.StatusConflict, "ANOTHER_ATTEMPT_OPEN")
+	if _, err := d.pool.Exec(ctx, `UPDATE exam_attempts SET status = 'graded', submitted_at = now(), submitted_by = 'student', auto_points = 0, essay_points = 0, passed = false
+		WHERE id = $1::uuid`, other); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.pool.Exec(ctx, `UPDATE exam_versions SET content = jsonb_set(content, '{questions}', jsonb_build_array(content #> '{questions,0}'))`); err != nil {
+		t.Fatal(err)
+	}
+	press(http.MethodPost, reopening, id, "", http.StatusConflict, "NOTHING_TO_GRADE")
+	if response := d.callWith(http.MethodPost, "/attempts/"+id+"/release", `{"total":1}`, 0); response.Code != http.StatusUnprocessableEntity || !strings.Contains(response.Body.String(), "If-Match") {
+		t.Errorf("without the loaded version: %d %s", response.Code, response.Body)
+	}
+	if _, err := d.pool.Exec(ctx, `UPDATE exam_attempts SET graded_by = NULL, graded_at = NULL, account_id = (SELECT id FROM accounts WHERE role = 'ADMIN' LIMIT 1) WHERE id = $1::uuid`, id); err != nil {
+		t.Fatal(err)
+	}
+	press(http.MethodPost, reopening, id, "", http.StatusConflict, "OWN_ATTEMPT")
+	press(http.MethodGet, one, id, "", http.StatusOK, `"own":true`)
+	for _, route := range d.router.Routes() {
+		if name := route.Method + " " + route.Path; (strings.Contains(route.Path, "/attempts") || strings.Contains(route.Path, "/grading")) && !used[name] {
+			t.Errorf("never called: %s", name)
+		}
 	}
 }

@@ -532,11 +532,13 @@ func (s *Service) Delete(ctx context.Context, actor content.Actor, id string, ve
 // audit says who did what to which exam. details never hold a word of a question,
 // an answer or a student: the audit log cannot be changed (FR-045).
 func (s *Service) audit(ctx context.Context, tx pgx.Tx, actor content.Actor, action, examID string, revision int, details map[string]any) error {
-	event := admin.AuditEvent{
-		ActorAccountID: &actor.AccountID, ActorRole: "ADMIN", ActorDescriptor: actor.AccountID,
-		Action: action, Module: admin.AuditModuleExams, TargetType: "EXAM", TargetID: examID, TargetRevision: &revision,
-		Reason: "Changed in the admin area", Metadata: details,
-	}
+	return s.record(ctx, tx, actor, admin.AuditEvent{Action: action, TargetType: "EXAM", TargetID: examID, TargetRevision: &revision, Metadata: details})
+}
+
+// record writes an entry with its admin.
+func (s *Service) record(ctx context.Context, tx pgx.Tx, actor content.Actor, event admin.AuditEvent) error {
+	event.ActorAccountID, event.ActorRole, event.ActorDescriptor = &actor.AccountID, "ADMIN", actor.AccountID
+	event.Module, event.Reason = admin.AuditModuleExams, "Changed in the admin area"
 	if actor.CorrelationID != "" {
 		event.CorrelationID = &actor.CorrelationID
 	}

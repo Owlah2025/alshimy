@@ -19,6 +19,8 @@ type Attention struct {
 	FailedDeliveries int `json:"failed_deliveries"`
 	// Lessons that need a look, for one of the reasons of LessonsWhy.
 	Lessons int `json:"lessons"`
+	// Grading are attempts whose essays wait for points (spec 007, FR-044).
+	Grading int `json:"grading"`
 }
 
 // LessonsWhy says why lessons need a look.
@@ -65,9 +67,10 @@ func (s *Service) waiting(ctx context.Context, films filmCounts) (Waiting, error
 		         WHERE last.status = 'failed' AND q.personal_deleted_at IS NULL),
 		       (SELECT count(series_id) FROM items WHERE review_reason IS NOT NULL AND deleted_at IS NULL),
 		       (SELECT count(*) FROM items WHERE review_reason IS NOT NULL AND deleted_at IS NULL AND series_id IS NULL),
-		       (SELECT count(*) FROM series WHERE missing_held_at IS NOT NULL AND deleted_at IS NULL)`).Scan(
+		       (SELECT count(*) FROM series WHERE missing_held_at IS NOT NULL AND deleted_at IS NULL),
+		       (SELECT count(*) FROM exam_attempts WHERE status = 'pending_grading')`).Scan(
 		&waiting.Questions, &waiting.OldestQuestionAt, &waiting.ToPublish, &waiting.FailedDeliveries,
-		&waiting.LessonsWhy.Marked, &waiting.LessonsWhy.Lectures, &waiting.LessonsWhy.Missing); err != nil {
+		&waiting.LessonsWhy.Marked, &waiting.LessonsWhy.Lectures, &waiting.LessonsWhy.Missing, &waiting.Grading); err != nil {
 		return Waiting{}, fmt.Errorf("counting what waits for an admin: %w", err)
 	}
 	why := waiting.LessonsWhy

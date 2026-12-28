@@ -65,6 +65,9 @@ var withoutSentence = map[string]string{
 	"EXAM_QUESTION_REMOVED": "a step of building an exam",
 	"EXAM_REORDERED":        "a step of building an exam",
 	"EXAM_DRAFT_DISCARDED":  "a step of building an exam",
+	"ATTEMPT_RELEASED":      "the board says exams from T058 of spec 007 on",
+	"ATTEMPT_REOPENED":      "the board says exams from T058 of spec 007 on",
+	"ATTEMPT_SCORED":        "a step of grading",
 }
 
 // Every kind that the code writes has a sentence or a reason for none (FR-041).
@@ -106,7 +109,7 @@ var (
 	aKind      = regexp.MustCompile(`^"[A-Z][A-Z0-9_]*"$`)
 	inSQL      = regexp.MustCompile(`'([A-Z][A-Z0-9_]*)'`)
 	notAKind   = []string{"SYSTEM", "IDENTITY_AND_ACCESS", "ACCOUNT", "SETTINGS", "ADMIN_ENTRY", "MEDIA_AND_ASSETS", "MEDIA_ASSET_VERSION", "CHANGE_REQUIRED", "ACTIVE"}
-	kindIsItem = map[string]int{"audit": 3, "appendMediaAudit": 4, "keep": 5}
+	kindIsItem = map[string]int{"audit": 3, "auditAttempt": 3, "appendMediaAudit": 4, "keep": 5}
 )
 
 // writtenKinds reads the program itself: each call that writes an entry, and each

@@ -199,6 +199,19 @@ func TestTheBoardWithOneOfEverythingThatWaitsOrFails(t *testing.T) {
 		SELECT t.id, c.id, 'مادة-تجريبية', 'مادة تجريبية', '2027-01-01', 'video_gone' FROM item_types t, categories c LIMIT 1`)
 	f.exec(`UPDATE series SET missing_held_at = now() WHERE id = $1`, l.series)
 	hour := func(hours int) time.Time { return noon.Add(-time.Duration(hours) * time.Hour) }
+	// One attempt runs, one waits and one is graded.
+	f.exec(`WITH student AS (INSERT INTO accounts (normalized_email, email, role, status, display_name, email_verified_at)
+			SELECT e, e, 'STUDENT', 'ACTIVE', $2, now() FROM unnest(ARRAY['one@example.test', 'two@example.test', 'three@example.test']) e RETURNING id, email),
+		exam AS (INSERT INTO exams (series_id, draft, created_by, updated_by) VALUES ($1, '{"questions": []}', $3, $3) RETURNING id),
+		version AS (INSERT INTO exam_versions (exam_id, number, series_title, content, questions, essays, points, essay_points, created_by)
+			SELECT id, 1, 'سلسلة تجريبية', '{"questions": []}', 1, 1, 5, 5, $3 FROM exam RETURNING id, exam_id)
+		INSERT INTO exam_attempts (exam_id, version_id, account_id, status, started_at, deadline_at, pass_pct, question_order, submitted_at, submitted_by, auto_points, essay_points, passed)
+		SELECT version.exam_id, version.id, student.id, state.name, $4, $4 + interval '1 hour', 60, '[]', state.at, state.by, state.auto, state.essays, state.passed
+		  FROM version, student JOIN (VALUES
+			('one@example.test', 'in_progress', NULL::timestamptz, NULL, NULL::int, NULL::int, NULL::boolean),
+			('two@example.test', 'pending_grading', $4::timestamptz, 'student', 0, NULL, NULL),
+			('three@example.test', 'graded', $4::timestamptz, 'student', 0, 5, true)) state (email, name, at, by, auto, essays, passed) ON state.email = student.email`,
+		l.series, markedName, f.admin, hour(70))
 	sent := hour(2)
 	f.question("received", hour(1))
 	f.question("received", hour(30))
@@ -235,7 +248,7 @@ func TestTheBoardWithOneOfEverythingThatWaitsOrFails(t *testing.T) {
 	if board.Live != f.site.status.Shown || board.Hero == nil || board.Hero.Title != "سلسلة تجريبية" {
 		t.Errorf("shown now: %+v, %+v", board.Live, board.Hero)
 	}
-	if board.Attention.Attention != (Attention{Questions: 2, ToPublish: 1, FailedDeliveries: 1, Lessons: 5}) ||
+	if board.Attention.Attention != (Attention{Questions: 2, ToPublish: 1, FailedDeliveries: 1, Lessons: 5, Grading: 1}) ||
 		board.Attention.LessonsWhy != (LessonsWhy{Marked: 1, Lectures: 1, Missing: 1, Films: 2}) ||
 		board.Attention.OldestQuestionAt == nil || !board.Attention.OldestQuestionAt.Equal(hour(50)) {
 		t.Errorf("waits: %+v", board.Attention)

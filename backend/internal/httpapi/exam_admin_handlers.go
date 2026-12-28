@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 
@@ -53,6 +54,12 @@ func mountExamAdminRoutes(admin *gin.RouterGroup, foundation *ExamFoundation, bo
 	desk.POST("/:id/publication", body[examPublicationBody](), withVersion(h.publish))
 	desk.DELETE("/:id/publication", withVersion(h.close))
 	desk.DELETE("/:id/draft", withVersion(h.discardDraft))
+	boundary.group(admin, "/grading", identity.CapContentManagement).GET("", h.grading)
+	attempts := boundary.group(admin, "/attempts", identity.CapContentManagement)
+	attempts.GET("/:id", h.attempt)
+	attempts.PUT("/:id/scores", body[exams.Scoring](), withVersion(h.score))
+	attempts.POST("/:id/release", body[attemptReleaseBody](), withVersion(h.release))
+	attempts.POST("/:id/reopening", withVersion(h.reopen))
 }
 
 type examAdminHandlers struct{ service *exams.Service }
@@ -63,6 +70,11 @@ type examOrderBody struct {
 
 type examPublicationBody struct {
 	As *string `json:"as"`
+}
+
+// attemptReleaseBody is what the page announces before the press (FR-039).
+type attemptReleaseBody struct {
+	Total *int `json:"total" binding:"required"`
 }
 
 func (h *examAdminHandlers) list(c *gin.Context) {
@@ -138,6 +150,32 @@ func (h *examAdminHandlers) discardDraft(c *gin.Context, version int) {
 	answerExam(c, http.StatusOK, exam, err)
 }
 
+func (h *examAdminHandlers) grading(c *gin.Context) {
+	page, _ := strconv.Atoi(c.Query("page"))
+	list, err := h.service.Grading(c.Request.Context(), c.GetString(ctxUserIDKey), page)
+	answerExam(c, http.StatusOK, list, err)
+}
+
+func (h *examAdminHandlers) attempt(c *gin.Context) {
+	whole, err := h.service.Whole(c.Request.Context(), c.GetString(ctxUserIDKey), c.Param("id"))
+	answerExam(c, http.StatusOK, whole, err)
+}
+
+func (h *examAdminHandlers) score(c *gin.Context, version int) {
+	whole, err := h.service.Score(c.Request.Context(), contentActor(c), c.Param("id"), version, *bound[exams.Scoring](c))
+	answerExam(c, http.StatusOK, whole, err)
+}
+
+func (h *examAdminHandlers) release(c *gin.Context, version int) {
+	whole, err := h.service.Release(c.Request.Context(), contentActor(c), c.Param("id"), version, *bound[attemptReleaseBody](c).Total)
+	answerExam(c, http.StatusOK, whole, err)
+}
+
+func (h *examAdminHandlers) reopen(c *gin.Context, version int) {
+	whole, err := h.service.Reopen(c.Request.Context(), contentActor(c), c.Param("id"), version)
+	answerExam(c, http.StatusOK, whole, err)
+}
+
 func answerExam(c *gin.Context, status int, value any, err error) {
 	if err != nil {
 		writeExamProblem(c, err)
@@ -148,6 +186,7 @@ func answerExam(c *gin.Context, status int, value any, err error) {
 
 func writeExamProblem(c *gin.Context, err error) {
 	var incomplete *exams.IncompleteError
+	var running *exams.RunningError
 	switch {
 	case errors.As(err, &incomplete):
 		writeProblem(c, problem.ExamIncomplete(incomplete.Missing))
@@ -157,6 +196,18 @@ func writeExamProblem(c *gin.Context, err error) {
 		writeProblem(c, problem.ExamHasAttempts())
 	case errors.Is(err, exams.ErrChoosePublishing):
 		writeProblem(c, problem.ChoosePublishing())
+	case errors.As(err, &running):
+		writeProblem(c, problem.StillRunning(running.Ends))
+	case errors.Is(err, exams.ErrOwnAttempt):
+		writeProblem(c, problem.OwnAttempt())
+	case errors.Is(err, exams.ErrNotAllScored):
+		writeProblem(c, problem.NotAllScored())
+	case errors.Is(err, exams.ErrTotalChanged):
+		writeProblem(c, problem.TotalChanged())
+	case errors.Is(err, exams.ErrNothingToGrade):
+		writeProblem(c, problem.NothingToGrade())
+	case errors.Is(err, exams.ErrAnotherAttemptOpen):
+		writeProblem(c, problem.AnotherAttemptOpen())
 	default:
 		writeContentProblem(c, err)
 	}

@@ -209,6 +209,11 @@ PUT /api/v1/admin/exams/:id/order
 POST /api/v1/admin/exams/:id/publication
 DELETE /api/v1/admin/exams/:id/publication
 DELETE /api/v1/admin/exams/:id/draft
+GET /api/v1/admin/grading
+GET /api/v1/admin/attempts/:id
+PUT /api/v1/admin/attempts/:id/scores
+POST /api/v1/admin/attempts/:id/release
+POST /api/v1/admin/attempts/:id/reopening
 PUT /api/v1/admin/questions/:id/publication
 DELETE /api/v1/admin/questions/:id/publication
 PUT /api/v1/admin/questions/:id/featured

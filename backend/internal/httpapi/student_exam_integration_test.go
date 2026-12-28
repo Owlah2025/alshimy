@@ -170,7 +170,7 @@ func TestAnExamOverHTTP(t *testing.T) {
 	if rec := me.ask(http.MethodPost, "/me/attempts", `{"series":"exam"}`); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "AWAITING_GRADING") {
 		t.Errorf("a second attempt while the first waits = %d: %s", rec.Code, rec.Body.String())
 	}
-	site.grade(id, 1, false)
+	site.grade(id, 1)
 	graded := me.said(http.StatusOK, http.MethodGet, of, "")
 	if graded["state"] != "graded" || graded["points"] != 3.0 || graded["total"] != 7.0 || graded["percent"] != 42.0 || graded["passed"] != false ||
 		graded["review"] != nil || graded["review_after"] != "pass_or_last" || fmt.Sprint(graded["essay_marks"]) != "[map[comment:[تعليق] of:5 points:1]]" {
@@ -181,12 +181,25 @@ func TestAnExamOverHTTP(t *testing.T) {
 	}
 }
 
-// grade releases a result, as the grading of an admin stores it.
-func (s *studentSite) grade(attempt string, points int, passed bool) {
+// grade releases a result, as an admin does it.
+func (s *studentSite) grade(attempt string, points int) {
 	s.Helper()
-	s.exec(`UPDATE attempt_answers SET points = $2, comment = '[تعليق]' WHERE attempt_id = $1::uuid AND question_id = $3::uuid`, attempt, points, questionID(3))
-	s.exec(`UPDATE exam_attempts SET status = 'graded', essay_points = $2, passed = $3, graded_at = now(), release = release + 1,
-		graded_by = (SELECT id FROM accounts WHERE role = 'ADMIN' LIMIT 1) WHERE id = $1::uuid`, attempt, points, passed)
+	ctx := context.Background()
+	var actor content.Actor
+	if err := s.pool.QueryRow(ctx, `SELECT id::text FROM accounts WHERE role = 'ADMIN' LIMIT 1`).Scan(&actor.AccountID); err != nil {
+		s.Fatal(err)
+	}
+	whole, err := s.exams.Whole(ctx, actor.AccountID, attempt)
+	if err == nil {
+		comment := "[تعليق]"
+		whole, err = s.exams.Score(ctx, actor, attempt, whole.Version, exams.Scoring{Question: questionID(3), Points: &points, Comment: &comment})
+	}
+	if err == nil {
+		_, err = s.exams.Release(ctx, actor, attempt, whole.Version, whole.Auto.Points+points)
+	}
+	if err != nil {
+		s.Fatal(err)
+	}
 }
 
 // FR-032, FR-046, SC-005, SC-011: an attempt of another student is for every route
@@ -228,7 +241,7 @@ func TestTheExamOfAnotherStudent(t *testing.T) {
 	}
 	first.said(http.StatusOK, http.MethodPost, "/me/attempts/"+id+"/submission", sheet(holder, 3))
 	look("waiting")
-	site.grade(id, 5, true)
+	site.grade(id, 5)
 	look("graded")
 	if routes != 3*4 {
 		t.Errorf("%d requests for an attempt of another student", routes)
@@ -357,7 +370,7 @@ func TestTheRightAnswersAreNotTold(t *testing.T) {
 			if number < 3 || !open {
 				look(fmt.Sprintf("while attempt %d waits", number), reveal == exams.RevealEach && number > 1, nothing)
 			}
-			site.grade(id, points, passed)
+			site.grade(id, points)
 			look(fmt.Sprintf("after attempt %d", number), open, nothing)
 		}
 		each := reveal == exams.RevealEach

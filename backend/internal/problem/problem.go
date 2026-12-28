@@ -70,6 +70,8 @@ type Problem struct {
 	Missing any `json:"missing,omitempty"`
 	// ResumeAt is when EMAIL_DAY_FULL ends.
 	ResumeAt *time.Time `json:"resume_at,omitempty"`
+	// EndsAt is when the attempt of STILL_RUNNING ends.
+	EndsAt *time.Time `json:"ends_at,omitempty"`
 	// Findings are the places of PERSONAL_DETAILS_FOUND.
 	Findings any `json:"findings,omitempty"`
 }
@@ -772,4 +774,50 @@ func ChoosePublishing() Problem {
 	return New(http.StatusConflict, "choose-publishing",
 		"A correction or a new version",
 		"Only words changed, and there are attempts. Say what the change is.")
+}
+
+// StillRunning refuses an admin while a student writes: nobody reads along.
+func StillRunning(ends time.Time) Problem {
+	p := New(http.StatusConflict, "still-running",
+		"The attempt runs",
+		"An attempt is shown when it is submitted, or when its time is over.")
+	at := ends.UTC()
+	p.EndsAt = &at
+	return p
+}
+
+// OwnAttempt refuses an admin who was the student (BR-E11).
+func OwnAttempt() Problem {
+	return New(http.StatusConflict, "own-attempt",
+		"The attempt is your own",
+		"Another admin grades it.")
+}
+
+// NotAllScored refuses a release while an essay has no points.
+func NotAllScored() Problem {
+	return New(http.StatusUnprocessableEntity, "not-all-scored",
+		"An essay has no points",
+		"Give points to every essay first. Nothing is one of them.")
+}
+
+// TotalChanged refuses a release of another total than the page announced.
+func TotalChanged() Problem {
+	return New(http.StatusConflict, "total-changed",
+		"The total is another one",
+		"The points changed since the page was loaded. Load it again.")
+}
+
+// NothingToGrade refuses to take back an attempt without essays.
+func NothingToGrade() Problem {
+	return New(http.StatusConflict, "nothing-to-grade",
+		"The attempt has no essay",
+		"The server counted these points, and there is nothing to give.")
+}
+
+// AnotherAttemptOpen refuses to take a result back while the student is in another
+// attempt, or waits for its result (BR-E12).
+func AnotherAttemptOpen() Problem {
+	return New(http.StatusConflict, "another-attempt-open",
+		"Another attempt is open",
+		"This student has another attempt that runs or waits for grading.")
 }
