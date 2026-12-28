@@ -342,6 +342,8 @@ test("a question is deleted for ever, and then its link opens nothing", async ({
   await menu(page, "امسح السؤال نهائيًا");
   await asking.getByRole("button", { name: "امسح نهائيًا" }).click();
   await expect(page.getByTestId("deleted")).toHaveText("السؤال اتمسح نهائيًا.");
+  // Nothing is left of it for the end of this file.
+  codes.splice(codes.indexOf(corrected.code), 1);
   await expect(page.getByTestId("deleted")).toBeFocused();
   await expectAccessible(page, "after deleting");
 

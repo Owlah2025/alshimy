@@ -112,7 +112,8 @@ test.describe("on a desktop", () => {
     await expect(header).toBeVisible();
     await expect(page.getByTestId("site-header")).toBeHidden();
     await expect(page.getByTestId("bottom-nav")).toBeHidden();
-    await expect(header.getByRole("navigation").getByRole("link")).toHaveCount(5);
+    await expect(header.getByRole("navigation").getByRole("link")).toHaveCount(6);
+    await expect(header.getByRole("navigation").getByRole("link", { name: "سؤال وجواب" })).toHaveAttribute("href", "/qa");
     await expect(header.locator('[aria-current="page"]')).toHaveText("الرئيسية");
     await expect(header.getByRole("link", { name: "اسأل الشيخ" })).toHaveAttribute("href", "/ask");
 
