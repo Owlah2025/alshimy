@@ -52,6 +52,9 @@ test("a student takes an exam with the three kinds of questions, through a cut l
   await test.step("the three kinds, each stored by itself", async () => {
     await goTo(page, 1);
     await expect(question(page)).toBeFocused();
+    // Also from the mark of the question that is open already.
+    await paper(page).getByRole("list", { name: words.paper.questions }).locator("[aria-current=step]").click();
+    await expect(question(page)).toBeFocused();
     await expect(paper(page)).toContainText("اختيار · درجة واحدة");
     await answer(page);
     await expect(saved(page)).toContainText(words.saved.saving);

@@ -47,6 +47,8 @@ export function PaperView({
   const empty = questions.flatMap(({ id }, i) => (isAnswered(answers[id]) ? [] : [i + 1]));
 
   const go = (to: number) => {
+    // The mark of the question that is open leads to it as well.
+    if (to === at) return heading.current?.focus();
     onTurn?.();
     setAt(to);
   };
@@ -147,7 +149,7 @@ function Dots({ questions, answers, at, onGo }: { questions: AskedQuestion[]; an
             type="button"
             aria-label={words.dot(i + 1, isAnswered(answers[id]))}
             aria-current={i === at ? "step" : undefined}
-            onClick={() => (i === at ? undefined : onGo(i))}
+            onClick={() => onGo(i)}
             className={cn("flex w-full items-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", oneRow ? "h-11" : "h-6")}
           >
             <span
