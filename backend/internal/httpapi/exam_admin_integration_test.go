@@ -281,7 +281,9 @@ func TestGradingOverHTTP(t *testing.T) {
 		}
 	}
 	const one, scores, release, reopening = "/attempts/:id", "/attempts/:id/scores", "/attempts/:id/release", "/attempts/:id/reopening"
-	give := func(points string) string { return `{"question":"` + second + `","points":` + points + `,"comment":null}` }
+	give := func(points string) string {
+		return `{"question":"` + second + `","points":` + points + `,"comment":null}`
+	}
 
 	id, holder := begin()
 	press(http.MethodGet, one, id, "", http.StatusConflict, `"ends_at":"`)
