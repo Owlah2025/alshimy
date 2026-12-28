@@ -459,8 +459,8 @@ what follows in chat on 2026-12-28**, and CI compares every one of them from now
 | The tab «الأسئلة» of the settings | `admin-settings-tab-questions` |
 | A record that the panel does not have | `admin-not-found` |
 
-**After his yes:** `admin-question-forgotten`, publishing the answer of a question whose asker is forgotten. It is one new line (review of `67cfddc`) and waits
-for Ahmed; CI does not compare it yet.
+**After that:** `admin-question-forgotten`, publishing the answer of a question whose asker is forgotten. It is one new line (review of `67cfddc`), and
+Ahmed accepted it in chat on 2026-12-28 as well.
 
 **Accepted pictures that changed.** 170 of 348 differ, counted by comparing the files, and in the light ones the places that differ were looked up
 as well: nothing outside these was found.

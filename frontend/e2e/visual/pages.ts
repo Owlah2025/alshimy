@@ -154,8 +154,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("qa", "/qa"),
     accepted("qa-none", "/qa?q=زلزال"),
     accepted("question", `/qa/${KAHF.address}`),
-    // «forgotten» came with the review of 67cfddc, after his yes.
-    ...DESK_STATES.map((state) => ({ ...accepted(`admin-question-${state}`, `/admin/questions/${SEEDED_QUESTION_ID}#desk-${state}`), accepted: state !== "forgotten" })),
+    ...DESK_STATES.map((state) => accepted(`admin-question-${state}`, `/admin/questions/${SEEDED_QUESTION_ID}#desk-${state}`)),
     accepted("privacy", "/privacy"),
     accepted("admin-settings-tab-schedule", "/admin/settings?tab=schedule"),
     accepted("admin-settings-tab-schedule-form", "/admin/settings?tab=schedule#cancelled"),
