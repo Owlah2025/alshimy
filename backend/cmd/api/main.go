@@ -18,6 +18,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/dashboard"
 	"github.com/Owlah2025/alshimy/backend/internal/db"
+	"github.com/Owlah2025/alshimy/backend/internal/exams"
 	"github.com/Owlah2025/alshimy/backend/internal/health"
 	"github.com/Owlah2025/alshimy/backend/internal/httpapi"
 	"github.com/Owlah2025/alshimy/backend/internal/humancheck"
@@ -181,6 +182,14 @@ func main() {
 	if err != nil {
 		log.Fatalf("building dashboard foundation: %v", err)
 	}
+	examService, err := exams.NewService(pool)
+	if err != nil {
+		log.Fatalf("building the exams: %v", err)
+	}
+	examFoundation, err := httpapi.NewExamFoundation(examService)
+	if err != nil {
+		log.Fatalf("building exam foundation: %v", err)
+	}
 	studentRedis := redisConnection.NewRedisClient()
 	defer studentRedis.Close()
 	studentFoundation, err := buildStudentFoundation(cfg, pool, studentRedis, storageClient.PublicURL)
@@ -189,6 +198,7 @@ func main() {
 	}
 	routerOptions = append(routerOptions,
 		httpapi.WithStudentFoundation(studentFoundation),
+		httpapi.WithExamFoundation(examFoundation),
 		httpapi.WithDashboardFoundation(dashboardFoundation),
 		httpapi.WithMediaFoundation(mediaFoundation),
 		httpapi.WithContentFoundation(contentFoundation),

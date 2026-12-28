@@ -19,6 +19,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/dashboard"
+	"github.com/Owlah2025/alshimy/backend/internal/exams"
 	"github.com/Owlah2025/alshimy/backend/internal/health"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/listening"
@@ -281,6 +282,15 @@ func productionRouter(
 		t.Fatalf("creating student foundation: %v", err)
 	}
 
+	examService, err := exams.NewService(pool)
+	if err != nil {
+		t.Fatalf("creating the exams: %v", err)
+	}
+	examFoundation, err := NewExamFoundation(examService)
+	if err != nil {
+		t.Fatalf("creating exam foundation: %v", err)
+	}
+
 	var routeAuthenticator auth.Authenticator = sessionFoundation.authenticator
 	if authenticator != nil {
 		routeAuthenticator = authenticator
@@ -298,6 +308,7 @@ func productionRouter(
 		WithQuestionFoundation(questionFoundation),
 		WithDashboardFoundation(dashboardFoundation),
 		WithStudentFoundation(studentFoundation),
+		WithExamFoundation(examFoundation),
 	)
 	if err != nil {
 		t.Fatalf("router: %v", err)

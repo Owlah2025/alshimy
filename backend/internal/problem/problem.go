@@ -66,6 +66,8 @@ type Problem struct {
 	Message string `json:"message,omitempty"`
 	// Limit is how many questions QUESTION_LIMIT_EMAIL allows in a day.
 	Limit int `json:"limit,omitempty"`
+	// Missing is everything that EXAM_INCOMPLETE still asks for, with its question.
+	Missing any `json:"missing,omitempty"`
 	// ResumeAt is when EMAIL_DAY_FULL ends.
 	ResumeAt *time.Time `json:"resume_at,omitempty"`
 }
@@ -655,3 +657,34 @@ func EmailDayFull(resumeAt time.Time) Problem {
 //
 // What they still never disclose is anything about the *other* device: not its
 // label, not its platform, not when it started watching, not where it is.
+
+// ExamExists refuses a second exam of a series (BR-E1).
+func ExamExists() Problem {
+	return New(http.StatusConflict, "exam-exists",
+		"The series has an exam",
+		"A series has one exam at most.")
+}
+
+// ExamHasAttempts refuses deleting an exam that somebody took.
+func ExamHasAttempts() Problem {
+	return New(http.StatusConflict, "exam-has-attempts",
+		"The exam has attempts",
+		"Results of students are never deleted with an exam. Close it instead.")
+}
+
+// ExamIncomplete refuses publishing and names everything that is missing.
+func ExamIncomplete(missing any) Problem {
+	p := New(http.StatusUnprocessableEntity, "exam-incomplete",
+		"Something is missing",
+		"The exam cannot be published before everything in it is there.")
+	p.Missing = missing
+	return p
+}
+
+// ChoosePublishing asks what a change of words is: the attempts that are there
+// show a correction too, and a new version never.
+func ChoosePublishing() Problem {
+	return New(http.StatusConflict, "choose-publishing",
+		"A correction or a new version",
+		"Only words changed, and there are attempts. Say what the change is.")
+}

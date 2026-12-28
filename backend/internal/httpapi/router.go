@@ -127,6 +127,9 @@ func NewRouter(
 		if routerConfig.questions != nil {
 			mountQuestionAdminRoutes(admin, routerConfig.questions, boundary)
 		}
+		if routerConfig.exams != nil {
+			mountExamAdminRoutes(admin, routerConfig.exams, boundary)
+		}
 		if routerConfig.dashboard != nil {
 			mountDashboardRoutes(admin, routerConfig.dashboard, boundary)
 		}
@@ -226,6 +229,7 @@ type routerOptions struct {
 	public               *PublicFoundation
 	questions            *QuestionFoundation
 	dashboard            *DashboardFoundation
+	exams                *ExamFoundation
 	students             *StudentFoundation
 }
 

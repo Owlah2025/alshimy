@@ -184,6 +184,17 @@ PATCH /api/v1/admin/questions/:id/answer
 POST /api/v1/admin/questions/:id/deliveries
 PUT /api/v1/admin/questions/:id/category
 POST /api/v1/admin/questions/:id/reopen
+GET /api/v1/admin/exams
+GET /api/v1/admin/series/:id/exam
+POST /api/v1/admin/series/:id/exam
+PATCH /api/v1/admin/exams/:id
+DELETE /api/v1/admin/exams/:id
+PUT /api/v1/admin/exams/:id/questions/:qid
+DELETE /api/v1/admin/exams/:id/questions/:qid
+PUT /api/v1/admin/exams/:id/order
+POST /api/v1/admin/exams/:id/publication
+DELETE /api/v1/admin/exams/:id/publication
+DELETE /api/v1/admin/exams/:id/draft
 PUT /api/v1/admin/question-intake
 GET /api/v1/admin/attention
 GET /api/v1/admin/admins
