@@ -93,6 +93,14 @@ https://api.telegram.org {
 	reverse_proxy 127.0.0.1:8091
 }
 
+# Whoever got one of these emails reads it here, as a browser cannot look into the server.
+https://mailbox.alshimy.test {
+	import tls
+	root * /log
+	rewrite * /emails.log
+	file_server
+}
+
 # The company that sends the emails. Each one is kept as it was handed over.
 https://api.resend.com {
 	tls /certs/world.crt /certs/world.key
