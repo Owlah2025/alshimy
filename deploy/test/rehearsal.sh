@@ -16,7 +16,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 SERVER=alshimy-rehearsal
 PLAYWRIGHT="${REHEARSAL_PLAYWRIGHT:-mcr.microsoft.com/playwright:v1.62.0-noble}"
-ALL="install admin sign-in upload film youtube question accounts crawl edge release broken rollback gate settings data-image migrate migrate-broken migrate-fails stopped visitor backup restore-test faults logs"
+ALL="install admin first-students sign-in upload film youtube question accounts exam-day crawl edge release broken rollback gate settings data-image migrate migrate-broken migrate-fails stopped visitor backup restore-test faults logs"
 
 parts=() keep=no api="" web=""
 while [ $# -gt 0 ]; do
