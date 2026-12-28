@@ -272,9 +272,10 @@ test("a visitor without an account sends no request more than before", async ({ 
   await page.waitForTimeout(6_000);
   // The lesson that began is counted once, for everybody and without a cookie (spec 006, FR-042), and of a series that this
   // device listened to the page asks how many lessons there are (spec 003, FR-022).
-  expect(asked.filter((request) => request !== "GET /api/v1/live")).toEqual([
-    "POST /api/v1/plays",
+  // Neither waits for the other, so either may be first.
+  expect(asked.filter((request) => request !== "GET /api/v1/live").sort()).toEqual([
     `GET /api/v1/series/${encodeURIComponent(NAWAWI.slug)}/index`,
+    "POST /api/v1/plays",
   ]);
   expect((await keys(page)).filter((key) => key.includes("account"))).toEqual([]);
 });
