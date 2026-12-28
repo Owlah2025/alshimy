@@ -18,7 +18,7 @@ Orders to the fake go through its own container; `{…}` is one of the orders in
 docker compose -f backend/docker-compose.yml exec telegram-fixture wget -qO- --header 'Content-Type: application/json' --post-data '{"do":"messages","chat":7}' http://127.0.0.1:8092/do
 ```
 
-Then open the intake: `/admin/settings?tab=questions` → «استقبال الأسئلة».
+Then open the intake: `/admin/settings?tab=questions` → «استقبال الأسئلة» → «حفظ التغييرات».
 
 ### A1. Everything that was there still works
 

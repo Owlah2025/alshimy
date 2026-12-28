@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatFullDate, formatLessonDate } from "./lesson-date";
-import { relativeDay, todayInCairo } from "./relative-day";
+import { relativeDay, todayInCairo, wholeDayInCairo } from "./relative-day";
 
 test("a lesson's date never moves to another day", () => {
   const zone = process.env.TZ;
@@ -45,4 +45,9 @@ test("the day changes at midnight in Cairo, in winter and in summer", () => {
   assert.equal(todayInCairo(new Date("2026-12-22T22:00:00Z")), "2026-12-23");
   assert.equal(todayInCairo(new Date("2026-07-10T20:59:59Z")), "2026-07-10");
   assert.equal(todayInCairo(new Date("2026-07-10T21:00:00Z")), "2026-07-11");
+});
+
+test("the whole day is the one in Cairo", () => {
+  assert.equal(wholeDayInCairo(new Date("2026-12-18T21:59:59Z")), "الجمعة 18 ديسمبر 2026");
+  assert.equal(wholeDayInCairo(new Date("2026-12-18T22:00:00Z")), "السبت 19 ديسمبر 2026");
 });

@@ -151,7 +151,7 @@ Reuse Gradex `components/ui/*` and re-skin them through tokens. New components a
 | Component | Variants / notes |
 |---|---|
 | `Button` | `default` (navy), `accent` (gold bg + navy text — **one per view**), `outline`, `ghost`, `destructive`, `onDark` (on navy bands). Shape `rounded-md` (8px), not pill. Sizes as Gradex |
-| `Badge` | `ongoing` (متجدد/جارية: gold-50 + gold-700), `completed` (success-soft + success), `live` (red pill + white dot, still), `award` (gold outline), `category` (navy-50 + navy-700), `pending` (قيد المراجعة: gold-50) |
+| `Badge` | `ongoing` (متجدد/جارية: gold-50 + gold-700), `completed` (success-soft + success), `live` (red pill + white dot, still), `award` (gold outline), `category` (navy-50 + navy-700), `pending` (قيد المراجعة: gold-50), `quiet` (not in use or closed: secondary), `failed` (the words in the tone of errors) |
 | `Card`, `Input`, `Textarea`, `Select`, `Tabs`, `Sheet`, `Accordion`, `ConfirmDialog` | As Gradex, re-tokened. `Tabs` gets a **segmented** style (secondary track + white thumb) for فيديو/صوت فقط and خاص/قابل للنشر |
 | **New** `BottomNav` | 4 items: الرئيسية · السلاسل · اسأل الشيخ · بحث; active = navy + 600 weight |
 | **New** `MiniPlayer` | Sticky above `BottomNav` on every public page except the page of the lesson it holds [DECIDED 2026-12-22]; navy bar, gold progress line, gold play button; persists across routes (the public layout) |
@@ -168,9 +168,17 @@ Reuse Gradex `components/ui/*` and re-skin them through tokens. New components a
 | **New** `OwnVideoField` (admin) | «فيديو مرفوع» in the form of a lesson: the box for a file, then a line for each state (sending, stopped, checking, waiting, preparing, ready, without sound, failed) with a bar where there is a percentage, and only the buttons that help in it. Built in 005 |
 | **New** `UploadLine` (admin) | One thin line at the bottom of every admin page while a film is sent: its name, the bar, stop or go on, and a link to the lesson. Built in 005 |
 | **New** `VideoBadges` (admin tables) | `Badge` with a word for each state: «مرفوع · جاهز» in the tone of `completed`, on its way in the tone of `category`, one that waits for a person («الرفع واقف», «مرفوع · من غير صوت») in the tone of `pending`, «مرفوع · فشل» in the tone of errors. Always words, never the colour alone. Built in 005 |
-| **New** `StatusStepper` | 3-step (تم الاستلام → قيد الإجابة → تمت الإجابة) |
-| **New** `VoiceAnswer` | Play button + waveform + duration; also used in the public Q&A |
-| **New** `AnswerComposer` (admin) | Text + record voice + link lesson (+ timestamp) + visibility segmented + send |
+| **New** `TrackSteps` | 3-step (تم الاستلام → قيد الإجابة → تمت الإجابة); a closed question ends with «اتقفل». Built in 006 |
+| **New** `AnswerPlayer` | The recording of an answer, on the asker's page, in the public Q&A and in the panel: one round navy button, a line that can be moved, and both times. No waveform: it would have to be computed for each recording, and it says nothing that the times do not. Nothing is loaded before the press. It takes the turn from a lesson that plays, and a lesson takes it back. Built in 006 |
+| **New** `AnswerCard` | An answer in the gold frame of the Track artboard: the recording, the text and the lesson, whichever there are, always in this order. Built in 006 |
+| **New** `QuestionItems` | The published questions of `/qa`, one of them open. The title leads to the question's own page, and the rest of the line opens and closes it. Built in 006 |
+| **New** `AnswerEditor` (admin) | Text + record voice + link lesson (+ timestamp) + visibility segmented + send. A draft is kept while it is written, and the line under the text says so. A correction of a sent answer is kept only by its own button. Built in 006 |
+| **New** `AnswerRecorder` (admin) | One button of 52px that starts and stops; while it records, the button is red, with the time and how loud it is. Then the recording can be heard, spoken again or taken away, and it goes up meanwhile with a bar and one word for each state. Beside it «اختار ملف صوت». Nothing is ever sent by itself. Built in 006 |
+| **New** `InboxTabs`, `QuestionLine` (admin) | The parts of the inbox with their numbers, and one question as a line: its first words, and under them علم, age, the way of the answer, who is answering it, and in red when an answer did not arrive. Built in 006 |
+| **New** `PublishForm` (admin) | The words for everybody, which begin empty, and the box that says the answer was read and heard. What may say who asked is shown with its place first. Built in 006 |
+| **New** `TodoCards` (admin) | «محتاج منك»: up to four cards with a big number, what it is, and one line about the oldest or the reason. Each is a link. A zero is grey, and without any work one sentence stands there. Built in 006 |
+| **New** `ServiceList` (admin) | «حالة الخدمات»: a line for each service with a `Badge` and a sentence, and a bar where a limit exists. A service that nobody set up says «مش متوصل» in `quiet` and is never red. Built in 006 |
+| **New** `ActivityList` (admin) | «آخر النشاط»: a dot, a sentence and how long ago, without the name of an asker or a word of a question. Built in 006 |
 | **New** `IjazahRequestCard` (admin) | Name in Amiri, series · score · attempts · date, approve / reject |
 | `EmptyState`, `ErrorState`, `LoadingState`, `ThemeToggle`, `SkipLink` | Keep from Gradex `components/common` |
 
@@ -186,20 +194,20 @@ Reuse Gradex `components/ui/*` and re-skin them through tokens. New components a
 | Search | البحث | §4.13 |
 | Ask the sheikh (daily-limit tweak, channel) | اسأل الشيخ | §4.6 |
 | Track question (answered tweak) | متابعة السؤال | §4.7 |
-| Public Q&A | سؤال وجواب | §4.8 |
+| Public Q&A, and the page of one question, which has no artboard of its own (006, D9) | سؤال وجواب | §4.8 |
 | Exam → result → ijazah request; essay questions and the "pending grading" state (`essaysGraded` tweak shows the graded result) | الاختبار والإجازة | §4.9 |
 | Account (awards, progress) | حسابي | §4.10 |
 | Schedule | جدول الدروس | §4.11 |
 | About | عن الشيخ | §4.12 |
 | Privacy (no artboard of its own) | عن الشيخ | §4.16 |
-| Admin: questions · ijazah · live (mobile) | لوحة التحكم | §5.3–5.6 |
+| Admin: questions · ijazah · live (mobile). The questions are an inbox with tabs and a page for each question (006, D12) | لوحة التحكم | §5.3–5.6 |
 | Sign up (triple name, code step) · log in | إنشاء حساب ودخول | §4.15 |
 | Verify award (valid / revoked tweak) | التحقق من الإجازة | §4.14 |
 | Password reset: email → code → new password | استرجاع كلمة السر | §4.15 |
 | Home, desktop (fluid, sticky bottom player) | الرئيسية · ديسكتوب | §4.1 |
 | Lesson, desktop (lesson list beside player) | صفحة الدرس · ديسكتوب | §4.4 |
 | Admin sidebar (component, `active` prop) | مكوّن: قائمة لوحة التحكم | §5 |
-| Admin: dashboard (needs-you cards, last 7 days, activity, service health; `liveNow` tweak) | الرئيسية | §5.1 |
+| Admin: dashboard (needs-you cards, last 7 days, activity, service health; `liveNow` tweak). Built in 006 without new accounts, exams and ijazahs, which come with 007 and 008 (D17, D18) | الرئيسية | §5.1 |
 | Admin: import a YouTube playlist | استيراد سلسلة من يوتيوب | §5.2 |
 | Admin: series and lesson editor (per-lesson source YouTube / «فيديو مرفوع» / none, processing and failure states). The artboard says "R2"; no screen does (005) | محرر السلسلة والدروس | §5.2 |
 | Admin: exam builder (MCQ, true/false, essay with points and private model-answer notes; duration, attempts, pass mark, reveal policy, shuffle) | بناء الاختبار | §5.5 |

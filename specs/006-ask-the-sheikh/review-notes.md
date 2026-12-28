@@ -351,12 +351,95 @@ brackets because nobody writes words for the sheikh, is taken out before it look
   change waits for it. `TestAChangeInTheMomentOfAnotherWay` failed with the lock of before.
 - «امسح السؤال نهائيًا» is in the menu of every question, so an answered one has the menu now too. After deleting, the page says so in the place of
   the question, with the way to the next one.
-- The sentence «الأعداد» of D21 comes with the counting itself (T060): until then it would not be true.
+- The sentence «الأعداد» of D21 came with the counting itself (T060): before, it would not have been true.
 
 **Turned round on purpose**: `e2e/public/privacy.spec.ts` (one heading more).
 
 **New words for Ahmed**: `strings.desk.remove`, `removeAsk`, `removed`, and in `strings.public.privacy` the part `asked` and the changed sentences
 of `noAccount` and `services`.
+
+## Part 8: the search over everything (T061)
+
+- It is a part `question` of the rehearsal, on the whole stack: two invented askers, one by the made-up Telegram and one by the made-up sender
+  of emails. An admin answers with a recording, changes, publishes, takes back and publishes again in a browser.
+- Looked through for address, name, chat, wording and both private links: every column of every table, what Redis was told and what it holds,
+  every line of every program, the pages and answers of public and panel, and what was sent. In the database each has the one column that may
+  hold it (`only_in` in `rehearsal-server.sh`); the pages that may show one are a list in `question.spec.ts`, each with its reason.
+- `question-end` deletes both questions in the panel, and `question-after` looks again.
+- **Cut answers (T065)**: a visitor with a window of no byte (`nghttp`) leaves in the middle of a recording, of a private page and of a search.
+  Caddy's log must have its line about each, so what is not found in it was really dropped.
+- **A restore (T065)**: a copy from before the 180 days were over comes back, knows both askers again, and the worker forgets them again as soon
+  as the site is back.
+- **The two keys (T065)**: the part `migrate` begins on a server that has none. The part `logs` looks for the keys of before as well.
+- The emails of the rehearsal go to a made-up Resend that keeps them, not to Mailpit: 009 has no Mailpit in it. `e2e/ask-and-answer.spec.ts`
+  is the one that reads an answer in Mailpit.
+- **Repaired on the way** (`6b7481b`): the box of the findings and «تعديل الرد» after a correction got the focus from a timer that could end
+  before they were drawn. They are drawn first now.
+- The test waits three seconds before each page of the panel, because a session may ask 30 times a minute who it is. The limit is untouched.
+
+## A draft that got lost on CI
+
+`admin-question.spec.ts` ("a draft survives closing the page") failed on CI only. The page was repaired, not the test (`00b1db6`):
+
+- A saving that began by its timer was cancelled with the page. Every saving outlives its page now (`keepalive`).
+- What was written during a saving waited for its answer and two seconds more, also when the page was hidden meanwhile. A hidden page sends the
+  rest right after the one that runs.
+- Two unit tests hold both ways. **That one of them was the cause on CI is not proven**: the failure never happened here. The CI runs since then
+  are green in it.
+
+## Part 9: the day at a glance (T059, T060, T062, T063)
+
+- **One question gives the whole board** (`GET /admin/dashboard`). It keeps no session open, like the numbers beside the sidebar.
+- **Every kind of the audit log** either has a sentence or stands in a list of those that have none, and a test compares the two with the code
+  that writes the log. Another test reads the kinds from the Go file and asks for their words on the page.
+- **A play** is counted when a lesson begins, once for each lesson while the page is open. It is sent without a cookie, and stored as a number for
+  each day and lesson. Nobody can tell from it who heard what; who wants to make the number bigger can do so within the limit of a network.
+- A comparison with the week before is shown once plays were counted for fourteen days.
+- **The sizes of the storages** are counted once a day by the worker. The price is that of the public storage and the private one, without the
+  backups, and the page says so.
+- **«النسخة الاحتياطية»** comes from a row that `backup.sh` writes at its end. A database without the table, or none at all, does not make a backup
+  fail; the rehearsal tries it.
+- **The tab «تمت الإجابة» shows failed answers first**, because the card «ردود ما وصلتش» leads there.
+- «دروس محتاجة مراجعة» counts lessons and not reasons.
+- The page brings its first numbers from the server; the pictures and most browser tests change them afterwards, by what an open page does itself.
+
+**Turned round on purpose**: `navigation.test.ts` (the sidebar has «الرئيسية», and `/admin` leads nowhere else), `e2e/admin-access.spec.ts` and
+`e2e/s13-mandatory-password-change.spec.ts` (who signs in arrives at `/admin`), `e2e/public/privacy.spec.ts` (one heading more). The accepted
+picture `admin-menu` shows the new entry and the new page behind it, so it waits for Ahmed.
+
+**New words for Ahmed**: `strings.board`, and «الأعداد» in «الخصوصية» as it stands in [contracts/ui-routes.md](contracts/ui-routes.md).
+
+## Part 10: speed (T064)
+
+- **5,000 published answers** stand beside the 600 lessons and 200 lectures in `TestEveryPublicReadIsFast`; there were 2,000 before. On a laptop:
+  similar questions 98 ms, the search of «سؤال وجواب» 77 ms when every answer has the words, the search of the site 60 ms, one answer 37 ms, the
+  list 28 ms, the front page 18 ms.
+- **A limit is another one now**: the search of «سؤال وجواب» and the similar questions have 300 ms, as SC-011 says, and not the 100 ms of one
+  read of three, because each is the only read that its page waits for. All others keep 100 ms.
+- **Lighthouse** measures `/ask` with its form open, `/qa` and one answer beside the pages of before, with the same limits. On a laptop: 87, 87
+  and 88 for performance, 100 for accessibility.
+
+## For 007 and 008 (T067)
+
+- **The two cards that are missing** on «الرئيسية» are those of the artboard for ijazahs that wait and essay answers to grade, and in the seven days the new accounts and
+  the exams (D17, D18). A card is a number in `Waiting` (`internal/dashboard/attention.go`) and an entry in `todoCards` (`lib/admin/board.ts`) with
+  its word and its link. The grid has four columns on a computer, so it needs another number of columns with six cards. The sidebar takes its
+  numbers from the same `Attention`.
+- **A new kind of the audit log** needs a sentence in `internal/dashboard/activity.go` and in `strings.board`, or its place in the list of those
+  that have none; `kinds_test.go` is red until then.
+- **The emails of a day are one number for all.** `EMAIL_DAILY_LIMIT` counts codes and answers together, from midnight UTC. Answers stop 20
+  before the limit (`config.EmailsKeptForCodes`), and the codes are never stopped by it. When accounts open, more than 20 codes a day are likely;
+  they still go out while the provider takes them, but then the provider's own limit is reached before midnight, and codes wait as well. Look at
+  the number of a day on «حالة الخدمات» before the sign-up is announced. A new kind of email needs its place in `sentSince`
+  (`internal/questions/email.go`) if it does not go through `transactional_email_deliveries`.
+- **Connecting a student to the bot.** `internal/telegram` knows nothing of questions, and one bot can serve both. What follows `/start` is a word
+  that `questions.Bot` looks up in `questions.start_hash`; any other word gets «unknown». A second kind of word needs a form that can be told
+  from the first before the database is asked, and the same three rules: only its hash is stored, the first chat keeps it, and another chat
+  learns no more than about a word that nobody has. `ValidStart` and the payload's 64 characters are the limits of Telegram.
+- **A chat's number belongs to one question** and goes with it after 180 days. A student's chat would live as long as the account, so it needs a
+  column of its own, a line in «الخصوصية» and a way to disconnect; it must not be copied from the questions, because nobody was asked.
+- **The questions have no owner.** An account with the address of a question may not see it: the address was never proven when it was typed
+  (`BR-Q2`).
 
 ## Repairs of 005 that came with this branch
 

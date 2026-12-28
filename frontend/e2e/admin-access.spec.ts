@@ -20,6 +20,7 @@ function sessionQuestions(): number {
  */
 
 const sections: [string, string][] = [
+  ["/admin", "الرئيسية"],
   ["/admin/series", "السلاسل والدروس"],
   ["/admin/import", "استيراد من يوتيوب"],
   ["/admin/questions", "الأسئلة"],
@@ -28,9 +29,8 @@ const sections: [string, string][] = [
   ["/admin/settings", "الإعدادات"],
 ];
 
-/** Every address that has an admin page: the sections, `/admin` itself, and the pages below them. */
+/** Every address that has an admin page: the sections and the pages below them. */
 const addresses = [
-  "/admin",
   ...sections.map(([path]) => path),
   "/admin/series/new",
   `/admin/series/${SEEDED_SERIES_ID}`,
@@ -115,9 +115,8 @@ test("an admin gets the sidebar, and every section opens with that item active",
   await page.goto("/admin");
   const sidebar = page.getByTestId("admin-sidebar");
   await expect(sidebar).toBeVisible();
-  // Until 006 builds the dashboard, `/admin` leads to the first section.
-  await expect(page).toHaveURL(/\/admin\/series$/);
-  await expect(sidebar.locator('[aria-current="page"]')).toHaveText("السلاسل والدروس");
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(sidebar.locator('[aria-current="page"]')).toHaveText("الرئيسية");
   await expect(sidebar.getByRole("link")).toHaveCount(sections.length + 1);
 
   for (const [path, label] of sections) {
@@ -145,7 +144,7 @@ test("on a phone the sections are behind a button, and choosing one closes the m
 
   await button.click();
   await expect(menu.getByRole("link")).toHaveCount(sections.length + 1);
-  await expect(menu.locator('[aria-current="page"]')).toHaveText("السلاسل والدروس");
+  await expect(menu.locator('[aria-current="page"]')).toHaveText("الرئيسية");
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(button).toBeFocused();

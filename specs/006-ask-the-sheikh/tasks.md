@@ -168,16 +168,16 @@ assumed answers are built. Q1, Q5 and the 20 emails kept for codes are one const
 - [x] T059 [P] [US9] Integration tests with one of everything that waits or fails: numbers, seven days in Cairo, no comparison before 14 days, service states at their borders, activities without a word of a question; a test that names every kind of the audit log that has no sentence; the routes do not keep a session alive (FR-041, FR-042, FR-044)
 - [x] T060 [US9] `internal/dashboard/`, `httpapi/dashboard_handlers.go`, `POST /plays` with its call when a lesson begins (sound, film, YouTube), the sizes of the storages once a day, the row after `backup.sh` that never makes a backup fail (FR-041, FR-042)
 - [x] T062 [US9] `host-check.sh` with its cases in `faults.sh`: `answers-failed` in the last hour, `answers-waiting` more than 15 minutes over their time and not because of the day's limit, `telegram-bot` when a token is there; recordings in `files-not-cleared`; sentences for each in `RUNBOOK.md`, with a new part for the bot, for changing its token and `QUESTION_KEY`, and for a restore (questions that were deleted by hand come back, answers that were on their way go out again) (FR-044)
-- [ ] T063 [US9] `/admin` with the dashboard, asking every five minutes while it is seen; `dashboard` opened in `navigation.ts`, the way to السلاسل والدروس turned round with its tests; Playwright: full, quiet, with each fault; axe (US9, FR-041, FR-046, D17–D19)
+- [x] T063 [US9] `/admin` with the dashboard, asking every five minutes while it is seen; `dashboard` opened in `navigation.ts`, the way to السلاسل والدروس turned round with its tests; Playwright: full, quiet, with each fault; axe (US9, FR-041, FR-046, D17–D19)
 
 ---
 
 ## Phase 12: Polish and the whole
 
-- [ ] T064 [P] Speed with 5,000 published answers: search, similar, list and home under 300 ms on CI; Lighthouse for `/ask`, `/qa` and one answer on phones, at least 85, in the job of 003 (SC-011)
+- [x] T064 [P] Speed with 5,000 published answers: search, similar, list and home under 300 ms on CI; Lighthouse for `/ask`, `/qa` and one answer on phones, at least 85, in the job of 003 (SC-011)
 - [ ] T065 The rehearsal of 009 with a question: the keys are made on a server that has the old file, the release runs the migration behind the maintenance page, the fake Telegram calls through Caddy, an answer reaches Mailpit, a recording and the page of a private link are cut in the middle of their response, a search too, and Caddy's log has the lines about it; a known token, the secret of the webhook and the searched word are in no log of any container, the headers are the expected ones; a restore afterwards purges again (FR-009, FR-022, FR-037)
 - [ ] T066 Pictures of every state in contracts/ui-routes.md beside the artboards for D1–D22, at 390 and 1440 px, light and dark; the list of accepted pictures that changed (home, menus, search, الخصوصية, settings). **Waits for Ahmed, still in part A**, because CI refuses a changed picture that was accepted: after his yes the new ones go in as a commit of their own
-- [ ] T067 [P] `docs/product/DESIGN_SYSTEM.md` (answer player, recorder, dashboard), `docs/LOCAL_DEVELOPMENT.md` (the fake Telegram, opening the intake), notes for 007 in `review-notes.md`: the two cards, the codes' share of the day's emails, connecting students to the bot (FR-047)
+- [x] T067 [P] `docs/product/DESIGN_SYSTEM.md` (answer player, recorder, dashboard), `docs/LOCAL_DEVELOPMENT.md` (the fake Telegram, opening the intake), notes for 007 in `review-notes.md`: the two cards, the codes' share of the day's emails, connecting students to the bot (FR-047)
 - [ ] T068 [quickstart.md](quickstart.md) part A from the first line to the last on a fresh clone, without any account (FR-045)
 
 ---

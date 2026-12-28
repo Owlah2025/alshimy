@@ -23,8 +23,10 @@ type Attention struct {
 
 // LessonsWhy says why lessons need a look.
 type LessonsWhy struct {
-	// Marked lessons have a review_reason.
-	Marked int `json:"marked"`
+	// Marked are lessons of a series with a review_reason, and Lectures those
+	// without a series, which stand in another list.
+	Marked   int `json:"marked"`
+	Lectures int `json:"lectures"`
 	// Missing are series whose missing lessons wait for a word.
 	Missing int `json:"missing"`
 	// Films are films of ours that could not be prepared.
@@ -61,13 +63,15 @@ func (s *Service) waiting(ctx context.Context, films filmCounts) (Waiting, error
 		             WHERE d.status <> 'cancelled' ORDER BY d.question_id, d.created_at DESC, d.id DESC) last
 		          JOIN questions q ON q.id = last.question_id
 		         WHERE last.status = 'failed' AND q.personal_deleted_at IS NULL),
-		       (SELECT count(*) FROM items WHERE review_reason IS NOT NULL AND deleted_at IS NULL),
+		       (SELECT count(series_id) FROM items WHERE review_reason IS NOT NULL AND deleted_at IS NULL),
+		       (SELECT count(*) FROM items WHERE review_reason IS NOT NULL AND deleted_at IS NULL AND series_id IS NULL),
 		       (SELECT count(*) FROM series WHERE missing_held_at IS NOT NULL AND deleted_at IS NULL)`).Scan(
 		&waiting.Questions, &waiting.OldestQuestionAt, &waiting.ToPublish, &waiting.FailedDeliveries,
-		&waiting.LessonsWhy.Marked, &waiting.LessonsWhy.Missing); err != nil {
+		&waiting.LessonsWhy.Marked, &waiting.LessonsWhy.Lectures, &waiting.LessonsWhy.Missing); err != nil {
 		return Waiting{}, fmt.Errorf("counting what waits for an admin: %w", err)
 	}
-	waiting.Lessons = waiting.LessonsWhy.Marked + waiting.LessonsWhy.Missing + waiting.LessonsWhy.Films
+	why := waiting.LessonsWhy
+	waiting.Lessons = why.Marked + why.Lectures + why.Missing + why.Films
 	return waiting, nil
 }
 
