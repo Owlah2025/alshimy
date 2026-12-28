@@ -93,7 +93,11 @@ test("question: two people ask, are answered, and nobody else reads who asked or
   }).toPass({ timeout: 90_000 });
   await askOnPage(asker, { email: FIRST.email, name: FIRST.name, body: `سؤال تجريبي عن ${FIRST.word} والمسجد`, byTelegram: true });
   const firstToken = asker.url().split("/").at(-1)!;
-  const start = new URL((await asker.getByRole("link", { name: "اربط تليجرام" }).getAttribute("href"))!).searchParams.get("start");
+  // The page asks whether Start was pressed once its button was. Telegram itself is another program.
+  await asker.context().route("https://t.me/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Telegram</title>" }));
+  const [bot] = await Promise.all([asker.waitForEvent("popup"), asker.getByRole("link", { name: "اربط تليجرام" }).click()]);
+  const start = new URL(bot.url()).searchParams.get("start");
+  await bot.close();
   await telegram({ do: "press_start", chat: FIRST.chat, payload: start });
   await expect(asker.getByRole("status").filter({ hasText: /^تم الربط مع بوت / })).toBeVisible({ timeout: 20_000 });
   // The second asks by email.

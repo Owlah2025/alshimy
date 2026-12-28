@@ -14,6 +14,8 @@ const lines = (page: Page) => page.getByTestId("question-line");
 const tab = (page: Page, name: string) => page.getByRole("navigation", { name: "أقسام الأسئلة" }).getByRole("link", { name });
 const search = (page: Page) => page.getByRole("searchbox", { name: "دوّر بالرقم أو بكلمة من السؤال" });
 const said = (page: Page) => page.getByTestId("notice");
+/** The way on from a closed form, since «سؤال وجواب» is open. */
+const BROWSE = "تصفّح سؤال وجواب";
 
 async function expectAccessible(page: Page, label: string) {
   for (const colorScheme of ["light", "dark"] as const) {
@@ -32,7 +34,7 @@ test("the switch opens and closes the form for everybody, with the message of th
   const intake = page.getByRole("switch", { name: "استقبال الأسئلة" });
   await expect(intake).not.toBeChecked();
   await visitor.goto("/ask");
-  await expect(visitor.getByTestId("ask-card")).toHaveText("استقبال الأسئلة متوقف مؤقتًا. تقدر تتصفح الأسئلة اللي اتجاوبت.");
+  await expect(visitor.getByTestId("ask-card")).toHaveText(`استقبال الأسئلة متوقف مؤقتًا. تقدر تتصفح الأسئلة اللي اتجاوبت.${BROWSE}`);
 
   await intake.click();
   await expect(page.getByTestId("question-intake").getByTestId("notice")).toHaveText("استقبال الأسئلة اتفتح.");
@@ -44,7 +46,7 @@ test("the switch opens and closes the form for everybody, with the message of th
   await intake.click();
   await expect(page.getByTestId("question-intake").getByTestId("notice")).toHaveText("استقبال الأسئلة اتقفل. اللي وصل فاضل زي ما هو.");
   await visitor.goto("/ask");
-  await expect(visitor.getByTestId("ask-card")).toHaveText("رسالة تجريبية للتجربة");
+  await expect(visitor.getByTestId("ask-card")).toHaveText(`رسالة تجريبية للتجربة${BROWSE}`);
 
   await page.reload();
   await expect(page.getByRole("textbox", { name: "الرسالة اللي بتظهر لما الاستقبال يتقفل" })).toHaveValue("رسالة تجريبية للتجربة");
