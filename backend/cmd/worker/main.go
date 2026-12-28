@@ -15,6 +15,7 @@ import (
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/dashboard"
+	"github.com/Owlah2025/alshimy/backend/internal/exams"
 	"github.com/Owlah2025/alshimy/backend/internal/db"
 	"github.com/Owlah2025/alshimy/backend/internal/edgecache"
 	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
@@ -210,6 +211,11 @@ func main() {
 		exitWorker(logger, "worker_registration", logging.ErrorClassOf(err))
 		return
 	}
+	examService, err := exams.NewService(pool)
+	if err != nil {
+		exitWorker(logger, "exams_build", logging.ErrorClassOf(err))
+		return
+	}
 	contentService, liveService, err := buildYouTubeServices(pool, cfg.YouTube())
 	if err != nil {
 		exitWorker(logger, "content_service_build", logging.ErrorClassOf(err))
@@ -271,6 +277,9 @@ func main() {
 
 	accountsDone := make(chan struct{})
 	go func() { defer close(accountsDone); runEvery(ctx, time.Hour, logger, accountJobs(pool)) }()
+	// Alone, because a student waits for the result: nothing slow goes before it.
+	examsDone := make(chan struct{})
+	go func() { defer close(examsDone); runEvery(ctx, examsTurn, logger, examJobs(examService)) }()
 	contentPurgeDone := make(chan struct{})
 	go func() {
 		defer close(contentPurgeDone)
@@ -368,6 +377,7 @@ func main() {
 	<-botDone
 	<-answersDone
 	<-accountsDone
+	<-examsDone
 	<-publicAnswersDone
 	<-contentPurgeDone
 	<-youTubeSyncDone

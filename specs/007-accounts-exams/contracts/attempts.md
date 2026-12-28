@@ -23,7 +23,7 @@ Asked in this order; the first one that fits is the answer:
 | Case | Answer |
 |---|---|
 | a running attempt of this student whose time is not over | this attempt, 200 |
-| the exam is not open for new starts | `EXAM_CLOSED` |
+| the exam is not open for new starts, or there is none, or nobody may know of its series | `EXAM_CLOSED` |
 | an attempt waits for grading | `AWAITING_GRADING` |
 | a graded attempt is passed | `ALREADY_PASSED` |
 | as many attempts as the exam allows | `NO_ATTEMPTS_LEFT` |
@@ -31,7 +31,8 @@ Asked in this order; the first one that fits is the answer:
 | the session ends before end + 30 seconds | `SIGN_IN_AGAIN` |
 | none of these | a new attempt, 201 |
 
-A running attempt whose time is over is submitted first, then the table is asked.
+**Time is over** 30 seconds after the end, here and everywhere below. Until then a running attempt is still this attempt: its
+last answers may be on their way. After it the attempt is submitted first, then the table is asked.
 
 ## While it runs
 
@@ -70,7 +71,8 @@ same memory, but only the first of the two continues.
 ## Submitting
 
 `{holder, seq, answers}` stores the last answers under the same rules, then submits. Repeated: 200 with the state. Another
-holder: 409, as above. After the 30 seconds: 200, with what the server has submitted, and the page says «الوقت خلص. اتسلّمت
+holder, while it runs: 409, as above. A number that is not above the stored one submits nothing: the student went on after it.
+The answer is then an attempt that runs, and the page sends a newer number. After the 30 seconds: 200, with what the server has submitted, and the page says «الوقت خلص. اتسلّمت
 الإجابات اللي كانت محفوظة.»
 
 What submitting does, once, whoever calls it:

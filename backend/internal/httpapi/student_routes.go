@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/Owlah2025/alshimy/backend/internal/auth"
+	"github.com/Owlah2025/alshimy/backend/internal/exams"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/listening"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
@@ -24,20 +25,22 @@ import (
 type StudentFoundation struct {
 	students  *identity.Students
 	listening *listening.Store
+	exams     *exams.Service
 	limiter   *ratelimit.Limiter
 }
 
 type StudentFoundationOptions struct {
 	Students  *identity.Students
 	Listening *listening.Store
+	Exams     *exams.Service
 	Limiter   *ratelimit.Limiter
 }
 
 func NewStudentFoundation(options StudentFoundationOptions) (*StudentFoundation, error) {
-	if options.Students == nil || options.Listening == nil || options.Limiter == nil {
-		return nil, errors.New("the students, their listening and a rate limiter of their own are required")
+	if options.Students == nil || options.Listening == nil || options.Exams == nil || options.Limiter == nil {
+		return nil, errors.New("the students, their listening, the exams and a rate limiter of their own are required")
 	}
-	return &StudentFoundation{students: options.Students, listening: options.Listening, limiter: options.Limiter}, nil
+	return &StudentFoundation{students: options.Students, listening: options.Listening, exams: options.Exams, limiter: options.Limiter}, nil
 }
 
 // WithStudentFoundation mounts the routes under /me. They need the sessions.
@@ -71,23 +74,50 @@ var everythingElse = studentLimit{policy: ratelimit.StudentPolicy("me", ratelimi
 // listeningChanges: a page gathers what it has to say and sends it rarely.
 var listeningChanges = studentLimit{policy: ratelimit.StudentPolicy("me-listening", ratelimit.ListeningChangesPerMinute), of: signedInAccount}
 
+// ofAttempt counts one attempt. The path gives its id, and only the student whose
+// it is gets as far as this number (requireRouteRate).
+func ofAttempt(c *gin.Context) string { return signedInAccount(c) + " " + c.Param("id") }
+
+func attemptLimit(endpoint string, perMinute int64) studentLimit {
+	return studentLimit{policy: ratelimit.StudentPolicy(endpoint, perMinute), of: ofAttempt, letThrough: true}
+}
+
+var (
+	// readingAttempt has the number of everything else and goes on without a counter.
+	readingAttempt    = studentLimit{policy: everythingElse.policy, of: signedInAccount, letThrough: true}
+	openingAttempt    = attemptLimit("attempt-holder", ratelimit.AttemptPagesPerMinute)
+	storingAnswers    = attemptLimit("attempt-answers", ratelimit.AttemptAnswersPerMinute)
+	submittingAttempt = attemptLimit("attempt-submission", ratelimit.AttemptPagesPerMinute)
+)
+
 // studentRoute is one route under /me. The list is a value, so that a test can
 // read the limit of each one.
 type studentRoute struct {
 	method, path string
 	limit        studentLimit
-	body         func() any
-	handle       gin.HandlerFunc
+	// ofAttempt: the number is for each attempt of the student.
+	ofAttempt bool
+	body      func() any
+	handle    gin.HandlerFunc
 }
 
 func (f *StudentFoundation) routes() []studentRoute {
 	h := &studentHandlers{students: f.students, listening: f.listening}
+	e := &examHandlers{exams: f.exams}
+	sheet := func() any { return &exams.Sheet{} }
 	return []studentRoute{
 		{method: http.MethodGet, path: "", limit: everythingElse, handle: h.profile},
 		{method: http.MethodPatch, path: "", limit: everythingElse, body: func() any { return &studentNameRequest{} }, handle: h.rename},
 		{method: http.MethodGet, path: "/series", limit: everythingElse, handle: h.series},
 		{method: http.MethodGet, path: "/listening", limit: everythingElse, handle: h.places},
 		{method: http.MethodPost, path: "/listening", limit: listeningChanges, body: func() any { return &listeningRequest{} }, handle: h.listen},
+		{method: http.MethodGet, path: "/exams", limit: everythingElse, handle: e.mine},
+		{method: http.MethodGet, path: "/exams/:slug", limit: everythingElse, handle: e.mineAt},
+		{method: http.MethodPost, path: "/attempts", limit: everythingElse, body: func() any { return &startRequest{} }, handle: e.start},
+		{method: http.MethodGet, path: "/attempts/:id", limit: readingAttempt, handle: e.attempt},
+		{method: http.MethodPost, path: "/attempts/:id/holder", limit: openingAttempt, ofAttempt: true, body: func() any { return &holderRequest{} }, handle: e.open},
+		{method: http.MethodPut, path: "/attempts/:id/answers", limit: storingAnswers, ofAttempt: true, body: sheet, handle: e.store},
+		{method: http.MethodPost, path: "/attempts/:id/submission", limit: submittingAttempt, ofAttempt: true, body: sheet, handle: e.submit},
 	}
 }
 
@@ -113,7 +143,7 @@ func mountStudentRoutes(v1 *gin.RouterGroup, foundation *StudentFoundation, boun
 		requireRole(identity.RoleStudent),
 	)
 	for _, route := range foundation.routes() {
-		chain := []gin.HandlerFunc{foundation.requireStudentRate(route.limit)}
+		chain := []gin.HandlerFunc{foundation.requireRouteRate(route)}
 		if route.body != nil {
 			chain = append(chain, strictJSONMiddleware(route.body, contentRequestBodyLimit))
 		}
@@ -126,6 +156,25 @@ func privateNoStore() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Header("Cache-Control", "private, no-store")
 		c.Next()
+	}
+}
+
+// requireRouteRate counts the attempts that the student has by themselves. An id that
+// is not one of them counts like everything else of the account, so that nobody can
+// fill the list of the limiter with made-up ids. Then the route says that there is
+// no such attempt, or, when the database is away, that.
+func (f *StudentFoundation) requireRouteRate(route studentRoute) gin.HandlerFunc {
+	limited := f.requireStudentRate(route.limit)
+	if !route.ofAttempt {
+		return limited
+	}
+	others := f.requireStudentRate(readingAttempt)
+	return func(c *gin.Context) {
+		if owns, err := f.exams.Owns(c.Request.Context(), signedInAccount(c), c.Param("id")); err != nil || !owns {
+			others(c)
+			return
+		}
+		limited(c)
 	}
 }
 

@@ -87,7 +87,7 @@ func writeStudentProblem(c *gin.Context, err error) {
 		// The account ended between the door and here.
 		writeProblem(c, problem.NotFound())
 	default:
-		writeProblem(c, problem.Internal(requestid.FromContext(c.Request.Context())))
+		writeAttemptProblem(c, err)
 	}
 }
 

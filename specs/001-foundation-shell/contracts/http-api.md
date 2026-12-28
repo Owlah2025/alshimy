@@ -72,6 +72,13 @@ POST /api/v1/session-confirmations
 GET /api/v1/me
 GET /api/v1/me/listening
 GET /api/v1/me/series
+GET /api/v1/me/exams
+GET /api/v1/me/exams/:slug
+POST /api/v1/me/attempts
+GET /api/v1/me/attempts/:id
+POST /api/v1/me/attempts/:id/holder
+PUT /api/v1/me/attempts/:id/answers
+POST /api/v1/me/attempts/:id/submission
 POST /api/v1/me/listening
 PATCH /api/v1/me
 POST /api/v1/student-registrations

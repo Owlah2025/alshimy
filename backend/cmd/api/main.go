@@ -195,7 +195,7 @@ func main() {
 	}
 	studentRedis := redisConnection.NewRedisClient()
 	defer studentRedis.Close()
-	studentFoundation, err := buildStudentFoundation(cfg, pool, studentRedis, storageClient.PublicURL)
+	studentFoundation, err := buildStudentFoundation(cfg, pool, studentRedis, storageClient.PublicURL, examService)
 	if err != nil {
 		log.Fatalf("building student foundation: %v", err)
 	}
@@ -414,7 +414,7 @@ func buildSessionFoundation(
 
 // buildStudentFoundation composes everything under /me, with a limiter of its own
 // (spec 007, research R18).
-func buildStudentFoundation(cfg *config.Config, pool *pgxpool.Pool, redisClient *redis.Client, publicURL func(key string) string) (*httpapi.StudentFoundation, error) {
+func buildStudentFoundation(cfg *config.Config, pool *pgxpool.Pool, redisClient *redis.Client, publicURL func(key string) string, examService *exams.Service) (*httpapi.StudentFoundation, error) {
 	limiter, err := ratelimit.New(
 		ratelimit.NewRedisStore(redisClient),
 		[]byte(cfg.Admission().LimiterHMACKey().Expose()),
@@ -431,7 +431,7 @@ func buildStudentFoundation(cfg *config.Config, pool *pgxpool.Pool, redisClient 
 	if err != nil {
 		return nil, err
 	}
-	return httpapi.NewStudentFoundation(httpapi.StudentFoundationOptions{Students: students, Listening: progress, Limiter: limiter})
+	return httpapi.NewStudentFoundation(httpapi.StudentFoundationOptions{Students: students, Listening: progress, Exams: examService, Limiter: limiter})
 }
 
 func sessionPolicies(environment config.Environment) map[string]ratelimit.Policy {

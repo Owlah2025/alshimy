@@ -709,6 +709,63 @@ func ExamIncomplete(missing any) Problem {
 	return p
 }
 
+// ExamClosed refuses a start. It says the same for an exam that is closed, that is
+// not published and that never was.
+func ExamClosed() Problem {
+	return New(http.StatusConflict, "exam-closed",
+		"The exam is closed",
+		"No attempt can begin at this exam now.")
+}
+
+// AwaitingGrading refuses a start while an attempt waits for an admin (BR-E12).
+func AwaitingGrading() Problem {
+	return New(http.StatusConflict, "awaiting-grading",
+		"An attempt waits for grading",
+		"The next attempt can begin when the last one has its result.")
+}
+
+// AlreadyPassed refuses a start after the exam was passed (BR-E8).
+func AlreadyPassed() Problem {
+	return New(http.StatusConflict, "already-passed",
+		"The exam is passed",
+		"Nobody takes an exam again after passing it.")
+}
+
+// NoAttemptsLeft refuses a start after the last attempt (BR-E7).
+func NoAttemptsLeft() Problem {
+	return New(http.StatusConflict, "no-attempts-left",
+		"No attempt is left",
+		"Every attempt that this exam allows was used.")
+}
+
+// NameIncomplete refuses a start without a full name (BR-A2).
+func NameIncomplete() Problem {
+	return New(http.StatusConflict, "name-incomplete",
+		"The full name is missing",
+		"An exam needs the full name of its student.")
+}
+
+// SignInAgain refuses a start whose session would end while the exam runs.
+func SignInAgain() Problem {
+	return New(http.StatusConflict, "sign-in-again",
+		"The session ends too early",
+		"Sign in again: this session would end before the exam does.")
+}
+
+// HeldElsewhere tells a page that another one has the attempt now (spec 007, FR-030).
+func HeldElsewhere() Problem {
+	return New(http.StatusConflict, "held-elsewhere",
+		"The attempt is open elsewhere",
+		"Another page has this attempt. Nothing of this one was stored.")
+}
+
+// AttemptSubmitted tells a page that the attempt has ended.
+func AttemptSubmitted() Problem {
+	return New(http.StatusConflict, "submitted",
+		"The attempt is submitted",
+		"No answer is taken any more.")
+}
+
 // ChoosePublishing asks what a change of words is: the attempts that are there
 // show a correction too, and a new version never.
 func ChoosePublishing() Problem {

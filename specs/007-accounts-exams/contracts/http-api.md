@@ -61,8 +61,8 @@ admin gets 403, a signed-out caller 401. Its sweep: every route of the group, wi
 | `GET /me/listening` | `{data: [place]}`, the newest 2,000 |
 | `POST /me/listening` | `{changes: [change]}`, 1–200, one for each lesson → 204. Unknown lessons are left out without a word |
 | `GET /me/series` | series that were begun, by a mark or by 10 seconds of a lesson's sound or film: `{data: [{title, slug, image, heard, lessons, at}]}`, public ones only, the newest first, at most 50 |
-| `GET /me/exams` | `{data: [{series: {title, slug|null}, *standing*, attempts: [*line*]}]}`: every exam with an attempt |
-| `GET /me/exams/:slug` | *standing*, also without an attempt; 404 without a published exam |
+| `GET /me/exams` | `{data: [*mine*]}`: every exam with an attempt, the one with the last start first |
+| `GET /me/exams/:slug` | *mine*, also without an attempt; 404 without a published exam |
 | `POST /me/attempts` | `{series}` (its slug) → 201 or 200 `{id}`; 409 with a code of [attempts.md](attempts.md) |
 | `GET /me/attempts/:id` | *attempt*, by its state |
 | `POST /me/attempts/:id/holder` | `{after: holder|null}` → *paper* |
@@ -75,8 +75,9 @@ change     {item, sound: *moved*|null, film: *moved*|null, heard: {value, ago}|n
 moved      {sec, duration, ago|null}          ago in seconds; null: not known, taken only when the account has none there
 
 standing   {state: "open"|"running"|"waiting"|"passed"|"no_attempts"|"closed",
-            attempts_used, attempts_left, best: {points, total, percent, passed}|null, running: id|null}
-line       {id, number, state, submitted_at|null, percent|null, passed|null, reopened}
+            attempts_used, attempts_left, best: {id, points, total, percent, passed}|null, running: id|null}
+mine       {series: {title, slug|null}, + the fields of standing, attempts: [*line*]}
+line       {id, number, state: "running"|"waiting"|"graded", submitted_at|null, percent|null, passed|null, reopened}
 
 paper      {holder, continues, seq, remaining_ms, duration_min, series, questions: [*asked*], answers: {id: choice|text}}
 asked      {id, kind, text, points, options: [{id, text}]|absent, max_length|absent}
@@ -84,7 +85,7 @@ asked      {id, kind, text, points, options: [{id, text}]|absent, max_length|abs
 attempt    running   {state, id, series: {title, slug|null}, number, attempts, remaining_ms}
            waiting   {state, id, series, number, attempts, submitted_at, submitted_by, reopened,
                       auto: {points, of}, essays_of}
-           graded    {state, id, series, number, attempts, submitted_at, submitted_by, *standing*,
+           graded    {state, id, series, number, attempts, submitted_at, submitted_by, standing: *standing*,
                       points, total, percent, passed, auto: {points, of}, essays: {points, of}|null,
                       essay_marks: [{points, of, comment|null}],
                       review: [*reviewed*]|null, review_after: "pass_or_last"|"running"|null}

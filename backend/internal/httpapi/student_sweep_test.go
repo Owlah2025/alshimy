@@ -25,6 +25,12 @@ type studentCase struct {
 	foreign string
 }
 
+const (
+	anAttempt     = "404, as for an id that was never given (TestTheExamOfAnotherStudent)"
+	emptySheet    = `{"holder":"55555555-5555-4555-8555-555555555555","seq":1,"answers":[{"question":"55555555-5555-4555-8555-555555555555","choice":"true","essay":null}]}`
+	examOfAccount = "the id in the request is that of a series, and the account is the session's (TestTheExamOfAnotherStudent)"
+)
+
 const ownAccountOnly = "no id in the request: the account is the session's (TestNothingUnderMeShowsAnotherStudent)"
 
 var studentCases = map[string]studentCase{
@@ -36,7 +42,14 @@ var studentCases = map[string]studentCase{
 		body:    `{"changes":[{"item":"55555555-5555-4555-8555-555555555555","sound":{"sec":60,"duration":3000,"ago":1}}]}`,
 		foreign: ownAccountOnly,
 	},
-	"PATCH /api/v1/me": {body: `{"name":"سارة أحمد محمود"}`, foreign: ownAccountOnly},
+	"GET /api/v1/me/exams":                    {foreign: ownAccountOnly},
+	"GET /api/v1/me/exams/:slug":              {foreign: examOfAccount},
+	"POST /api/v1/me/attempts":                {body: `{"series":"slug"}`, foreign: examOfAccount},
+	"GET /api/v1/me/attempts/:id":             {foreign: anAttempt},
+	"POST /api/v1/me/attempts/:id/holder":     {body: `{"after":null}`, foreign: anAttempt},
+	"PUT /api/v1/me/attempts/:id/answers":     {body: emptySheet, foreign: anAttempt},
+	"POST /api/v1/me/attempts/:id/submission": {body: emptySheet, foreign: anAttempt},
+	"PATCH /api/v1/me":                        {body: `{"name":"سارة أحمد محمود"}`, foreign: ownAccountOnly},
 }
 
 var activeStudent = identity.Principal{
@@ -159,7 +172,10 @@ func TestStudentLimitsCountOneAccountOnly(t *testing.T) {
 
 // Research R18: the numbers of the routes that have one of their own.
 func TestHowOftenAStudentMayAsk(t *testing.T) {
-	own := map[string]int64{"POST /listening": 12}
+	own := map[string]int64{
+		"POST /listening":           12,
+		"PUT /attempts/:id/answers": 120, "POST /attempts/:id/holder": 20, "POST /attempts/:id/submission": 20,
+	}
 	limiter, err := ratelimit.New(awayRateStore{}, bytes.Repeat([]byte{0x31}, 32), time.Second)
 	if err != nil {
 		t.Fatal(err)

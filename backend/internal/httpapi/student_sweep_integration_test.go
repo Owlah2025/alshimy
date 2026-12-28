@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Owlah2025/alshimy/backend/internal/exams"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/listening"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
@@ -26,13 +27,20 @@ type studentSite struct {
 	*testing.T
 	pool   *pgxpool.Pool
 	router *gin.Engine
+	exams  *exams.Service
 }
 
 func newStudentSite(t *testing.T) *studentSite {
 	t.Helper()
+	return newStudentSiteCounting(t, admissionRateStore{allowed: true})
+}
+
+// newStudentSiteCounting has the store that its limits ask.
+func newStudentSiteCounting(t *testing.T, store ratelimit.Store) *studentSite {
+	t.Helper()
 	pool := freshHTTPAdmissionPool(t)
 	router, sessions := realSessionRouterWithFoundation(t, pool, testCompromisedSource(t))
-	limiter, err := ratelimit.New(admissionRateStore{allowed: true}, bytes.Repeat([]byte{0x33}, 32), time.Second)
+	limiter, err := ratelimit.New(store, bytes.Repeat([]byte{0x33}, 32), time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +52,11 @@ func newStudentSite(t *testing.T) *studentSite {
 	if err != nil {
 		t.Fatal(err)
 	}
-	foundation, err := NewStudentFoundation(StudentFoundationOptions{Students: students, Listening: progress, Limiter: limiter})
+	service, err := exams.NewService(pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundation, err := NewStudentFoundation(StudentFoundationOptions{Students: students, Listening: progress, Exams: service, Limiter: limiter})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +64,7 @@ func newStudentSite(t *testing.T) *studentSite {
 		sessions: sessions, authenticator: sessions.authenticator, principals: identity.NewDBPrincipalResolver(pool),
 		logger: logging.New(io.Discard, "alshimy-api-test", "development", logging.LevelFromString("info")),
 	})
-	return &studentSite{t, pool, router}
+	return &studentSite{t, pool, router, service}
 }
 
 func (s *studentSite) exec(sql string, args ...any) {
