@@ -56,7 +56,7 @@ export default async function AccountPage() {
           />
           <EndAllSessions />
         </PageSection>
-        <AccountExits />
+        <AccountExits running={exams.data.some(({ attempts }) => attempts.some(({ state }) => state === "running"))} />
       </PageMain>
     </>
   );

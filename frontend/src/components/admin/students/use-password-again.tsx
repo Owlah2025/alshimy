@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { confirmSession } from "@/lib/api/admin-students";
+import { confirmSession } from "@/lib/api/identity";
 import { ProblemError } from "@/lib/api/problem";
 import { strings } from "@/lib/strings";
 import { describe } from "../panel";

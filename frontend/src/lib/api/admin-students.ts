@@ -1,7 +1,5 @@
 import { adminRequest } from "./admin";
 import type { AttemptRow } from "./admin-attempts";
-import { authenticatedRequest } from "./http";
-import { sessionCSRFToken } from "./identity";
 
 /** The students in the panel (`contracts/http-api.md` of spec 007, "Admin"). */
 
@@ -37,9 +35,5 @@ export const studentsApi = {
   suspend: (id: string, version: number, reason: SuspensionReason) =>
     adminRequest<StudentAccount>("POST", `${one(id)}/suspension`, { version, body: { reason } }),
   reinstate: (id: string, version: number) => adminRequest<StudentAccount>("DELETE", `${one(id)}/suspension`, { version }),
+  remove: (id: string, version: number) => adminRequest<void>("DELETE", one(id), { version }),
 };
-
-/** The password once more: for ten minutes the session may do what cannot be taken back. */
-export async function confirmSession(password: string): Promise<void> {
-  await authenticatedRequest<null>("/session-confirmations", "POST", await sessionCSRFToken(), { password });
-}

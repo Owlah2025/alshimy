@@ -131,6 +131,16 @@ export function renameStudent(name: string, csrf: string) {
   return authenticatedRequest<StudentProfile>("/me", "PATCH", csrf, { name }) as Promise<StudentProfile>;
 }
 
+/** The password once more: for ten minutes the session may do what cannot be taken back. */
+export async function confirmSession(password: string): Promise<void> {
+  await authenticatedRequest<null>("/session-confirmations", "POST", await sessionCSRFToken(), { password });
+}
+
+/** Deletes the own account with all that belongs to it. The password must have been typed just now (`confirmSession`). */
+export function deleteStudent(csrf: string) {
+  return authenticatedRequest<null>("/me", "DELETE", csrf);
+}
+
 /** Ends every session of the account, this one too, then clears the cookie. */
 export function deleteAllSessions(csrf: string) {
   return authenticatedRequest<null>("/sessions", "DELETE", csrf);

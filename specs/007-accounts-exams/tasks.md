@@ -173,10 +173,10 @@ Ahmed: the assumed answers are built.
 
 ## Phase 12: User Story 11 - Leave, and know what is kept (P1)
 
-- [ ] T061 [P] [US11] Integration tests of deleting: by the student and by an admin, with everything, while an attempt runs, while a message is being sent, twice; without the confirmed session; an admin's account is refused; the address makes a new account at once and gets nothing of the old one; an open code for a new password becomes a decoy; a form of 23 hours, the lines of codes after 24, addresses of 7 days, an email that still waits after a worker was away for 8 days (FR-012, FR-047, SC-010)
+- [x] T061 [P] [US11] Integration tests of deleting: by the student and by an admin, with everything, while an attempt runs, while a message is being sent, twice; without the confirmed session; an admin's account is refused; the address makes a new account at once and gets nothing of the old one; an open code for a new password becomes a decoy; a form of 23 hours, the lines of codes after 24, addresses of 7 days, an email that still waits after a worker was away for 8 days (FR-012, FR-047, SC-010)
 - [ ] T062 [US11] **The search over everything**, on the whole stack with the fakes: a student with a marked name, address, chat, listening and essay, and an exam with marked right answers, explanations and notes, go through every action of this feature, also failed ones. Looked through for each mark: every table, every key in Redis, every line of all programs, also Caddy's and PostgreSQL's, the HTML of every page, every answer of every route as a visitor, another student and an admin, the emails and messages, the outbox, the audit log and the security events, before and after deleting. Allowed places are a list in the test, with a reason each; one of them is the address of a former admin on the four entries of research R5, and a student who was never listed has none (FR-032, FR-045–FR-047, SC-005, SC-010)
-- [ ] T063 [US11] `identity/deletion.go` with its routes and windows; «الخصوصية» with D27, its two times from the constants of the job; `e2e/public/privacy.spec.ts` (FR-012, FR-047, FR-048)
-- [ ] T064 [US11] Playwright: delete with a wrong and the right password; the other device is signed out; sign up again with the same address; the page «الخصوصية» on a phone (US11)
+- [x] T063 [US11] `identity/deletion.go` with its routes and windows; «الخصوصية» with D27, its two times from the constants of the job; `e2e/public/privacy.spec.ts` (FR-012, FR-047, FR-048)
+- [x] T064 [US11] Playwright: delete with a wrong and the right password; the other device is signed out; sign up again with the same address; the page «الخصوصية» on a phone (US11)
 
 **Checkpoint**: accounts may be offered.
 

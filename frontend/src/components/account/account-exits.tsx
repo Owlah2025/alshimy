@@ -8,6 +8,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { accountMessage } from "@/lib/identity/email-code";
 import { passwordChangePath, withReturnTo } from "@/lib/identity/return-to";
 import { strings } from "@/lib/strings";
+import { DeleteAccount } from "./delete-account";
 import { useEndAllSessions } from "./use-end-all-sessions";
 
 const words = strings.account;
@@ -46,8 +47,8 @@ export function EndAllSessions() {
   );
 }
 
-/** The end of the page: a new password, and signing out on this device (Account artboard, D10). */
-export function AccountExits() {
+/** The end of the page: a new password, and signing out on this device (Account artboard, D10), and the end of the account. */
+export function AccountExits({ running }: { running: boolean }) {
   const { signOut, signingOut } = useSignOut();
   const row = "flex h-11 w-full items-center justify-center rounded-md text-[15px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
@@ -58,6 +59,7 @@ export function AccountExits() {
       <button type="button" onClick={() => void signOut()} disabled={signingOut} className={`${row} text-destructive disabled:opacity-60`}>
         {signingOut ? strings.auth.session.signingOut : strings.auth.session.signOut}
       </button>
+      <DeleteAccount running={running} className={`${row} text-muted-foreground`} />
     </div>
   );
 }

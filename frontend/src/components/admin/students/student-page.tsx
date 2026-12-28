@@ -11,6 +11,7 @@ import { Notice, type NoticeValue } from "../notice";
 import { PageHeader } from "../page-header";
 import { Panel, textButtonClass } from "../panel";
 import { AttemptLine } from "./attempt-line";
+import { DeleteStudent } from "./delete-student";
 import { StateWindows } from "./state-windows";
 import { StudentName } from "./student-name";
 
@@ -47,18 +48,21 @@ export function StudentPage({ initial }: { initial: StudentAccount }) {
         }
         title={name}
         actions={
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className={active ? "text-small text-destructive" : "text-small"}
-            onClick={() => {
-              setNotice(null);
-              setAsking(true);
-            }}
-          >
-            {active ? words.suspend : words.reinstate}
-          </Button>
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className={active ? "text-small text-destructive" : "text-small"}
+              onClick={() => {
+                setNotice(null);
+                setAsking(true);
+              }}
+            >
+              {active ? words.suspend : words.reinstate}
+            </Button>
+            <DeleteStudent student={student} />
+          </>
         }
       >
         <Badge size="sm" variant={active ? "completed" : "failed"} data-testid="student-state">

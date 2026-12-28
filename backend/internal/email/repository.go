@@ -386,12 +386,15 @@ func completeDelivery(ctx context.Context, tx pgx.Tx, completed completion) erro
 	return nil
 }
 
+// AddressDays is how long an address stays. «الخصوصية» says it to everybody.
+const AddressDays = 7
+
 // DeleteOldAddresses takes away the encrypted address, with the code or the answer
 // for it, seven days after it was written (spec 007, FR-047). A code is dead after
 // ten minutes and the sending gives up after 42. The table itself refuses a younger
 // row, so its clock decides.
 func DeleteOldAddresses(ctx context.Context, pool *pgxpool.Pool) error {
-	if _, err := pool.Exec(ctx, `DELETE FROM outbox_protected_payloads WHERE created_at < now() - interval '7 days'`); err != nil {
+	if _, err := pool.Exec(ctx, `DELETE FROM outbox_protected_payloads WHERE created_at < now() - make_interval(days => $1)`, AddressDays); err != nil {
 		return errors.New("deleting old addresses of emails failed")
 	}
 	return nil

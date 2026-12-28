@@ -40,6 +40,8 @@ var seededStudents = []struct {
 	{"a7000000-0000-0000-0000-000000000020", "examinee-10@example.test", "دينا سالم خالد", false},
 	{"a7000000-0000-0000-0000-000000000021", "examinee-11@example.test", "فاطمة عادل نبيل", false},
 	{"a7000000-0000-0000-0000-000000000022", "examinee-12@example.test", "كريم نبيل عادل", false},
+	{"a7000000-0000-0000-0000-000000000023", "examinee-13@example.test", "هدى فؤاد يوسف", false},
+	{"a7000000-0000-0000-0000-000000000024", "examinee-14@example.test", "طارق علي فؤاد", false},
 }
 
 // listenerID heard the first lessons of two series and stopped in the next one.
