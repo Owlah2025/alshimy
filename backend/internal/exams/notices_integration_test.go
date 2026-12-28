@@ -403,12 +403,13 @@ func TestWhatChangesWhileAMessageWaits(t *testing.T) {
 			t.Errorf("%s: the admin reads %s", name, *later.Notice)
 		}
 		nothing(name, chat, whole.ID, "1 cancelled 0 bot_refused")
+		// Both are back before the next one, whichever comes first.
 		n.exec(`UPDATE site_settings SET answers_by_telegram = true`)
+		n.exec(`INSERT INTO service_checks (name, ok, detail) VALUES ('telegram', true, '{"username":"alshimy_example_bot"}') ON CONFLICT (name) DO NOTHING`)
 		if n.send() {
 			t.Errorf("%s: sent afterwards", name)
 		}
 	}
-	n.exec(`INSERT INTO service_checks (name, ok, detail) VALUES ('telegram', true, '{"username":"alshimy_example_bot"}')`)
 	_, _, whole = released()
 	without, err := NewNotices(n.pool, nil, testOrigin)
 	if err != nil {
