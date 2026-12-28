@@ -27,6 +27,8 @@ const ADMIN_PAGES = [
   "/admin/items/new",
   "/admin/import",
   "/admin/questions",
+  "/admin/exams",
+  `/admin/exams/${SEEDED_SERIES_ID}`,
   `/admin/items/${SEEDED_ITEM_ID}`,
   "/admin/settings",
   "/admin/settings?tab=admins",

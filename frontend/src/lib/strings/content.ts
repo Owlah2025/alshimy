@@ -75,7 +75,6 @@ export const content = {
     syncOff: "من يوتيوب · المزامنة مقفولة",
     bulkAudio: "رفع ملفات صوت بالجملة",
     exam: "اختبار السلسلة",
-    examLater: "متاح مع الاختبارات",
     addLesson: "إضافة درس",
     lessonsCaption: "دروس السلسلة",
     noLessons: "لسه مفيش دروس",
@@ -358,6 +357,9 @@ export const content = {
   errors: {
     EDIT_CONFLICT: "اتعدّل من حد تاني؛ حدّث الصفحة",
     ANSWER_EMPTY: "الرد فاضي.",
+    EXAM_EXISTS: "السلسلة ليها اختبار بالفعل. حدّث الصفحة.",
+    EXAM_HAS_ATTEMPTS: "فيه طلاب دخلوا الاختبار ده، فمينفعش يتحذف. تقدر تخفيه.",
+    EXAM_INCOMPLETE: "الاختبار لسه ناقص.",
     PRIVATE_STAYS_PRIVATE: "الرد اتبعت خاص، فمينفعش يتنشر.",
     NO_PLAYABLE_MEDIA: "مينفعش تنشر من غير فيديو أو ملف صوت.",
     SERIES_DELETED: "السلسلة بتاعته محذوفة. استرجع السلسلة الأول.",

@@ -1,3 +1,4 @@
+import type { ExamGap } from "./admin-exams";
 import type { ManualStream } from "./admin-live";
 
 export type ProblemViolation = {
@@ -30,6 +31,8 @@ export type ApiProblem = {
   limit?: number;
   /** With `EMAIL_DAY_FULL`: from when codes are sent again. */
   resume_at?: string;
+  /** With `EXAM_INCOMPLETE`: everything that is missing before publishing. */
+  missing?: ExamGap[];
 };
 
 export class ProblemError extends Error {

@@ -23,6 +23,7 @@ const sections: [string, string][] = [
   ["/admin/series", "السلاسل والدروس"],
   ["/admin/import", "استيراد من يوتيوب"],
   ["/admin/questions", "الأسئلة"],
+  ["/admin/exams", "الاختبارات"],
   ["/admin/live", "البث والإعلانات"],
   ["/admin/settings", "الإعدادات"],
 ];
@@ -36,10 +37,11 @@ const addresses = [
   `/admin/series/${SEEDED_SERIES_ID}/bulk-audio`,
   "/admin/items/new",
   `/admin/items/${SEEDED_ITEM_ID}`,
+  `/admin/exams/${SEEDED_SERIES_ID}`,
 ];
 
 /** The sections that later features build. Until then they are addresses like any other unknown one. */
-const unbuilt = ["ijazah", "exams", "grading", "templates"].map((name) => `/admin/${name}`);
+const unbuilt = ["ijazah", "grading", "templates"].map((name) => `/admin/${name}`);
 
 // SC-007: every admin page, not only one, refuses a signed-out visitor and a student.
 for (const path of addresses) {
@@ -96,7 +98,7 @@ test("a page of the panel does not carry the public site with it", async ({ cont
 
 test("a record that the panel does not have is not found, with the panel around it", async ({ context }) => {
   const admin = await signInWithSeededSession(context, ADMIN);
-  for (const path of ["/admin/items", "/admin/series", "/admin/questions"]) {
+  for (const path of ["/admin/items", "/admin/series", "/admin/questions", "/admin/exams"]) {
     const response = await admin.goto(`${path}/00000000-0000-4000-8000-000000000000`);
     expect(response?.status(), path).toBe(404);
     await expect(admin.getByTestId("not-found"), path).toBeVisible();

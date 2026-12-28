@@ -1,0 +1,42 @@
+/** The exams as anybody sees them (SeriesDetail and Exam artboards; D11 of spec 007). */
+export const exams = {
+  title: "الاختبارات",
+  description: "اختبارات السلاسل المكتملة",
+  empty: "لسه مفيش اختبارات مفتوحة",
+  allSeries: "كل السلاسل",
+  back: "رجوع للسلسلة",
+  heading: (series: string) => `اختبار ${series}`,
+  available: "اختبار السلسلة متاح",
+  ofSeries: "اختبار السلسلة",
+  waits: "الاختبار متاح بعد اكتمال السلسلة",
+  enter: "ادخل الاختبار",
+  enterAria: (series: string) => `ادخل اختبار ${series}`,
+  someEssays: (essays: number) => `منها ${essays} مقالي`,
+  allEssays: "كلها مقالي",
+  passMark: (percent: number) => `النجاح ${percent}%`,
+  /** Until 008 has the requests, only what is true (contracts/ui-routes.md). */
+  award: {
+    ijazah: "طلب الإجازة هيفتح قريب، ونتيجتك محفوظة.",
+    certificate: "الشهادات هتفتح قريب، ونتيجتك محفوظة.",
+    none: "عشان تراجع اللي سمعته.",
+  },
+  optional: "اختياري.",
+  rules: {
+    aria: "قواعد الاختبار",
+    eyebrow: "اختبار اختياري",
+    questions: "الأسئلة",
+    duration: "المدة",
+    pass: "النجاح من",
+    attempts: "المحاولات",
+    has: (questions: string[]) => `فيه ${questions.join(" و")}.`,
+    graded: "بيتصحح على طول، والنتيجة بتظهر أول ما تسلّم.",
+    mixed: "الاختيار بيتصحح على طول، والمقالي بيصححه الشيخ أو المشرف، فالنتيجة النهائية بتظهر بعد التصحيح.",
+    byHand: "المقالي بيصححه الشيخ أو المشرف، والنتيجة بتظهر بعد التصحيح.",
+    clock: "الوقت بيبدأ أول ما تدوس ابدأ، ومش بيقف لو قفلت الصفحة.",
+  },
+  signIn: {
+    title: "ادخل بحسابك عشان تبدأ",
+    signUp: "حساب جديد",
+    logIn: "تسجيل الدخول",
+  },
+};

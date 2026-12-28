@@ -50,6 +50,7 @@ function formOf(series: Series | null): Form {
 export function SeriesForm({
   series,
   categories,
+  examOpen = false,
   onSaved,
   onDeleted,
   onDirty,
@@ -58,6 +59,7 @@ export function SeriesForm({
 }: {
   series: Series | null;
   categories: Term[];
+  examOpen?: boolean;
   onSaved: (series: Series) => void;
   onDeleted?: () => void;
   onDirty: (dirty: boolean) => void;
@@ -170,6 +172,10 @@ export function SeriesForm({
             </Select>
           </Field>
         </div>
+        {/* Said before it is saved: from then on nobody can begin the exam (FR-024). */}
+        <p aria-live="polite" className="rounded-md bg-badge-ongoing px-3 py-2.5 text-[13px] text-badge-ongoing-foreground empty:sr-only">
+          {examOpen && saved.status === "completed" && form.status === "ongoing" ? strings.examBuilder.seriesReopened : null}
+        </p>
         {series ? (
           <>
             <UploadField

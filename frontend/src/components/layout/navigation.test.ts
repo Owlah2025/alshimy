@@ -70,7 +70,7 @@ test("visitors and admins see the sections that are built, and no other", () => 
   assert.equal(isOpen(accountSection), true);
   assert.equal(isOpen(answersSection), false);
   assert.deepEqual(ids(footerItems), ["series", "schedule", "privacy"]);
-  assert.deepEqual(ids(adminItems), ["series", "import", "questions", "live", "settings"]);
+  assert.deepEqual(ids(adminItems), ["series", "import", "questions", "exams", "live", "settings"]);
   assert.deepEqual(ids(settingsTabs), ["general", "admins", "channels", "questions", "schedule"]);
 });
 
@@ -108,5 +108,6 @@ test("the admin sidebar lights the section of the path", () => {
   // Standalone items are a tab of that section (spec 002).
   assert.equal(activeAdminItem("/admin/items/42"), "series");
   assert.equal(activeAdminItem("/admin/questions/42"), "questions");
+  assert.equal(activeAdminItem("/admin/exams/42"), "exams");
   assert.equal(activeAdminItem("/admin/unknown"), null);
 });
