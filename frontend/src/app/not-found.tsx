@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { NotFoundContent } from "@/components/public/not-found-content";
-import { PublicFrame } from "@/components/public/public-frame";
+import { SiteFooter } from "@/components/layout/site-footer";
+import { UnknownAddressOnRequest } from "@/components/public/unknown-address-on-request";
 import { strings } from "@/lib/strings";
 
 export const metadata: Metadata = { title: strings.notFound.title };
@@ -13,9 +13,5 @@ export const dynamic = "force-dynamic";
  * under `/admin` shows it too (D16 of spec 003).
  */
 export default function NotFound() {
-  return (
-    <PublicFrame>
-      <NotFoundContent />
-    </PublicFrame>
-  );
+  return <UnknownAddressOnRequest footer={<SiteFooter />} />;
 }

@@ -1,6 +1,7 @@
+"use client";
+
 import { BottomNav, BottomNavSpace } from "@/components/layout/bottom-nav";
 import { DesktopHeader } from "@/components/layout/desktop-header";
-import { SiteFooter } from "@/components/layout/site-footer";
 import { MiniPlayer, MiniPlayerSpace } from "@/components/player/mini-player";
 import { PlayerProvider } from "@/components/player/player-provider";
 
@@ -9,15 +10,15 @@ import { PlayerProvider } from "@/components/player/player-provider";
  * header, the footer, and at the bottom of the screen the small player above the navigation. At 1024px and wider:
  * the HomeDesktop artboard's header, the page, the three-column footer and the small player, with no bottom
  * navigation. The sound lives here too, so it goes on from page to page (FR-019). The public layout wears it, and
- * so does the page for an address that does not exist.
+ * so does the page for an address that does not exist (`unknown-address.tsx`). The footer comes from the server.
  */
-export function PublicFrame({ children }: { children: React.ReactNode }) {
+export function PublicFrame({ footer, children }: { footer: React.ReactNode; children: React.ReactNode }) {
   return (
     <PlayerProvider>
       <div className="flex min-h-dvh flex-col bg-background">
         <DesktopHeader />
         {children}
-        <SiteFooter />
+        {footer}
         <MiniPlayerSpace />
         <BottomNavSpace />
         <div className="fixed inset-x-0 bottom-0 z-40">

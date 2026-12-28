@@ -1,3 +1,4 @@
+import { SiteFooter } from "@/components/layout/site-footer";
 import { PublicFrame } from "@/components/public/public-frame";
 
 /**
@@ -9,5 +10,5 @@ import { PublicFrame } from "@/components/public/public-frame";
 export const dynamic = "force-dynamic";
 
 export default function PublicLayout({ children }: { children: React.ReactNode }) {
-  return <PublicFrame>{children}</PublicFrame>;
+  return <PublicFrame footer={<SiteFooter />}>{children}</PublicFrame>;
 }
