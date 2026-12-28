@@ -156,6 +156,9 @@ test("a lesson alone is an answer, and with a text both are there", async ({ con
   await expectAccessible(page, "an answer with a lesson");
   await send(page).click();
   await expect(page.getByTestId("sent")).toHaveText("بيتبعت… السؤال دخل قائمة النشر، وأي أدمن يقدر يراجع صياغته وينشره.");
+  // Its asker is known, so their name is looked for before it is published.
+  await expect(page.getByTestId("publish-form")).toBeVisible();
+  await expect(page.getByTestId("name-gone")).toHaveCount(0);
   const visitor = await context.newPage();
   await visitor.goto(alone.track);
   await expect(answerOf(visitor)).toContainText("باب الآنية");

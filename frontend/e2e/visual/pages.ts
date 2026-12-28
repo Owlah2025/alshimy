@@ -67,7 +67,7 @@ export const INBOX_STATES = ["new", "drafts", "answered", "closed", "to_publish"
 export const DESK_STATES = [
   ...["empty", "draft", "lesson", "conflict", "delete"],
   ...["recording", "refused", "sending", "stopped", "silent", "ready"],
-  ...["sent", "failed", "correction", "closed", "publish", "findings", "published"],
+  ...["sent", "failed", "correction", "closed", "publish", "findings", "forgotten", "published"],
 ] as const;
 
 const series = `/admin/series/${SEEDED_SERIES_ID}`;
@@ -154,7 +154,8 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("qa", "/qa"),
     accepted("qa-none", "/qa?q=زلزال"),
     accepted("question", `/qa/${KAHF.address}`),
-    ...DESK_STATES.map((state) => accepted(`admin-question-${state}`, `/admin/questions/${SEEDED_QUESTION_ID}#desk-${state}`)),
+    // «forgotten» came with the review of 67cfddc, after his yes.
+    ...DESK_STATES.map((state) => ({ ...accepted(`admin-question-${state}`, `/admin/questions/${SEEDED_QUESTION_ID}#desk-${state}`), accepted: state !== "forgotten" })),
     accepted("privacy", "/privacy"),
     accepted("admin-settings-tab-schedule", "/admin/settings?tab=schedule"),
     accepted("admin-settings-tab-schedule-form", "/admin/settings?tab=schedule#cancelled"),

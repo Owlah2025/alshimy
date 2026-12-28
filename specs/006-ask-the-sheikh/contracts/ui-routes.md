@@ -178,7 +178,8 @@ optional, not after the end of the lesson when its length is known.
 **Publishing** (D16): fields «عنوان السؤال» (empty; it has to be written), «نص السؤال (اختياري)» (empty, with «انقل نص
 السائل» that copies the original into it to be shortened), «العلم». The answer beside or above, with its recording. The box
 of D16. When something is found: «فيه حاجة ممكن تعرّف السائل:» and the places, each with «شيلها» for title and text, or
-«عدّل الرد»; «انشر برضه» only after them.
+«عدّل الرد»; «انشر برضه» only after them. When the asker is forgotten (FR-037) their name can be found no more, and a line above the
+box says so: «اسم السائل اتمسح من عندنا، فالموقع مش هينبّهك لو اسمه مكتوب. دوّر عليه بنفسك في العنوان والنص والرد.»
 
 ## Panel: dashboard
 

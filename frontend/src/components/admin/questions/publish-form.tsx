@@ -184,6 +184,11 @@ export function PublishForm({
         </Select>
       </Field>
       <div className="flex flex-col">
+        {question.personal_deleted ? (
+          <p id={`${id}-name-gone`} data-testid="name-gone" className="text-small text-muted-foreground">
+            {words.nameGone}
+          </p>
+        ) : null}
         <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-small leading-[1.7]">
           <input
             id={`${id}-reviewed`}
@@ -191,7 +196,9 @@ export function PublishForm({
             checked={reviewed}
             aria-required
             aria-invalid={errors.reviewed ? true : undefined}
-            aria-describedby={errors.reviewed ? `${id}-reviewed-error` : undefined}
+            aria-describedby={
+              [question.personal_deleted && `${id}-name-gone`, errors.reviewed && `${id}-reviewed-error`].filter(Boolean).join(" ") || undefined
+            }
             onChange={(event) => {
               setMissing({});
               onWrite({ ...written, reviewed: event.target.checked });
