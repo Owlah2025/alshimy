@@ -421,7 +421,9 @@ MUTE
     only_in "$FIRST_CHAT" questions.telegram_chat_id
     only_in "$FIRST_WORD" questions.body
     only_in "$SECOND_WORD" questions.body
-    [ "$(sql alshimy "SELECT count(*) >= 7 FROM audit_events WHERE module = 'QUESTIONS'")" = t ] || fail "the audit log has too little of what the admin did"
+    # What the admin did stands in the audit log, each thing as often as he did it. A draft is begun only when it is saved before the answer goes out.
+    did="$(sql alshimy "SELECT string_agg(action, ' ' ORDER BY action COLLATE \"C\") FROM audit_events WHERE module = 'QUESTIONS' AND action <> 'QUESTION_DRAFT_STARTED'")"
+    [ "$did" = "QUESTION_ANSWERED QUESTION_ANSWERED QUESTION_ANSWER_CHANGED QUESTION_PUBLISHED QUESTION_PUBLISHED QUESTION_UNPUBLISHED" ] || fail "the audit log says that the admin did: ${did:-nothing}"
 
     # What went to the two of them, and to nobody else.
     telegram() { curl -s --max-time 25 --resolve "api.telegram.org:443:$(address)" https://api.telegram.org/do --data "$1"; }
