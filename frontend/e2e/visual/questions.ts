@@ -212,6 +212,7 @@ const BEFORE: Partial<Record<(typeof DESK_STATES)[number], Question>> = {
   closed: { ...ASKED, status: "closed", close_reason: "unclear" },
   publish: ANSWERED,
   findings: { ...ANSWERED, answer: { ...SENT, text: `${SENT.text} name@example.com` } },
+  forgotten: { ...ANSWERED, name: null, personal_deleted: true },
   published: LIVE,
 };
 
@@ -374,9 +375,10 @@ export async function openDesk(page: Page, path: string, state: (typeof DESK_STA
     await desk.getByRole("button", { name: "تعديل الرد" }).click();
     shown = page.getByTestId("correction");
   }
-  if (state === "publish" || state === "findings") {
+  if (state === "publish" || state === "findings" || state === "forgotten") {
     shown = page.getByTestId("publish-form");
-    if (state === "publish") await shown.getByRole("button", { name: "نشر", exact: true }).click();
+    if (state === "forgotten") await expect(shown.getByTestId("name-gone")).toBeVisible();
+    else if (state === "publish") await shown.getByRole("button", { name: "نشر", exact: true }).click();
     else {
       await shown.getByRole("textbox", { name: "عنوان السؤال" }).fill("سؤال سائل تجريبي عن الجمع في السفر");
       await shown.getByRole("textbox", { name: "نص السؤال" }).fill("سؤال تجريبي، ورقمي 01000000000");

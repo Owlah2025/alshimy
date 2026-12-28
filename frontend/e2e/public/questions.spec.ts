@@ -204,6 +204,10 @@ test.describe("when an admin takes it back", () => {
   test("published again with other words it has its old number, and old addresses lead to it", async ({ page }) => {
     const other = "سؤال تجريبي عن سورة الكهف يوم الجمعة";
     await admin.goto(`/admin/questions/${seeded(3)}`);
+    // Its asker is forgotten, so no program can find the name any more.
+    const gone = "اسم السائل اتمسح من عندنا، فالموقع مش هينبّهك لو اسمه مكتوب. دوّر عليه بنفسك في العنوان والنص والرد.";
+    await expect(admin.getByTestId("name-gone")).toHaveText(gone);
+    await expect(publishing().getByRole("checkbox")).toHaveAccessibleDescription(gone);
     await title().fill(`${other} 0100 123 4567`);
     await publishing().getByRole("button", { name: "نشر", exact: true }).click();
     await expect(publishing().getByText("اسمع واقرا الرد كله، وبعدها علّم على الخانة دي.")).toBeVisible();
@@ -216,8 +220,12 @@ test.describe("when an admin takes it back", () => {
     await findings.getByRole("button", { name: "شيلها: 0100 123 4567" }).click();
     await expect(findings).toHaveCount(0);
     await expect(title()).toHaveValue(other);
+    // The page asks the server for itself again, and Next.js makes a new title with it. CI met it once between the two.
+    await admin.locator("title").evaluate((title) => title.setAttribute("data-earlier", ""));
     await publishing().getByRole("button", { name: "نشر", exact: true }).click();
     await expect(said()).toHaveText("السؤال اتنشر في «سؤال وجواب».");
+    await expect(admin.locator("title[data-earlier]")).toHaveCount(0);
+    await expect(admin).toHaveTitle(/^الأسئلة/);
     await expectAccessible(admin, "a question that is public");
 
     await places(page, other, true);

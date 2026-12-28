@@ -459,6 +459,9 @@ what follows in chat on 2026-12-28**, and CI compares every one of them from now
 | The tab «الأسئلة» of the settings | `admin-settings-tab-questions` |
 | A record that the panel does not have | `admin-not-found` |
 
+**After his yes:** `admin-question-forgotten`, publishing the answer of a question whose asker is forgotten. It is one new line (review of `67cfddc`) and waits
+for Ahmed; CI does not compare it yet.
+
 **Accepted pictures that changed.** 170 of 348 differ, counted by comparing the files, and in the light ones the places that differ were looked up
 as well: nothing outside these was found.
 
@@ -505,8 +508,8 @@ a recording (one line under it). The emails and the messages of the bot are no p
 - What is filled up is exactly the time between the two ends, so a stream that lost a part is still found too short.
 - The picture `admin-film-back-1440` differed between two runs, because the line under the address changes half a second after the choice.
   `b1e1239` waits for it; the comparison of the two runs is as strict as before.
-- **`host-check.sh`** says `media-storage` when the film of a published lesson answers 404 or 5xx (review of `b506293`), with a section in the
-  runbook. No answer at all still says nothing: that may be the server's own line.
+- **`host-check.sh`** says `media-storage` when the film of a published lesson answers anything but the film (reviews of `b506293` and `67cfddc`), with a
+  section in the runbook. No answer at all still says nothing: that may be the server's own line.
 
 ## Lighter pages
 
