@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { questionsApi, type Question, type StoredAnswer } from "@/lib/api/admin-questions";
 import { deliveryLine, isOnItsWay, sentence } from "@/lib/questions/desk";
@@ -86,12 +87,14 @@ export function SentAnswer({
         onDirty={onDirty}
         onBegin={onBegin}
         onDone={(said) => {
-          setCorrecting(false);
-          // The answer may be another one: it has to be read again, and what was found in it is not there any more.
-          if (said) setWritten((before) => ({ ...before, reviewed: false, found: [] }));
-          if (said) onNotice({ ok: said });
-          // After the form is gone.
-          window.setTimeout(() => correct.current?.focus());
+          // The button has to be back before it can have the focus.
+          flushSync(() => {
+            setCorrecting(false);
+            // The answer may be another one: it has to be read again, and what was found in it is not there any more.
+            if (said) setWritten((before) => ({ ...before, reviewed: false, found: [] }));
+            if (said) onNotice({ ok: said });
+          });
+          correct.current?.focus();
         }}
       />
     );

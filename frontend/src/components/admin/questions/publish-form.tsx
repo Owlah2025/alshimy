@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -88,8 +89,9 @@ export function PublishForm({
       } catch (failure) {
         const refusedFor = findingsOf(failure);
         if (refusedFor) {
-          onWrite({ ...written, found: allFindings(shown, refusedFor) });
-          window.setTimeout(() => places.current?.focus());
+          // The box has to be there before it can have the focus.
+          flushSync(() => onWrite({ ...written, found: allFindings(shown, refusedFor) }));
+          places.current?.focus();
           return;
         }
         if (!isOvertaken(failure)) throw failure;
