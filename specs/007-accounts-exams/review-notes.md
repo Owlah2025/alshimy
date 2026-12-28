@@ -250,9 +250,22 @@ The sentence of the artboard that promises to ask for the ijazah is left out unt
 | «الاختبارات», «تصحيح المقالي» in the sidebar and the menu of the panel | every page of the panel at 1440 px, `/admin#menu` |
 | the card of the exam, and the link to it in the editor of a series | `شرح الأربعين النووية` and its lessons; `/admin/series/<id>` |
 | the tab «الطلاب» | every tab of the settings |
+| D26: what waits to be graded, new accounts, submitted exams | `/admin`, in each of its states |
 | the new form | `/auth/login`, also with the check's box |
 | D27 | `/privacy` |
 
+
+## The quickstart on a fresh clone (T069), 2026-12-28
+
+A2 to A11 from the first line to the last, in a browser, on a new clone of `eb589b2` with its own database, with A10 and A11 after
+the two repairs. No email left the machine, and no name, address or answer was in the logs of the API and the worker.
+
+- **Found and repaired**: the made-up token of the first command was too short, so the worker did not start; and `/me` right after
+  the first sign-in did not list what the device had heard until it was loaded again (`AfterListening`).
+- **Not on this machine**: its network has no Alpine packages, so the API and the worker, built by our `Dockerfile`, ran on an
+  Ubuntu base with ffmpeg. The images as shipped, A1 and A12 are the jobs "Images", "Backend…", "End-to-end…" and "Rehearsal" of CI,
+  each on a fresh checkout.
+- A place in our own film (second half of A10) was not walked by hand; `e2e/public/listening.spec.ts` does it.
 
 ## For 008 (FR-051)
 

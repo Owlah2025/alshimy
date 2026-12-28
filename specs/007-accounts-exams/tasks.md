@@ -188,7 +188,7 @@ Ahmed: the assumed answers are built.
 - [x] T066 `host-check.sh` with its cases in `faults.sh`: `attempts-not-submitted` more than two minutes after their end, `results-waiting`, `reset-codes-used-up` for an admin; `RUNBOOK.md`: running attempts before a planned pause, after a break (Q7), a restore (deleted accounts come back: the list of the security events says which, delete them again); the rehearsal of 009 releases this migration with a waiting account and an exam that runs, and its Caddy log has no address of a student (FR-029, FR-046, FR-047)
 - [ ] T067 Pictures of every state in contracts/ui-routes.md beside the artboards for D1–D27, at 390 and 1440 px, light and dark; the list of accepted pictures that changed (menus, header, series, lesson, sign-in, الخصوصية, dashboard, settings). **Waits for Ahmed, still in part A**, because CI refuses a changed picture that was accepted: after his yes the new ones go in as a commit of their own
 - [x] T068 [P] `docs/product/DESIGN_SYSTEM.md` (paper, countdown, card, result), `docs/LOCAL_DEVELOPMENT.md` (an account and an exam in five minutes), `specs/001-foundation-shell/contracts/http-api.md` (its first tables), notes for 008 in `review-notes.md`: `name_locked_at`, taking back with an award, what stays when an account is deleted, the button in the result (FR-051)
-- [ ] T069 [quickstart.md](quickstart.md) part A from the first line to the last on a fresh clone, without any account (FR-049)
+- [x] T069 [quickstart.md](quickstart.md) part A from the first line to the last on a fresh clone, without any account (FR-049)
 
 ---
 

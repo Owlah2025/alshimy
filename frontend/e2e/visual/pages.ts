@@ -164,6 +164,7 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     // Nothing is published in this set (006).
     accepted("qa-empty", "/qa"),
     // Exams, grading and students (007).
+    waits("exams-empty", "/exams"),
     waits("admin-exams", "/admin/exams"),
     ...BUILD_STATES.map((state) => waits(`admin-exam-${state}`, `/admin/exams/${SEEDED_SERIES_ID}#build-${state}`)),
     waits("admin-exam-attempts", `/admin/exams/${SEEDED_SERIES_ID}?tab=attempts`),
