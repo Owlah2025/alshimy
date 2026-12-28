@@ -14,7 +14,8 @@ type Attention struct {
 	Questions int `json:"questions"`
 	// ToPublish are answers for everybody that are not on the site.
 	ToPublish int `json:"to_publish"`
-	// FailedDeliveries are answers whose last sending did not arrive for certain.
+	// FailedDeliveries are answers whose last sending did not arrive for certain,
+	// while the address is there to send them again.
 	FailedDeliveries int `json:"failed_deliveries"`
 	// Lessons that need a look, for one of the reasons of LessonsWhy.
 	Lessons int `json:"lessons"`
@@ -56,9 +57,10 @@ func (s *Service) waiting(ctx context.Context, films filmCounts) (Waiting, error
 		       (SELECT count(*) FROM questions q JOIN answers a ON a.question_id = q.id
 		         WHERE q.status = 'answered' AND a.visibility = 'publishable' AND q.published_at IS NULL),
 		       (SELECT count(*) FROM (
-		            SELECT DISTINCT ON (d.question_id) d.status FROM answer_deliveries d
+		            SELECT DISTINCT ON (d.question_id) d.question_id, d.status FROM answer_deliveries d
 		             WHERE d.status <> 'cancelled' ORDER BY d.question_id, d.created_at DESC, d.id DESC) last
-		         WHERE last.status = 'failed'),
+		          JOIN questions q ON q.id = last.question_id
+		         WHERE last.status = 'failed' AND q.personal_deleted_at IS NULL),
 		       (SELECT count(*) FROM items WHERE review_reason IS NOT NULL AND deleted_at IS NULL),
 		       (SELECT count(*) FROM series WHERE missing_held_at IS NOT NULL AND deleted_at IS NULL)`).Scan(
 		&waiting.Questions, &waiting.OldestQuestionAt, &waiting.ToPublish, &waiting.FailedDeliveries,
@@ -79,6 +81,10 @@ func (s *Service) filmsOnTheirWay(ctx context.Context) (filmCounts, error) {
 		switch upload.Upload.Status {
 		case media.FilmFailed:
 			films.failed++
+			if films.firstFailed == nil {
+				page := "/admin/items/" + upload.ItemID
+				films.firstFailed = &page
+			}
 		case media.FilmPreparing:
 			films.preparing++
 		case media.FilmWaiting:

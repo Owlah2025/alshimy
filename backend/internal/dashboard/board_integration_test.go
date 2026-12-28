@@ -44,7 +44,7 @@ type filmsOnTheirWay []media.FilmStatus
 func (f filmsOnTheirWay) VideoUploads(context.Context) ([]content.LessonVideoUpload, error) {
 	uploads := make([]content.LessonVideoUpload, len(f))
 	for n, status := range f {
-		uploads[n].Upload = &content.VideoUpload{Status: status}
+		uploads[n].ItemID, uploads[n].Upload = fmt.Sprint("film-", n), &content.VideoUpload{Status: status}
 	}
 	return uploads, nil
 }
@@ -91,7 +91,7 @@ func newFixture(t *testing.T) *fixture {
 	f.must(err)
 	t.Cleanup(f.pool.Close)
 	f.service, err = NewService(Options{
-		DB: f.pool, Films: filmsOnTheirWay{media.FilmFailed, media.FilmPreparing, media.FilmWaiting, media.FilmWaiting, media.FilmUploading},
+		DB: f.pool, Films: filmsOnTheirWay{media.FilmUploading, media.FilmFailed, media.FilmPreparing, media.FilmWaiting, media.FilmWaiting, media.FilmFailed},
 		Live: f.site, Promos: f.site, Site: f.site, EmailsOn: true, EmailDailyLimit: 100,
 	})
 	f.must(err)
@@ -125,7 +125,7 @@ func (f *fixture) id(sql string, args ...any) (id string) {
 
 func (f *fixture) board() Board {
 	f.Helper()
-	board, err := f.service.Board(f.ctx)
+	board, err := f.service.Board(f.ctx, f.admin)
 	f.must(err)
 	whole, err := json.Marshal(board)
 	f.must(err)
@@ -181,7 +181,7 @@ func (f *fixture) lessons() lessons {
 func TestTheBoardWithOneOfEverythingThatWaitsOrFails(t *testing.T) {
 	f := newFixture(t)
 	quiet := f.board()
-	if quiet.Attention.Attention != (Attention{Lessons: 1}) || quiet.Attention.OldestQuestionAt != nil || quiet.Live != nil || quiet.Hero != nil ||
+	if quiet.Admin != "أدمن أول" || quiet.Attention.Attention != (Attention{Lessons: 2}) || quiet.Attention.OldestQuestionAt != nil || quiet.Live != nil || quiet.Hero != nil ||
 		len(quiet.Activity) != 0 || quiet.Activity == nil || quiet.Week != (Week{}) {
 		t.Errorf("an empty site: %+v", quiet)
 	}
@@ -206,6 +206,10 @@ func TestTheBoardWithOneOfEverythingThatWaitsOrFails(t *testing.T) {
 	forAll := f.question("answered", hour(20))
 	f.answer(forAll, "publishable", &sent)
 	f.deliver(forAll, "email", "failed", "network", hour(2))
+	// Its address is gone, so nobody can send it again.
+	old := f.question("answered", hour(200))
+	f.exec(`UPDATE questions SET email = NULL, name = NULL, personal_deleted_at = now() WHERE id = $1`, old)
+	f.deliver(old, "email", "failed", "network", hour(200))
 	private := f.question("answered", hour(20))
 	f.answer(private, "private", &sent)
 	// It failed first and arrived later: nobody has to do anything.
@@ -229,8 +233,8 @@ func TestTheBoardWithOneOfEverythingThatWaitsOrFails(t *testing.T) {
 	if board.Live != f.site.status.Shown || board.Hero == nil || board.Hero.Title != "سلسلة تجريبية" {
 		t.Errorf("shown now: %+v, %+v", board.Live, board.Hero)
 	}
-	if board.Attention.Attention != (Attention{Questions: 2, ToPublish: 1, FailedDeliveries: 1, Lessons: 3}) ||
-		board.Attention.LessonsWhy != (LessonsWhy{Marked: 1, Missing: 1, Films: 1}) ||
+	if board.Attention.Attention != (Attention{Questions: 2, ToPublish: 1, FailedDeliveries: 1, Lessons: 4}) ||
+		board.Attention.LessonsWhy != (LessonsWhy{Marked: 1, Missing: 1, Films: 2}) ||
 		board.Attention.OldestQuestionAt == nil || !board.Attention.OldestQuestionAt.Equal(hour(50)) {
 		t.Errorf("waits: %+v", board.Attention)
 	}
@@ -251,7 +255,7 @@ func TestTheBoardWithOneOfEverythingThatWaitsOrFails(t *testing.T) {
 	if services.Storage.State != OK || services.Storage.Bytes != 86e9 || services.Storage.Dollars != 1.41 || !services.Storage.CheckedAt.Equal(nine) {
 		t.Errorf("the storage: %+v", services.Storage)
 	}
-	if services.Video != (Video{State: Bad, Failed: 1, Preparing: 1, Waiting: 2}) {
+	if film := services.Video; film.Link == nil || *film.Link != "/admin/items/film-1" || film != (Video{State: Bad, Failed: 2, Link: film.Link, Preparing: 1, Waiting: 2}) {
 		t.Errorf("films: %+v", services.Video)
 	}
 	if services.Backup.State != OK || !services.Backup.At.Equal(nine) {

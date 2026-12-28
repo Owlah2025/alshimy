@@ -79,10 +79,12 @@ type Storage struct {
 }
 
 type Video struct {
-	State     State `json:"state"`
-	Failed    int   `json:"failed"`
-	Preparing int   `json:"preparing"`
-	Waiting   int   `json:"waiting"`
+	State  State `json:"state"`
+	Failed int   `json:"failed"`
+	// Link is the page of the lesson whose film failed first.
+	Link      *string `json:"link"`
+	Preparing int     `json:"preparing"`
+	Waiting   int     `json:"waiting"`
 }
 
 type Backup struct {
@@ -101,7 +103,10 @@ type check struct {
 	publicBytes, privateBytes int64
 }
 
-type filmCounts struct{ failed, preparing, waiting int }
+type filmCounts struct {
+	failed, preparing, waiting int
+	firstFailed                *string
+}
 
 func (s *Service) checks(ctx context.Context) (map[string]*check, error) {
 	rows, err := s.from.DB.Query(ctx, `
@@ -210,7 +215,7 @@ func dollarsAMonth(bytes int64, now time.Time) float64 {
 }
 
 func videoState(films filmCounts) Video {
-	video := Video{State: OK, Failed: films.failed, Preparing: films.preparing, Waiting: films.waiting}
+	video := Video{State: OK, Failed: films.failed, Link: films.firstFailed, Preparing: films.preparing, Waiting: films.waiting}
 	if films.failed > 0 {
 		video.State = Bad
 	}

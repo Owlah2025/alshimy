@@ -66,7 +66,9 @@ func NewService(options Options) (*Service, error) {
 
 // Board is the whole of «الرئيسية».
 type Board struct {
-	Live *live.Stream `json:"live"`
+	// Admin is the name of who reads it, for the greeting.
+	Admin string       `json:"admin"`
+	Live  *live.Stream `json:"live"`
 	// Hero is what the front page opens with while nothing is live.
 	Hero      *Hero      `json:"hero"`
 	Attention Waiting    `json:"attention"`
@@ -79,9 +81,12 @@ type Hero struct {
 	Title string `json:"title"`
 }
 
-func (s *Service) Board(ctx context.Context) (Board, error) {
+func (s *Service) Board(ctx context.Context, admin string) (Board, error) {
 	var board Board
 	now := s.now()
+	if err := s.from.DB.QueryRow(ctx, `SELECT display_name FROM accounts WHERE id = $1`, admin).Scan(&board.Admin); err != nil {
+		return board, fmt.Errorf("reading the name of an admin: %w", err)
+	}
 	screen, err := s.from.Live.Status(ctx)
 	if err != nil {
 		return board, err

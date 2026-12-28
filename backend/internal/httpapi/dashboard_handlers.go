@@ -44,7 +44,7 @@ func mountDashboardRoutes(admin *gin.RouterGroup, foundation *DashboardFoundatio
 		answer(c, http.StatusOK, waiting, err)
 	})
 	boundary.group(admin, "/dashboard", identity.CapContentManagement).GET("", func(c *gin.Context) {
-		board, err := foundation.service.Board(c.Request.Context())
+		board, err := foundation.service.Board(c.Request.Context(), c.GetString(ctxUserIDKey))
 		answer(c, http.StatusOK, board, err)
 	})
 }

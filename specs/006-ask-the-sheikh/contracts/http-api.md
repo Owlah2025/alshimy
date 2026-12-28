@@ -84,7 +84,7 @@ through the kept `withVersion`; another one is 409 `EDIT_CONFLICT`.
 
 | Method and path | |
 |---|---|
-| `GET /admin/questions` `?tab=&category=&page=` | `tab`: `new`, `drafts`, `answered`, `closed`, `to_publish`, `published`. `{data: [*row*], total, page, page_size, counts: {…each tab}}`, 30 on a page. New and drafts: the oldest first; the others: the newest first |
+| `GET /admin/questions` `?tab=&category=&page=` | `tab`: `new`, `drafts`, `answered`, `closed`, `to_publish`, `published`. `{data: [*row*], total, page, page_size, counts: {…each tab}}`, 30 on a page. New and drafts: the oldest first; the others: the newest first, and in `answered` before them what did not arrive and can be sent again |
 | `POST /admin/questions/search` | `{q, category|null, page}` → the same, over all tabs. `q` finds the code or words of question, title and answer; never the email. In a body, because words of a private question do not go into an address (FR-039) |
 | `GET /admin/questions/:id` | *question* |
 | **V** `PUT /admin/questions/:id/draft` | `{text, voice_id|null, item_id|null, item_at_sec|null, visibility}` → *question*. Everything empty: the draft is thrown away. **Only for `received` and `in_progress`**: for an answered, published or closed question 409 `UNSUPPORTED_STATE_TRANSITION`, also with the right version, and nothing changes |
@@ -101,7 +101,7 @@ through the kept `withVersion`; another one is 409 `EDIT_CONFLICT`.
 | `GET /admin/questions/:id/voice` | the MP3 of the draft or the answer |
 | `PUT /admin/question-intake` | `{open, message}` → the same: the switch of the inbox. Same audit action as the settings, and one version more of them. It asks for no version itself, because closing must not wait for a page |
 | `GET /admin/dashboard` | below. In `auth.AskedByItself` |
-| `GET /admin/attention` | `{questions, to_publish, failed_deliveries, lessons}`. In `auth.AskedByItself`. `questions` are those that nobody began, `failed_deliveries` answers whose last sending failed |
+| `GET /admin/attention` | `{questions, to_publish, failed_deliveries, lessons}`. In `auth.AskedByItself`. `questions` are those that nobody began, `failed_deliveries` answers whose last sending failed, while the address is there to send them again |
 | `GET`, `PUT /admin/site-settings` | gain the five fields of [data-model.md](../data-model.md), and `telegram_bot: {works}|null`, which is only read: null while there is no bot |
 | `POST /admin/uploads` | `kind` also `VOICE`: up to 30 MB, `audio/mpeg`, `audio/mp4`, `audio/ogg`, `audio/webm`. `item_id` with it is 422 |
 | `GET /admin/uploads/:id` | for `VOICE`: `ready` with `duration_sec`, or `failed` with `VOICE_FORMAT`, `VOICE_TOO_LONG`, `VOICE_SILENT` |
@@ -131,7 +131,7 @@ finding    {where: "title"|"body"|"answer", kind: "name"|"email"|"phone"|"link",
   like that. Each word is named once. `despite` repeats what the admin saw, so a finding that is new cannot slip through.
 
 ```text
-dashboard  {live: as GET /live, hero: {title}|null,
+dashboard  {admin, live: as GET /live, hero: {title}|null,
             attention: {questions, oldest_question_at|null, to_publish, failed_deliveries, lessons,
                         lessons_why: {marked, missing, films}},
             week: {plays, plays_before|null, questions_answered, questions_received},
@@ -140,6 +140,7 @@ dashboard  {live: as GET /live, hero: {title}|null,
 service    {state: "ok"|"warn"|"bad"|"off", …its numbers}
 ```
 
+- `admin` is the name of who asks, for the greeting.
 - `lessons` counts lessons with a `review_reason`, series with `missing_held_at`, and films of ours that failed (005);
   `lessons_why` says how many of each. `oldest_question_at` is of all questions without an answer, also of those that
   somebody began (Q1).
@@ -148,6 +149,7 @@ service    {state: "ok"|"warn"|"bad"|"off", …its numbers}
 - `text` in `activity` is a title of a lesson or a series, never of a question. `by` is null for what the site did itself.
   The kinds stand in `internal/dashboard/activity.go`; a test names every kind of the audit log that has no sentence.
 - Numbers: YouTube `{used, limit, checked_at, problem}`, email `{sent, limit, waiting, full}`, storage `{bytes, dollars,
-  checked_at}`, video `{failed, preparing, waiting}`, backup `{at}`, Telegram `{waiting, since, checked_at}`. `problem` is a
-  word of 004. `full` says that answers wait for the next day, and `since` when the bot fell silent.
+  checked_at}`, video `{failed, link, preparing, waiting}`, backup `{at}`, Telegram `{waiting, since, checked_at}`. `problem` is a
+  word of 004. `full` says that answers wait for the next day, `since` when the bot fell silent, and `link` the page of the lesson
+  whose film failed first.
 - `off`: not set up. `bad`: a fault; `warn`: 80% of a limit, or a sign that is older than twice its pause.

@@ -167,6 +167,15 @@ func TestTheTabsOfTheInbox(t *testing.T) {
 	if got := codes(f.list(admin, TabAnswered, "", 1)); len(got) != 3 || got[2] != made["private"].Code {
 		t.Errorf("answered: %v, want %s at the end", got, made["private"].Code)
 	}
+	// Before them what did not arrive, while somebody can send it again.
+	f.exec(`UPDATE answer_deliveries SET status = 'failed', reason = 'network' WHERE question_id = $1`, made["private"].ID)
+	if got := codes(f.list(admin, TabAnswered, "", 1)); len(got) != 3 || got[0] != made["private"].Code {
+		t.Errorf("answered: %v, want %s first", got, made["private"].Code)
+	}
+	f.exec(`UPDATE questions SET email = NULL, name = NULL, personal_deleted_at = now() WHERE id = $1`, made["private"].ID)
+	if got := codes(f.list(admin, TabAnswered, "", 1)); len(got) != 3 || got[2] != made["private"].Code {
+		t.Errorf("answered: %v, want %s at the end: its address is gone", got, made["private"].Code)
+	}
 
 	of := f.list(admin, TabNew, category, 1)
 	if got := codes(of); !slices.Equal(got, []string{first.Code}) || of.Total != 1 || of.Counts != (Counts{New: 1}) {
