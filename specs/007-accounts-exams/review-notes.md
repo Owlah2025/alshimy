@@ -223,3 +223,48 @@ Made clearer in `contracts/` while building, nothing decided anew:
 | Preview | «معاينة», «اقفل المعاينة» |
 
 The sentence of the artboard that promises to ask for the ijazah is left out until 008 (D16).
+
+## The rehearsal, the full day and the monitor (T062, T065, T066)
+
+- **Everything is looked through** (T062): a student who made an account, was an admin for a while, took an exam and connected
+  Telegram is searched for in every table, key, log, message, page and answer of the API, and again after the account is deleted.
+  Marks from `deploy/test/learners.txt` stand for the names, addresses, passwords, the answer and the question.
+- **What stays** after deletion is an address in three kinds of audit entries, and only of somebody who was on the list of the
+  admins (Q8; the page «الخصوصية» says so).
+- **200 students** (`deploy/test/exam-day.mjs`) run twice: behind one address, as in a hall, and each behind their own. Their
+  sessions are written into the database, because 200 sign-ins from one address are refused, as they should be.
+- **The first release with 0007** is rehearsed over a database of version 6 with an account that never proved its address.
+- **The job of the rehearsal** may take 80 minutes; the new parts add about fifteen.
+
+## The pictures (T067)
+
+- Every state of [ui-routes.md](contracts/ui-routes.md) is in `e2e/visual/pages.ts`, none of them as accepted. The students' pages
+  are in the data set `public`, not in `base`: there the exam belongs to «شرح الأربعين النووية», as drawn. The panel's are in `base`.
+- An attempt runs only in the answers that the browser gets, and its clock stands still.
+- **Accepted pictures that changed**, for Ahmed. Their job stays red until he says yes; no baseline was touched:
+
+| What changed | Where |
+|---|---|
+| «الاختبارات» and «حسابي» in the header of a desktop | every public page at 1440 px |
+| the same in the menu | `/#menu` at 390 px |
+| «الاختبارات», «تصحيح المقالي» in the sidebar and the menu of the panel | every page of the panel at 1440 px, `/admin#menu` |
+| the card of the exam, and the link to it in the editor of a series | `شرح الأربعين النووية` and its lessons; `/admin/series/<id>` |
+| the tab «الطلاب» | every tab of the settings |
+| the new form | `/auth/login`, also with the check's box |
+| D27 | `/privacy` |
+
+
+## For 008 (FR-051)
+
+- **`accounts.name_locked_at`** is there and nothing sets it. 008 sets it in the transaction of the first request or award
+  (`BR-A3`). From then on `PATCH /me` is refused, `/me` and the panel say why, and an admin can still correct the name, with a
+  sentence in the panel's register. A correction does not change an award that was issued.
+- **Taking a result back** (`POST …/reopening`) and deleting an attempt know nothing of awards. 008 refuses both while an award
+  stands on the attempt, in the same transaction and after the lock of the attempt (order of locks: address, account, exam,
+  attempt, notice).
+- **Deleting an account** removes attempts, results, places and the connection at once and leaves the row «حساب محذوف». The
+  register of awards must keep its own copy of the name (`BR-D2`) and must not point at the attempt. `/privacy` then needs the
+  sentence about it, and `e2e/rehearsal/accounts.spec.ts` the exception.
+- **The button in the result**: `GradedResult` in `components/exams/attempt-result.tsx` has its place under the verdict, beside
+  «حاول مرة تانية». `strings.exams.award` says until then that requests open soon; both sentences change with 008.
+- **A passed attempt stays the one that counts**: `Standing.best` is the attempt that a request belongs to.

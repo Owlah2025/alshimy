@@ -10,12 +10,12 @@ router rebuild, and a router test asserts that no other route is registered.
 | Path | Purpose |
 |---|---|
 | `/healthz`, `/readyz` | Liveness and readiness |
-| `/student-registrations` | Sign up (always creates a `student`) |
-| `/email-verification-requests`, `/email-verification-codes`, `/email-verification-code-resends`, `/email-verifications` | Email verification by 6-digit code |
+| `/student-registrations` | Asks for an account. It exists only after the code, always as a `student` ([007](../../007-accounts-exams/contracts/http-api.md)) |
+| `/email-verification-codes`, `/email-verification-code-resends` | The 6-digit code of a sign-up, and another one for a sign-up or a new password. 007 removed `/email-verification-requests` and `/email-verifications` |
 | `/session`, `/session/bootstrap`, `/session-renewals`, `/session-revocations`, `/sessions` | Sign in, current session, renew, sign out, list and end sessions |
 | `/password-changes` | Change password (and the forced change after bootstrap) |
 | `/session-confirmations`, `/me` | The password once more; a student's own account ([007](../../007-accounts-exams/contracts/http-api.md)) |
-| `/password-reset-requests`, `/password-resets` | Password reset |
+| `/password-reset-requests`, `/password-reset-codes`, `/password-resets` | A new password with a 6-digit code (007) |
 | `/media/uploads…`, `/media/assets…`, `/media/catalogue-loads…` | Upload intents, completions, status and retries the pipeline needs. Kept for spec 005; admin only |
 
 ## Added
@@ -48,8 +48,8 @@ Notes from the rebuild:
 - Spec 002 moved the `/media/...` endpoints under `/admin/uploads/...` (T012) and adds its own
   routes here (`specs/002-content-admin/contracts/http-api.md`).
 
-- Spec 009 puts a check that the visitor is a person before four of these routes: `POST /sessions`,
-  `/student-registrations`, `/email-verification-requests` and `/password-reset-requests`. They need the header
+- Spec 009 puts a check that the visitor is a person before three of these routes: `POST /sessions`,
+  `/student-registrations` and `/password-reset-requests` (a fourth went with 007). They need the header
   `X-Human-Check`, and answer `403 HUMAN_CHECK_FAILED` or `503 HUMAN_CHECK_UNAVAILABLE` without a good one.
   `GET /session/bootstrap` also returns `human_check.site_key`. The order of the checks and the reasons for every
   route without this one are in `specs/009-deployment/contracts/http-api.md`; a router test compares both lists.

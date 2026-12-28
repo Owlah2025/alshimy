@@ -179,6 +179,13 @@ Reuse Gradex `components/ui/*` and re-skin them through tokens. New components a
 | **New** `TodoCards` (admin) | «محتاج منك»: up to four cards with a big number, what it is, and one line about the oldest or the reason. Each is a link. A zero is grey, and without any work one sentence stands there. Built in 006 |
 | **New** `ServiceList` (admin) | «حالة الخدمات»: a line for each service with a `Badge` and a sentence, and a bar where a limit exists. A service that nobody set up says «مش متوصل» in `quiet` and is never red. Built in 006 |
 | **New** `ActivityList` (admin) | «آخر النشاط»: a dot, a sentence and how long ago, without the name of an asker or a word of a question. Built in 006 |
+| **New** `CodeStep` | The code from an email: six boxes that are one field, so the phone offers the code and a screen reader reads one thing. The sixth digit sends by itself once. The page looks the same for an address with an account and for one without. Built in 007 |
+| **New** `ExamCard` | The exam of a series in a gold frame: what it asks, how long and from which mark it is passed, for a student one line with where they stand, and one button. On the page of the series, on its lessons and in `/exams`. Built in 007 |
+| **New** `PaperView` | An exam while it is taken: one question at a time, above it a mark for each that leads there, below it whether the answer is stored. «محفوظ» stands there only when the server has it. The bottom bar and the small player are away. The preview of the builder is the same component. Built in 007 |
+| **New** `TimeLeft` | The time that is left, in a pill of the header. In the last minute red, with another sign beside the colour. Read aloud at 10, 5 and 1 minutes and not each second. Built in 007 |
+| **New** `GradedResult`, `WaitingResult` | The percentage in a ring, green or red, always with the verdict in words; the points of both parts; then the right answers when they may be seen, each with a sign, a word for screen readers, the own answer and the right one. While an essay waits: what is known, and nothing that looks like a result. Built in 007 |
+| **New** `QuestionList`, `QuestionForm`, `ExamSettings` (admin) | The builder: the list with numbers, one question open below it and saved by its button, and the settings beside them, each saved by itself. What is missing for publishing is a list of links. Built in 007 |
+| **New** `GradingDesk`, `EssaySheet` (admin) | What waits, the oldest first, beside the attempt; on a phone one after the other. Points as a row of buttons up to 10, above that a number field. The sum, the verdict and the button stay in view. Built in 007 |
 | **New** `IjazahRequestCard` (admin) | Name in Amiri, series · score · attempts · date, approve / reject |
 | `EmptyState`, `ErrorState`, `LoadingState`, `ThemeToggle`, `SkipLink` | Keep from Gradex `components/common` |
 
@@ -196,7 +203,7 @@ Reuse Gradex `components/ui/*` and re-skin them through tokens. New components a
 | Track question (answered tweak) | متابعة السؤال | §4.7 |
 | Public Q&A, and the page of one question, which has no artboard of its own (006, D9) | سؤال وجواب | §4.8 |
 | Exam → result → ijazah request; essay questions and the "pending grading" state (`essaysGraded` tweak shows the graded result) | الاختبار والإجازة | §4.9 |
-| Account (awards, progress) | حسابي | §4.10 |
+| Account (exams, progress, devices; the awards come with 008) | حسابي | §4.10 |
 | Schedule | جدول الدروس | §4.11 |
 | About | عن الشيخ | §4.12 |
 | Privacy (no artboard of its own) | عن الشيخ | §4.16 |
@@ -207,7 +214,7 @@ Reuse Gradex `components/ui/*` and re-skin them through tokens. New components a
 | Home, desktop (fluid, sticky bottom player) | الرئيسية · ديسكتوب | §4.1 |
 | Lesson, desktop (lesson list beside player) | صفحة الدرس · ديسكتوب | §4.4 |
 | Admin sidebar (component, `active` prop) | مكوّن: قائمة لوحة التحكم | §5 |
-| Admin: dashboard (needs-you cards, last 7 days, activity, service health; `liveNow` tweak). Built in 006 without new accounts, exams and ijazahs, which come with 007 and 008 (D17, D18) | الرئيسية | §5.1 |
+| Admin: dashboard (needs-you cards, last 7 days, activity, service health; `liveNow` tweak). Built in 006; new accounts, essays that wait and submitted exams came with 007 (D26). Ijazahs come with 008 | الرئيسية | §5.1 |
 | Admin: import a YouTube playlist | استيراد سلسلة من يوتيوب | §5.2 |
 | Admin: series and lesson editor (per-lesson source YouTube / «فيديو مرفوع» / none, processing and failure states). The artboard says "R2"; no screen does (005) | محرر السلسلة والدروس | §5.2 |
 | Admin: exam builder (MCQ, true/false, essay with points and private model-answer notes; duration, attempts, pass mark, reveal policy, shuffle) | بناء الاختبار | §5.5 |
