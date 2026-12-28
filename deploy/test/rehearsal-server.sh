@@ -736,8 +736,15 @@ HEADERS
     rows="$(counts alshimy)"
     series() { asked cloudflare /series | grep -oE '/series/[^"/<]+' | sort -u; }
     shown="$(series)"
+    # A database that does not take the note for the panel has a backup all the same.
+    sql alshimy 'ALTER TABLE service_checks RENAME TO service_checks_away'
+    ends 0 "$(scripts)/backup.sh"
+    sql alshimy 'ALTER TABLE service_checks_away RENAME TO service_checks'
+    said "was not told"
     ends 0 "$(scripts)/backup.sh"
     copy="$(jq -r .name "$STATE/last-backup.json")"
+    noted="$(sql alshimy "SELECT detail->>'name' FROM service_checks WHERE name = 'backup' AND ok AND checked_at > now() - interval '5 minutes'")"
+    [ "$noted" = "$copy" ] || fail "the panel knows of the backup \"$noted\", and the newest is $copy"
     ends 0 "$(scripts)/restore.sh" --list
     said "$copy"
     for ending in dump json; do
