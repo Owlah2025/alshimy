@@ -188,6 +188,7 @@ test("question: two people ask, are answered, and nobody else reads who asked or
     "/admin/series/[id]/bulk-audio": [`/admin/series/${series}/bulk-audio`],
     "/admin/exams/[series]": [`/admin/exams/${series}`],
     "/admin/grading/[id]": [`/admin/grading/${nobody}`],
+    "/admin/students/[id]": [`/admin/students/${nobody}`],
   });
   const allRoutes = routes({
     "/api/v1/public-questions/:number": ["/api/v1/public-questions/1", "/api/v1/public-questions/2"],
@@ -205,6 +206,9 @@ test("question: two people ask, are answered, and nobody else reads who asked or
     "/api/v1/admin/series/:id/exam": [`/api/v1/admin/series/${series}/exam`],
     "/api/v1/admin/items/:id": [`/api/v1/admin/items/${item}`],
     "/api/v1/admin/attempts/:id": [`/api/v1/admin/attempts/${nobody}`],
+    "/api/v1/admin/exams/:id/attempts": [`/api/v1/admin/exams/${nobody}/attempts`],
+    "/api/v1/admin/exams/:id/attempts/file": [`/api/v1/admin/exams/${nobody}/attempts/file`],
+    "/api/v1/admin/students/:id": [`/api/v1/admin/students/${nobody}`],
     "/api/v1/categories/:slug": ["/api/v1/categories/none"],
     "/api/v1/exams/:slug": [`/api/v1/exams/${slug}`],
     "/api/v1/me/exams/:slug": [`/api/v1/me/exams/${slug}`],
