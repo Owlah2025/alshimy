@@ -146,8 +146,8 @@ Ahmed: the assumed answers are built.
 - [x] T048 [P] [US8] Integration tests: order of the list; points outside 0 to the most, half points, for a question that is not an essay; released without all, with another total, twice at once by two admins; taken back and released again, with another attempt running, waiting and graded; empty essays; an admin who was a student and finds an own attempt; the student sees nothing in between; the audit log has admin, time and both totals and no text (FR-038–FR-040, FR-045)
 - [x] T049 [US8] `exams/grading.go` (FR-038–FR-040)
 - [x] T050 [US8] Its routes with the permission sweep; a running attempt shows nothing to an admin (FR-038–FR-040)
-- [ ] T051 [US8] Pages `/admin/grading` and `…/[id]`, the number in the sidebar and in `GET /admin/attention`; opened in `navigation.ts` (FR-038–FR-040, FR-044, FR-050, D24)
-- [ ] T052 [US8] Playwright, the second half of the journey and the end of M7: a student submits essays on a phone, an admin grades on a computer, closes the page in between, releases; the student sees «ناجح» with the comment; taken back and released again; two admins; an empty essay (US8, SC-008)
+- [x] T051 [US8] Pages `/admin/grading` and `…/[id]`, the number in the sidebar and in `GET /admin/attention`; opened in `navigation.ts` (FR-038–FR-040, FR-044, FR-050, D24)
+- [x] T052 [US8] Playwright, the second half of the journey and the end of M7: a student submits essays on a phone, an admin grades on a computer, closes the page in between, releases; the student sees «ناجح» with the comment; taken back and released again; two admins; an empty essay (US8, SC-008)
 
 **Checkpoint**: M7 as the PRD words it.
 
@@ -155,9 +155,9 @@ Ahmed: the assumed answers are built.
 
 ## Phase 10: User Story 9 - The result on Telegram (P2)
 
-- [ ] T053 [P] [US9] Integration tests: the token of a student and one of a question at the same webhook, used twice, old, cut, in a group, for a second account; the message for each release; every line of the table in research R14; killed before, inside and after the call 100 times: one message at most, and the row says what is known; disconnected and taken back while it waits; no email in any case (FR-011, FR-041, SC-009)
-- [ ] T054 [US9] `exams/notices.go`, `identity/student.go` (link, chat), `httpapi/telegram_handlers.go`, the loop; the line in `/me` with its waiting (FR-011, FR-041, D10)
-- [ ] T055 [US9] Playwright with the fake Telegram: connect, a released result arrives with the button, block, `/me` says so, connect again, disconnect; without a bot no line (US9)
+- [x] T053 [P] [US9] Integration tests: the token of a student and one of a question at the same webhook, used twice, old, cut, in a group, for a second account; the message for each release; every line of the table in research R14; killed before, inside and after the call 100 times: one message at most, and the row says what is known; disconnected and taken back while it waits; no email in any case (FR-011, FR-041, SC-009)
+- [x] T054 [US9] `exams/notices.go`, `identity/student.go` (link, chat), `httpapi/telegram_handlers.go`, the loop; the line in `/me` with its waiting (FR-011, FR-041, D10)
+- [x] T055 [US9] Playwright with the fake Telegram: connect, a released result arrives with the button, block, `/me` says so, connect again, disconnect; without a bot no line (US9)
 
 ---
 
