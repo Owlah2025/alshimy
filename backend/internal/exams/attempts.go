@@ -210,17 +210,19 @@ func (s *Service) Owns(ctx context.Context, accountID, id string) (bool, error) 
 }
 
 // Open gives a running attempt to the page that asks: from now on only this one
-// can store answers (FR-030). after is the holder of a page that was loaded again.
-// When nobody held the attempt in between, what that page still knows is newer
-// than what is stored; else it is older (contracts/attempts.md, "Taking over").
-func (s *Service) Open(ctx context.Context, accountID, id string, after *string) (Paper, error) {
+// can store answers (FR-030). When nobody held the attempt since the page that asks
+// was loaded, what that page still knows is newer than what is stored; else it is
+// older (contracts/attempts.md, "Taking over").
+func (s *Service) Open(ctx context.Context, accountID, id string, page Page) (Paper, error) {
 	var paper Paper
 	err := s.ofStudent(ctx, accountID, id, func(tx pgx.Tx, a *attempt) error {
 		if a.status != statusRunning {
 			return ErrSubmitted
 		}
-		continues := after != nil && a.holder != nil && *after == *a.holder
-		holder := uuid.NewString()
+		continues, holder := page.holds(a), uuid.NewString()
+		if continues {
+			holder = *page.As
+		}
 		if _, err := tx.Exec(ctx, `UPDATE exam_attempts SET holder = $2::uuid WHERE id = $1::uuid`, a.id, holder); err != nil {
 			return failed("taking an attempt", err)
 		}
@@ -237,6 +239,19 @@ func (s *Service) Open(ctx context.Context, accountID, id string, after *string)
 		return nil
 	})
 	return paper, err
+}
+
+// Page is a page that was loaded again: the holder it had, and the one it wants to
+// have now. The page names the new one itself, so it can ask once more when the
+// first answer got lost: then the attempt has that holder already, and only this
+// page can know it. A page that has nothing to continue sends neither.
+type Page struct {
+	After *string `json:"after"`
+	As    *string `json:"as"`
+}
+
+func (p Page) holds(a *attempt) bool {
+	return p.After != nil && p.As != nil && known(*p.As) && (a.heldBy(*p.After) || a.heldBy(*p.As))
 }
 
 // Answer is what a student gives to one question. An empty text, or nothing,

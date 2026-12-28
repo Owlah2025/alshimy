@@ -20,11 +20,6 @@ type startRequest struct {
 	Series string `json:"series"`
 }
 
-// holderRequest has the holder that a page had before it was loaded again.
-type holderRequest struct {
-	After *string `json:"after"`
-}
-
 func (h *examHandlers) mine(c *gin.Context) {
 	mine, err := h.exams.Mine(c.Request.Context(), signedInAccount(c))
 	answerStudent(c, http.StatusOK, gin.H{"data": mine}, err)
@@ -51,7 +46,7 @@ func (h *examHandlers) attempt(c *gin.Context) {
 }
 
 func (h *examHandlers) open(c *gin.Context) {
-	paper, err := h.exams.Open(c.Request.Context(), signedInAccount(c), c.Param("id"), bound[holderRequest](c).After)
+	paper, err := h.exams.Open(c.Request.Context(), signedInAccount(c), c.Param("id"), *bound[exams.Page](c))
 	answerStudent(c, http.StatusOK, paper, err)
 }
 

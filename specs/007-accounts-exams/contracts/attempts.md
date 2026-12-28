@@ -64,9 +64,12 @@ than two seconds. The time that is shown never grows by more than a request took
 before learns it with its next request, 20 seconds later at most. «كمّل هنا» asks again.
 
 **What was typed and not confirmed** is kept in `sessionStorage` with the holder it was typed under. A page that is loaded
-again sends this holder as `after`. When nobody held the attempt in between, the answer says `continues: true`, and the page
-lays its texts over the stored ones and sends them. Otherwise it drops them: the other page is newer. A copied tab has the
-same memory, but only the first of the two continues.
+again sends this holder as `after`, and as `as` a random one that it wants to have now. When nobody held the attempt in
+between, the attempt gets that holder, the answer says `continues: true`, and the page lays its texts over the stored ones and
+sends them. Otherwise the server makes a holder, and the page drops its texts: the other page is newer. A copied tab has the
+same memory, but only the first of the two continues. When the answer gets lost, the page asks with the same two again: the
+attempt then has the holder `as`, which only this page can know, so it still continues. Without anything to continue both are
+null.
 
 ## Submitting
 

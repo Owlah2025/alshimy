@@ -65,7 +65,7 @@ admin gets 403, a signed-out caller 401. Its sweep: every route of the group, wi
 | `GET /me/exams/:slug` | *mine*, also without an attempt; 404 without a published exam |
 | `POST /me/attempts` | `{series}` (its slug) → 201 or 200 `{id}`; 409 with a code of [attempts.md](attempts.md) |
 | `GET /me/attempts/:id` | *attempt*, by its state |
-| `POST /me/attempts/:id/holder` | `{after: holder|null}` → *paper* |
+| `POST /me/attempts/:id/holder` | `{after: holder|null, as: holder|null}` → *paper* |
 | `PUT /me/attempts/:id/answers` | `{holder, seq, answers}` → `{seq, remaining_ms}` |
 | `POST /me/attempts/:id/submission` | the same body → *attempt* |
 

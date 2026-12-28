@@ -122,7 +122,7 @@ func TestAnExamOverHTTP(t *testing.T) {
 	if running := me.said(http.StatusOK, http.MethodGet, of, ""); running["state"] != "running" || running["number"] != 1.0 || running["attempts"] != 2.0 {
 		t.Errorf("a running attempt: %v", running)
 	}
-	paper := me.said(http.StatusOK, http.MethodPost, of+"/holder", `{"after":null}`)
+	paper := me.said(http.StatusOK, http.MethodPost, of+"/holder", `{"after":null,"as":null}`)
 	if len(paper["questions"].([]any)) != 3 || paper["continues"] != false || paper["seq"] != 0.0 || paper["duration_min"] != 20.0 {
 		t.Errorf("the paper: %v", paper)
 	}
@@ -154,7 +154,7 @@ func TestAnExamOverHTTP(t *testing.T) {
 	if again := me.said(http.StatusOK, http.MethodPost, of+"/submission", sheet(paper["holder"], 3)); again["state"] != "waiting" {
 		t.Errorf("submitted again: %v", again)
 	}
-	for body, says := range map[string]string{`{"after":null}`: "SUBMITTED"} {
+	for body, says := range map[string]string{`{"after":null,"as":null}`: "SUBMITTED"} {
 		if rec := me.ask(http.MethodPost, of+"/holder", body); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), says) {
 			t.Errorf("opening it after the end = %d: %s", rec.Code, rec.Body.String())
 		}
@@ -190,7 +190,7 @@ func TestTheExamOfAnotherStudent(t *testing.T) {
 	first, second := site.student("first@example.com", "منى سعيد إبراهيم"), site.student("second@example.com", "سارة أحمد محمود")
 	before := second.ask(http.MethodGet, "/me/exams/exam", "").Body.String()
 	id := first.begin("exam")
-	holder := first.said(http.StatusOK, http.MethodPost, "/me/attempts/"+id+"/holder", `{"after":null}`)["holder"]
+	holder := first.said(http.StatusOK, http.MethodPost, "/me/attempts/"+id+"/holder", `{"after":null,"as":null}`)["holder"]
 	first.said(http.StatusOK, http.MethodPut, "/me/attempts/"+id+"/answers", sheet(holder, 1, questionID(3), "إجابة الأولى"))
 	routes := 0
 	look := func(state string) {
@@ -319,7 +319,7 @@ func TestTheRightAnswersAreNotTold(t *testing.T) {
 			of, seq := "/me/attempts/"+id, 0
 			var holder any
 			look(fmt.Sprintf("while attempt %d runs", number), false, func() string {
-				paper := me.ask(http.MethodPost, of+"/holder", `{"after":null}`)
+				paper := me.ask(http.MethodPost, of+"/holder", `{"after":null,"as":null}`)
 				var read struct {
 					Holder string `json:"holder"`
 				}
@@ -393,7 +393,7 @@ func TestHowOftenAnAttemptIsAsked(t *testing.T) {
 	me := site.student("student@example.com", "سارة أحمد محمود")
 	one, two := me.begin("exam"), me.begin("another")
 	open := func(id string) int {
-		return me.ask(http.MethodPost, "/me/attempts/"+id+"/holder", `{"after":null}`).Code
+		return me.ask(http.MethodPost, "/me/attempts/"+id+"/holder", `{"after":null,"as":null}`).Code
 	}
 	var codes []int
 	for range 22 {
@@ -430,7 +430,7 @@ func TestAStoppedStudentInAnExam(t *testing.T) {
 	site.markedExam("exam", "final", 3, false)
 	me := site.student("student@example.com", "سارة أحمد محمود")
 	id := me.begin("exam")
-	holder := me.said(http.StatusOK, http.MethodPost, "/me/attempts/"+id+"/holder", `{"after":null}`)["holder"]
+	holder := me.said(http.StatusOK, http.MethodPost, "/me/attempts/"+id+"/holder", `{"after":null,"as":null}`)["holder"]
 	me.said(http.StatusOK, http.MethodPut, "/me/attempts/"+id+"/answers", sheet(holder, 1, questionID(2), "true"))
 	site.exec(`UPDATE accounts SET status = $2::account_status WHERE id = $1::uuid`, me.account, string(identity.StatusSuspended))
 	for _, route := range studentRoutes(t, site.router) {

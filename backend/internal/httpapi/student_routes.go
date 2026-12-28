@@ -115,7 +115,7 @@ func (f *StudentFoundation) routes() []studentRoute {
 		{method: http.MethodGet, path: "/exams/:slug", limit: everythingElse, handle: e.mineAt},
 		{method: http.MethodPost, path: "/attempts", limit: everythingElse, body: func() any { return &startRequest{} }, handle: e.start},
 		{method: http.MethodGet, path: "/attempts/:id", limit: readingAttempt, handle: e.attempt},
-		{method: http.MethodPost, path: "/attempts/:id/holder", limit: openingAttempt, ofAttempt: true, body: func() any { return &holderRequest{} }, handle: e.open},
+		{method: http.MethodPost, path: "/attempts/:id/holder", limit: openingAttempt, ofAttempt: true, body: func() any { return &exams.Page{} }, handle: e.open},
 		{method: http.MethodPut, path: "/attempts/:id/answers", limit: storingAnswers, ofAttempt: true, body: sheet, handle: e.store},
 		{method: http.MethodPost, path: "/attempts/:id/submission", limit: submittingAttempt, ofAttempt: true, body: sheet, handle: e.submit},
 	}

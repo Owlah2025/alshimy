@@ -47,7 +47,7 @@ func (f *fixture) short(slug string) Exam {
 // open gives the attempt to a page, as loading it does.
 func (f *fixture) open(account, id string) Paper {
 	f.Helper()
-	paper, err := f.service.Open(f.ctx, account, id, nil)
+	paper, err := f.service.Open(f.ctx, account, id, Page{})
 	if err != nil {
 		f.Fatalf("opening is refused: %v", err)
 	}
@@ -420,7 +420,7 @@ func TestStoringAnswers(t *testing.T) {
 	sheet := Sheet{Holder: paper.Holder, Seq: 8, Answers: []Answer{picked(2, "false")}}
 	for _, foreign := range []string{id, uuid.NewString(), "x"} {
 		_, storing := f.service.Store(f.ctx, other, foreign, sheet)
-		_, opening := f.service.Open(f.ctx, other, foreign, &paper.Holder)
+		_, opening := f.service.Open(f.ctx, other, foreign, reopened(paper.Holder))
 		_, submitting := f.service.Submit(f.ctx, other, foreign, sheet)
 		_, reading := f.service.Attempt(f.ctx, other, foreign)
 		for what, err := range map[string]error{"storing": storing, "opening": opening, "submitting": submitting, "reading": reading} {
@@ -433,6 +433,19 @@ func TestStoringAnswers(t *testing.T) {
 	if got := f.text(`SELECT status || ' ' || (holder = $2::uuid) FROM exam_attempts WHERE id = $1::uuid`, id, paper.Holder); got != "in_progress true" {
 		t.Errorf("another student made it %s", got)
 	}
+}
+
+func text(words string) *string { return &words }
+
+// reopened is a page that had this holder and was loaded again.
+func reopened(holder string) Page { return Page{After: &holder, As: text(uuid.NewString())} }
+
+// swap puts one text in the place of another.
+func swap(at *string, one, other string) *string {
+	if at != nil && *at == one {
+		return &other
+	}
+	return at
 }
 
 // FR-030: one page has the attempt. Which texts of a page that was loaded again
@@ -454,12 +467,17 @@ func TestTakingAnAttemptOver(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Loaded again: what the page still knew is the newest.
-	again, err := f.service.Open(f.ctx, account, id, &phone.Holder)
-	if err != nil || !again.Continues || again.Holder == phone.Holder || again.Seq != 1 || !maps.Equal(again.Answers, map[string]string{testID(2): "true"}) {
+	loaded := reopened(phone.Holder)
+	again, err := f.service.Open(f.ctx, account, id, loaded)
+	if err != nil || !again.Continues || again.Holder != *loaded.As || again.Seq != 1 || !maps.Equal(again.Answers, map[string]string{testID(2): "true"}) {
 		t.Errorf("loaded again: %+v, %v", again, err)
 	}
+	// The answer got lost on the way to the phone, so the page asks the same again.
+	if repeated, err := f.service.Open(f.ctx, account, id, loaded); err != nil || !repeated.Continues || repeated.Holder != again.Holder {
+		t.Errorf("asked again: %+v, %v", repeated, err)
+	}
 	// A copy of that tab knows the same holder, and is too late with it.
-	copied, err := f.service.Open(f.ctx, account, id, &phone.Holder)
+	copied, err := f.service.Open(f.ctx, account, id, reopened(phone.Holder))
 	if err != nil || copied.Continues {
 		t.Errorf("a copied tab: %+v, %v", copied, err)
 	}
@@ -467,6 +485,22 @@ func TestTakingAnAttemptOver(t *testing.T) {
 	if laptop.Continues {
 		t.Error("another browser knew something")
 	}
+	// Asked once more by the phone, the question is too late now.
+	if late, err := f.service.Open(f.ctx, account, id, loaded); err != nil || late.Continues || late.Holder == *loaded.As {
+		t.Errorf("asked again after the laptop: %+v, %v", late, err)
+	}
+	for name, page := range map[string]Page{
+		"without the new one": {After: &laptop.Holder}, "without the old one": {As: &laptop.Holder},
+		"no id": {After: &laptop.Holder, As: new(string)}, "another spelling": {After: &laptop.Holder, As: text(strings.ToUpper(uuid.NewString()))},
+	} {
+		before := f.open(account, id)
+		page.After = swap(page.After, laptop.Holder, before.Holder)
+		page.As = swap(page.As, laptop.Holder, before.Holder)
+		if opened, err := f.service.Open(f.ctx, account, id, page); err != nil || opened.Continues || opened.Holder == before.Holder {
+			t.Errorf("%s: %+v, %v", name, opened, err)
+		}
+	}
+	laptop = f.open(account, id)
 	for name, holder := range map[string]string{"the phone": phone.Holder, "the page before": copied.Holder, "nobody": "", "no id": "x", "a made-up one": uuid.NewString()} {
 		if err := store(holder, 9, picked(2, "false")); !errors.Is(err, ErrHeldElsewhere) {
 			t.Errorf("%s stores after the laptop took over: %v", name, err)
@@ -479,7 +513,7 @@ func TestTakingAnAttemptOver(t *testing.T) {
 		t.Errorf("the laptop: %v", err)
 	}
 	// Back on the phone: what the laptop stored is newer than what the phone knew.
-	back, err := f.service.Open(f.ctx, account, id, &copied.Holder)
+	back, err := f.service.Open(f.ctx, account, id, reopened(copied.Holder))
 	if err != nil || back.Continues || back.Seq != 2 || back.Answers[testID(3)] != "نص تجريبي" {
 		t.Errorf("back on the phone: %+v, %v", back, err)
 	}
@@ -488,7 +522,7 @@ func TestTakingAnAttemptOver(t *testing.T) {
 	if _, err := f.service.Submit(f.ctx, account, id, Sheet{Holder: back.Holder, Seq: 3}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.service.Open(f.ctx, account, id, &back.Holder); !errors.Is(err, ErrSubmitted) {
+	if _, err := f.service.Open(f.ctx, account, id, reopened(back.Holder)); !errors.Is(err, ErrSubmitted) {
 		t.Errorf("opening a submitted attempt: %v", err)
 	}
 	if err := store(laptop.Holder, 4); !errors.Is(err, ErrHeldElsewhere) {
@@ -641,7 +675,7 @@ func TestTheEndOfTheTime(t *testing.T) {
 			return nil
 		},
 		"opening it": func(account, id, _ string) error {
-			if _, err := f.service.Open(f.ctx, account, id, nil); err != nil && !errors.Is(err, ErrSubmitted) {
+			if _, err := f.service.Open(f.ctx, account, id, Page{}); err != nil && !errors.Is(err, ErrSubmitted) {
 				return err
 			}
 			return nil

@@ -46,7 +46,7 @@ var studentCases = map[string]studentCase{
 	"GET /api/v1/me/exams/:slug":              {foreign: examOfAccount},
 	"POST /api/v1/me/attempts":                {body: `{"series":"slug"}`, foreign: examOfAccount},
 	"GET /api/v1/me/attempts/:id":             {foreign: anAttempt},
-	"POST /api/v1/me/attempts/:id/holder":     {body: `{"after":null}`, foreign: anAttempt},
+	"POST /api/v1/me/attempts/:id/holder":     {body: `{"after":null,"as":null}`, foreign: anAttempt},
 	"PUT /api/v1/me/attempts/:id/answers":     {body: emptySheet, foreign: anAttempt},
 	"POST /api/v1/me/attempts/:id/submission": {body: emptySheet, foreign: anAttempt},
 	"PATCH /api/v1/me":                        {body: `{"name":"سارة أحمد محمود"}`, foreign: ownAccountOnly},
