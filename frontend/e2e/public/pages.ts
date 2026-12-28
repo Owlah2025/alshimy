@@ -57,6 +57,9 @@ export const UNKNOWN_TRACK = `/ask/track/${"A".repeat(43)}`;
 /** The newest published question. Its answer has a text, a recording and a lesson. */
 export const KAHF = { address: "3-سؤال-تجريبي-عن-فضل-سورة-الكهف", title: "سؤال تجريبي عن فضل سورة الكهف" };
 
+/** Its record. The two before it are the other published questions of the seed. */
+export const SEEDED_QUESTION_ID = "5ec2e70a-0000-0000-0000-000000000902";
+
 /** What stands for the sheikh's words in every seeded answer. */
 export const SEEDED_ANSWER = "[نص رد الشيخ]";
 

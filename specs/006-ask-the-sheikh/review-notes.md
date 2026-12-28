@@ -439,6 +439,39 @@ away afterwards. A small program pressed the buttons in Chromium, so what is wri
 
 Afterwards the logs of the API and the worker had no address, no private link, no word of a question and no token.
 
+## Pictures (T066)
+
+CI takes every picture at 390 and 1440 px, light and dark, twice, and puts them into `screenshots/` beside this file. **None of what follows is
+accepted**; that is Ahmed's word alone, and until then the two jobs "Screenshots (baselines, …)" stay red.
+
+**New pages.** Every question, name and answer in them is invented, and nothing of them is stored.
+
+| Where | Pictures |
+|---|---|
+| «اسأل الشيخ» (D1 to D5) | `ask`, `ask-closed`, `ask-similar`, `ask-slip`, `ask-wrong`, `ask-limit`, `ask-network`, `ask-leave` |
+| The private page (D2, D6 to D8) | `track-sent`, `track-linked`, `track-answered`, `track-closed`, `track-failed`, `track-unknown` |
+| «سؤال وجواب» (D9 to D11) | `qa`, `qa-empty`, `qa-none`, `question` |
+| The inbox (D12) | `admin-questions` without a question, then `admin-questions-` with `new`, `drafts`, `answered`, `closed`, `to-publish`, `published`, `choose`, `close`, `found` |
+| One question before its answer is sent (D13) | `admin-question-` with `empty`, `draft`, `lesson`, `conflict`, `delete`, `closed` |
+| Its recording (D14) | `admin-question-` with `recording`, `refused`, `sending`, `stopped`, `silent`, `ready` |
+| After it was sent (D15), and on its way to everybody (D16) | `admin-question-` with `sent`, `failed`, `correction`, `publish`, `findings`, `published` |
+| «الرئيسية» of the panel (D17 to D19) | `admin-dashboard-full`, `admin-dashboard-quiet`, `admin-dashboard-faults` |
+| The tab «الأسئلة» of the settings | `admin-settings-tab-questions` |
+| A record that the panel does not have | `admin-not-found` |
+
+**Accepted pictures that changed.** 170 of 348 differ, counted by comparing the files, and in the light ones the places that differ were looked up
+as well: nothing outside these was found.
+
+- «الرئيسية» is a new line in the sidebar of the panel, and what is under it moved down. At 1440 px: every `admin-film-…`, `admin-import…`,
+  `admin-items-one`, `admin-live…`, `admin-series…` and `admin-settings…`, and `own-sessions`. At 390 px: `admin-menu`.
+- «اسأل الشيخ» and «سؤال وجواب» are in the header, and «سؤال وجواب» is in the footer. At 1440 px: `about`, `about-empty`, `category`, `home`, `home-live`,
+  `home-live-card`, `home-promo`, `lecture`, `lectures`, every `lesson-…`, `mini-player`, `not-found`, `schedule`, `schedule-empty`, `search`,
+  `search-none`, `series`, `series-category`, `series-detail`, `series-detail-marks`. At 390 px: `home-menu`.
+- «الخصوصية» says what is kept of a question, and for how long: `privacy` at both widths.
+
+**Not in a picture:** an answer whose asker is forgotten after 180 days (one line in the place of «ابعته تاني»), and the ten minutes as the end of
+a recording (one line under it). The emails and the messages of the bot are no pages of the site, so CI has no pictures of them.
+
 ## For 007 and 008 (T067)
 
 - **The two cards that are missing** on «الرئيسية» are those of the artboard for ijazahs that wait and essay answers to grade, and in the seven days the new accounts and

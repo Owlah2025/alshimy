@@ -10,8 +10,9 @@ import { stillFilm } from "../films";
 import { lessonID, LISTENED, NAWAWI } from "../public/pages";
 import { ADMIN } from "../session/principals";
 import { ADMIN_PAGE_PACE_MS, issueSession, signInWithSeededSession } from "../session/sign-in";
-import { readPage } from "../test";
-import { ASK_STATES, FILM_STATES, MAINTENANCE, opensMenu, OWN_STATES, TRACK_STATES, type Picture } from "./pages";
+import { ASK_STATES, DESK_STATES, FILM_STATES, INBOX_STATES, MAINTENANCE, opensMenu, OWN_STATES, TRACK_STATES, type Picture } from "./pages";
+import { openDesk, openInbox } from "./questions";
+import { animationsOver, goInside, writeOver } from "./steps";
 
 /**
  * Shared by the review pictures (screenshots.spec.ts) and the layout baselines (baselines.spec.ts),
@@ -189,19 +190,8 @@ function writeFilms(value: unknown, films: (number: number) => Partial<Item>): v
  */
 async function openWithFilms(page: Page, path: string, films: (number: number) => Partial<Item>): Promise<void> {
   await page.route("**/api/v1/admin/video-uploads*", (route) => route.abort());
-  await page.route(/\/admin\/series\/[^?]+\?.*_rsc=/, async (route) => {
-    const response = await readPage(route);
-    const rows = (await response.text()).split("\n").map((row) => {
-      if (!row.includes('"lessons":[')) return row;
-      const start = row.indexOf(":") + 1;
-      const content: unknown = JSON.parse(row.slice(start));
-      writeFilms(content, films);
-      return row.slice(0, start) + JSON.stringify(content);
-    });
-    await route.fulfill({ response, body: rows.join("\n") });
-  });
-  await page.goto("/admin/series", { waitUntil: "networkidle" });
-  await page.evaluate((to) => (window as unknown as { next: { router: { push(path: string): void } } }).next.router.push(to), path);
+  await writeOver(page, /\/admin\/series\/[^?]+\?.*_rsc=/, ['"lessons":['], (content) => writeFilms(content, films));
+  await goInside(page, "/admin/series", path);
   await expect(page.getByTestId("lessons-table")).toBeVisible();
 }
 
@@ -247,18 +237,6 @@ async function sendHalfAFilm(page: Page, next?: number): Promise<void> {
   }
 }
 
-/** Until everything that opens has opened. Without it two runs gave different bytes, for a menu and for a window. */
-async function animationsOver(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
-        .map((animation) => animation.finished.catch(() => undefined)),
-    ),
-  );
-}
-
 const STILL = "https://media.test/still";
 const STILL_FILM: OwnFilm = {
   source: "own",
@@ -302,19 +280,8 @@ async function openOwnFilm(page: Page, path: string, state: (typeof OWN_STATES)[
       HTMLVideoElement.prototype.canPlayType = () => "";
     });
   }
-  await page.route(/_rsc=/, async (route) => {
-    const response = await readPage(route);
-    const rows = (await response.text()).split("\n").map((row) => {
-      if (!row.includes('"video":') || !row.includes('"lesson":')) return row;
-      const start = row.indexOf(":") + 1;
-      const content: unknown = JSON.parse(row.slice(start));
-      writeOwnFilm(content, state === "silent");
-      return row.slice(0, start) + JSON.stringify(content);
-    });
-    await route.fulfill({ response, body: rows.join("\n") });
-  });
-  await page.goto(path.replace(/\/[^/]+$/, ""), { waitUntil: "networkidle" });
-  await page.evaluate((to) => (window as unknown as { next: { router: { push(path: string): void } } }).next.router.push(to), path);
+  await writeOver(page, /_rsc=/, ['"video":', '"lesson":'], (content) => writeOwnFilm(content, state === "silent"));
+  await goInside(page, path.replace(/\/[^/]+$/, ""), path);
   await expect(page.getByText("مشغّل الموقع")).toBeVisible();
   if (state === "closed") return;
   if (state === "audio") {
@@ -439,7 +406,6 @@ async function holdLastLessonsStill(page: Page): Promise<void> {
   }
 }
 
-/** Fills the form of «اسأل الشيخ». No question of a picture is stored: the refusals are answered here. */
 /** The private page of an invented question. Its days are the Track artboard's. */
 async function openTracked(page: Page, path: string, state: (typeof TRACK_STATES)[number]): Promise<void> {
   const received = {
@@ -476,6 +442,7 @@ async function openTracked(page: Page, path: string, state: (typeof TRACK_STATES
   await expect(page.getByTestId(question ? "track-code" : "unknown-link")).toBeVisible();
 }
 
+/** Fills the form of «اسأل الشيخ». No question of a picture is stored: the refusals are answered here. */
 async function showAsking(page: Page, state: (typeof ASK_STATES)[number]): Promise<void> {
   const send = page.getByRole("button", { name: "إرسال السؤال" });
   if (state === "wrong") {
@@ -545,12 +512,16 @@ export async function openForPicture(context: BrowserContext, { route, status = 
   const film = FILM_STATES.find((state) => route.endsWith(`#film-${state}`));
   const own = OWN_STATES.find((state) => route.endsWith(`#own-${state}`));
   const track = TRACK_STATES.find((state) => route.endsWith(`#track-${state}`));
+  const inbox = INBOX_STATES.find((state) => route.endsWith(`#inbox-${state}`));
+  const desk = DESK_STATES.find((state) => route.endsWith(`#desk-${state}`));
   if (route.endsWith("#films")) await openWithFilms(page, path, (number) => FILM_TABLE[number - 1] ?? {});
   else if (own) {
     await openOwnFilm(page, path, own);
     await animationsOver(page);
     await page.mouse.move(0, 0);
   } else if (track) await openTracked(page, path, track);
+  else if (inbox) await openInbox(page, path, inbox);
+  else if (desk) await openDesk(page, path, desk, FIXED_CLOCK);
   else if (film) await openWithFilms(page, path, (number) => (number === 4 ? (FILMS[film] ?? {}) : {}));
   else {
     const response = await page.goto(path, { waitUntil: "networkidle" });
