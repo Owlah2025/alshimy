@@ -1,5 +1,9 @@
 import type { Page } from "@playwright/test";
+import { strings } from "../../src/lib/strings";
+import { ADMIN, EXAMINED, examinee, STUDENT } from "../session/principals";
+import { signInWithSeededSession } from "../session/sign-in";
 import { signedInAdmin } from "./admin-api";
+import { expectNoViolations, phoneOf } from "./exam-room";
 import { NAWAWI, SHUJA, TAWHID } from "./pages";
 import { expect, test } from "./test";
 
@@ -58,6 +62,94 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 
     await expect(card(page).getByRole("link", { name: "ادخل الاختبار" })).toBeVisible();
   });
 }
+
+test("a student sees on the card how far they are, and an exam that nobody entered says nothing", async ({ browser }) => {
+  const page = await phoneOf(browser, EXAMINED.graded);
+  const standing = page.getByTestId("exam-standing");
+  await page.goto("/exams");
+  await expect(standing).toHaveText(["ناجح · 80%", "باقي لك محاولة واحدة"]);
+  await expectNoViolations(page, "the list of a student");
+  await page.goto(`/series/${NAWAWI.slug}`);
+  await expect(standing).toHaveText("ناجح · 80%");
+  await card(page).getByRole("link", { name: "ادخل الاختبار" }).click();
+  await expect(page.getByTestId("exam-start")).toContainText("إنت ناجح في الاختبار ده.");
+  await page.getByRole("link", { name: "شوف النتيجة" }).click();
+  await expect(page.getByTestId("attempt-graded")).toContainText("80%");
+  await page.context().close();
+
+  const fresh = await phoneOf(browser, STUDENT);
+  await fresh.goto(`/series/${NAWAWI.slug}`);
+  await fresh.waitForLoadState("networkidle");
+  await expect(card(fresh)).toContainText(FACTS);
+  await expect(fresh.getByTestId("exam-standing")).toHaveCount(0);
+  await fresh.context().close();
+});
+
+test("a name of two words is completed on the page of the exam, and then it can begin", async ({ browser }) => {
+  const page = await phoneOf(browser, examinee(9));
+  await page.goto(`/exams/${NAWAWI.slug}`);
+  const entry = page.getByTestId("exam-start");
+  await expect(entry).toContainText("اكتب اسمك الثلاثي الأول، عشان النتيجة تطلع بيه.");
+  await expect(entry.getByRole("button", { name: "ابدأ الاختبار" })).toHaveCount(0);
+  await entry.getByLabel(strings.auth.signup.name).fill("سمير فؤاد حسن");
+  await entry.getByRole("button", { name: strings.account.save }).click();
+  await entry.getByRole("button", { name: "ابدأ الاختبار" }).click();
+  await expect(page.getByTestId("start-window")).toContainText("الوقت هيبدأ دلوقتي: 20 دقيقة، ومحاولة من 3. جاهز؟");
+  await expectNoViolations(page, "the window before the start");
+  await page.context().close();
+});
+
+test("a session that ends too soon has to sign in again before the exam, and comes back to it", async ({ browser }) => {
+  const page = await phoneOf(browser, examinee(9));
+  await page.route("**/api/v1/me/attempts", (route) =>
+    route.fulfill({ status: 409, contentType: "application/problem+json", body: JSON.stringify({ type: "about:blank", title: "", status: 409, code: "SIGN_IN_AGAIN" }) }),
+  );
+  await page.goto(`/exams/${NAWAWI.slug}`);
+  await page.getByRole("button", { name: "ابدأ الاختبار" }).click();
+  await page.getByTestId("start-window").getByRole("button", { name: "ابدأ دلوقتي" }).click();
+  const entry = page.getByTestId("exam-start");
+  await expect(entry).toContainText("ادخل بحسابك تاني الأول، عشان متخرجش في نص الاختبار.");
+  await entry.getByRole("button", { name: "تسجيل الدخول" }).click();
+  await expect(page).toHaveURL(`/auth/login?returnTo=${encodeURIComponent(`/exams/${encodeURIComponent(NAWAWI.slug)}`)}`);
+  await page.context().close();
+});
+
+test("a start that gets no answer can be pressed again, and leads into the same attempt", async ({ browser }) => {
+  const page = await phoneOf(browser, examinee(10));
+  let lost = 0;
+  await page.route("**/api/v1/me/attempts", async (route) => {
+    if (lost > 0) return route.continue();
+    lost += 1;
+    await route.fetch();
+    await route.abort();
+  });
+  await page.goto(`/exams/${NAWAWI.slug}`);
+  await page.getByRole("button", { name: "ابدأ الاختبار" }).click();
+  const begin = page.getByTestId("start-window");
+  await begin.getByRole("button", { name: "ابدأ دلوقتي" }).click();
+  await expect(begin).toContainText(strings.content.errors.connection);
+  await begin.getByRole("button", { name: "ابدأ دلوقتي" }).click();
+  await expect(page.getByTestId("paper")).toBeVisible();
+  await page.goto("/me");
+  await expect(page.getByTestId("own-exams").getByRole("link", { name: /المحاولة/ })).toHaveCount(1);
+  await page.context().close();
+});
+
+test("an admin sees the page as a visitor does", async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await signInWithSeededSession(context, ADMIN);
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/api/v1/me/")) asked.push(request.url());
+  });
+  await page.goto(`/exams/${NAWAWI.slug}`);
+  await expect(page.getByTestId("exam-sign-in")).toBeVisible();
+  await page.goto(`/series/${NAWAWI.slug}`);
+  await expect(card(page)).toContainText(FACTS);
+  await page.waitForLoadState("networkidle");
+  expect(asked).toEqual([]);
+  await context.close();
+});
 
 test("while a series goes on its exam cannot be entered", async ({ page, request }) => {
   await page.goto(`/series/${RIYAD.slug}`);

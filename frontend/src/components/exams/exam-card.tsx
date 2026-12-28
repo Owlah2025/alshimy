@@ -1,11 +1,9 @@
-import Link from "next/link";
 import { Award } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import type { PublicExam } from "@/lib/api/public-types";
 import { examFacts } from "@/lib/exams/about";
-import { examHref } from "@/lib/public-links";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
+import { ExamWay } from "./exam-way";
 
 const words = strings.exams;
 
@@ -26,16 +24,10 @@ export function ExamCard({ exam, named = false, className }: { exam: PublicExam;
           <p className="text-caption leading-[1.6] text-muted-foreground">{examFacts(exam)}</p>
         </div>
       </div>
-      <p className={cn("mt-2.5 text-sm leading-[1.7] text-sh-ink-600 dark:text-muted-foreground", exam.open && "mb-3")}>
+      <p className="mt-2.5 text-sm leading-[1.7] text-sh-ink-600 dark:text-muted-foreground">
         {exam.open ? `${words.optional} ${words.award[series.award]}` : words.waits}
       </p>
-      {exam.open ? (
-        <Button asChild size="sm" className="w-full text-[15px]">
-          <Link href={examHref(series.slug)} aria-label={named ? words.enterAria(series.title) : undefined}>
-            {words.enter}
-          </Link>
-        </Button>
-      ) : null}
+      <ExamWay exam={exam} named={named} />
     </section>
   );
 }

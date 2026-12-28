@@ -14,6 +14,11 @@ export function examHref(seriesSlug: string): string {
   return `/exams/${encodeURIComponent(seriesSlug)}`;
 }
 
+/** An attempt of the student who reads this. */
+export function attemptHref(id: string): string {
+  return `/me/attempts/${encodeURIComponent(id)}`;
+}
+
 export function lectureHref(slug: string): string {
   return `/lectures/${encodeURIComponent(slug)}`;
 }

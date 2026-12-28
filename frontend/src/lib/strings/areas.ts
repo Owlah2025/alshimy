@@ -12,6 +12,7 @@ export { promos } from "./promos";
 export { inbox } from "./inbox";
 export { desk } from "./desk";
 export { exams } from "./exams";
+export { attempt } from "./attempt";
 export { examBuilder } from "./exam-builder";
 export { settings } from "./settings";
 export { account } from "./account";

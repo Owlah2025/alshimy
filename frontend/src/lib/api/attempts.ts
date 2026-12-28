@@ -28,7 +28,7 @@ export type Paper = {
   answers: Record<string, string>;
 };
 
-type SheetAnswer = { question: string } & ({ choice: string | null } | { essay: string | null });
+export type SheetAnswer = { question: string } & ({ choice: string | null } | { essay: string | null });
 export type Sheet = { holder: string; seq: number; answers: SheetAnswer[] };
 export type Stored = { seq: number; remaining_ms: number };
 

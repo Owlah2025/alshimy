@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Headphones, X } from "lucide-react";
+import { useBars } from "@/components/layout/bars";
 import { PlayerSlot } from "@/components/layout/player-slot";
 import { formatDuration } from "@/lib/formatters/size";
 import { isRunning, nextSpeed } from "@/lib/player/machine";
@@ -24,14 +25,16 @@ const twoLines = "flex min-w-0 flex-col rounded-sm focus-visible:outline-none fo
 
 /**
  * What the small player shows here: the lesson it holds, or after its end the one that comes next. Nothing
- * on that lesson's own page, where the large player is (Q15), and nothing after the last lesson.
+ * on that lesson's own page, where the large player is (Q15), nothing after the last lesson, and nothing beside an exam: the
+ * lesson goes on, it is an exam at home.
  */
 function useShown(): { lesson: LessonTrack; ended: boolean } | null {
   const { state, next } = usePlayer();
   const pathname = usePathname() ?? "/";
+  const bars = useBars();
   const ended = state.status === "ended";
   const lesson = ended ? next : state.track;
-  if (!lesson || !state.track || samePage(pathname, state.track.href) || samePage(pathname, lesson.href)) return null;
+  if (!lesson || !state.track || !bars || samePage(pathname, state.track.href) || samePage(pathname, lesson.href)) return null;
   return { lesson, ended };
 }
 

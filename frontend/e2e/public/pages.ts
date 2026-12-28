@@ -60,8 +60,8 @@ export type PublicPage = {
 /** A private link that is nobody's. `track.spec.ts` has real ones. */
 export const UNKNOWN_TRACK = `/ask/track/${"A".repeat(43)}`;
 
-/** Pages in the frame of the public site that only a student sees, with specs of their own (`e2e/me.spec.ts`). */
-export const STUDENT_PAGES = ["me/page.tsx"];
+/** Pages in the frame of the public site that only a student sees, with specs of their own (`e2e/me.spec.ts`, `exam-attempt.spec.ts`). */
+export const STUDENT_PAGES = ["me/page.tsx", "me/attempts/[id]/page.tsx"];
 /** The newest published question. Its answer has a text, a recording and a lesson. */
 export const KAHF = { address: "3-سؤال-تجريبي-عن-فضل-سورة-الكهف", title: "سؤال تجريبي عن فضل سورة الكهف" };
 

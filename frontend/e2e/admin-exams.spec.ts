@@ -9,6 +9,7 @@ import { expect, test } from "./test";
 /** US5 — an admin builds the exam of a series (spec 007, T033). The questions are «سؤال تجريبي {n}» and nothing else. */
 
 const words = strings.examBuilder;
+const preview = strings.attempt.preview;
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 let made = 0;
@@ -184,6 +185,59 @@ test("an exam with the three kinds, from nothing to published, with each missing
     await expect(page).toHaveURL(/\/admin\/exams$/);
     await expect(page.getByText(words.list.without)).toBeVisible();
     await expect(page.getByRole("button", { name: words.createAria(title) })).toBeVisible();
+  });
+});
+
+test("the preview is the page of a student, without the answers, and sends nothing", async ({ context }) => {
+  test.setTimeout(90_000);
+  const page = await signInWithSeededSession(context, ADMIN);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await newExam(page);
+  // Without a question there is nothing to see.
+  await expect(button(page, preview.open)).toHaveCount(0);
+  await addChoice(page, 1);
+  await button(page, words.add).click();
+  await form(page).getByRole("radio", { name: words.kinds.essay }).check();
+  await form(page).getByLabel(words.question.text).fill("سؤال تجريبي 2");
+  await form(page).getByLabel(words.question.notes).fill("[نقاط الإجابة النموذجية]");
+  await save(page);
+
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/api/")) asked.push(`${request.method()} ${request.url()}`);
+  });
+  await button(page, preview.open).click();
+  const shown = page.getByTestId("exam-preview");
+  await expect(shown).toContainText(preview.note);
+  const paper = shown.getByTestId("paper");
+  await expect(paper).toContainText("السؤال 1 من 2");
+  await paper.getByRole("radio", { name: "اختيار 1" }).check();
+  await expect(shown.getByTestId("paper-answered")).toHaveText("1 متجاوب");
+  await button(paper, strings.attempt.paper.next).click();
+  await expect(paper.getByRole("heading", { name: "سؤال تجريبي 2" })).toBeFocused();
+  await expect(shown).not.toContainText("نقاط الإجابة");
+  await paper.getByLabel(strings.attempt.paper.answer).fill("إجابة تجريبية");
+  await expectNoViolations(page, "the preview");
+  await button(paper, strings.attempt.submit.button).click();
+  const sure = page.getByTestId("submit-window");
+  await expect(sure).toContainText(strings.attempt.submit.all);
+  await button(sure, strings.attempt.submit.yes).click();
+  await expect(shown).toHaveCount(0);
+
+  // It begins anew each time, and Escape closes it.
+  await button(page, preview.open).click();
+  await expect(shown.getByTestId("paper-answered")).toHaveText("0 متجاوب");
+  await page.keyboard.press("Escape");
+  await expect(shown).toHaveCount(0);
+  await expect(button(page, preview.open)).toBeFocused();
+  expect(asked).toEqual([]);
+
+  await test.step("what is not saved is asked about first, because the preview would not have it", async () => {
+    await rows(page).first().getByRole("button").first().click();
+    await form(page).getByLabel(words.question.text).fill("سؤال تجريبي 3");
+    await button(page, preview.open).click();
+    await expect(page.getByRole("dialog", { name: words.windows.leave.title })).toBeVisible();
+    await expect(shown).toHaveCount(0);
   });
 });
 

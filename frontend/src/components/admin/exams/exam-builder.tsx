@@ -14,6 +14,7 @@ import { strings } from "@/lib/strings";
 import { Notice, type NoticeValue } from "../notice";
 import { PageHeader } from "../page-header";
 import { useAction } from "../use-action";
+import { ExamPreview } from "./exam-preview";
 import { ExamSettings } from "./exam-settings";
 import { ExamWindows, type Asking } from "./exam-windows";
 import { QuestionForm } from "./question-form";
@@ -40,6 +41,7 @@ export function ExamBuilder({ initial }: { initial: Exam }) {
   const gaps = React.useRef<HTMLElement>(null);
   const [notice, setNotice] = React.useState<NoticeValue>(null);
   const [asking, setAsking] = React.useState<Asking | null>(null);
+  const [previewing, setPreviewing] = React.useState(false);
   const publishing = useAction();
 
   React.useEffect(() => {
@@ -136,6 +138,12 @@ export function ExamBuilder({ initial }: { initial: Exam }) {
         title={words.heading(series.title)}
         actions={
           <>
+            {exam.questions.length > 0 ? (
+              // Filled from what is saved, so an unsaved question is asked about first.
+              <Button type="button" variant="secondary" size="sm" className={quietAction} onClick={() => withoutUnsaved(() => setPreviewing(true))}>
+                {strings.attempt.preview.open}
+              </Button>
+            ) : null}
             {exam.draft && exam.published_questions !== null ? (
               <Button type="button" variant="secondary" size="sm" className={quietAction} onClick={() => setAsking("discard")}>
                 {words.discard}
@@ -270,6 +278,7 @@ export function ExamBuilder({ initial }: { initial: Exam }) {
           })
         }
       />
+      <ExamPreview exam={exam} open={previewing} onClose={() => setPreviewing(false)} />
       {guard.dialog}
     </>
   );

@@ -113,6 +113,10 @@ export type StudentProfile = {
 /** One series that the student began (`GET /me/series`). */
 export type BegunSeries = { title: string; slug: string; image: string | null; heard: number; lessons: number; at: string | null };
 
+export function readProfile() {
+  return authenticatedRequest<StudentProfile>("/me", "GET") as Promise<StudentProfile>;
+}
+
 /** Corrects the student's own name, while it is open (BR-A3). */
 export function renameStudent(name: string, csrf: string) {
   return authenticatedRequest<StudentProfile>("/me", "PATCH", csrf, { name }) as Promise<StudentProfile>;

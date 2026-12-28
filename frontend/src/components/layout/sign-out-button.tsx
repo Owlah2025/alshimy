@@ -42,7 +42,8 @@ export function SignOutButton({
   );
 }
 
-export function useSignOut(): { signOut: () => Promise<void>; signingOut: boolean } {
+/** `to`: where the browser goes then, for whoever has to sign in again to go on. */
+export function useSignOut(to = `${signInPath}?reason=signed-out`): { signOut: () => Promise<void>; signingOut: boolean } {
   const router = useRouter();
   const [signingOut, setSigningOut] = React.useState(false);
 
@@ -69,7 +70,7 @@ export function useSignOut(): { signOut: () => Promise<void>; signingOut: boolea
       noteSignOutFrom(window.location.pathname);
       clearSession();
       setSigningOut(false);
-      router.push(`${signInPath}?reason=signed-out`);
+      router.push(to);
     }
   }
 

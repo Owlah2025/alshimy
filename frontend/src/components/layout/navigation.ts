@@ -116,6 +116,11 @@ function within(pathname: string, root: string): boolean {
   return pathname === root || pathname.startsWith(`${root}/`);
 }
 
+/** The page of an attempt at an exam. */
+export function isExamAttempt(pathname: string): boolean {
+  return within(pathname, "/me/attempts");
+}
+
 /** The bottom-navigation item a path lights, or null (`contracts/ui-routes.md`). */
 export function activeBottomItem(pathname: string): string | null {
   if (pathname === "/") return "home";

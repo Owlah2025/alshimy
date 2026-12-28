@@ -2,7 +2,7 @@ import fs from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import type { Browser, Page } from "@playwright/test";
 import { strings } from "../src/lib/strings";
-import { ADMIN, LISTENER, LOCKED_STUDENT, SHORT_STUDENT, STUDENT, type SeededPrincipal } from "./session/principals";
+import { ADMIN, EXAMINED, LISTENER, LOCKED_STUDENT, SHORT_STUDENT, STUDENT, type SeededPrincipal } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";
 import { expect, test } from "./test";
 
@@ -38,7 +38,7 @@ test("a student finds the name, what they began to hear and their devices, and g
   await expect(begun).toContainText("1 من 4");
   await expect(page.getByTestId("own-sessions").getByRole("listitem").first()).toContainText("الجهاز ده");
   // What is not built has no place on the page, and no empty one either (FR-010).
-  for (const later of ["شهاداتي", "الاختبارات", "تيليجرام"]) await expect(page.getByRole("heading", { name: later })).toHaveCount(0);
+  for (const later of ["شهاداتي", "تيليجرام"]) await expect(page.getByRole("heading", { name: later })).toHaveCount(0);
 
   await begun.click();
   await expect(page).toHaveURL(/\/series\/[^/]+$/);
@@ -49,6 +49,23 @@ test("a student finds the name, what they began to hear and their devices, and g
   await page.getByTestId("menu-drawer").getByRole("link", { name: "حسابي" }).click();
   await expect(name(page)).toHaveText("سارة أحمد محمود");
   await page.context().close();
+});
+
+test("the exams stand with every attempt and how it ended, and lead to it", async ({ browser }) => {
+  const page = await openAccount(browser, EXAMINED.graded);
+  const exams = page.getByTestId("own-exams");
+  await expect(exams).toContainText("شرح متن أبي شجاع");
+  await expect(exams).toContainText("أفضل نتيجة 80% · ناجح · 2 من 3 محاولات");
+  await expect(exams.getByRole("link", { name: /المحاولة/ })).toHaveText(["المحاولة 140% · لم تنجح", "المحاولة 280% · ناجح"]);
+  await exams.getByRole("link", { name: "80% · ناجح" }).click();
+  await expect(page.getByTestId("attempt-graded")).toContainText("12 من 15");
+  await page.context().close();
+
+  const none = await openAccount(browser, LISTENER);
+  await expect(none.getByText(strings.attempt.mine.empty)).toBeVisible();
+  await none.getByRole("link", { name: strings.attempt.mine.find }).click();
+  await expect(none).toHaveURL(/\/exams$/);
+  await none.context().close();
 });
 
 test("a student who heard nothing is shown the way to the series", async ({ browser }) => {
