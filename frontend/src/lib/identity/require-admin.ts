@@ -104,10 +104,13 @@ export function adminRead(path: string): Promise<Response> {
   return gatedRead(`/admin${path}`);
 }
 
-/** The same for an address outside `/admin/` that the API opens to admins only. */
-export async function gatedRead(path: string): Promise<Response> {
+/**
+ * The same for an address outside `/admin/` that the API opens to admins only. `conflicts`: the page has something to say
+ * when the record is not to be read now.
+ */
+export async function gatedRead(path: string, { conflicts = false } = {}): Promise<Response> {
   const visitor = await currentVisitor();
   const response = await apiRequest(path, visitor.cookieHeader);
-  if (response.ok || response.status === 404) return response;
+  if (response.ok || response.status === 404 || (conflicts && response.status === 409)) return response;
   return turnAway(response.status, visitor);
 }

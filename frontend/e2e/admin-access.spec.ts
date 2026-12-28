@@ -25,6 +25,7 @@ const sections: [string, string][] = [
   ["/admin/import", "استيراد من يوتيوب"],
   ["/admin/questions", "الأسئلة"],
   ["/admin/exams", "الاختبارات"],
+  ["/admin/grading", "تصحيح المقالي"],
   ["/admin/live", "البث والإعلانات"],
   ["/admin/settings", "الإعدادات"],
 ];
@@ -38,10 +39,11 @@ const addresses = [
   "/admin/items/new",
   `/admin/items/${SEEDED_ITEM_ID}`,
   `/admin/exams/${SEEDED_SERIES_ID}`,
+  "/admin/grading/00000000-0000-4000-8000-000000000000",
 ];
 
 /** The sections that later features build. Until then they are addresses like any other unknown one. */
-const unbuilt = ["ijazah", "grading", "templates"].map((name) => `/admin/${name}`);
+const unbuilt = ["ijazah", "templates"].map((name) => `/admin/${name}`);
 
 // SC-007: every admin page, not only one, refuses a signed-out visitor and a student.
 for (const path of addresses) {
@@ -98,7 +100,7 @@ test("a page of the panel does not carry the public site with it", async ({ cont
 
 test("a record that the panel does not have is not found, with the panel around it", async ({ context }) => {
   const admin = await signInWithSeededSession(context, ADMIN);
-  for (const path of ["/admin/items", "/admin/series", "/admin/questions", "/admin/exams"]) {
+  for (const path of ["/admin/items", "/admin/series", "/admin/questions", "/admin/exams", "/admin/grading"]) {
     const response = await admin.goto(`${path}/00000000-0000-4000-8000-000000000000`);
     expect(response?.status(), path).toBe(404);
     await expect(admin.getByTestId("not-found"), path).toBeVisible();
@@ -119,11 +121,14 @@ test("an admin gets the sidebar, and every section opens with that item active",
   await expect(sidebar.locator('[aria-current="page"]')).toHaveText("الرئيسية");
   await expect(sidebar.getByRole("link")).toHaveCount(sections.length + 1);
 
+  // The attempts of the seeder that wait for an admin are a number after the name of their section, and of no other.
+  await expect(sidebar.locator('[data-testid^="waiting-"]')).toHaveText(["2محاولتين مستنيين"]);
   for (const [path, label] of sections) {
-    await sidebar.getByRole("link", { name: label, exact: true }).click();
+    const [heard, shown] = path === "/admin/grading" ? [`${label} 2 محاولتين مستنيين`, `${label}2محاولتين مستنيين`] : [label, label];
+    await sidebar.getByRole("link", { name: heard, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByTestId("admin-sidebar").locator('[aria-current="page"]')).toHaveText(label);
+    await expect(page.getByTestId("admin-sidebar").locator('[aria-current="page"]')).toHaveText(shown);
   }
 
   await sidebar.getByRole("link", { name: "عرض الموقع" }).click();

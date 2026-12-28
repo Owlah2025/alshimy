@@ -14,5 +14,5 @@ its address answers "not found". To open a section, in one commit:
 | `004` | `/admin/import`, `/admin/live` | |
 | `005` | nothing: it adds to pages that exist | |
 | `006` | `/ask` (open), `/qa` (open), `/admin/questions` (open), the tab الأسئلة (open), and `/admin` as the dashboard (open) | the bottom bar has four places again; the note on `/about` and the button in the menu and the header come back with `askSection` |
-| `007` | `/me` (open), `/exams` (open), `/admin/exams` (open), `/admin/grading` | |
+| `007` | `/me` (open), `/exams` (open), `/admin/exams` (open), `/admin/grading` (open) | |
 | `008` | `/admin/ijazah`, `/admin/templates` | |

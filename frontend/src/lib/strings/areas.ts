@@ -15,6 +15,7 @@ export { board } from "./board";
 export { exams } from "./exams";
 export { attempt } from "./attempt";
 export { examBuilder } from "./exam-builder";
+export { grading } from "./grading";
 export { settings } from "./settings";
 export { account } from "./account";
 export { notAllowed } from "./not-allowed";

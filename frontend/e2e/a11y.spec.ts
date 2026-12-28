@@ -30,6 +30,7 @@ const ADMIN_PAGES = [
   "/admin/questions",
   "/admin/exams",
   `/admin/exams/${SEEDED_SERIES_ID}`,
+  "/admin/grading",
   `/admin/items/${SEEDED_ITEM_ID}`,
   "/admin/settings",
   "/admin/settings?tab=admins",

@@ -50,13 +50,13 @@ export async function requestsOf(who: SeededPrincipal) {
     send,
     /** Begins an attempt, as «ابدأ دلوقتي» does. */
     begin: async (slug: string) => (await send<{ id: string }>("POST", "/attempts", { series: slug })).id,
-    /** Hands an attempt in with the first `right` questions that are graded by themselves answered as they should be. */
-    async submit(attempt: string, right: number) {
+    /** Hands an attempt in with the first `right` questions that are graded by themselves answered as they should be. `essays`: null leaves them empty. */
+    async submit(attempt: string, right: number, essays: string | null = "إجابة تجريبية") {
       const paper = await send<Paper>("POST", `/attempts/${attempt}/holder`, { after: null, as: null });
       const answers = [...paper.questions]
         .sort((a, b) => numberIn(a.text) - numberIn(b.text))
         .map((question): SheetAnswer => {
-          if (question.kind === "essay") return { question: question.id, essay: "إجابة تجريبية" };
+          if (question.kind === "essay") return { question: question.id, essay: essays };
           const isRight = right > 0;
           right -= 1;
           if (question.kind === "true_false") return { question: question.id, choice: String(isRight) };

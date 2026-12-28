@@ -34,6 +34,8 @@ export type ApiProblem = {
   resume_at?: string;
   /** With `EXAM_INCOMPLETE`: everything that is missing before publishing. */
   missing?: ExamGap[];
+  /** With `STILL_RUNNING`: when the attempt ends at the latest. */
+  ends_at?: string;
   /** With `PERSONAL_DETAILS_FOUND`: what may say who asked, and nobody let stand. */
   findings?: Finding[];
 };

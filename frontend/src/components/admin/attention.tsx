@@ -28,15 +28,22 @@ export function useAskAttention(): () => void {
   return React.useContext(AttentionContext).ask;
 }
 
+/** The entries of the sidebar that have a number, and what a screen reader hears of it. */
+const counted: Record<string, { of: "questions" | "grading"; says: (count: number) => string }> = {
+  questions: { of: "questions", says: (count) => strings.inbox.waiting(countOf(count, "question")) },
+  grading: { of: "grading", says: strings.grading.waiting },
+};
+
 /** The number beside an entry of the sidebar (AdminSidebar artboard); nothing while there is nothing to do. */
 export function AttentionNumber({ section }: { section: string }) {
   const { numbers } = React.useContext(AttentionContext);
-  const waiting = section === "questions" ? (numbers?.questions ?? 0) : 0;
-  if (waiting === 0) return null;
+  const entry = Object.hasOwn(counted, section) ? counted[section] : null;
+  const waiting = entry && numbers ? numbers[entry.of] : 0;
+  if (!entry || waiting === 0) return null;
   return (
     <span data-testid={`waiting-${section}`} className="rounded-pill bg-sh-gold-500 px-[7px] text-xs font-semibold leading-[1.6] text-sh-navy-900">
       <span aria-hidden>{waiting}</span>
-      <span className="sr-only">{strings.inbox.waiting(countOf(waiting, "question"))}</span>
+      <span className="sr-only">{entry.says(waiting)}</span>
     </span>
   );
 }

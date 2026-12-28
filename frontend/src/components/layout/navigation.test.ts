@@ -66,7 +66,7 @@ test("visitors and admins see the sections that are built, and no other", () => 
   assert.equal(isOpen(accountSection), true);
   assert.equal(isOpen(answersSection), true);
   assert.deepEqual(ids(footerItems), ["series", "qa", "schedule", "privacy"]);
-  assert.deepEqual(ids(adminItems), ["dashboard", "series", "import", "questions", "exams", "live", "settings"]);
+  assert.deepEqual(ids(adminItems), ["dashboard", "series", "import", "questions", "exams", "grading", "live", "settings"]);
   assert.deepEqual(ids(settingsTabs), ["general", "admins", "channels", "questions", "schedule"]);
 });
 
@@ -106,5 +106,6 @@ test("the admin sidebar lights the section of the path", () => {
   assert.equal(activeAdminItem("/admin/items/42"), "series");
   assert.equal(activeAdminItem("/admin/questions/42"), "questions");
   assert.equal(activeAdminItem("/admin/exams/42"), "exams");
+  assert.equal(activeAdminItem("/admin/grading/42"), "grading");
   assert.equal(activeAdminItem("/admin/unknown"), null);
 });

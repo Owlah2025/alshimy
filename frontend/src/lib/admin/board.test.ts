@@ -15,6 +15,7 @@ const quiet: Waiting = {
   to_publish: 0,
   failed_deliveries: 0,
   lessons: 0,
+  grading: 0,
   oldest_question_at: null,
   lessons_why: { marked: 0, lectures: 0, missing: 0, films: 0 },
 };
