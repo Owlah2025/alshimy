@@ -31,7 +31,7 @@ export function TodoCards({ cards }: { cards: TodoCard[] }) {
                 data-testid={`board-${id}`}
                 className="flex min-w-0 flex-1 flex-col gap-1 rounded-lg border border-border bg-card p-4 hover:border-sh-gold-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span className={cn("text-[32px] font-bold leading-[1.1]", count > 0 ? colours[id] : "text-muted-foreground")}>
+                <span className={cn("text-[32px] font-semibold leading-[1.1]", count > 0 ? colours[id] : "text-muted-foreground")}>
                   {count.toLocaleString("en")}
                 </span>
                 <span className="text-[15px] font-semibold leading-[1.6] text-foreground">{words.cards[id]}</span>

@@ -419,6 +419,28 @@ picture `admin-menu` shows the new entry and the new page behind it, so it waits
 - **Lighthouse** measures `/ask` with its form open, `/qa` and one answer beside the pages of before, with the same limits. On a laptop: 87, 87
   and 88 for performance, 100 for accessibility.
 
+## For 007 and 008 (T067)
+
+- **The two cards that are missing** on «الرئيسية» are those of the artboard for ijazahs that wait and essay answers to grade, and in the seven days the new accounts and
+  the exams (D17, D18). A card is a number in `Waiting` (`internal/dashboard/attention.go`) and an entry in `todoCards` (`lib/admin/board.ts`) with
+  its word and its link. The grid has four columns on a computer, so it needs another number of columns with six cards. The sidebar takes its
+  numbers from the same `Attention`.
+- **A new kind of the audit log** needs a sentence in `internal/dashboard/activity.go` and in `strings.board`, or its place in the list of those
+  that have none; `kinds_test.go` is red until then.
+- **The emails of a day are one number for all.** `EMAIL_DAILY_LIMIT` counts codes and answers together, from midnight UTC. Answers stop 20
+  before the limit (`config.EmailsKeptForCodes`), and the codes are never stopped by it. When accounts open, more than 20 codes a day are likely;
+  they still go out while the provider takes them, but then the provider's own limit is reached before midnight, and codes wait as well. Look at
+  the number of a day on «حالة الخدمات» before the sign-up is announced. A new kind of email needs its place in `sentSince`
+  (`internal/questions/email.go`) if it does not go through `transactional_email_deliveries`.
+- **Connecting a student to the bot.** `internal/telegram` knows nothing of questions, and one bot can serve both. What follows `/start` is a word
+  that `questions.Bot` looks up in `questions.start_hash`; any other word gets «unknown». A second kind of word needs a form that can be told
+  from the first before the database is asked, and the same three rules: only its hash is stored, the first chat keeps it, and another chat
+  learns no more than about a word that nobody has. `ValidStart` and the payload's 64 characters are the limits of Telegram.
+- **A chat's number belongs to one question** and goes with it after 180 days. A student's chat would live as long as the account, so it needs a
+  column of its own, a line in «الخصوصية» and a way to disconnect; it must not be copied from the questions, because nobody was asked.
+- **The questions have no owner.** An account with the address of a question may not see it: the address was never proven when it was typed
+  (`BR-Q2`).
+
 ## Repairs of 005 that came with this branch
 
 - **A film whose picture ends before its sound** keeps its last picture until the sound ends, and a film with one picture of a thirtieth of a

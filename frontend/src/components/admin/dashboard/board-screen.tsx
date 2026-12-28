@@ -104,7 +104,7 @@ function Fact({ label, value, children }: { label: string; value: number; childr
     <div className="bg-card px-4 py-3.5">
       <dt className="text-[13px] leading-[1.7] text-muted-foreground">{label}</dt>
       <dd>
-        <span className="block text-[22px] font-bold leading-[1.5] text-heading">{value.toLocaleString("en")}</span>
+        <span className="block text-[22px] font-semibold leading-[1.5] text-heading">{value.toLocaleString("en")}</span>
         <span className="block text-xs leading-[1.7] text-nav-muted">{children}</span>
       </dd>
     </div>

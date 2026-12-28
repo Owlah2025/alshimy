@@ -64,7 +64,34 @@ for a new password first; after it is changed you land on `/admin`.
 A student account is made through sign-up at http://localhost:3000/auth/signup. The verification
 code arrives in Mailpit.
 
-## 3. Work on one part outside Docker
+## 3. Questions to the sheikh, and the fake Telegram
+
+A new site takes no questions. Sign in as the admin and open http://localhost:3000/admin/settings?tab=questions →
+«استقبال الأسئلة»; then http://localhost:3000/ask shows its form. Answers by email arrive in Mailpit, whatever address was typed.
+
+The bot is not connected unless you ask for it. This starts the stack with a Telegram that exists only in memory. The token is
+made up, and nothing leaves your machine:
+
+```bash
+cd backend && TELEGRAM_BOT_TOKEN=100200300:made-up-token-for-trying-the-bot TELEGRAM_API_BASE_URL=http://127.0.0.1:8092 docker compose --profile telegram up -d --build
+```
+
+Never put the token of a real bot into this command or into a file of the repository.
+
+You play the person at the other end with orders to the fake. This one shows what chat 7 has received:
+
+```bash
+docker compose -f backend/docker-compose.yml exec telegram-fixture wget -qO- --header 'Content-Type: application/json' --post-data '{"do":"messages","chat":7}' http://127.0.0.1:8092/do
+```
+
+`{"do":"press_start","chat":7,"payload":"…"}` presses Start, with what stands after `start=` in the address of «اربط تليجرام». All
+orders are in [delivery.md](../specs/006-ask-the-sheikh/contracts/delivery.md), and a walk through everything is in
+[quickstart.md](../specs/006-ask-the-sheikh/quickstart.md).
+
+A microphone works on `localhost` without a certificate, but not on the address of your machine in the network, so a phone
+cannot record an answer here.
+
+## 4. Work on one part outside Docker
 
 Start only the infrastructure, then run the part you are changing:
 
@@ -85,7 +112,7 @@ npm run dev                 # http://localhost:3000, forwards /api to http://127
 
 `/styleguide` (the design tokens page) exists only in development.
 
-## 4. Run the checks
+## 5. Run the checks
 
 These are the same checks CI runs (`.github/workflows/ci.yml`).
 
@@ -93,7 +120,7 @@ These are the same checks CI runs (`.github/workflows/ci.yml`).
 # Backend: format, build, vet, unit tests
 cd backend && make ci
 
-# Backend integration tests (needs the infrastructure from step 3)
+# Backend integration tests (needs the infrastructure from step 4)
 cd backend && go test -tags=integration ./...
 
 # Frontend: lint, types, unit tests, build
