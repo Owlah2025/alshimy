@@ -124,7 +124,7 @@ test("an admin gets the sidebar, and every section opens with that item active",
   // The attempts of the seeder that wait for an admin are a number after the name of their section, and of no other.
   await expect(sidebar.locator('[data-testid^="waiting-"]')).toHaveText(["2محاولتين مستنيين"]);
   for (const [path, label] of sections) {
-    const [heard, shown] = path === "/admin/grading" ? [`${label} 2 محاولتين مستنيين`, `${label}2محاولتين مستنيين`] : [label, label];
+    const [heard, shown] = path === "/admin/grading" ? [`${label} محاولتين مستنيين`, `${label}2محاولتين مستنيين`] : [label, label];
     await sidebar.getByRole("link", { name: heard, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();

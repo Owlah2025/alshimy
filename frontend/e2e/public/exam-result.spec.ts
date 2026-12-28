@@ -99,7 +99,8 @@ test("where the answers open after each attempt they are there, and close while 
   await expect(review(page)).toHaveCount(0);
   await expect(graded(page).getByRole("link", { name: words.graded.again })).toHaveCount(0);
   await page.goto("/me");
-  const running = exams(page).getByRole("link", { name: words.start.goOn });
+  // An attempt at another exam, of another file, may still run beside it.
+  const running = exams(page).getByRole("link", { name: words.start.goOn }).and(page.locator(`a[href="/me/attempts/${second}"]`));
   await expect(running).toContainText(/باقي (9:\d\d|10:00)/);
 
   await api.submit(second, 4);
