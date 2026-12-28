@@ -2,15 +2,9 @@
 
 import * as React from "react";
 import { Lock } from "lucide-react";
-import { NameField } from "@/components/auth/name-field";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { renameStudent, sessionCSRFToken, type StudentProfile } from "@/lib/api/identity";
-import { ProblemError } from "@/lib/api/problem";
-import { accountMessage, onePress } from "@/lib/identity/email-code";
-import { cleanName, nameMistake } from "@/lib/identity/full-name";
-import { renameInSession } from "@/lib/identity/session";
+import type { StudentProfile } from "@/lib/api/identity";
 import { strings } from "@/lib/strings";
+import { NameForm } from "./name-form";
 
 const words = strings.account;
 
@@ -18,60 +12,19 @@ const words = strings.account;
 export function ProfileCard({ initial }: { initial: StudentProfile }) {
   const [profile, setProfile] = React.useState(initial);
   const [editing, setEditing] = React.useState(false);
-  const [name, setName] = React.useState("");
-  const [refused, setRefused] = React.useState(false);
-  const [said, setSaid] = React.useState<string | null>(null);
   const [saved, setSaved] = React.useState(false);
-  const [saving, setSaving] = React.useState(false);
-  const field = React.useRef<HTMLInputElement>(null);
   const open = React.useRef<HTMLButtonElement>(null);
   const wasEditing = React.useRef(false);
-  const press = React.useRef(onePress());
 
   React.useEffect(() => {
-    if (editing) field.current?.focus();
     // The field is gone; without this the focus would be at the top of the page.
-    else if (wasEditing.current) open.current?.focus();
+    if (!editing && wasEditing.current) open.current?.focus();
     wasEditing.current = editing;
   }, [editing]);
 
   const begin = () => {
-    setName(profile.name);
-    setRefused(false);
-    setSaid(null);
     setSaved(false);
     setEditing(true);
-  };
-
-  const save = (event: React.FormEvent) => {
-    event.preventDefault();
-    void press.current(async () => {
-      setSaid(null);
-      if (nameMistake(name)) {
-        setRefused(true);
-        field.current?.focus();
-        return;
-      }
-      setSaving(true);
-      try {
-        const next = await renameStudent(cleanName(name), await sessionCSRFToken());
-        setProfile(next);
-        renameInSession(next.name);
-        setSaved(true);
-        setEditing(false);
-      } catch (error) {
-        const code = error instanceof ProblemError ? error.problem.code : null;
-        if (code === "NAME_LOCKED") {
-          setProfile((now) => ({ ...now, name_locked: true }));
-          setEditing(false);
-        } else if (code === "VALIDATION_FAILED") {
-          setRefused(true);
-          field.current?.focus();
-        } else setSaid(accountMessage(error));
-      } finally {
-        setSaving(false);
-      }
-    });
   };
 
   return (
@@ -94,21 +47,19 @@ export function ProfileCard({ initial }: { initial: StudentProfile }) {
       </div>
 
       {editing ? (
-        <form onSubmit={save} noValidate className="mt-3 flex flex-col gap-3" data-testid="account-name-form">
-          <NameField ref={field} value={name} onChange={setName} refused={refused} />
-          <div role="alert" className="empty:hidden">
-            {refused && nameMistake(name) ? <p className="text-[13px] text-destructive">{strings.auth.signup.noName}</p> : null}
-          </div>
-          {said ? <Alert tone="error" title={said} /> : null}
-          <div className="flex gap-2.5">
-            <Button type="submit" disabled={saving}>
-              {saving ? words.saving : words.save}
-            </Button>
-            <Button type="button" variant="ghost" disabled={saving} onClick={() => setEditing(false)}>
-              {words.cancel}
-            </Button>
-          </div>
-        </form>
+        <NameForm
+          initial={profile.name}
+          onSaved={(next) => {
+            setProfile(next);
+            setSaved(true);
+            setEditing(false);
+          }}
+          onLocked={() => {
+            setProfile((now) => ({ ...now, name_locked: true }));
+            setEditing(false);
+          }}
+          onCancel={() => setEditing(false)}
+        />
       ) : profile.name_locked ? (
         <p className="mt-2 flex items-center gap-2 px-1 text-xs text-muted-foreground">
           <Lock className="size-3.5 shrink-0" strokeWidth={2} aria-hidden />
