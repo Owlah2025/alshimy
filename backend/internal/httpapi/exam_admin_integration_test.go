@@ -155,6 +155,8 @@ func TestTheExamsOfThePanel(t *testing.T) {
 	d.press(http.MethodDelete, "/exams/:id", &exam, nil, "", http.StatusConflict, "EXAM_HAS_ATTEMPTS")
 	d.press(http.MethodGet, "/series/:id/exam", nil, of(series), "", http.StatusOK, `"attempts":1`)
 	d.press(http.MethodGet, "/exams", nil, nil, "", http.StatusOK, `"waiting":0`)
+	d.press(http.MethodGet, "/exams/:id/attempts", nil, of(exam.ID), "", http.StatusOK, `"counts":{"all":1,"running":1`)
+	d.press(http.MethodGet, "/exams/:id/attempts/file", nil, of(exam.ID), "", http.StatusOK, "")
 
 	other := deskExam{Version: 1}
 	response := d.press(http.MethodPost, "/series/:id/exam", nil, of(later), "", http.StatusCreated, `"status":"ongoing"`)
