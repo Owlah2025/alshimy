@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ProblemError } from "../api/problem";
-import { createListeningStore, type Change, type Place } from "./listening-store";
+import { BATCH, createListeningStore, type Change, type Place } from "./listening-store";
 import { createListeningSync } from "./listening-sync";
 
 const lesson = { id: "lesson-3", seriesID: "series-1" };
@@ -100,6 +100,26 @@ test("a visit begins with fetching, after what is left from the last one", async
   await answer([{ item: "other", series: null, sound: { sec: 30, duration: 60 }, film: null, last: "sound", heard: false, at: "2026-01-01T00:00:00Z" }]);
   assert.deepEqual(Object.keys(store.all()), ["other"], "the account has the last word when nothing waits");
   assert.equal(calls.length, 2);
+});
+
+test("whoever shows what the account knows learns when all of this device has come there", async () => {
+  const { store, sync, answer, pass, state, calls } = page();
+  let told = 0;
+  const off = sync.onSent(() => (told += 1));
+  for (let number = 0; number <= BATCH; number += 1) store.mark({ id: `lesson-${number}`, seriesID: "series-1" }, true, 1000, state.now);
+  sync.start();
+  await answer(refusal(500));
+  assert.equal(told, 0, "nothing arrived");
+  await pass(20);
+  await answer();
+  assert.equal(told, 0, "the second part is on its way");
+  await answer();
+  assert.deepEqual([told, store.waiting(), calls.at(-1)!.kind], [1, null, "read"]);
+  await answer();
+  assert.equal(told, 1, "a fetch is no news from here");
+  off();
+  store.mark(lesson, true, 1000, state.now);
+  assert.equal(told, 1);
 });
 
 test("while a lesson plays its place goes every 15 seconds, one call at a time", async () => {

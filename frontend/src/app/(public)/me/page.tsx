@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AccountExits, EndAllSessions } from "@/components/account/account-exits";
+import { AfterListening } from "@/components/account/after-listening";
 import { BegunSeries } from "@/components/account/begun-series";
 import { OwnExams } from "@/components/account/own-exams";
 import { ProfileCard } from "@/components/account/profile-card";
@@ -43,6 +44,7 @@ export default async function AccountPage() {
         </PageSection>
         <PageSection title={words.listening.title} className="mt-[22px]">
           <BegunSeries series={series.data} />
+          <AfterListening />
         </PageSection>
         <PageSection title={words.devices.title} className="mt-[22px]">
           <p className="mb-2.5 mt-1 text-small leading-[1.7] text-muted-foreground">{strings.settings.sessions.intro}</p>

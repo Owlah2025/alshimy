@@ -101,6 +101,8 @@ test("what a device heard before the account comes along, and is there again aft
   await before.close();
 
   const page = await signedIn(browser, SHORT_STUDENT, laptop);
+  // Also on this very page, which the server drew before the device had sent anything.
+  await expect(page.getByTestId("begun-series")).toContainText(NAWAWI.title);
   const phone = await signedIn(browser, SHORT_STUDENT);
   await phone.goto(`/series/${NAWAWI.slug}`);
   await expect(phone.getByRole("main")).toContainText("2 من 42");

@@ -51,6 +51,7 @@ export function createListeningSync({ store, account, ready, send, read, renew, 
   let atOnce = false;
   let soon = false;
   let lastRead = Number.NEGATIVE_INFINITY;
+  const sent = new Set<() => void>();
 
   function plan(at: number): void {
     const due = Math.max(at, notBefore);
@@ -110,8 +111,10 @@ export function createListeningSync({ store, account, ready, send, read, renew, 
         failures = 0;
         // Another tab can have signed out since, and somebody else in: the box is not the one that was read.
         if (account.mark() !== mark) continue;
-        if (batch) store.told(batch, now());
-        else store.fill(places, ahead());
+        if (batch) {
+          store.told(batch, now());
+          if (store.waiting() === null) sent.forEach((tell) => tell());
+        } else store.fill(places, ahead());
         if (!asks && (batch?.changes.length ?? 0) < BATCH) return;
       } catch (error) {
         if (!sends) asks = true;
@@ -149,6 +152,11 @@ export function createListeningSync({ store, account, ready, send, read, renew, 
   store.onUnsent(next);
 
   return {
+    /** Tells when the account has everything that this device heard. */
+    onSent(tell: () => void): () => void {
+      sent.add(tell);
+      return () => void sent.delete(tell);
+    },
     /** The first page of a visit, and a tab that goes by another account now. */
     start(): void {
       asks = account.mark() !== null;
