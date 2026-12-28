@@ -5,6 +5,7 @@ import { QuestionSettingsForm } from "@/components/admin/question-settings-form"
 import { ScheduleList } from "@/components/admin/schedule-list";
 import { SettingsForm } from "@/components/admin/settings-form";
 import { SettingsHeader } from "@/components/admin/settings-tabs";
+import { StudentsScreen } from "@/components/admin/students/students-screen";
 import { settingsTabs, type SettingsTab } from "@/components/layout/navigation";
 import type { LiveStatus } from "@/lib/api/admin-live";
 import { adminGet, ownSessions } from "@/lib/api/admin-server";
@@ -32,6 +33,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Que
   }
   if (tab === "questions") return <QuestionSettingsForm initial={await adminGet<SiteSettings>("/site-settings")} />;
   if (tab === "schedule") return <ScheduleTab />;
+  if (tab === "students") {
+    return (
+      <>
+        <SettingsHeader active={tab} />
+        <div className="mt-[18px] max-w-[760px]">
+          <StudentsScreen />
+        </div>
+      </>
+    );
+  }
   return (
     <>
       <SettingsHeader active={tab} />

@@ -18,16 +18,17 @@ export type TodoCard = {
   href: string;
 };
 
-/** The four cards of «محتاج منك», or none when nothing waits. `film`: the lesson whose film failed first. */
+/** The five cards of «محتاج منك», or none when nothing waits. `film`: the lesson whose film failed first. */
 export function todoCards(waiting: Waiting, film: string | null, now: Date): TodoCard[] {
-  const { questions, to_publish, failed_deliveries, lessons, oldest_question_at } = waiting;
-  if (questions + to_publish + failed_deliveries + lessons === 0 && oldest_question_at === null) return [];
+  const { questions, to_publish, failed_deliveries, lessons, grading, oldest_question_at, oldest_grading_at } = waiting;
+  if (questions + to_publish + failed_deliveries + lessons + grading === 0 && oldest_question_at === null) return [];
   const oldest = oldest_question_at === null ? null : since(new Date(oldest_question_at), now);
   const says = questions > 0 ? words.hints.oldest : words.hints.oldestBegun;
   return [
     { id: "questions", count: questions, hint: oldest && says(oldest), href: inboxHref({ tab: questions === 0 && oldest ? "drafts" : "new" }) },
     { id: "publish", count: to_publish, hint: to_publish > 0 ? words.hints.publish : null, href: inboxHref({ tab: "to_publish" }) },
     { id: "failed", count: failed_deliveries, hint: failed_deliveries > 0 ? words.hints.failed : null, href: inboxHref({ tab: "answered" }) },
+    { id: "grading", count: grading, hint: oldest_grading_at && words.hints.oldestAttempt(since(new Date(oldest_grading_at), now)), href: "/admin/grading" },
     { id: "lessons", count: lessons, ...lessonsWhy(waiting.lessons_why, film) },
   ];
 }
@@ -56,6 +57,13 @@ export function playsNote({ plays, plays_before: before }: Pick<Week, "plays" | 
   return { change: `${percent > 0 ? "+" : ""}${percent}%`, text: words.than, better: percent > 0 };
 }
 
+/** New accounts against the seven days before: by their number, because one of two is no «50%». */
+export function accountsNote({ accounts, accounts_before }: Pick<Week, "accounts" | "accounts_before">): PlaysNote {
+  const more = accounts - accounts_before;
+  if (more === 0) return { change: null, text: words.same, better: false };
+  return { change: `${more > 0 ? "+" : ""}${more.toLocaleString("en")}`, text: words.than, better: more > 0 };
+}
+
 /** The colour of the dot. The sentence says the same in words. */
 export type Tone = "question" | "good" | "bad" | "other";
 
@@ -73,6 +81,8 @@ const tones: Partial<Record<ActivityKind, Tone>> = {
   published: "good",
   restored: "good",
   video_ready: "good",
+  exam_published: "good",
+  result_released: "good",
   gone_from_youtube: "bad",
   film_failed: "bad",
 };

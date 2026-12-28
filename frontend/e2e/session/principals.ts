@@ -33,7 +33,7 @@ export const EXAMINED = {
   failed: { email: "failed@example.test", accountID: "a7000000-0000-0000-0000-000000000008" },
 } satisfies Record<string, SeededPrincipal>;
 
-/** A student who entered no exam yet, from 1 to 10; the ninth has two words for a name. Each belongs to one or two tests. */
+/** A student who entered no exam yet, from 1 to 12; the ninth has two words for a name. Each belongs to one or two tests. */
 export const examinee = (number: number): SeededPrincipal => ({
   email: `examinee-${number}@example.test`,
   accountID: `a7000000-0000-0000-0000-0000000000${10 + number}`,

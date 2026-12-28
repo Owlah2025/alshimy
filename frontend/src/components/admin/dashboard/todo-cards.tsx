@@ -10,6 +10,7 @@ const colours: Record<TodoCard["id"], string> = {
   questions: "text-heading",
   publish: "text-badge-ongoing-foreground",
   failed: "text-destructive",
+  grading: "text-heading",
   lessons: "text-destructive",
 };
 
@@ -23,7 +24,7 @@ export function TodoCards({ cards }: { cards: TodoCard[] }) {
       {cards.length === 0 ? (
         <p className="rounded-lg border border-border bg-card p-4 text-[15px] text-muted-foreground">{words.nothing}</p>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {cards.map(({ id, count, hint, href }) => (
             <li key={id} className="flex">
               <Link

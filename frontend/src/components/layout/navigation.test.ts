@@ -67,7 +67,7 @@ test("visitors and admins see the sections that are built, and no other", () => 
   assert.equal(isOpen(answersSection), true);
   assert.deepEqual(ids(footerItems), ["series", "qa", "schedule", "privacy"]);
   assert.deepEqual(ids(adminItems), ["dashboard", "series", "import", "questions", "exams", "grading", "live", "settings"]);
-  assert.deepEqual(ids(settingsTabs), ["general", "admins", "channels", "questions", "schedule"]);
+  assert.deepEqual(ids(settingsTabs), ["general", "admins", "channels", "questions", "schedule", "students"]);
 });
 
 test("the bottom navigation lights the item of contracts/ui-routes.md", () => {

@@ -109,6 +109,7 @@ func TestGoTestOwnFlagsAreNotToolFlags(t *testing.T) {
 		"query-progress",
 		"age-code",
 		"age-attempt",
+		"age-sign-in",
 		"query-credential-state",
 		"access-mutation",
 		"email",

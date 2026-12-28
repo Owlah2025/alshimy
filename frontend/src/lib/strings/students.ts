@@ -1,0 +1,65 @@
+import { countOf } from "../formatters/count";
+
+/** The students in the panel (`contracts/ui-routes.md` of spec 007, "Panel: students, dashboard"; D25). */
+export const students = {
+  title: "الطلاب",
+  searchAria: "البحث في الطلاب",
+  search: "دوّر بالاسم أو الإيميل",
+  state: "الحساب",
+  states: { active: "شغال", suspended: "موقوف" },
+  count: (count: number) => countOf(count, "student"),
+  found: (count: number) => `لقينا ${countOf(count, "student")}`,
+  clearSearch: "امسح البحث",
+  list: "قايمة الطلاب",
+  pages: "صفحات الطلاب",
+  since: (day: string) => `من ${day}`,
+  attempts: (count: number) => (count === 0 ? "مدخلش اختبارات" : countOf(count, "attempt")),
+  loading: "بنجيب الطلاب…",
+  empty: "لسه مفيش طلاب",
+  emptyBody: "أي حد يعمل حساب هتلاقيه هنا.",
+  noMatch: "مفيش طالب بالاسم أو الإيميل ده",
+  noMatchBody: "جرّب جزء من الاسم، أو أول الإيميل.",
+
+  account: "بيانات الحساب",
+  name: "الاسم الثلاثي",
+  email: "الإيميل",
+  joined: "عمل الحساب",
+  telegram: "تليجرام",
+  telegramOn: "النتايج بتوصله على تليجرام",
+  telegramOff: "مش رابطه",
+  edit: "عدّل",
+  editAria: "عدّل الاسم",
+  save: "حفظ الاسم",
+  renamed: "الاسم اتعدّل.",
+  locked: "الاسم مقفول عشان اتطلبت بيه إجازة. تعديلك هنا بيتسجل، والشهادات اللي صدرت مش هتتغير.",
+  mistakes: {
+    LETTERS_ONLY: "الاسم بحروف عربية بس، ومن غير تشكيل.",
+    TOO_FEW_WORDS: "محتاجين الاسم الثلاثي: الاسم واسم الأب واسم الجد.",
+    TOO_SHORT: "الاسم كامل من غير اختصار.",
+    TOO_LONG: "الاسم طويل. الحد 60 حرف.",
+  },
+
+  exams: "الاختبارات",
+  noExams: "الطالب ده لسه مدخلش اختبارات.",
+
+  suspend: "وقّف الحساب",
+  reinstate: "شغّل الحساب",
+  suspended: "الحساب اتوقف. خرج من كل الأجهزة، ومش هيقدر يدخل.",
+  reinstated: "الحساب رجع يشتغل. الطالب يقدر يسجّل دخول دلوقتي.",
+  stop: {
+    title: (name: string) => `توقف حساب ${name}؟`,
+    body: "هيخرج من كل الأجهزة ومش هيقدر يدخل. تقدر ترجّعه في أي وقت.",
+    reason: "السبب",
+    choose: "اختار السبب",
+    reasons: { abuse: "سوء استخدام", request: "طلب من صاحبه", other: "سبب تاني" },
+  },
+  open: {
+    title: (name: string) => `تشغّل حساب ${name}؟`,
+    body: "هيقدر يسجّل دخول تاني بكلمة السر بتاعته.",
+  },
+  again: {
+    label: "كلمة السر",
+    body: "اكتب كلمة السر بتاعتك عشان نكمّل.",
+    wrong: "كلمة السر مش صح.",
+  },
+};

@@ -2,7 +2,7 @@ export const settings = {
   title: "الإعدادات",
   subtitle: "أي أدمن يقدر يغيّر أي حاجة هنا، وكل تغيير بيتسجل باسمه.",
   tabsAria: "أقسام الإعدادات",
-  tabs: { general: "عام", admins: "المديرين", channels: "القنوات", questions: "الأسئلة", schedule: "الجدول" },
+  tabs: { general: "عام", admins: "المديرين", channels: "القنوات", questions: "الأسئلة", schedule: "الجدول", students: "الطلاب" },
   save: "حفظ التغييرات",
   saved: "اتحفظت التغييرات.",
   labels: {

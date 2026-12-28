@@ -55,4 +55,15 @@ export const grading = {
     body: "الطالب هيشوف إن نتيجته بتتراجع لحد ما تعتمدها تاني.",
     done: "المحاولة رجعت للتصحيح.",
   },
+  remove: {
+    button: "امسح المحاولة",
+    title: "تمسح المحاولة دي؟",
+    body: "إجابات الطالب ودرجته هيتمسحوا، والمحاولة مش هتتحسب عليه. مفيش رجوع.",
+  },
+  counted: {
+    title: (points: number, of: number) => `إجاباته في الأسئلة الاختيارية (${points} من ${of})`,
+    mine: (answer: string) => `إجابته: ${answer}`,
+    right: (answer: string) => `الصحيح: ${answer}`,
+    empty: "ساب السؤال فاضي",
+  },
 };

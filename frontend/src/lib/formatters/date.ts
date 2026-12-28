@@ -28,3 +28,11 @@ export function formatDate(value: string): string {
   if (Number.isNaN(parsed.getTime())) return "—";
   return dateFormatter.format(parsed);
 }
+
+const cairoDateFormatter = new Intl.DateTimeFormat("ar-u-nu-latn", { dateStyle: "medium", timeZone: "Africa/Cairo" });
+
+/** The day of a moment with its year, as Cairo has it: a server and a phone write the same. */
+export function formatCairoDate(value: string): string {
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? "—" : cairoDateFormatter.format(parsed);
+}

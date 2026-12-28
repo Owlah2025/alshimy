@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { useLeaveGuard } from "@/components/common/leave-guard";
@@ -14,8 +13,10 @@ import { strings } from "@/lib/strings";
 import { Notice, type NoticeValue } from "../notice";
 import { PageHeader } from "../page-header";
 import { useAction } from "../use-action";
+import { ExamCrumb } from "./exam-crumb";
 import { ExamPreview } from "./exam-preview";
 import { ExamSettings } from "./exam-settings";
+import { ExamTabs } from "./exam-tabs";
 import { ExamWindows, type Asking } from "./exam-windows";
 import { QuestionForm } from "./question-form";
 import { QuestionList } from "./question-list";
@@ -123,18 +124,7 @@ export function ExamBuilder({ initial }: { initial: Exam }) {
   return (
     <>
       <PageHeader
-        crumb={
-          <>
-            <Link href="/admin/exams" className="text-primary hover:underline">
-              {words.title}
-            </Link>{" "}
-            ‹{" "}
-            <Link href={`/admin/series/${series.id}`} className="text-primary hover:underline">
-              {series.title}
-            </Link>{" "}
-            ‹ {words.crumb}
-          </>
-        }
+        crumb={<ExamCrumb series={series}>{words.crumb}</ExamCrumb>}
         title={words.heading(series.title)}
         actions={
           <>
@@ -176,6 +166,7 @@ export function ExamBuilder({ initial }: { initial: Exam }) {
           </Badge>
         ) : null}
       </PageHeader>
+      <ExamTabs series={series.id} attempts={exam.attempts} active="build" />
 
       <div className="mt-4 flex flex-col gap-2.5 empty:hidden">
         {missing.length > 0 ? (

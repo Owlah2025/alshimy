@@ -13,6 +13,8 @@ import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 import { useAction } from "../use-action";
 import { useNow } from "../use-now";
+import { CountedAnswers } from "./counted-answers";
+import { DeleteAttempt } from "./delete-attempt";
 import { EssaySheet } from "./essay-sheet";
 import { useDesk } from "./grading-desk";
 import { useMarks } from "./use-marks";
@@ -111,6 +113,7 @@ export function AttemptSheet({ initial }: { initial: WholeAttempt }) {
               onChange={graded ? null : (change, ms) => keeper.change(question.id, change, ms)}
             />
           ))}
+          <CountedAnswers questions={whole.questions} auto={auto} open={essays.length === 0} />
           <div className="sticky bottom-0 z-10 flex flex-col gap-2 pb-2">
             <Saying said={said} />
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-sh-navy-900 px-[18px] py-3.5 text-sh-ivory dark:border dark:border-on-navy-border">
@@ -142,7 +145,10 @@ export function AttemptSheet({ initial }: { initial: WholeAttempt }) {
               )}
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">{graded ? now && releasedBy(whole, now) : words.signed}</p>
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <p className="min-w-0 flex-[1_1_240px] text-xs text-muted-foreground">{graded ? now && releasedBy(whole, now) : words.signed}</p>
+            <DeleteAttempt whole={whole} />
+          </div>
         </>
       )}
       <ConfirmDialog

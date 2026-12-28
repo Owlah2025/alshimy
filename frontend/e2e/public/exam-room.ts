@@ -119,3 +119,9 @@ export async function answerAll(page: Page, wrong: number[] = []) {
     await next(page).click();
   }
 }
+
+/** Makes the last sign-in of an account older, so that the panel asks for the password again: `11m`. */
+export function ageSignIn(who: SeededPrincipal, by: string): void {
+  const { dbName } = JSON.parse(fs.readFileSync(RUN_STATE_FILE_PATH, "utf-8"));
+  execFileSync(SEED_BINARY_PATH, ["-age-sign-in", who.email, "-by", by], { env: { ...process.env, ...e2eDatabaseEnvironment(dbName) }, stdio: "pipe" });
+}

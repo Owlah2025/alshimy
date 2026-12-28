@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { Board, Services, Waiting } from "../api/dashboard";
 import { strings } from "../strings";
-import { activityLine, playsNote, serviceLines, todoCards } from "./board";
+import { accountsNote, activityLine, playsNote, serviceLines, todoCards } from "./board";
 
 const words = strings.board;
 const now = new Date("2026-12-28T10:00:00Z");
@@ -17,6 +17,8 @@ const quiet: Waiting = {
   lessons: 0,
   grading: 0,
   oldest_question_at: null,
+  oldest_grading_at: null,
+  guessed: [],
   lessons_why: { marked: 0, lectures: 0, missing: 0, films: 0 },
 };
 
@@ -27,8 +29,12 @@ test("what waits has its reason and leads to its place, and a zero stays quiet",
     { id: "questions", count: 5, hint: "أقدم سؤال من يومين", href: "/admin/questions" },
     { id: "publish", count: 3, hint: words.hints.publish, href: "/admin/questions?tab=to_publish" },
     { id: "failed", count: 1, hint: words.hints.failed, href: "/admin/questions?tab=answered" },
+    { id: "grading", count: 0, hint: null, href: "/admin/grading" },
     { id: "lessons", count: 0, hint: null, href: "/admin/series" },
   ]);
+  // An essay alone is enough to be waited for.
+  const essays = todoCards({ ...quiet, grading: 4, oldest_grading_at: before(73) }, null, now)[3];
+  assert.deepEqual(essays, { id: "grading", count: 4, hint: "أقدم محاولة من 3 أيام", href: "/admin/grading" });
   // Nothing new, but somebody began an answer and left it.
   const begun = todoCards({ ...quiet, oldest_question_at: before(72) }, null, now)[0];
   assert.deepEqual(begun, { id: "questions", count: 0, hint: "أقدم سؤال لسه من غير رد من 3 أيام", href: "/admin/questions?tab=drafts" });
@@ -37,7 +43,7 @@ test("what waits has its reason and leads to its place, and a zero stays quiet",
 test("the card of the lessons says why, and leads to the list that has them", () => {
   const lessons = (why: Partial<Waiting["lessons_why"]>, film: string | null = null) => {
     const lessons_why = { ...quiet.lessons_why, ...why };
-    const { hint, href } = todoCards({ ...quiet, lessons: 1, lessons_why }, film, now)[3];
+    const { hint, href } = todoCards({ ...quiet, lessons: 1, lessons_why }, film, now)[4];
     return [hint, href];
   };
   assert.deepEqual(lessons({ films: 1 }, "/admin/items/7"), ["فيديو فشل تجهيزه", "/admin/items/7"]);
@@ -57,6 +63,14 @@ test("a week is compared with the one before it only when there was one", () => 
   assert.deepEqual(note(1000, 999), { change: null, text: words.same, better: false });
   assert.deepEqual(note(5, 0), { change: null, text: words.noneBefore, better: false });
   assert.deepEqual(note(0, 0), { change: null, text: words.same, better: false });
+});
+
+test("new accounts are compared by their number", () => {
+  const note = (accounts: number, accounts_before: number) => accountsNote({ accounts, accounts_before });
+  assert.deepEqual(note(38, 33), { change: "+5", text: words.than, better: true });
+  assert.deepEqual(note(1, 4), { change: "-3", text: words.than, better: false });
+  assert.deepEqual(note(0, 0), { change: null, text: words.same, better: false });
+  assert.deepEqual([0, 1, 2, 9, 12].map(words.passed), ["لسه مفيش ناجحين", "ناجح واحد", "ناجحين اتنين", "9 ناجحين", "12 ناجح"]);
 });
 
 test("every kind of the server's list has its sentence, and no sentence is of another", () => {

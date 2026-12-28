@@ -202,6 +202,9 @@ As drawn. `/admin/grading` is the list, beside it on a computer the attempt; on 
 | stop | «توقف حساب {name}؟ هيخرج من كل الأجهزة ومش هيقدر يدخل. تقدر ترجّعه في أي وقت.» and the reason: «سوء استخدام», «طلب من صاحبه», «سبب تاني» |
 | delete | «تمسح حساب {name}؟ اسمه وإيميله ومحاولاته ونتايجه هيتمسحوا. مفيش رجوع.» |
 
+- The newest accounts first, 50 a page, with «الحالة»: «الكل», «شغّال», «موقوف». For an admin whose sign-in is older than ten
+  minutes the window of a change asks for the password; a wrong one: said under the field.
+- The dashboard warns when somebody guesses at the passwords of an admin account, with the admin's name.
 - Dashboard: card «مقالي مستني تصحيح» with «أقدم محاولة من 3 أيام», leads to grading; «حسابات جديدة» with the comparison;
   «اختبارات اتسلّمت» with «9 ناجحين». Activities, without the name of a student: «{admin} اعتمد نتيجة», «{admin} نشر اختبار
   «{series}»», «{admin} رجّع محاولة للتصحيح», «{admin} مسح محاولة», «{admin} عدّل اسم طالب», «{admin} وقّف حساب».

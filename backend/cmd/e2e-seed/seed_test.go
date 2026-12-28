@@ -63,7 +63,7 @@ func TestMain(m *testing.M) {
 	var issueSessionFlag bool
 	var queryCredentialState bool
 	var emailParam string
-	var questionCode, questionState, codeForm, attempt string
+	var questionCode, questionState, codeForm, attempt, signIn string
 	var age time.Duration
 	flag.StringVar(&dbName, "dbname", "", "Target database name")
 	flag.BoolVar(&dropOnly, "drop", false, "Drop target database and exit")
@@ -74,7 +74,8 @@ func TestMain(m *testing.M) {
 	flag.StringVar(&questionState, "to", "", "What happened to the question: see questionStates")
 	flag.StringVar(&codeForm, "age-code", "", "Id of the form of a code whose last code is made older by -by")
 	flag.StringVar(&attempt, "age-attempt", "", "Id of a running attempt at an exam that is made older by -by")
-	flag.DurationVar(&age, "by", 0, "How much older the code of -age-code or the attempt of -age-attempt gets")
+	flag.StringVar(&signIn, "age-sign-in", "", "Address of an account whose last sign-in is made older by -by")
+	flag.DurationVar(&age, "by", 0, "How much older the code of -age-code, the attempt of -age-attempt or the sign-in of -age-sign-in gets")
 	flag.Parse()
 
 	// Is this the seeding tool, or an ordinary repository-wide `go test ./...`?
@@ -164,6 +165,13 @@ func TestMain(m *testing.M) {
 	if attempt != "" {
 		if err := ageAttempt(ctx, targetDSN, attempt, age); err != nil {
 			log.Fatalf("moving the time of an attempt: %v", err)
+		}
+		os.Exit(0)
+	}
+
+	if signIn != "" {
+		if err := ageSignIn(ctx, targetDSN, signIn, age); err != nil {
+			log.Fatalf("moving the time of a sign-in: %v", err)
 		}
 		os.Exit(0)
 	}

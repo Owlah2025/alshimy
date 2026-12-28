@@ -160,19 +160,7 @@ func ageAttempt(ctx context.Context, databaseURL, attempt string, by time.Durati
 	if by <= 0 || by > 4*time.Hour {
 		return fmt.Errorf("an attempt gets up to four hours older, not %s", by)
 	}
-	connection, err := pgx.Connect(ctx, databaseURL)
-	if err != nil {
-		return err
-	}
-	defer connection.Close(ctx)
-	moved, err := connection.Exec(ctx, `
+	return moveOne(ctx, databaseURL, "no attempt with this id runs", `
 		UPDATE exam_attempts SET started_at = started_at - $2::interval, deadline_at = deadline_at - $2::interval
 		 WHERE id = $1::uuid AND status = 'in_progress'`, attempt, by)
-	if err != nil {
-		return err
-	}
-	if moved.RowsAffected() != 1 {
-		return fmt.Errorf("no attempt with this id runs")
-	}
-	return nil
 }

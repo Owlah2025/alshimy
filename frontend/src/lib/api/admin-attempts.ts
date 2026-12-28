@@ -37,6 +37,12 @@ export type WholeAttempt = AttemptRow & { questions: MarkedQuestion[]; pass_pct:
 
 export type AttemptRows = { data: AttemptRow[]; total: number; page: number; page_size: number };
 
+/** One page of the attempts of an exam, and how many there are of each kind. */
+export type AttemptList = AttemptRows & { counts: { all: number; running: number; waiting: number; passed: number; failed: number } };
+
+/** The file for a spreadsheet, as a link: the browser saves what the server sends. */
+export const resultsFile = (exam: string) => `/api/v1/admin/exams/${encodeURIComponent(exam)}/attempts/file`;
+
 const one = (id: string) => `/attempts/${encodeURIComponent(id)}`;
 
 export const gradingApi = {
@@ -49,4 +55,5 @@ export const gradingApi = {
   /** `total` is what the page announced: that is released, or nothing. */
   release: (id: string, version: number, total: number) => adminRequest<WholeAttempt>("POST", `${one(id)}/release`, { version, body: { total } }),
   reopen: (id: string, version: number) => adminRequest<WholeAttempt>("POST", `${one(id)}/reopening`, { version }),
+  remove: (id: string, version: number) => adminRequest<void>("DELETE", one(id), { version }),
 };

@@ -94,6 +94,7 @@ export const settingsTabs = [
   { id: "channels", href: "/admin/settings?tab=channels" },
   { id: "questions", href: "/admin/settings?tab=questions" },
   { id: "schedule", href: "/admin/settings?tab=schedule" },
+  { id: "students", href: "/admin/settings?tab=students" },
 ] as const satisfies readonly (Section & { id: string })[];
 export type SettingsTab = (typeof settingsTabs)[number]["id"];
 

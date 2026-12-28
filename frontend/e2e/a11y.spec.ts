@@ -2,7 +2,7 @@ import fs from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { ADMIN, SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "./session/principals";
+import { ADMIN, EXAMINED, SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "./session/principals";
 import { ADMIN_PAGE_PACE_MS, signInWithSeededSession } from "./session/sign-in";
 import { MAINTENANCE_FILE } from "./visual/open-page";
 
@@ -37,6 +37,8 @@ const ADMIN_PAGES = [
   "/admin/settings?tab=channels",
   "/admin/settings?tab=questions",
   "/admin/settings?tab=schedule",
+  "/admin/settings?tab=students",
+  `/admin/students/${EXAMINED.graded.accountID}`,
 ];
 
 async function expectNoViolations(page: Page, label: string) {
