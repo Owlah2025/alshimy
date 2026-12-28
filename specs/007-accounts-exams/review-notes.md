@@ -109,6 +109,21 @@ since the merge before.
 Next.js also puts `app/not-found.tsx` into every page of the site, and with it came the player, the menus and the header of the
 public site. 006 found the same and its version is used here: only the page itself has the site around it.
 
+**Second round**, asked for by the coordinator, because `/admin/series` stood at the limit. What a page needs only
+after a press is now fetched in the quiet after its first load, or at the press when that comes first (`components/common/on-demand.tsx`):
+the menu of the phone, the menu of the panel, and the window of «مشاركة» with its menus. `/admin/series` fetches the lists behind its
+other tabs only when one of them is open, and the line of an upload no longer brings the whole uploader along. The limit is unchanged.
+
+Joining the small script files into larger ones (`splitChunks.minSize`) was measured too, twice each, one after the other on the same
+machine, and left out: the pages load 15 files instead of 21, and the score is no better.
+
+| Lighthouse, performance | `/` | series | lesson | `/admin/series` | `/`, live |
+|---|---|---|---|---|---|
+| as committed | 88, 88 | 87, 88 | 83, 85 | 88, 86 | 86, 86 |
+| with larger files | 86, 86 | 86, 85 | 84, 85 | 85, 87 | 83, 83 |
+
+This machine gives a few points less than CI's, where `418a883` had 85 to 88. CI's numbers decide.
+
 ## Listening on several devices, the server (T024, T025)
 
 - A place that was cleared is 0 of 0 with its time, not empty: an older change that arrives late must still lose against it.

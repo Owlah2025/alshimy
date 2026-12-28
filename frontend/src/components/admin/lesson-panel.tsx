@@ -24,12 +24,13 @@ import { followSource, takesThePlace, type FilmView } from "@/lib/upload/film-vi
 import { westernDigits } from "@/lib/upload/match";
 import { Attachments } from "./attachments";
 import { Notice, type NoticeValue } from "./notice";
-import { OwnVideoField, useFilmView } from "./own-video-field";
+import { OwnVideoField } from "./own-video-field";
 import { describe, Panel, textButtonClass } from "./panel";
 import { SourceSegmented } from "./source-segmented";
 import { StateSelect } from "./state-select";
 import { UploadField, type AutomaticFile } from "./upload-field";
 import { useAction } from "./use-action";
+import { useFilmView } from "./use-film-view";
 import { VideoReview } from "./video-review";
 
 const copy = strings.content.lesson;

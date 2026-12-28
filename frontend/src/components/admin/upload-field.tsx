@@ -11,25 +11,9 @@ import { useUpload } from "@/lib/upload/use-upload";
 import { cn } from "@/lib/utils";
 import { FileName } from "./file-name";
 import { textButtonClass } from "./panel";
+import { ProgressBar } from "./progress-bar";
 
 const copy = strings.content.upload;
-
-/** A thin progress bar (AdminContent artboard, the R2 box). */
-export function ProgressBar({ fraction, label }: { fraction: number; label: string }) {
-  const percent = Math.floor(fraction * 100);
-  return (
-    <div
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={percent}
-      className="h-1.5 w-full overflow-hidden rounded-pill bg-border"
-    >
-      <div className="h-full rounded-pill bg-primary" style={{ inlineSize: `${percent}%` }} />
-    </div>
-  );
-}
 
 /** What an upload is doing, in the dashed box of the AdminContent artboard. */
 export function UploadStatus({

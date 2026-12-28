@@ -8,23 +8,18 @@ import { contentApi, type Item } from "@/lib/api/content";
 import { formatDay } from "@/lib/formatters/date";
 import { formatBytes, formatDuration } from "@/lib/formatters/size";
 import { strings } from "@/lib/strings";
-import { filmView, takesThePlace, wasEnded, type FilmView } from "@/lib/upload/film-view";
+import { takesThePlace, wasEnded, type FilmView } from "@/lib/upload/film-view";
 import { acceptOf } from "@/lib/upload/upload";
 import { useFilmJobs, useUploads } from "@/lib/upload/upload-provider";
 import { cn } from "@/lib/utils";
 import { AroundFileName, FileName } from "./file-name";
 import { textButtonClass } from "./panel";
-import { ProgressBar } from "./upload-field";
+import { ProgressBar } from "./progress-bar";
 import { useAction } from "./use-action";
+import { useFilmView } from "./use-film-view";
 
 const copy = strings.content.ownVideo;
 const line = "mt-2 text-[13px] text-nav-muted";
-
-/** The film of one lesson as this browser and the server know it. */
-export function useFilmView(item: Item | null): FilmView {
-  const jobs = useFilmJobs();
-  return filmView(item, item ? (jobs.find((job) => job.itemID === item.id) ?? null) : null);
-}
 
 /**
  * «فيديو مرفوع» in the form of a lesson (spec 005, D7–D13, D20): choosing a film, and what became of

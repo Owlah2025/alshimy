@@ -15,7 +15,7 @@ import { acceptOf, UploadError } from "@/lib/upload/upload";
 import { useUpload, type UploadState } from "@/lib/upload/use-upload";
 import { cn } from "@/lib/utils";
 import { textButtonClass } from "../panel";
-import { ProgressBar } from "../upload-field";
+import { ProgressBar } from "../progress-bar";
 import { RecordingRow } from "./recording-row";
 
 const words = strings.desk.recorder;

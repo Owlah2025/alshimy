@@ -6,7 +6,7 @@ import { strings } from "@/lib/strings";
 import { useFilmJobs, useUploads } from "@/lib/upload/upload-provider";
 import { FileName } from "./file-name";
 import { textButtonClass } from "./panel";
-import { ProgressBar } from "./upload-field";
+import { ProgressBar } from "./progress-bar";
 
 const copy = strings.content.ownVideo;
 
