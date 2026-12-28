@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { clampPosition, initialPlayer, isRunning, nextSpeed, reducePlayer, SPEEDS, type PlayerEvent, type PlayerState, type Speed } from "./machine";
+import { clampPosition, hasMoved, initialPlayer, isRunning, nextSpeed, reducePlayer, SPEEDS, type PlayerEvent, type PlayerState, type Speed } from "./machine";
 
 const third = { id: "3", url: "https://media.test/3.mp3", duration: 100 };
 const fourth = { id: "4", url: "https://media.test/4.mp3", duration: 200 };
@@ -29,6 +29,16 @@ test("a remembered place is offered until the sound plays or moves", () => {
   assert.equal(reducePlayer(remembered, { type: "play" }).resumeFrom, null);
   assert.equal(reducePlayer(remembered, { type: "seek", position: 0 }).resumeFrom, null);
   assert.equal(reducePlayer(remembered, { type: "load", track: fourth }).resumeFrom, null);
+});
+
+test("another device went on: a paused lesson moves there and offers it, and one that plays is left alone", () => {
+  const paused = after({ type: "load", track: third, position: 40 }, { type: "play" }, { type: "playing" }, { type: "paused" }, { type: "restore", position: 70.5 });
+  assert.deepEqual([paused.position, paused.resumeFrom, paused.status], [70.5, 70.5, "paused"]);
+  for (const event of [{ type: "playing" }, { type: "ended" }, { type: "failed" }] as const) {
+    const busy = after({ type: "load", track: third, position: 40 }, event);
+    assert.equal(reducePlayer(busy, { type: "restore", position: 70 }), busy);
+  }
+  assert.equal(after({ type: "restore", position: 70 }).position, 0);
 });
 
 test("a lesson that the player lets go of leaves only the speed", () => {
@@ -113,4 +123,18 @@ test("a length nobody measured comes from the file", () => {
   assert.equal(reducePlayer(state, { type: "duration", duration: 61.5 }).duration, 61.5);
   assert.equal(reducePlayer(state, { type: "duration", duration: Number.POSITIVE_INFINITY }).duration, null);
   assert.equal(reducePlayer(state, { type: "duration", duration: Number.NaN }).duration, null);
+});
+
+test("a place is news only when it moved: what an element says after its pause is not, for hours later it would hide another device", () => {
+  const paused = after({ type: "load", track: third }, { type: "play" }, { type: "playing" }, { type: "time", position: 60.4 }, { type: "paused" });
+  assert.equal(hasMoved(null, paused), true);
+  assert.equal(hasMoved({ id: "another", position: 60.4, ended: false }, paused), true);
+  const kept = { id: third.id, position: 60.4, ended: false };
+  assert.equal(hasMoved(kept, paused), false);
+  assert.equal(hasMoved(kept, reducePlayer(paused, { type: "time", position: 60.7 })), false);
+  assert.equal(hasMoved({ ...kept, position: 59.9 }, paused), false, "over the edge of a second too");
+  assert.equal(hasMoved(kept, reducePlayer(paused, { type: "seek", position: 61.4 })), true);
+  assert.equal(hasMoved(kept, reducePlayer(paused, { type: "seek", position: 20 })), true);
+  assert.equal(hasMoved({ id: third.id, position: 199.8, ended: false }, after({ type: "load", track: { ...third, duration: 200 } }, { type: "play" }, { type: "ended" })), true);
+  assert.equal(hasMoved(null, initialPlayer), false);
 });

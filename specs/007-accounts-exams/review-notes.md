@@ -105,6 +105,11 @@ file in `lib/strings/`. Nothing else changed: 1,332 texts before and after, comp
 
 A word that 006 still adds to the old file goes into its area when 006 is merged in here.
 
+Next.js also puts `app/not-found.tsx` into every page of the site, so the panel downloaded the player, the menus and the header of the
+public site: 49 kB that it never shows. That page now asks for its parts when an address is not found
+(`components/public/unknown-address-on-request.tsx`). The server still sends it whole, also without JavaScript (`visibility.spec.ts`
+and `no-js.spec.ts` are unchanged). `/admin/series` went from 83 to 88 on the same machine.
+
 ## Listening on several devices, the server (T024, T025)
 
 - A place that was cleared is 0 of 0 with its time, not empty: an older change that arrives late must still lose against it.
@@ -113,3 +118,38 @@ A word that 006 still adds to the old file goes into its area when 006 is merged
 - The film is also the last one used when the sound has no place at all; data-model.md says so now.
 - A write holds the account's row (`FOR SHARE`) and asks for an active student. **Deleting an account (phase 12) has to change that
   row first and delete the rest after it**; then a late tab brings nothing back.
+
+## Listening on several devices, the browser (T023, T026, T027)
+
+- **When places are fetched**: at the first page of a visit, then at the next page or when the page comes back to the front, if the
+  last answer is older than 30 seconds. R7 said only the last; US4 scenario 1 speaks of the next page.
+- **A paused lesson moves**: the small player still holds a lesson that went on on another device. It moves to the newer place and
+  offers it, «هنكمّل من …». One that plays is left alone.
+- **Found by T027**: an element tells its place once more after its pause, a part of a second further. That was written down when the
+  page went away, with that moment, so a phone that was paused at 10:00 and closed an hour later hid the 20:00 of the laptop. A place
+  is written down now only when it moved by a second (`hasMoved` in `lib/player/machine.ts`).
+- **Found by T027 too**: the way of a call takes time, and the server takes a change for later by that much. A place that moved a few
+  milliseconds after the last one was put into a call could reach the server as the older of the two and was refused: it was lost
+  for the other devices. When a call is over, what changed since it was put together now gets the moment of its end (research R7).
+- **Two ways out**: the tab that signs out sends what waits first, for two seconds at most, and then empties the box. Every other tab
+  finds the mark gone or changed, closes its player, writes nothing, and a page of «حسابي» there loads again.
+- **A new password is no new sign-in**: the mark stays, so the box and the player of this device stay too.
+- **The page of a lesson** opens on the film or the sound that this device knows of. It does not switch by itself when the places of
+  the account come in a moment later; the place is offered on both.
+- **On a shared computer** what a visitor heard there goes into the account of whoever signs in (Q4), and stays on the computer.
+- The visitor without an account: `listening.spec.ts` compares every request with those of before.
+
+## Building an exam, the server (T028-T031)
+
+- `exams/content.go` has the whole shape of a question, `exams/versions.go` the rule of FR-019, `exams/builder.go` the rest. Nothing
+  outside this package reads a table of exams, except the purge of the trash (`content/trash.go`).
+- **What counts as structure**: the ids and the order of questions and options, the kind, the right answer, points and the longest
+  answer. Texts, explanation and notes are wording. The page makes the ids, so a changed text stays the same question.
+- **Publishing and a start**: publishing locks the exam, a start will read it `FOR SHARE`. A version that somebody began in that very
+  moment is therefore never replaced (`TestPublishingInTheMomentOfAStart`).
+- **Publishing twice** after a lost answer does nothing the second time and is no second line in the audit log.
+- **A series in the trash** keeps its exam as it is: every change is refused until it is restored. After 30 days an exam without an
+  attempt goes with it. One with attempts stays without its series, until its last attempt is gone (account deleted).
+- **Errors and the audit log** hold no word of a question: PostgreSQL describes a refused row with its values, so its error is
+  replaced by the name of the rule (`TestNoWordOfAnExamLeavesIt`).
+- `any_revealed` is about students who may enter again: whoever passed, and whoever waits for a grade, does not count.

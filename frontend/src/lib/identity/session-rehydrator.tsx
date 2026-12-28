@@ -2,7 +2,9 @@
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
+import { checkAccount, onLeavingAccount } from "./account-mark";
 import { asksAgain, usesSession } from "./restricted-navigation";
+import { dropSession } from "./session";
 import { askWhoIsSignedIn } from "./session-question";
 
 /**
@@ -28,5 +30,21 @@ export function SessionRehydrator() {
     void askWhoIsSignedIn({ again, signal: left.signal });
     return () => left.abort();
   }, [needed, again, pathname]);
+  // A student signed out in another tab (spec 007, FR-015): nothing of the account stays in this one either.
+  React.useEffect(() => {
+    const off = onLeavingAccount((elsewhere) => {
+      if (!elsewhere) return;
+      dropSession();
+      if (asksAgain(window.location.pathname)) window.location.reload();
+    });
+    const look = () => void checkAccount();
+    window.addEventListener("storage", look);
+    window.addEventListener("pageshow", look);
+    return () => {
+      off();
+      window.removeEventListener("storage", look);
+      window.removeEventListener("pageshow", look);
+    };
+  }, []);
   return null;
 }

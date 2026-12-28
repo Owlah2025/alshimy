@@ -13,7 +13,7 @@ import { ProblemError } from "@/lib/api/problem";
 import { enter } from "@/lib/identity/enter";
 import { passwordMaximum, passwordMinimum, validPassword } from "@/lib/identity/validation";
 import { postPasswordChangeDestination, roleRoot } from "@/lib/identity/return-to";
-import { enterSession } from "@/lib/identity/session";
+import { setSession } from "@/lib/identity/session";
 import { useReturnTo } from "@/lib/identity/use-return-to";
 import { useSessionView } from "@/lib/identity/use-session";
 import { strings } from "@/lib/strings";
@@ -115,7 +115,7 @@ export function PasswordChangeForm() {
       clearEntry();
       // The replacement session, including its new CSRF token, before any
       // navigation. The credential this form authenticated with is superseded.
-      enterSession(rotated);
+      setSession(rotated);
       enter(
         postPasswordChangeDestination(
           rotated.role,

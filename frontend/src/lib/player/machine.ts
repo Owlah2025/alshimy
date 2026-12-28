@@ -39,6 +39,8 @@ export type PlayerEvent<T extends Track = Track> =
   | { type: "retry" }
   | { type: "seek"; position: number }
   | { type: "speed"; speed: Speed }
+  /** Another device went on since: the place to go on from, unless this one plays (spec 007, FR-013). */
+  | { type: "restore"; position: number }
   /** What the element reports. */
   | { type: "playing" }
   | { type: "waiting" }
@@ -65,6 +67,19 @@ export function isRunning(state: PlayerState): boolean {
   return state.status === "playing" || state.status === "loading";
 }
 
+/** A place that was written down. */
+export type KeptPlace = { id: string; position: number; ended: boolean };
+
+/**
+ * Whether the lesson is somewhere else than what was written down last. An element tells its place once more after its
+ * pause, a part of a second further. Written down when the page goes away, hours later, that would count as heard then,
+ * and hide where another device went on since (spec 007, FR-013).
+ */
+export function hasMoved(kept: KeptPlace | null, { track, position, status }: PlayerState): boolean {
+  if (track === null) return false;
+  return kept?.id !== track.id || kept.ended !== (status === "ended") || Math.abs(kept.position - position) >= 1;
+}
+
 export function reducePlayer<T extends Track>(state: PlayerState<T>, event: PlayerEvent<T>): PlayerState<T> {
   if (event.type === "load") {
     const { track, position = 0 } = event;
@@ -84,6 +99,10 @@ export function reducePlayer<T extends Track>(state: PlayerState<T>, event: Play
     case "seek": {
       const position = clampPosition(event.position, state.duration);
       return { ...state, position, status: state.status === "ended" ? "paused" : state.status, resumeFrom: null };
+    }
+    case "restore": {
+      const position = clampPosition(event.position, state.duration);
+      return state.status === "paused" ? { ...state, position, resumeFrom: position } : state;
     }
     case "playing":
       return { ...state, status: "playing" };

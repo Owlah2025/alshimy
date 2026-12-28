@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { strings } from "@/lib/strings";
 import { deleteSession } from "@/lib/api/identity";
+import { leaveAccount } from "@/lib/identity/account-mark";
 import { clearSession, currentCSRFToken } from "@/lib/identity/session";
 import { noteSignOutFrom, signInPath } from "@/lib/identity/surface-access";
 import { cn } from "@/lib/utils";
@@ -46,9 +47,11 @@ export function useSignOut(): { signOut: () => Promise<void>; signingOut: boolea
   const [signingOut, setSigningOut] = React.useState(false);
 
   async function signOut() {
-    const csrf = currentCSRFToken();
     setSigningOut(true);
     try {
+      // The small player closes and the last places go to the account, while it is still open (spec 007, FR-015).
+      await leaveAccount();
+      const csrf = currentCSRFToken();
       // No token means this document never held a session, or already dropped
       // it. Returning early made the control do nothing at all — no local
       // clear, no navigation, no feedback — which is the one outcome a reader

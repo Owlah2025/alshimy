@@ -210,9 +210,15 @@ sound when both are the same.
 **No clock of a device is used.** The page sends how many seconds ago a change was, not when; the server subtracts it from its
 own time. A wrong clock is wrong by the same amount for both moments. Negative values count as "now".
 
+The way of a call takes time, and the server takes the change for later by that much. Two changes of one device a few
+milliseconds apart, in two calls, could so change their order, and the newer place was refused as the older one. When a call
+is over, what changed here since it was put together therefore gets the moment of its end. The form token is fetched before
+the seconds are counted.
+
 - Sending: at most 200 lessons in one call, one call at a time, 12 calls a minute for an account. The policy for this exists
   since Gradex (`ProtectedLearningProgressPolicy`) and is unused.
-- Fetching: with the first page of a visit, and when the page comes back to the front after more than 30 seconds.
+- Fetching: with the first page of a visit; then at the next page and when the page comes back to the front, if the last answer
+  is older than 30 seconds. US4 scenario 1 speaks of the next page, also on a laptop where the site stays open.
 - Signing in: the old box is sent once (Q4), then everything is fetched.
 - The box of the account keeps 2,000 lessons, the other one 500 as today.
 

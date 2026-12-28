@@ -122,6 +122,15 @@ export function clearSession(): void {
   publish(null);
 }
 
+/**
+ * Another tab signed out, or somebody else in: what this one holds is of a session that is over, and who is there now is an
+ * open question again.
+ */
+export function dropSession(): void {
+  resolution = "UNRESOLVED";
+  publish(null);
+}
+
 /** A sign-in that just happened: the session, and a new mark on this device. */
 export function enterSession(session: AuthenticatedSession): void {
   markAccount(session.role);
