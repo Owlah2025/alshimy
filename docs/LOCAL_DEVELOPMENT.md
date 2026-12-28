@@ -67,7 +67,7 @@ code arrives in Mailpit.
 ## 3. Questions to the sheikh, and the fake Telegram
 
 A new site takes no questions. Sign in as the admin and open http://localhost:3000/admin/settings?tab=questions →
-«استقبال الأسئلة»; then http://localhost:3000/ask shows its form. Answers by email arrive in Mailpit, whatever address was typed.
+«استقبال الأسئلة», and save; then http://localhost:3000/ask shows its form. Answers by email arrive in Mailpit, whatever address was typed.
 
 The bot is not connected unless you ask for it. This starts the stack with a Telegram that exists only in memory. The token is
 made up, and nothing leaves your machine:
