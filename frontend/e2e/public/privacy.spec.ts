@@ -1,7 +1,7 @@
 import { PUBLIC_PAGES } from "./pages";
 import { expect, test } from "./test";
 
-/** US8 of spec 004 — «الخصوصية», and the way to it from the end of every public page (FR-038). */
+/** US8 of spec 004 — «الخصوصية», and the way to it from the end of every public page (FR-038). US8 of 006 — what it says of questions (FR-040). */
 
 test("the page names what the site keeps, YouTube's rules and the address to write to", async ({ page }) => {
   await page.goto("/privacy");
@@ -10,11 +10,19 @@ test("the page names what the site keeps, YouTube's rules and the address to wri
     "المشاهدة والاستماع بدون حساب",
     "ما يبقى على جهازك",
     "لو أنشأت حسابًا",
+    "لو سألت الشيخ",
     "سجلات الخادم",
     "يوتيوب وفيسبوك",
     "خدمات نستخدمها",
     "للتواصل",
   ]);
+  await expect(main).toContainText("لا يحتاج الاستماع أو المشاهدة أو البحث ولا إرسال سؤال إلى حساب.");
+  // What is kept, how long, also of a question that waits, and in the backups.
+  await expect(main).toContainText("نحذف البريد والاسم ومعرّف المحادثة بعد 180 يومًا من الرد أو إغلاق السؤال، ويبقى السؤال والرد بدونها.");
+  await expect(main).toContainText("وما دام سؤالك ينتظر الرد فإننا نحتفظ بها، لأن الرد لا يصل إليك بدونها.");
+  await expect(main).toContainText("وقد تبقى في النسخ الاحتياطية المشفّرة حتى شهرين بعد الحذف.");
+  await expect(main).toContainText("قد ننشر السؤال بعد إعادة صياغته، والرد عليه، دون ما يدل عليك.");
+  await expect(main).toContainText("Resend، وهي تحتفظ بنسخة من الرسالة 30 يومًا، والردود على تليجرام عبر Telegram، وتنطبق عليها شروطه.");
   await expect(main).toContainText("YouTube API Services");
   await expect(main.getByRole("link", { name: "شروط خدمة يوتيوب" })).toHaveAttribute("href", "https://www.youtube.com/t/terms");
   await expect(main.getByRole("link", { name: "سياسة خصوصية جوجل" })).toHaveAttribute("href", "https://policies.google.com/privacy");

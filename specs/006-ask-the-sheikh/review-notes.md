@@ -330,9 +330,33 @@ twenty a day and the other specs of the panel ask too.
   those of «أسئلة قريبة».
 
 **Turned round on purpose**: `navigation.test.ts` and `e2e/layout.spec.ts` (the section is open), `e2e/public/home.spec.ts` (the card is there),
-`e2e/public/search.spec.ts` (one of the results for «الصلاة» is a question now).
+`e2e/public/search.spec.ts` (one of the results for «الصلاة» is a question now), `e2e/public/ask.spec.ts` (the card of a closed intake has its
+link to the answers). `e2e/public/about.spec.ts` looks for placeholders in brackets on every page; the text of the seeded answers, which is in
+brackets because nobody writes words for the sheikh, is taken out before it looks, and nothing else is.
 
 **New words for Ahmed**: `strings.desk.publish`, `strings.public.answers` and the placeholder of the search.
+
+## Part 7: what goes, and when (T057, T058)
+
+- **180 days are one constant**, `DetailsDays` in `questions/purge.go`. «الخصوصية» has the number from the web's own constant, and a test
+  compares the two.
+- The job takes 500 at a time and leaves out a question that an admin holds in that moment; an hour later it goes.
+- **Opened again, the days begin anew**, and a question that nobody finished keeps its asker, as «الخصوصية» says.
+- **Deleting a question** takes its rows and its private link at once. All recordings that ever belonged to it go with the next hourly run,
+  also one that was replaced before; a recording for everybody goes with the next run of each minute. A recording that was made for a
+  correction and never saved belongs to no question, so it goes after 30 days like every file that nobody took.
+- The audit log says `QUESTION_DELETED` with the code of the question and nothing else. The asker does not get another question for that day.
+- **A lock that could end in an error**: when Telegram refused an answer, the worker writes one for the email. An admin who changed the answer in
+  the same moment, and the worker, waited for each other until PostgreSQL ended one of them. The admin's lock lets the worker finish now, and the
+  change waits for it. `TestAChangeInTheMomentOfAnotherWay` failed with the lock of before.
+- «امسح السؤال نهائيًا» is in the menu of every question, so an answered one has the menu now too. After deleting, the page says so in the place of
+  the question, with the way to the next one.
+- The sentence «الأعداد» of D21 comes with the counting itself (T060): until then it would not be true.
+
+**Turned round on purpose**: `e2e/public/privacy.spec.ts` (one heading more).
+
+**New words for Ahmed**: `strings.desk.remove`, `removeAsk`, `removed`, and in `strings.public.privacy` the part `asked` and the changed sentences
+of `noAccount` and `services`.
 
 ## Repairs of 005 that came with this branch
 
@@ -361,7 +385,3 @@ twenty a day and the other specs of the panel ask too.
 - **The words are one file for each area** (`lib/strings/*.ts`), as on the branch of 007, so a page downloads the areas it shows. All 1,347
   words were compared with those of before: none is missing, new or different.
 - The limit, the number of measurements and the device of the Lighthouse check are untouched.
-
-## Still to do, from the reviews
-
-- T058: the hourly job empties the details of askers. The counts of earlier days go already (`questions/purge.go`; review of `d2cc569`).

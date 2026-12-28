@@ -157,8 +157,8 @@ assumed answers are built. Q1, Q5 and the 20 emails kept for codes are one const
 
 ## Phase 10: User Story 8 - Private stays private (P1)
 
-- [ ] T057 [P] [US8] Integration tests with a moved clock: 179 and 181 days, answered, closed, opened again, never answered; what is empty and what stays; the link works, sending again does not; deleting a question in every state, also a published one and one that is being delivered: rows, files after the next run, counters, link (FR-037, FR-038, SC-009)
-- [ ] T058 [US8] `questions/purge.go`, its loop, deleting in the panel with its window; «الخصوصية» with D21, the number of days from the same constant and the sentence about questions that still wait, `e2e/public/` for its sentences (FR-037, FR-038, FR-040)
+- [x] T057 [P] [US8] Integration tests with a moved clock: 179 and 181 days, answered, closed, opened again, never answered; what is empty and what stays; the link works, sending again does not; deleting a question in every state, also a published one and one that is being delivered: rows, files after the next run, counters, link (FR-037, FR-038, SC-009)
+- [x] T058 [US8] `questions/purge.go`, its loop, deleting in the panel with its window; «الخصوصية» with D21, the number of days from the same constant and the sentence about questions that still wait, `e2e/public/` for its sentences (FR-037, FR-038, FR-040)
 - [ ] T061 [US8] **The search over everything**, on the whole stack with the fakes: a question with a marked email, name, chat and wording is asked, connected, answered with a recording, changed, published, taken back, published again and purged. Looked through for each mark: every table, every key in Redis, every line of all programs, also PostgreSQL's after a row that breaks a rule, the HTML of every page, every answer of the public and the admin routes, the emails and messages to others, the outbox and the audit log. Allowed places are a list in the test, with a reason each (FR-009, FR-033, FR-039, SC-008)
 
 ---

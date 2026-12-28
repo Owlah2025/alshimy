@@ -183,6 +183,10 @@ func TestAnsweringOverHTTP(t *testing.T) {
 	}
 	desk.press(http.MethodGet, "/questions/:id", &spam, "", http.StatusOK, `"close_reason":"duplicate"`)
 	desk.press(http.MethodPost, "/questions/:id/reopen", &spam, "", http.StatusOK, `"status":"received"`)
+	if gone := desk.press(http.MethodDelete, "/questions/:id", &spam, "", http.StatusNoContent, ""); gone.Body.Len() != 0 {
+		t.Errorf("deleting answered %s", gone.Body)
+	}
+	desk.press(http.MethodGet, "/questions/:id", &spam, "", http.StatusNotFound, "NOT_FOUND")
 
 	desk.press(http.MethodPut, "/question-intake", nil, `{"open":false,"message":" رسالة تجريبية "}`, http.StatusOK, `{"open":false,"message":"رسالة تجريبية"}`)
 
@@ -222,6 +226,8 @@ func TestWhatTheInboxRefuses(t *testing.T) {
 		{"a tab that is none", http.MethodGet, "/questions?tab=all", nil, "", 422, `"pointer":"#/tab"`},
 		{"a question that is none", http.MethodGet, "/questions/:id", &nobody, "", 404, "NOT_FOUND"},
 		{"an id that is none", http.MethodPut, "/questions/:id/draft", &broken, deskAnswer("x", "private"), 404, "NOT_FOUND"},
+		{"deleting an old version", http.MethodDelete, "/questions/:id", &stale, "", 409, "EDIT_CONFLICT"},
+		{"deleting a question that is none", http.MethodDelete, "/questions/:id", &nobody, "", 404, "NOT_FOUND"},
 		{"an answer without a part", http.MethodPost, "/questions/:id/answer", &fresh, deskAnswer("", "private"), 422, "ANSWER_EMPTY"},
 		{"a visibility that is none", http.MethodPost, "/questions/:id/answer", &fresh, deskAnswer("x", "public"), 422, `"pointer":"#/visibility"`},
 		{"two wrong fields", http.MethodPut, "/questions/:id/draft", &fresh, `{"text":"x","item_at_sec":3}`, 422, `"pointer":"#/visibility"`},

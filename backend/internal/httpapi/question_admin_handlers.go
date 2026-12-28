@@ -22,6 +22,7 @@ func mountQuestionAdminRoutes(admin *gin.RouterGroup, foundation *QuestionFounda
 	desk.POST("/search", body[questionSearchBody](), h.search)
 	desk.POST("/close", body[closeQuestionsBody](), h.closeMany)
 	desk.GET("/:id", h.read)
+	desk.DELETE("/:id", withVersion(h.remove))
 	desk.GET("/:id/voice", h.voice)
 	desk.PUT("/:id/draft", body[answerBody](), withVersion(h.saveDraft))
 	desk.POST("/:id/answer", body[answerBody](), withVersion(h.send))
@@ -109,6 +110,14 @@ func (h *questionAdminHandlers) closeMany(c *gin.Context) {
 func (h *questionAdminHandlers) read(c *gin.Context) {
 	question, err := h.inbox.Get(c.Request.Context(), c.GetString(ctxUserIDKey), c.Param("id"))
 	answerQuestion(c, question, err)
+}
+
+func (h *questionAdminHandlers) remove(c *gin.Context, version int) {
+	if err := h.inbox.Delete(c.Request.Context(), contentActor(c), c.Param("id"), version); err != nil {
+		writeQuestionAdminProblem(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func (h *questionAdminHandlers) voice(c *gin.Context) {

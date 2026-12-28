@@ -266,8 +266,10 @@ test("a page that is left or closed in the middle keeps the draft, and a draft c
   await expect(text(again)).toBeVisible();
 });
 
+let corrected: Awaited<ReturnType<typeof asked>>;
+
 test("a sent answer changes only by «عدّل», and asks before a correction is lost", async ({ context }) => {
-  const question = await asked("corrected", "سؤال تجريبي عن قضاء الصيام");
+  const question = (corrected = await asked("corrected", "سؤال تجريبي عن قضاء الصيام"));
   const page = await signIn(context);
   await page.goto(question.page);
   await text(page).fill("[الرد القديم]");
@@ -315,6 +317,37 @@ test("a sent answer changes only by «عدّل», and asks before a correction i
   const newest = page.getByTestId("deliveries").getByRole("listitem").first();
   await expect(newest).toHaveText("بيتبعت…");
   await expect(newest).toHaveText(/^اتبعت بالإيميل · /);
+});
+
+test("a question is deleted for ever, and then its link opens nothing", async ({ context }) => {
+  const page = await signIn(context);
+  await page.goto(corrected.page);
+  await menu(page, "امسح السؤال نهائيًا");
+  const asking = page.getByTestId("delete-question");
+  await expect(asking).toContainText("السؤال والرد والتسجيل وبيانات السائل هيتمسحوا، ورابط المتابعة هيقف. مفيش رجوع.");
+  await expectAccessible(page, "the window before deleting");
+  await asking.getByRole("button", { name: "إلغاء" }).click();
+  await expect(page.getByRole("button", { name: "خيارات السؤال" })).toBeFocused();
+
+  // Another admin changed it meanwhile: the window says so, and nothing goes.
+  const admin = await signedInAdmin();
+  const [{ id: category }] = (await admin.send("GET", "/categories")).data as { id: string }[];
+  const { version } = await admin.send("GET", `/questions/${corrected.id}`);
+  await admin.send("PUT", `/questions/${corrected.id}/category`, { category_id: category }, version);
+  await admin.close();
+  await menu(page, "امسح السؤال نهائيًا");
+  await asking.getByRole("button", { name: "امسح نهائيًا" }).click();
+  await expect(asking.getByRole("alert")).toHaveText("اتعدّل من حد تاني؛ حدّث الصفحة");
+  await page.reload();
+  await menu(page, "امسح السؤال نهائيًا");
+  await asking.getByRole("button", { name: "امسح نهائيًا" }).click();
+  await expect(page.getByTestId("deleted")).toHaveText("السؤال اتمسح نهائيًا.");
+  await expect(page.getByTestId("deleted")).toBeFocused();
+  await expectAccessible(page, "after deleting");
+
+  const visitor = await context.newPage();
+  await visitor.goto(corrected.track);
+  await expect(visitor.getByText("مفيش سؤال بالرابط ده.")).toBeVisible();
 });
 
 test("the tab «الأسئلة» of the settings says how many a day, and holds the sheikh's introduction", async ({ context }) => {

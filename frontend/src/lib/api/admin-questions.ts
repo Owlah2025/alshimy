@@ -141,6 +141,8 @@ export const questionsApi = {
   takeBack: (id: string, version: number) => adminRequest<Question>("DELETE", `/questions/${id}/publication`, { version }),
   putFirst: (id: string, version: number, featured: boolean) =>
     adminRequest<Question>("PUT", `/questions/${id}/featured`, { version, body: { featured } }),
+  /** For ever, with everything in it. */
+  remove: (id: string, version: number) => adminRequest<void>("DELETE", `/questions/${id}`, { version }),
   reopen: (id: string, version: number) => adminRequest<Question>("POST", `/questions/${id}/reopen`, { version }),
   /** Public lessons, as a visitor finds them. Null when nobody answered. */
   lessons: async (words: string) => {
