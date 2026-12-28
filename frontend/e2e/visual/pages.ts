@@ -121,12 +121,13 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
   // 005 opens «فيديو مرفوع» in the form of a lesson. On 2026-12-25 he accepted that form on every picture that has it, the table
   // with films of ours, the changed privacy page, every state of a film in that form and on the page of its lesson, and the
   // styleguide.
+  // On 2026-12-28 he accepted the pages of 006, the questions and the front page of the panel, and their lines in the menus.
   base: [
     accepted("auth-login", "/auth/login"),
     accepted("human-check-box", "/auth/login#asked"),
     accepted("maintenance", MAINTENANCE),
     accepted("admin-menu", "/admin#menu"),
-    ...["full", "quiet", "faults"].map((day) => ({ ...accepted(`admin-dashboard-${day}`, `/admin#${day}`), accepted: false })),
+    ...["full", "quiet", "faults"].map((day) => accepted(`admin-dashboard-${day}`, `/admin#${day}`)),
     accepted("admin-series", "/admin/series"),
     accepted("admin-series-tab-items", "/admin/series?tab=items"),
     accepted("admin-series-tab-taxonomy", "/admin/series?tab=taxonomy"),
@@ -151,17 +152,17 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("schedule-empty", "/schedule"),
     accepted("about-empty", "/about"),
     accepted("admin-settings-tab-schedule-empty", "/admin/settings?tab=schedule"),
-    { ...accepted("admin-settings-tab-questions", "/admin/settings?tab=questions"), accepted: false },
-    { ...accepted("admin-questions", "/admin/questions"), accepted: false },
+    accepted("admin-settings-tab-questions", "/admin/settings?tab=questions"),
+    accepted("admin-questions", "/admin/questions"),
     ...INBOX_STATES.map((state) => {
       const tab = ["drafts", "answered", "closed", "to_publish", "published"].includes(state) ? `?tab=${state}` : "";
-      return { ...accepted(`admin-questions-${state.replace("_", "-")}`, `/admin/questions${tab}#inbox-${state}`), accepted: false };
+      return accepted(`admin-questions-${state.replace("_", "-")}`, `/admin/questions${tab}#inbox-${state}`);
     }),
-    { ...accepted("admin-not-found", "/admin/questions/00000000-0000-0000-0000-000000000000"), accepted: false, status: 404 },
+    { ...accepted("admin-not-found", "/admin/questions/00000000-0000-0000-0000-000000000000"), status: 404 },
     // The intake is closed until an admin opens it (006, D4).
-    { ...accepted("ask-closed", "/ask"), accepted: false },
+    accepted("ask-closed", "/ask"),
     // Nothing is published in this set (006).
-    { ...accepted("qa-empty", "/qa"), accepted: false },
+    accepted("qa-empty", "/qa"),
     // Exams, grading and students (007).
     waits("admin-exams", "/admin/exams"),
     ...BUILD_STATES.map((state) => waits(`admin-exam-${state}`, `/admin/exams/${SEEDED_SERIES_ID}#build-${state}`)),
@@ -198,13 +199,13 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("category", "/category/رقائق"),
     accepted("schedule", "/schedule"),
     accepted("about", "/about"),
-    { ...accepted("ask", "/ask"), accepted: false },
-    ...ASK_STATES.map((state) => ({ ...accepted(`ask-${state}`, `/ask#ask-${state}`), accepted: false })),
-    ...TRACK_STATES.map((state) => ({ ...accepted(`track-${state}`, `/ask/track/picture#track-${state}`), accepted: false })),
-    { ...accepted("qa", "/qa"), accepted: false },
-    { ...accepted("qa-none", "/qa?q=زلزال"), accepted: false },
-    { ...accepted("question", `/qa/${KAHF.address}`), accepted: false },
-    ...DESK_STATES.map((state) => ({ ...accepted(`admin-question-${state}`, `/admin/questions/${SEEDED_QUESTION_ID}#desk-${state}`), accepted: false })),
+    accepted("ask", "/ask"),
+    ...ASK_STATES.map((state) => accepted(`ask-${state}`, `/ask#ask-${state}`)),
+    ...TRACK_STATES.map((state) => accepted(`track-${state}`, `/ask/track/picture#track-${state}`)),
+    accepted("qa", "/qa"),
+    accepted("qa-none", "/qa?q=زلزال"),
+    accepted("question", `/qa/${KAHF.address}`),
+    ...DESK_STATES.map((state) => accepted(`admin-question-${state}`, `/admin/questions/${SEEDED_QUESTION_ID}#desk-${state}`)),
     // Accounts and exams (007).
     waits("signup", "/auth/signup"),
     ...(["hint", "wrong", "full", "code", "code-wrong", "stopped", "done"] as const).map((state) => waits(`signup-${state}`, `/auth/signup#sign-${state}`)),

@@ -441,8 +441,8 @@ Afterwards the logs of the API and the worker had no address, no private link, n
 
 ## Pictures (T066)
 
-CI takes every picture at 390 and 1440 px, light and dark, twice, and puts them into `screenshots/` beside this file. **None of what follows is
-accepted**; that is Ahmed's word alone, and until then the two jobs "Screenshots (baselines, …)" stay red.
+CI takes every picture at 390 and 1440 px, light and dark, twice, and puts them into `screenshots/` beside this file. **Ahmed accepted all of
+what follows in chat on 2026-12-28**, and CI compares every one of them from now on.
 
 **New pages.** Every question, name and answer in them is invented, and nothing of them is stored.
 
@@ -516,7 +516,7 @@ a recording (one line under it). The emails and the messages of the bot are no p
   each page, so the panel downloaded the public header, footer, theme switch and player: about 35 KB of 205 KB of script. It wears the site only
   as a page of its own now.
 - **What looks different, for Ahmed:** a record of the panel that does not exist says «not found» inside the panel now, beside the menu, and not
-  in the public site (`app/admin/not-found.tsx`). The words are the same. There is no picture of it yet (T066).
+  in the public site (`app/admin/not-found.tsx`). The words are the same. Its picture is `admin-not-found`.
 - **`/en` is an unknown address like any other.** Its own page is gone.
 - **The words are one file for each area** (`lib/strings/*.ts`), as on the branch of 007, so a page downloads the areas it shows. All 1,347
   words were compared with those of before: none is missing, new or different.
