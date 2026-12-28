@@ -367,9 +367,12 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 	"GET /api/v1/schedule":                     {Method: http.MethodGet, Path: "/api/v1/schedule", Class: ClassAnonymous},
 	"GET /api/v1/about":                        {Method: http.MethodGet, Path: "/api/v1/about", Class: ClassAnonymous},
 	// Asking the sheikh (spec 006). All belong to people without an account.
-	"GET /api/v1/ask":                {Method: http.MethodGet, Path: "/api/v1/ask", Class: ClassAnonymous},
-	"POST /api/v1/questions":         {Method: http.MethodPost, Path: "/api/v1/questions", Class: ClassAnonymous},
-	"POST /api/v1/questions/similar": {Method: http.MethodPost, Path: "/api/v1/questions/similar", Class: ClassAnonymous},
+	"GET /api/v1/public-questions":         {Method: http.MethodGet, Path: "/api/v1/public-questions", Class: ClassAnonymous},
+	"GET /api/v1/public-questions/search":  {Method: http.MethodGet, Path: "/api/v1/public-questions/search", Class: ClassAnonymous},
+	"GET /api/v1/public-questions/:number": {Method: http.MethodGet, Path: "/api/v1/public-questions/:number", Class: ClassAnonymous},
+	"GET /api/v1/ask":                      {Method: http.MethodGet, Path: "/api/v1/ask", Class: ClassAnonymous},
+	"POST /api/v1/questions":               {Method: http.MethodPost, Path: "/api/v1/questions", Class: ClassAnonymous},
+	"POST /api/v1/questions/similar":       {Method: http.MethodPost, Path: "/api/v1/questions/similar", Class: ClassAnonymous},
 	// The private page of a question. Its link is the right to see it.
 	"GET /api/v1/question-track":       {Method: http.MethodGet, Path: "/api/v1/question-track", Class: ClassAnonymous},
 	"GET /api/v1/question-track/voice": {Method: http.MethodGet, Path: "/api/v1/question-track/voice", Class: ClassAnonymous},

@@ -29,6 +29,16 @@ func TestEveryPublicReadIsFast(t *testing.T) {
 	audio, _ := s.file("AUDIO", "audio/mpeg", "mp3", 4000)
 	s.exec(`UPDATE items SET audio_asset_id = $1::uuid WHERE series_id = $2::uuid AND number = 300`, audio, long)
 	s.exec(`UPDATE items SET description = repeat('شرح باب من أبواب الكتاب مع ذكر الأدلة والمسائل. ', 20)`)
+	// The answers of some years (spec 006).
+	number := s.answer("سؤال عن باب من أبواب الصلاة", "فقه", "2026-01-01")
+	s.exec(`SET session_replication_role = replica;
+		INSERT INTO questions (request_id, code, track_hash, email, body, category_id, channel, status, finished_at, public_title, public_body, public_number, published_at, published_by)
+		SELECT gen_random_uuid(), 'Q-' || translate(lpad(to_hex(n), 5, 'Z'), '01abcdef', 'GHABCDEF'), sha256(n::text::bytea), 'asker@example.test', q.body, q.category_id,
+			'email', 'answered', q.finished_at, 'سؤال عن مسألة رقم ' || n, repeat('كلام عن شرح باب من أبواب الفقه. ', 10), nextval('question_public_numbers'), q.published_at, q.published_by
+		  FROM questions q, generate_series(100, 2099) n;
+		INSERT INTO answers (question_id, body, visibility, drafted_by, sent_by, sent_at)
+		SELECT id, repeat('[نص رد الشيخ] شرح باب من أبواب الكتاب مع ذكر المسائل. ', 20), 'publishable', id, id, now() FROM questions WHERE public_number > 1;
+		SET session_replication_role = DEFAULT`)
 	s.exec(`ANALYZE`)
 	var records, remembered string
 	s.scan(&records, `SELECT count(series_id) || ' ' || count(*) FILTER (WHERE series_id IS NULL) FROM items`)
@@ -37,7 +47,7 @@ func TestEveryPublicReadIsFast(t *testing.T) {
 	}
 	s.scan(&remembered, `SELECT id::text FROM items WHERE audio_asset_id IS NOT NULL`)
 
-	number := 300
+	lesson := 300
 	for name, read := range map[string]func() error{
 		"home":       func() error { _, err := s.store.Home(s.ctx); return err },
 		"categories": func() error { _, err := s.store.Categories(s.ctx); return err },
@@ -51,15 +61,19 @@ func TestEveryPublicReadIsFast(t *testing.T) {
 			return err
 		},
 		"around a lesson": func() error {
-			_, err := s.store.Lessons(s.ctx, "شرح-كتاب-طويل", LessonsQuery{Around: &number})
+			_, err := s.store.Lessons(s.ctx, "شرح-كتاب-طويل", LessonsQuery{Around: &lesson})
 			return err
 		},
 		"its index":    func() error { _, err := s.store.Index(s.ctx, "شرح-كتاب-طويل"); return err },
-		"a lesson":     func() error { _, err := s.store.Lesson(s.ctx, "شرح-كتاب-طويل", number); return err },
+		"a lesson":     func() error { _, err := s.store.Lesson(s.ctx, "شرح-كتاب-طويل", lesson); return err },
 		"playback":     func() error { _, err := s.store.Playback(s.ctx, remembered); return err },
 		"search, many": func() error { _, err := s.store.Search(s.ctx, "شرح باب"); return err },
 		"search, none": func() error { _, err := s.store.Search(s.ctx, "زلزال"); return err },
 		"the site map": func() error { _, err := s.store.Sitemap(s.ctx); return err },
+		"answers":      func() error { _, err := s.store.ListQuestions(s.ctx, "فقه", 7); return err },
+		"an answer":    func() error { _, err := s.store.Question(s.ctx, number); return err },
+		"many answers": func() error { _, err := s.store.FindQuestions(s.ctx, "شرح باب", "فقه"); return err },
+		"their map":    func() error { _, err := s.store.QuestionAddresses(s.ctx); return err },
 	} {
 		// The middle of five, so that one pause of a busy test machine decides nothing.
 		times := make([]time.Duration, 5)

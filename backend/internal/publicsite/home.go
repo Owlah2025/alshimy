@@ -17,6 +17,7 @@ type Home struct {
 	Ongoing    []SeriesCard
 	Latest     []LatestRow
 	Categories []CategoryCount
+	Questions  []QuestionLine
 }
 
 // HeroSeries is the series the front page opens with.
@@ -120,6 +121,9 @@ func (s *Store) Home(ctx context.Context) (Home, error) {
 	if err != nil {
 		return home, err
 	}
-	home.Categories, err = s.Categories(ctx)
+	if home.Categories, err = s.Categories(ctx); err != nil {
+		return home, err
+	}
+	home.Questions, err = s.questionsForHome(ctx)
 	return home, err
 }

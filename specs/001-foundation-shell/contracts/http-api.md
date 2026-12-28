@@ -74,6 +74,9 @@ POST /api/v1/email-verification-code-resends
 POST /api/v1/email-verifications
 POST /api/v1/password-reset-requests
 POST /api/v1/password-resets
+GET /api/v1/public-questions
+GET /api/v1/public-questions/search
+GET /api/v1/public-questions/:number
 GET /api/v1/ask
 POST /api/v1/questions
 POST /api/v1/questions/similar
