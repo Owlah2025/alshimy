@@ -34,7 +34,7 @@ test("a visitor goes from the series to the rules, and leaves for an account tha
   await expect(page.getByRole("button", { name: "ابدأ الاختبار" })).toHaveCount(0);
 
   const entry = page.getByRole("region", { name: "ادخل بحسابك عشان تبدأ" });
-  const back = new RegExp(`returnTo=${encodeURIComponent(`/exams/${encodeURIComponent(NAWAWI.slug)}`).replaceAll("%", "%")}`);
+  const back = new RegExp(`returnTo=${encodeURIComponent(`/exams/${encodeURIComponent(NAWAWI.slug)}`)}`);
   await expect(entry.getByRole("link", { name: "حساب جديد" })).toHaveAttribute("href", back);
   await expect(entry.getByRole("link", { name: "تسجيل الدخول" })).toHaveAttribute("href", back);
 });
@@ -101,7 +101,7 @@ test("without an open exam the list says so", async ({ page }) => {
   const admin = await signedInAdmin();
   const exams = await Promise.all([NAWAWI.id, SHUJA.id].map(async (series) => (await admin.send("GET", `/series/${series}/exam`)) as { id: string; version: number }));
   try {
-    for (const exam of exams) exam.version = ((await admin.send("POST", `/exams/${exam.id}/close`, undefined, exam.version)) as { version: number }).version;
+    for (const exam of exams) exam.version = ((await admin.send("DELETE", `/exams/${exam.id}/publication`, undefined, exam.version)) as { version: number }).version;
     await page.goto("/exams");
     await expect(page.getByRole("heading", { name: "لسه مفيش اختبارات مفتوحة" })).toBeVisible();
     await expect(card(page)).toHaveCount(0);
@@ -109,7 +109,7 @@ test("without an open exam the list says so", async ({ page }) => {
     await expect(page).toHaveURL("/series");
   } finally {
     // The last one becomes the newest, as before.
-    for (const exam of exams.reverse()) await admin.send("POST", `/exams/${exam.id}/publish`, {}, exam.version);
+    for (const exam of exams.reverse()) await admin.send("POST", `/exams/${exam.id}/publication`, {}, exam.version);
     await admin.close();
   }
   await page.goto("/exams");
