@@ -69,7 +69,7 @@ Section paths are Latin; item slugs are Arabic [PROPOSAL].
   - Paginated at 50 per page [PROPOSAL].
   - Ascending by number, with a toggle for newest first.
 - **Exam card** (`BR-E2`): shown when the exam is open. It displays the award type (شهادة / إجازة / بدون), duration, pass mark and attempts left, with the button **"ادخل الاختبار"**.
-  - After signing in the card also says what is left, runs, waits or was passed (`007`). It names the award that comes with the exam and has no button for it until `008`.
+  - After signing in the card also says what is left, runs, waits or was passed (`007`). It names no award until `008` (§8).
   - If an exam exists but the series is still ongoing, show "الاختبار متاح بعد اكتمال السلسلة" [PROPOSAL].
 
 ### 4.4 Lesson page — `/series/{slug}/{number}`
@@ -313,7 +313,7 @@ after `009` is released to a running site.
 | `005` | M5 | R2 video |
 | `006` | M6 | Ask the sheikh, with its card and the latest Q&As on the home page, and published Q&A in the search. [DECIDED 2026-12-23] Also the admin dashboard (الرئيسية), when there are questions to show; until then `/admin` opens السلاسل والدروس |
 | `007` | M7 | Accounts and exams, including essay grading |
-| `008` | M8 | Awards |
+| `008` | M8 | Awards. [DECIDED 2026-12-28] They come after the launch (`010`). Until then no page for visitors and students says anything of a certificate or an ijazah; the award type stays in the admin panel and in the data |
 | `009` | Deployment | VPS, domain, Cloudflare, R2 buckets, backups; Turnstile on sign-in, sign-up, the code by email and password reset; the sessions list with "sign out everywhere". [DECIDED 2026-12-23] The links to اسأل الشيخ, and to every other section that is not built, are hidden until its feature opens it, and its address answers "not found" |
 | `010` | M9 | Launch |
 

@@ -96,7 +96,7 @@
     network to all addresses. Sign-up and a new password are counted apart for the address and together for the network.
 - **BR-A2** [DECIDED + PROPOSAL validation] The full name is exactly what appears on certificates and ijazahs.
   - Validation: **at least three words**, Arabic letters and spaces only, 6–60 characters.
-  - The form warns: "الاسم ده هو اللي هيتكتب في الشهادة أو الإجازة".
+  - The form warns: "الاسم ده هو اللي هيتكتب في الشهادة أو الإجازة". [DECIDED 2026-12-28] Not before `008` opens.
 - **BR-A3** [PROPOSAL] **Name lock:** students may edit their name until their first award request or issue.
   - After that, only an admin can change it (audit-logged).
   - `007` builds the lock and the refusal; `008` sets the lock, because there is no award before it.
@@ -208,6 +208,8 @@
 - **BR-E12** [DECIDED 2026-12-18] While an attempt is `pending_grading`, the student can't start another attempt. The timer rules (`BR-E6`) apply to essay answers too; they autosave.
 
 ## W — Awards: certificate (شهادة) and ijazah (إجازة)
+
+[DECIDED 2026-12-28] All of this comes with `008`, after the launch. Until then only the admin panel names the award of a series.
 
 - **BR-W1** [DECIDED] An admin sets the award type per series: **none / شهادة / إجازة**.
 - **BR-W2** [DECIDED] Eligibility: passing the series exam (best **graded** attempt ≥ pass mark).

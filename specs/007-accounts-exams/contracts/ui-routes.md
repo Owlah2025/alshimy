@@ -98,8 +98,9 @@ an attempt runs the window says so and still allows it.
   محاولات», the sentence for the award type, «ادخل الاختبار». For a student: «باقي لك محاولتين», «كمّل الاختبار», «بانتظار
   التصحيح», «ناجح · 80%», «خلّصت محاولاتك · أفضل نتيجة 45%». The series goes on: «الاختبار متاح بعد اكتمال السلسلة», no button.
 - The sentence by award: ijazah as drawn; certificate «اختياري. الشهادة بتطلع بعد النجاح.»; none «اختياري. عشان تراجع اللي
-  سمعته.» **Until 008** the first two say what is true: «اختياري. طلب الإجازة هيفتح قريب، ونتيجتك محفوظة.» and «اختياري.
-  الشهادات هتفتح قريب، ونتيجتك محفوظة.»
+  سمعته.» **Until 008** the first two are «اختياري. نتيجتك محفوظة.»
+- **No page of a visitor or a student speaks of certificates or ijazahs until 008** (Ahmed, 2026-12-28): no «عليها إجازة» on a
+  series, and the form of a new account says only what a name must be. The panel still sets and shows the award.
 - **Page**: as the first state of the artboard; the numbers in the text come from the exam, the sentence about essays only
   when there are some. Signed out: «ادخل بحسابك عشان تبدأ», with «حساب جديد» and «تسجيل الدخول», both leading back. Incomplete
   name: the field right there. Then «ابدأ الاختبار» with the window of D12: «ابدأ دلوقتي», «مش دلوقتي».

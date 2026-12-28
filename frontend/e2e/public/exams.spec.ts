@@ -23,7 +23,7 @@ test("a visitor goes from the series to the rules, and leaves for an account tha
   await expect(card(page)).toHaveCount(1);
   await expect(card(page).getByRole("heading", { name: "اختبار السلسلة متاح" })).toBeVisible();
   await expect(card(page)).toContainText(FACTS);
-  await expect(card(page)).toContainText("اختياري. طلب الإجازة هيفتح قريب، ونتيجتك محفوظة.");
+  await expect(card(page)).toContainText("اختياري. نتيجتك محفوظة.");
   await card(page).getByRole("link", { name: "ادخل الاختبار" }).click();
 
   await expect(page).toHaveURL(`/exams/${encodeURIComponent(NAWAWI.slug)}`);
@@ -43,11 +43,21 @@ test("a visitor goes from the series to the rules, and leaves for an account tha
   await expect(entry.getByRole("link", { name: "تسجيل الدخول" })).toHaveAttribute("href", back);
 });
 
+/** Both series have an award in the panel. Its words come back with 008 (`lib/awards.ts`). */
+test("no page of a visitor speaks of certificates or ijazahs", async ({ page }) => {
+  const pages = ["/", "/series", `/series/${NAWAWI.slug}`, `/series/${SHUJA.slug}`, `/series/${NAWAWI.slug}/3`, `/search?q=${encodeURIComponent("شرح")}`];
+  for (const path of [...pages, "/exams", `/exams/${NAWAWI.slug}`, `/exams/${SHUJA.slug}`, "/auth/signup", "/auth/login", "/auth/reset", "/privacy"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 }), path).toBeVisible();
+    await expect(page.locator("body"), path).not.toContainText(/[إا]جاز|شهاد/);
+  }
+});
+
 test("the list has the open exams, the newest first", async ({ page }) => {
   await page.goto("/exams");
   await expect(card(page).getByRole("heading")).toHaveText([NAWAWI.title, SHUJA.title]);
   await expect(card(page).last()).toContainText("4 أسئلة · 10 دقائق · النجاح 70% · محاولتين");
-  await expect(card(page).last()).toContainText("اختياري. الشهادات هتفتح قريب، ونتيجتك محفوظة.");
+  await expect(card(page).last()).toContainText("اختياري. نتيجتك محفوظة.");
   await page.getByRole("link", { name: `ادخل اختبار ${SHUJA.title}` }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(SHUJA.title);
   await expect(page.getByText("بيتصحح على طول، والنتيجة بتظهر أول ما تسلّم.")).toBeVisible();

@@ -59,7 +59,7 @@ Ahmed answered Q1 to Q16 on the same day: all as proposed.
 
 | Where | Words |
 |---|---|
-| Name, after three words | «تمام. ده اللي هيتكتب في الشهادة أو الإجازة، ومش هيتغير بعد أول طلب إجازة.» |
+| Name, empty and after three words | «اسمك واسم الأب واسم الجد، بحروف عربية.» «تمام.» |
 | Name, refused | «اكتب الاسم بحروف عربية بس.» «اكتب الاسم من غير تشكيل.» «اكتب الاسم كامل من غير اختصار.» «الاسم طويل. الحد 60 حرف.» |
 | Password | «لسه قصيرة: 8 حروف على الأقل.» «كلمة السر طويلة. الحد 128 حرف.» «الكلمة دي سهلة ومشهورة. اختار غيرها.» «الكلمتين مش زي بعض.» |
 | Code | «الكود 6 أرقام.» «الكود ده وقف. اطلب كود جديد.» «الكود خلص وقته. ابدأ من الأول.» «طلبنا كود جديد. الكود القديم وقف.» «الكود موصلش؟ بص في الرسايل غير المرغوبة.» |
@@ -279,5 +279,13 @@ the two repairs. No email left the machine, and no name, address or answer was i
   register of awards must keep its own copy of the name (`BR-D2`) and must not point at the attempt. `/privacy` then needs the
   sentence about it, and `e2e/rehearsal/accounts.spec.ts` the exception.
 - **The button in the result**: `GradedResult` in `components/exams/attempt-result.tsx` has its place under the verdict, beside
-  «حاول مرة تانية». `strings.exams.award` says until then that requests open soon; both sentences change with 008.
+  «حاول مرة تانية».
+- **The words that come back with 008** (taken out on 2026-12-28, because it comes after the launch):
+  - «عليها إجازة» and «عليها شهادة» on a series: `AWARDS_ARE_OPEN` in `lib/awards.ts`.
+  - `strings.exams.award`: the sentences of [ui-routes.md](contracts/ui-routes.md) for the two awards.
+  - `strings.auth.signup`: the intro «الحساب للاختبارات والإجازات ومتابعة الاستماع بس. …», and under the name «الاسم ده هو اللي
+    هيتكتب في الشهادة أو الإجازة، ومش هتقدر تغيّره بعد أول طلب إجازة.» and «تمام. ده اللي هيتكتب في الشهادة أو الإجازة، ومش هيتغير
+    بعد أول طلب إجازة.» (`BR-A2`).
+  - `strings.account.locked`: «الاسم اتقفل بعد أول طلب إجازة. لتعديله كلّم إدارة الموقع.»
+  - `lib/awards.test.ts` and "no page of a visitor speaks of certificates or ijazahs" in `e2e/public/exams.spec.ts` hold them back.
 - **A passed attempt stays the one that counts**: `Standing.best` is the attempt that a request belongs to.

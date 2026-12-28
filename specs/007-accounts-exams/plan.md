@@ -227,7 +227,7 @@ left it.
 | A right answer reaches the browser too early | three shapes built field by field, compared with the contract, and a marked exam searched everywhere (T041, T062) |
 | An answer tells who has an account | one piece of code for real rows and decoys, the middle of 200 answers compared (T011) |
 | The change of sign-up opens a door of 002 | the four tests of the admin rights stay, with a code (T014) |
-| The renamed state means something else in an old binary | the release stops the old programs first, as 009 does with every migration. The way back is the backup, or the down migration while nothing uses the new state |
+| The renamed state means something else in an old binary | the release stops the old programs first, as 009 does with every migration. The way back is the backup, or the down migration while nothing uses the new state. Over a database with an account that never proved its address, 0007 itself makes such a row, so there the backup is the only way back |
 | Two hundred students begin in the same minute | the limiter has room for them, also behind one address (R18, T007); measured with whole page loads (T065); questions are asked for once, storing is one short transaction |
 | An essay is graded wrongly | points are kept, the page says what will be shown, any admin can take it back, the audit log has both |
 | The day's emails are used up when an exam is announced | the forms say so; $20 for that month (Q10) |

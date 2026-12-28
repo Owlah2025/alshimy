@@ -14,10 +14,10 @@ export const exams = {
   someEssays: (essays: number) => `منها ${essays} مقالي`,
   allEssays: "كلها مقالي",
   passMark: (percent: number) => `النجاح ${percent}%`,
-  /** Until 008 has the requests, only what is true (contracts/ui-routes.md). */
+  /** Until 008 nothing here speaks of a certificate or an ijazah (contracts/ui-routes.md). */
   award: {
-    ijazah: "طلب الإجازة هيفتح قريب، ونتيجتك محفوظة.",
-    certificate: "الشهادات هتفتح قريب، ونتيجتك محفوظة.",
+    ijazah: "نتيجتك محفوظة.",
+    certificate: "نتيجتك محفوظة.",
     none: "عشان تراجع اللي سمعته.",
   },
   optional: "اختياري.",

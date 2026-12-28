@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { readLessonNumbers, readLessons, readSeries } from "@/lib/api/public";
 import { pageParam, publicPath, textParam, type QueryValue } from "@/lib/api/public-params";
+import { shownAward } from "@/lib/awards";
 import { formatLessonDate } from "@/lib/formatters/lesson-date";
 import { todayInCairo } from "@/lib/formatters/relative-day";
 import { absoluteUrl, seriesHref } from "@/lib/public-links";
@@ -59,7 +60,7 @@ export default async function SeriesPage({ params, searchParams }: Props) {
   const today = todayInCairo();
   const path = seriesHref(series.slug);
   const href = (view: { order: string; page?: number | "" }) => publicPath(["series", series.slug], view);
-  const award = words.award[series.award_type];
+  const award = words.award[shownAward(series.award_type)];
   const facts = seriesFacts(series);
   if (series.last_lesson_on) facts.push(words.lastLesson(formatLessonDate(series.last_lesson_on, today)));
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import type { SiteConfig } from "@/config/site";
 import type { HeroSeries } from "@/lib/api/public-types";
+import { shownAward } from "@/lib/awards";
 import { countOf, totalLength } from "@/lib/formatters/count";
 import { relativeDay } from "@/lib/formatters/relative-day";
 import { seriesHref } from "@/lib/public-links";
@@ -15,7 +16,7 @@ type Fact = { label: string; value: string; number?: boolean; award?: boolean };
 
 /** At most four facts beside the title; one that is not known is left out (Q13). */
 function heroFacts(series: HeroSeries, today: string): Fact[] {
-  const award = words.award[series.award_type];
+  const award = words.award[shownAward(series.award_type)];
   const facts: (Fact | null)[] = [
     { label: words.lessons, value: String(series.lesson_count), number: true },
     series.total_duration_sec === null || series.total_duration_sec < 3600

@@ -408,7 +408,7 @@ A student deletes the account with everything in it, without asking anybody.
 
 **Finding**
 
-- **FR-022**: The page of a series and of its lessons MUST show the card of a published exam: the award type, questions,
+- **FR-022**: The page of a series and of its lessons MUST show the card of a published exam: the award type (from 008 on), questions,
   duration, pass mark, attempts, for a signed-in student the attempts left; while the series is «مستمرة» the sentence
   «الاختبار متاح بعد اكتمال السلسلة» without a button (PRD §4.3).
 - **FR-023**: «الاختبارات» MUST list the open exams, and each MUST have a page with its rules (PRD §4.9). No text of a question
