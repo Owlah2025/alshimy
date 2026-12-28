@@ -238,10 +238,10 @@ The sentence of the artboard that promises to ask for the ijazah is left out unt
 
 ## The pictures (T067)
 
-- Every state of [ui-routes.md](contracts/ui-routes.md) is in `e2e/visual/pages.ts`, none of them as accepted. The students' pages
+- Every state of [ui-routes.md](contracts/ui-routes.md) is in `e2e/visual/pages.ts`. **Ahmed accepted all of them on 2026-12-28.** The students' pages
   are in the data set `public`, not in `base`: there the exam belongs to «شرح الأربعين النووية», as drawn. The panel's are in `base`.
 - An attempt runs only in the answers that the browser gets, and its clock stands still.
-- **Accepted pictures that changed**, for Ahmed. Their job stays red until he says yes; no baseline was touched:
+- **Accepted pictures that changed**, accepted again on the same day:
 
 | What changed | Where |
 |---|---|
@@ -253,6 +253,10 @@ The sentence of the artboard that promises to ask for the ijazah is left out unt
 | D26: what waits to be graded, new accounts, submitted exams | `/admin`, in each of its states |
 | the new form | `/auth/login`, also with the check's box |
 | D27 | `/privacy` |
+| «كلمة السر» for «كلمة المرور» (Q14), and a code for a link (Q1) | `/admin/settings?tab=admins`, also with the open devices |
+| no word about certificates and ijazahs before 008 | the lists and pages of series, the card and the rules of an exam, the forms of sign-in and sign-up, a locked name in «حسابي» |
+
+- `admin-question-forgotten` of 006 is accepted with them.
 
 
 ## The quickstart on a fresh clone (T069), 2026-12-28
