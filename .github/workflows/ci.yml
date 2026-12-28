@@ -349,7 +349,7 @@ jobs:
           retention-days: 14
 
   # "pictures" takes the pictures twice, "baselines" compares the accepted ones. Each is divided by
-  # the data sets of frontend/e2e/visual/pages.ts, and the largest one, the panel's, also by the width.
+  # the data sets of frontend/e2e/visual/pages.ts, and the pictures also by the width.
   visual:
     name: Screenshots (${{ matrix.part }}, ${{ matrix.of }})
     runs-on: ubuntu-latest
@@ -360,7 +360,8 @@ jobs:
         include:
           - { part: pictures, of: panel 390, id: panel-390, sets: panel, widths: "390" }
           - { part: pictures, of: panel 1440, id: panel-1440, sets: panel, widths: "1440" }
-          - { part: pictures, of: public and youtube, id: public-youtube, sets: public youtube, widths: 390 1440 }
+          - { part: pictures, of: public and youtube 390, id: public-390, sets: public youtube, widths: "390" }
+          - { part: pictures, of: public and youtube 1440, id: public-1440, sets: public youtube, widths: "1440" }
           - { part: baselines, of: panel, id: panel, sets: panel, widths: 390 1440 }
           - { part: baselines, of: public and youtube, id: public-youtube, sets: public youtube, widths: 390 1440 }
     services:
@@ -522,7 +523,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          for part in panel-390 panel-1440 public-youtube; do
+          for part in panel-390 panel-1440 public-390 public-1440; do
             if [ ! -d "$RUNNER_TEMP/parts/review-pictures-$part" ]; then
               echo "The part $part gave no pictures, so none are committed. Its own job says why."
               exit 0

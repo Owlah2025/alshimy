@@ -1,5 +1,5 @@
 import { KAHF, NAWAWI, QASWA, SEEDED_QUESTION_ID } from "../public/pages";
-import { HELD_SERIES_ID, IMPORTED_SERIES_ID, SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "../session/principals";
+import { EXAMINED, HELD_SERIES_ID, IMPORTED_SERIES_ID, LOCKED_STUDENT, SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "../session/principals";
 import type { SeedSet } from "../seed-set";
 
 /**
@@ -27,6 +27,8 @@ import type { SeedSet } from "../seed-set";
  * `/ask/track/picture#track-…` the private page of a question (D2, D6 to D8). `/admin#full`, `#quiet` and `#faults` are
  * «الرئيسية» of the panel on such a day (006, D17 to D19). `/admin/questions#inbox-…` is a part of the inbox with questions in it
  * (D12), and `/admin/questions/<id>#desk-…` the page of one question in the state that follows (D13 to D16).
+ * `#sign-…`, `#account-…`, `#start-…`, `#card-…` and `#attempt-…` are the pages of a student's account and exams (007, D1 to D17),
+ * and `#build-…`, `#grade-…` and `#student-…` those of the panel about them (D18 to D25).
  */
 export type Picture = {
   route: string;
@@ -38,6 +40,9 @@ export type Picture = {
 };
 
 const accepted = (name: string, route: string): Picture => ({ route, name, accepted: true });
+
+/** A page that Ahmed has not accepted yet. */
+const waits = (name: string, route: string): Picture => ({ route, name, accepted: false });
 
 /** Caddy shows this file while the site is closed for a release (009, D8). No address of the site leads to it. */
 export const MAINTENANCE = "maintenance.html";
@@ -70,8 +75,42 @@ export const DESK_STATES = [
   ...["sent", "failed", "correction", "closed", "publish", "findings", "published"],
 ] as const;
 
+/** The forms of an account (007, D1 to D6), beside the empty ones. */
+export const SIGN_STATES = ["hint", "wrong", "full", "code", "code-wrong", "stopped", "done", "mistake", "password"] as const;
+
+/** The page before an exam as a student finds it (D12). A visitor's has no state. */
+export const START_STATES = ["open", "window", "running", "waiting", "passed", "spent", "closed", "name", "again"] as const;
+
+/** The card of an exam on the page of its series, for a student. */
+export const CARD_STATES = ["left", "running", "waiting", "passed", "spent"] as const;
+
+/** «حسابي» (D7 to D10). */
+export const ACCOUNT_STATES = ["exams", "listening", "empty", "locked", "name", "telegram", "delete"] as const;
+
+/** An attempt while it runs, and its result (D13 to D17). */
+export const ATTEMPT_STATES = [
+  ...["choice", "true-false", "essay", "unsaved", "last", "elsewhere", "submit", "over"],
+  ...["waiting", "late", "reopened", "passed", "failed", "spent", "between"],
+] as const;
+
+/** The builder of an exam (D18 to D21), its windows, and the preview. */
+export const BUILD_STATES = ["choice", "true-false", "essay", "missing", "changed", "structure", "wording", "close", "preview"] as const;
+
+/** Grading (D24): the list, and one attempt before and after its result goes out. */
+export const GRADE_STATES = ["queue", "none", "waiting", "ready", "released", "overtaken", "graded", "reopen", "delete"] as const;
+
+/** One student in the panel (D25). */
+export const STUDENT_STATES = ["account", "locked", "stop", "password", "delete"] as const;
+
+/** An attempt of the pictures. Nothing with this id is stored. */
+export const ATTEMPT_PATH = "/me/attempts/a77e3000-0000-0000-0000-000000000099";
+/** Of the seeder (`attempts_test.go`): one that was passed, and one that waits. */
+const GRADED_ATTEMPT = "a77e3000-0000-0000-0000-000000000002";
+const WAITING_ATTEMPT = "a77e3000-0000-0000-0000-000000000004";
+
 const series = `/admin/series/${SEEDED_SERIES_ID}`;
 const nawawi = `/series/${NAWAWI.slug}`;
+const exam = `/exams/${NAWAWI.slug}`;
 
 export const PICTURES: Record<SeedSet, Picture[]> = {
   // Ahmed accepted the layouts of 001 on 2026-12-19, the content admin of 002 on 2026-12-21, and the public site and the tabs
@@ -123,6 +162,18 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     { ...accepted("ask-closed", "/ask"), accepted: false },
     // Nothing is published in this set (006).
     { ...accepted("qa-empty", "/qa"), accepted: false },
+    // Exams, grading and students (007).
+    waits("admin-exams", "/admin/exams"),
+    ...BUILD_STATES.map((state) => waits(`admin-exam-${state}`, `/admin/exams/${SEEDED_SERIES_ID}#build-${state}`)),
+    waits("admin-exam-attempts", `/admin/exams/${SEEDED_SERIES_ID}?tab=attempts`),
+    ...GRADE_STATES.map((state) => {
+      const attempt = state === "queue" || state === "none" ? "" : state === "graded" || state === "reopen" ? `/${GRADED_ATTEMPT}` : `/${WAITING_ATTEMPT}`;
+      return waits(`admin-grading-${state}`, `/admin/grading${attempt}#grade-${state}`);
+    }),
+    waits("admin-settings-tab-students", "/admin/settings?tab=students"),
+    ...STUDENT_STATES.map((state) =>
+      waits(`admin-student-${state}`, `/admin/students/${(state === "locked" ? LOCKED_STUDENT : EXAMINED.graded).accountID}#student-${state}`),
+    ),
     // A development page. It had no baseline before he accepted it with 005.
     accepted("styleguide", "/styleguide"),
   ],
@@ -154,6 +205,18 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     { ...accepted("qa-none", "/qa?q=زلزال"), accepted: false },
     { ...accepted("question", `/qa/${KAHF.address}`), accepted: false },
     ...DESK_STATES.map((state) => ({ ...accepted(`admin-question-${state}`, `/admin/questions/${SEEDED_QUESTION_ID}#desk-${state}`), accepted: false })),
+    // Accounts and exams (007).
+    waits("signup", "/auth/signup"),
+    ...(["hint", "wrong", "full", "code", "code-wrong", "stopped", "done"] as const).map((state) => waits(`signup-${state}`, `/auth/signup#sign-${state}`)),
+    waits("login-mistake", "/auth/login#sign-mistake"),
+    waits("reset", "/auth/reset"),
+    ...(["code", "password", "done"] as const).map((state) => waits(`reset-${state}`, `/auth/reset#sign-${state}`)),
+    ...ACCOUNT_STATES.map((state) => waits(`account-${state}`, `/me#account-${state}`)),
+    waits("exams", "/exams"),
+    waits("exam", exam),
+    ...START_STATES.map((state) => waits(`exam-${state}`, `${exam}#start-${state}`)),
+    ...CARD_STATES.map((state) => waits(`exam-card-${state}`, `${nawawi}#card-${state}`)),
+    ...ATTEMPT_STATES.map((state) => waits(`attempt-${state}`, `${ATTEMPT_PATH}#attempt-${state}`)),
     accepted("privacy", "/privacy"),
     accepted("admin-settings-tab-schedule", "/admin/settings?tab=schedule"),
     accepted("admin-settings-tab-schedule-form", "/admin/settings?tab=schedule#cancelled"),
