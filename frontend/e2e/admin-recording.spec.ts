@@ -74,10 +74,12 @@ test.afterAll(async () => {
   await admin.close();
 });
 
-test("an answer is spoken, heard, sent, and heard behind the private link", async ({ context }) => {
-  const question = await asked("spoken");
+let spoken: Awaited<ReturnType<typeof asked>>;
+
+test("an answer is spoken and heard before it is sent", async ({ context }) => {
+  spoken = await asked("spoken");
   const page = await signIn(context);
-  await page.goto(question.page);
+  await page.goto(spoken.page);
   await speak(page, 2);
   await expect.poll(() => page.getByTestId("level").locator("div").evaluate((bar) => bar.clientWidth)).toBeGreaterThan(0);
   await expect(send(page)).toBeDisabled();
@@ -90,13 +92,15 @@ test("an answer is spoken, heard, sent, and heard behind the private link", asyn
   await expect(ready(page)).toBeVisible();
   await saved(page);
   await expectAccessible(page, "a recording that is ready");
+});
 
-  // Another day: the draft still has it, and gives it from the server.
-  await page.reload();
+test("another day the draft still has the recording; it is sent, and heard behind the private link", async ({ context }) => {
+  const page = await signIn(context);
+  await page.goto(spoken.page);
   await expect(row(page)).toContainText(/تسجيل صوتي · 0:0\d/);
   await hear(page);
   const visitor = await context.newPage();
-  await visitor.goto(question.track);
+  await visitor.goto(spoken.track);
   await expect(visitor.getByTestId("answer")).toHaveCount(0);
 
   await send(page).click();
@@ -123,7 +127,11 @@ test("«إعادة» asks first, and the new recording takes the place of the ol
   await expect(ready(page)).toBeVisible();
   await expect(row(page)).toContainText(/تسجيل صوتي · 0:0[45]/);
   await saved(page);
+});
 
+test("a recording that is taken away leaves nothing to send", async ({ context }) => {
+  const page = await signIn(context);
+  await page.goto(kept.page);
   await takeAway(page);
   await saved(page);
   await send(page).click();

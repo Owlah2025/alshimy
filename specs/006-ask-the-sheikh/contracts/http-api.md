@@ -11,21 +11,23 @@ Mounted with `publicRead`: no header and no cookie reaches the reading, nothing 
 | Method and path | Answer |
 |---|---|
 | `GET /public-questions` `?category=slug&page=n` | `{data: [*public question*], total, page, page_size, categories: [{name, slug, count}]}`, 20 on a page, the newest first. `categories` counts published answers only |
-| `GET /public-questions/search` `?q=&category=` | the same, without pages, at most 30; limited like `/search`, asked by the browser |
-| `GET /public-questions/:number` | *public question* with `related`: up to four others, same علم first, then the most similar title |
+| `GET /public-questions/search` `?q=&category=` | `{total, data: [*public question*]}`, at most 30; limited like `/search`, asked by the browser |
+| `GET /public-questions/:number` | *public question* with `related`: up to four others as *line*, same علم first, then the most similar title |
 | `GET /ask` | `{open, message, intro, daily_limit, telegram, bot_name, categories: [{id, name}]}`; `message` only when closed. `categories` for the form: the علوم that `GET /categories` lists, so one that has only drafts is not named |
-| `GET /home` | gains `questions`: up to three, those put first by an admin at the top |
-| `GET /search` | gains `questions: {total, data}`, up to 10 |
+| `GET /home` | gains `questions`: up to three as *line*, those put first by an admin at the top |
+| `GET /search` | gains `questions: {total, data}`, up to 10 as *line* |
 | `GET /sitemap` | gains the addresses of published answers |
 
 ```text
-public question  {number, slug, title, body, category|null, answered_at,
+line             {number, slug, title, category: {name, slug}|null, parts: ["text", "voice", "lesson"]}
+public question  line + {body, answered_at,
                   answer: {text|null, voice: {url, duration_sec}|null, lesson: *lesson*|null}}
 lesson           {title, series: {title, slug}|null, number|null, slug|null, at_sec|null}
 ```
 
-Lists have `answer` too, because the page opens an answer in place. `slug` is made from the title when it is read; a page
-with another one leads to the right address.
+Lists have `answer` too, because the page opens an answer in place. `parts` says which of the three an answer has, so a
+line can say «رد بالصوت» without it. `slug` is made from the title when it is read; a page with another one leads to the
+right address. The sweep of the public answers compares every field with this list.
 
 ## For anybody, asking
 

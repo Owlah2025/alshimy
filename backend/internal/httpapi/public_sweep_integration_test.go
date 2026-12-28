@@ -6,9 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -17,6 +19,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 )
 
@@ -255,7 +258,111 @@ func (s *sweepStore) records() sweepRecords {
 		s.state("items", single.id, state)
 		records.singles = append(records.singles, single)
 	}
+	records.questions = s.questions(records, category, secretCategory)
 	return records
+}
+
+// recording is a recorded answer in the private storage. Its place there is secret,
+// also when a copy of it is public.
+func (s *sweepStore) recording() string {
+	s.Helper()
+	asset, version := s.id(false), s.id(false)
+	s.exec(`INSERT INTO media_assets (id, kind, owner_account_id, visibility) VALUES ($1::uuid, 'VOICE', $2::uuid, 'PRIVATE')`, asset, s.account)
+	s.exec(`INSERT INTO media_asset_versions (id, logical_asset_id, kind, state, storage_object_key, storage_object_version, content_type, size_bytes,
+			duration_sec, voice_folder, original_filename)
+		VALUES ($1::uuid, $2::uuid, 'VOICE', 'READY', $3, $3, 'audio/webm', 1000, 60, $4, $3)`,
+		version, asset, "SECRET-"+version, "voice/"+version+"/0123456789abcdef01234567/")
+	return version
+}
+
+// questions stores one question in every state. Only a published one with an
+// answer that a visitor can see is public, and of that one everything that its
+// asker wrote is as secret as the others.
+func (s *sweepStore) questions(records sweepRecords, category, secretCategory string) []sweepQuestion {
+	s.Helper()
+	var stored []sweepQuestion
+	var openLesson, hiddenLesson string
+	for _, lesson := range records.lessons {
+		if lesson.public {
+			openLesson = lesson.id
+		} else {
+			hiddenLesson = lesson.id
+		}
+	}
+	for index, one := range []struct {
+		name, status, visibility string
+		public, titled, live     bool
+		sent, spoken             bool
+		text, lesson             string
+	}{
+		{"بكل شيء", "answered", "publishable", true, true, true, true, true, "PUBLIC-[نص رد الشيخ]", openLesson},
+		{"بدرس مخفي", "answered", "publishable", true, true, true, true, false, "PUBLIC-[نص رد الشيخ]", hiddenLesson},
+		{"بدرس مخفي وبس", "answered", "publishable", false, true, true, true, false, "", hiddenLesson},
+		{"اتشال", "answered", "publishable", false, true, false, true, true, "SECRET-[نص رد الشيخ]", openLesson},
+		{"مستني النشر", "answered", "publishable", false, false, false, true, true, "SECRET-[نص رد الشيخ]", openLesson},
+		{"خاص", "answered", "private", false, false, false, true, true, "SECRET-[نص رد الشيخ]", openLesson},
+		{"مسودة", "in_progress", "publishable", false, false, false, false, true, "SECRET-[نص رد الشيخ]", openLesson},
+		{"جديد", "received", "", false, false, false, false, false, "", ""},
+		{"مقفول", "closed", "", false, false, false, false, false, "", ""},
+	} {
+		question := sweepQuestion{number: index + 1, marker: marked(one.public, "سؤال "+one.name), public: one.public}
+		in := category
+		if !one.public {
+			in = secretCategory
+		}
+		id, voice, key := s.id(false), (*string)(nil), (*string)(nil)
+		if one.spoken {
+			voice = new(s.recording())
+		}
+		if one.live && one.spoken {
+			key = new(fmt.Sprintf("answers/%032d/answer.mp3", index))
+			s.exec(`INSERT INTO public_voice_copies (key) VALUES ($1)`, *key)
+		}
+		s.exec(`INSERT INTO questions (id, request_id, code, track_hash, start_hash, email, name, body, category_id, channel, telegram_chat_id, telegram_linked_at,
+				status, close_reason, finished_at, public_title, public_body, public_number, published_at, published_by, public_voice_key)
+			VALUES ($1::uuid, $2::uuid, 'Q-SECR' || substr('ABCDEFGHJ', $3::int, 1), sha256($1::text::bytea), sha256($2::text::bytea), 'SECRET-asker@example.com', 'SECRET-سائل', 'SECRET-كلام السائل بنفسه',
+				$4::uuid, 'telegram', 7700000000 + $3::int, now(), $5, CASE WHEN $5 = 'closed' THEN 'duplicate' END, CASE WHEN $5 IN ('answered', 'closed') THEN now() END,
+				CASE WHEN $6 THEN $7 END, CASE WHEN $6 THEN $8 ELSE '' END, CASE WHEN $6 THEN $3::int END,
+				CASE WHEN $9 THEN now() END, CASE WHEN $9 THEN $10::uuid END, $11)`,
+			id, s.id(false), index+1, in, one.status, one.titled, question.marker, marked(one.public, "صيغة للناس"), one.live, s.account, key)
+		if one.visibility != "" {
+			s.exec(`INSERT INTO answers (question_id, body, voice_version_id, item_id, item_at_sec, visibility, drafted_by, sent_by, sent_at)
+				VALUES ($1::uuid, $2, $3::uuid, NULLIF($4, '')::uuid, 61, $5, $6::uuid, CASE WHEN $7 THEN $6::uuid END, CASE WHEN $7 THEN now() END)`,
+				id, one.text, voice, one.lesson, one.visibility, s.account, one.sent)
+		}
+		stored = append(stored, question)
+	}
+	s.secrets = append(s.secrets, "Q-SECR", "7700000")
+	return stored
+}
+
+// fieldsIn are the names of all fields of an answer with the way to them, each once.
+func fieldsIn(t *testing.T, body string, below string) []string {
+	t.Helper()
+	var answer any
+	if err := json.Unmarshal([]byte(body), &answer); err != nil {
+		t.Fatalf("%v\n%s", err, body)
+	}
+	if below != "" {
+		answer = answer.(map[string]any)[below]
+	}
+	seen := map[string]bool{}
+	var walk func(any, string)
+	walk = func(value any, path string) {
+		switch value := value.(type) {
+		case map[string]any:
+			for name, inner := range value {
+				seen[path+name] = true
+				walk(inner, path+name+".")
+			}
+		case []any:
+			for _, inner := range value {
+				walk(inner, path)
+			}
+		}
+	}
+	walk(answer, "")
+	return slices.Sorted(maps.Keys(seen))
 }
 
 // withoutRequestID is a problem answer without the id of its own request, which
@@ -341,7 +448,12 @@ func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
 				if strings.Contains(request.path, "/lessons?around=") {
 					answers = "/api/v1/series/:slug/lessons"
 				}
-				addFields(t, fields, answers, body)
+				if fields[answers] == nil {
+					fields[answers] = map[string]bool{}
+				}
+				for _, name := range fieldsIn(t, body, "") {
+					fields[answers][name] = true
+				}
 				if status != http.StatusOK || request.says == "" || !strings.Contains(body, request.says) {
 					t.Errorf("%s answers %d without %q: %s", request.path, status, request.says, body)
 				}
@@ -390,10 +502,56 @@ func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
 				want = append(want, "/lectures/"+url.PathEscape(single.slug))
 			}
 		}
+		for _, question := range records.questions {
+			if question.public {
+				want = append(want, "/qa/"+strconv.Itoa(question.number)+"-"+url.PathEscape(content.Slugify(question.marker)))
+			}
+		}
 		sort.Strings(got)
 		sort.Strings(want)
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("site map = %q\nwant %q", got, want)
+		}
+	})
+
+	// FR-033: what a visitor gets of a question is this list. One field more is a
+	// change of the contract, and looked at there first.
+	t.Run("a question has the fields of the contract and no other", func(t *testing.T) {
+		line := []string{"category", "category.name", "category.slug", "number", "parts", "slug", "title"}
+		whole := slices.Concat(line, []string{"body", "answered_at", "answer", "answer.text", "answer.voice", "answer.voice.url", "answer.voice.duration_sec",
+			"answer.lesson", "answer.lesson.title", "answer.lesson.series", "answer.lesson.series.title", "answer.lesson.series.slug",
+			"answer.lesson.number", "answer.lesson.slug", "answer.lesson.at_sec"})
+		in := func(list string, fields []string) []string {
+			all := []string{list}
+			for _, field := range fields {
+				all = append(all, list+"."+field)
+			}
+			return all
+		}
+		search := "?q=" + url.QueryEscape("سؤال")
+		for _, one := range []struct {
+			path, below string
+			fields      []string
+		}{
+			{"/api/v1/public-questions", "", slices.Concat(in("data", whole), in("categories", []string{"name", "slug", "count"}), []string{"total", "page", "page_size"})},
+			{"/api/v1/public-questions/search" + search, "", append(in("data", whole), "total")},
+			{"/api/v1/public-questions/1", "", slices.Concat(whole, in("related", line))},
+			{"/api/v1/search" + search, "questions", append(in("data", line), "total")},
+			{"/api/v1/home", "questions", line},
+		} {
+			status, body := get(one.path)
+			slices.Sort(one.fields)
+			if got := fieldsIn(t, body, one.below); status != http.StatusOK || !slices.Equal(got, one.fields) {
+				t.Errorf("%s = %d with the fields %q\nwant %q", one.path, status, got, one.fields)
+			}
+		}
+		// The recording that is public, and the lesson that is not.
+		_, body := get("/api/v1/public-questions/1")
+		if !strings.Contains(body, `"voice":{"url":"https://media.example/answers/00000000000000000000000000000000/answer.mp3","duration_sec":60}`) {
+			t.Errorf("the published recording is not there: %s", body)
+		}
+		if _, body = get("/api/v1/public-questions/2"); !strings.Contains(body, `"parts":["text"]`) || !strings.Contains(body, `"lesson":null`) {
+			t.Errorf("a lesson that nobody sees is there: %s", body)
 		}
 	})
 
@@ -430,32 +588,4 @@ func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
 			}
 		}
 	}
-}
-
-// addFields adds the path of every field of an answer: "data.series.title".
-func addFields(t *testing.T, fields map[string]map[string]bool, route, body string) {
-	t.Helper()
-	var answer any
-	if err := json.Unmarshal([]byte(body), &answer); err != nil {
-		t.Errorf("%s: %v", route, err)
-		return
-	}
-	if fields[route] == nil {
-		fields[route] = map[string]bool{}
-	}
-	var walk func(value any, path string)
-	walk = func(value any, path string) {
-		switch v := value.(type) {
-		case []any:
-			for _, item := range v {
-				walk(item, path)
-			}
-		case map[string]any:
-			for name, item := range v {
-				fields[route][path+name] = true
-				walk(item, path+name+".")
-			}
-		}
-	}
-	walk(answer, "")
 }

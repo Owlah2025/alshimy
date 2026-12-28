@@ -12,6 +12,8 @@ test.describe.configure({ mode: "serial" });
 test.use({ viewport: { width: 390, height: 844 } });
 
 const QUESTION = "سؤال تجريبي عن الجمع بين الصلاتين لو السفر قصير";
+/** The way on from a closed intake, now that there are answers to read (T055). */
+const BROWSE = "تصفّح سؤال وجواب";
 const PRIVATE_PAGE = /\/ask\/track\/[\w-]{20,}#left=(\d)$/;
 
 const email = (page: Page) => page.getByRole("textbox", { name: "البريد الإلكتروني" });
@@ -244,21 +246,22 @@ test("a closed intake says so in place of the form, and to whoever was writing",
     await expect(page.getByTestId("ask-intro")).toHaveText("[نص الشيخ] <b>كما كتبه</b>");
     await admin.setSettings({ question_intake_open: false, question_closed_message: "رسالة تجريبية من الأدمن" });
     await send(page).click();
-    await expect(card(page)).toHaveText("رسالة تجريبية من الأدمن");
+    await expect(card(page)).toHaveText(`رسالة تجريبية من الأدمن${BROWSE}`);
+    await expect(card(page).getByRole("link", { name: BROWSE })).toHaveAttribute("href", "/qa");
     await expect(card(page)).toBeFocused();
     await expect(question(page)).toHaveValue(QUESTION);
     await expectAccessible(page, "closed while somebody writes");
 
     await page.goto("/about");
     await page.goto("/ask");
-    await expect(card(page)).toHaveText("رسالة تجريبية من الأدمن");
+    await expect(card(page)).toHaveText(`رسالة تجريبية من الأدمن${BROWSE}`);
     await expect(page.getByTestId("ask-form")).toHaveCount(0);
     await expect(page.getByTestId("ask-intro")).toHaveCount(0);
     await expectAccessible(page, "closed");
 
     await admin.setSettings({ question_closed_message: "" });
     await page.reload();
-    await expect(card(page)).toHaveText("استقبال الأسئلة متوقف مؤقتًا. تقدر تتصفح الأسئلة اللي اتجاوبت.");
+    await expect(card(page)).toHaveText(`استقبال الأسئلة متوقف مؤقتًا. تقدر تتصفح الأسئلة اللي اتجاوبت.${BROWSE}`);
   } finally {
     await admin.setSettings({ ...opened, question_intake_open: true, question_closed_message: "" });
     await admin.close();

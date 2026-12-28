@@ -144,21 +144,21 @@ assumed answers are built. Q1, Q5 and the 20 emails kept for codes are one const
 
 ## Phase 9: User Story 7 - Publish answers, and find them (P2)
 
-- [ ] T049 [P] [US7] Integration tests: a private answer cannot be published by any request; without a title or the box; findings with the asker's name in another spelling and with و ف ب ل ك in front, numbers in both kinds of digits and with spaces, dashes and brackets between them, addresses, links, also in the answer; `despite` with another finding; number and address stay after taking back; a change takes it back; a crash before and after the copy; a published question that is deleted while the storage does not answer: the copy goes later (FR-031, FR-032, FR-034)
-- [ ] T050 [P] [US7] The public sweep of 003 with questions: marked ones in every state besides published; every field of every public answer compared with the list of the contract; home, search, similar, site map and related (FR-033, FR-036)
-- [ ] T051 [US7] `questions/publish.go`, `findings.go` and their routes (FR-031, FR-032)
-- [ ] T052 [US7] The public copy: `questions/publish.go` with `storage/public.go` and `edgecache/`; the look every minute in the worker; a row of `public_voice_copies` goes only after both confirmed (FR-021, FR-034)
-- [ ] T053 [US7] `publicsite/questions.go` and its routes, home, search, site map (FR-033–FR-036)
-- [ ] T054 [US7] Panel: tab «النشر» with the publishing screen, findings, first on the home page, taking back (FR-031, FR-032, D16)
-- [ ] T055 [US7] Pages `/qa` and `/qa/[address]`, card on the home page, group in the search with its placeholder; `/qa` opened in `navigation.ts` (menu, computer, footer) with its turned-round tests, `e2e/public/pages.ts`, path for search engines (FR-035, FR-036, FR-046, D9–D11)
-- [ ] T056 [US7] Playwright: published, found on the four places, heard, taken back, gone from the four places and from the public storage; an old address with another title; with nothing published; axe (US7, SC-010)
+- [x] T049 [P] [US7] Integration tests: a private answer cannot be published by any request; without a title or the box; findings with the asker's name in another spelling and with و ف ب ل ك in front, numbers in both kinds of digits and with spaces, dashes and brackets between them, addresses, links, also in the answer; `despite` with another finding; number and address stay after taking back; a change takes it back; a crash before and after the copy; a published question that is deleted while the storage does not answer: the copy goes later (FR-031, FR-032, FR-034)
+- [x] T050 [P] [US7] The public sweep of 003 with questions: marked ones in every state besides published; every field of every public answer compared with the list of the contract; home, search, similar, site map and related (FR-033, FR-036)
+- [x] T051 [US7] `questions/publish.go`, `findings.go` and their routes (FR-031, FR-032)
+- [x] T052 [US7] The public copy: `questions/publish.go` with `storage/public.go` and `edgecache/`; the look every minute in the worker; a row of `public_voice_copies` goes only after both confirmed (FR-021, FR-034)
+- [x] T053 [US7] `publicsite/questions.go` and its routes, home, search, site map (FR-033–FR-036)
+- [x] T054 [US7] Panel: tab «النشر» with the publishing screen, findings, first on the home page, taking back (FR-031, FR-032, D16)
+- [x] T055 [US7] Pages `/qa` and `/qa/[address]`, card on the home page, group in the search with its placeholder; `/qa` opened in `navigation.ts` (menu, computer, footer) with its turned-round tests, `e2e/public/pages.ts`, path for search engines (FR-035, FR-036, FR-046, D9–D11)
+- [x] T056 [US7] Playwright: published, found on the four places, heard, taken back, gone from the four places and from the public storage; an old address with another title; with nothing published; axe (US7, SC-010)
 
 ---
 
 ## Phase 10: User Story 8 - Private stays private (P1)
 
-- [ ] T057 [P] [US8] Integration tests with a moved clock: 179 and 181 days, answered, closed, opened again, never answered; what is empty and what stays; the link works, sending again does not; deleting a question in every state, also a published one and one that is being delivered: rows, files after the next run, counters, link (FR-037, FR-038, SC-009)
-- [ ] T058 [US8] `questions/purge.go`, its loop, deleting in the panel with its window; «الخصوصية» with D21, the number of days from the same constant and the sentence about questions that still wait, `e2e/public/` for its sentences (FR-037, FR-038, FR-040)
+- [x] T057 [P] [US8] Integration tests with a moved clock: 179 and 181 days, answered, closed, opened again, never answered; what is empty and what stays; the link works, sending again does not; deleting a question in every state, also a published one and one that is being delivered: rows, files after the next run, counters, link (FR-037, FR-038, SC-009)
+- [x] T058 [US8] `questions/purge.go`, its loop, deleting in the panel with its window; «الخصوصية» with D21, the number of days from the same constant and the sentence about questions that still wait, `e2e/public/` for its sentences (FR-037, FR-038, FR-040)
 - [ ] T061 [US8] **The search over everything**, on the whole stack with the fakes: a question with a marked email, name, chat and wording is asked, connected, answered with a recording, changed, published, taken back, published again and purged. Looked through for each mark: every table, every key in Redis, every line of all programs, also PostgreSQL's after a row that breaks a rule, the HTML of every page, every answer of the public and the admin routes, the emails and messages to others, the outbox and the audit log. Allowed places are a list in the test, with a reason each (FR-009, FR-033, FR-039, SC-008)
 
 ---

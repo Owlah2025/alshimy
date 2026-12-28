@@ -12,6 +12,9 @@ const QUESTION_MIN = 15;
 const NAME_MAX = 80;
 const EMAIL_MAX = 254;
 
+/** So many days after a question was answered or closed its asker is forgotten. «الخصوصية» says it. */
+export const DETAILS_DAYS = 180;
+
 /** Similar questions are looked for from this many characters, and with no more than these (FR-005). */
 const SIMILAR_MIN = 10;
 const SIMILAR_MAX = 300;

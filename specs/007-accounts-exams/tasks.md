@@ -115,8 +115,8 @@ Ahmed: the assumed answers are built.
 
 ## Phase 7: The exam is found (P1)
 
-- [ ] T034 [P] [US6] The public sweep of 003 with exams: marked ones as a draft, closed, of a hidden, an ongoing, a deleted series; every field of every public answer compared with the contract; no text of a question in the HTML of any page, the search, the site map; the guard of T005 (FR-022–FR-024, FR-032)
-- [ ] T035 [US6] `publicsite/exams.go` with its routes, series, lesson and site map; the card, `/exams`, `/exams/[slug]` with path and description for search engines; opened in `navigation.ts` with its turned-round tests, `e2e/public/pages.ts`; the comments that promise the card "until 005" go (FR-022–FR-024, FR-050, D11, D12)
+- [x] T034 [P] [US6] The public sweep of 003 with exams: marked ones as a draft, closed, of a hidden, an ongoing, a deleted series; every field of every public answer compared with the contract; no text of a question in the HTML of any page, the search, the site map; the guard of T005 (FR-022–FR-024, FR-032)
+- [x] T035 [US6] `publicsite/exams.go` with its routes, series, lesson and site map; the card, `/exams`, `/exams/[slug]` with path and description for search engines; opened in `navigation.ts` with its turned-round tests, `e2e/public/pages.ts`; the comments that promise the card "until 005" go (FR-022–FR-024, FR-050, D11, D12)
 - [ ] T036 [US6] Playwright: from the series to the rules as a visitor, a student, an admin; each state of the card; the series set back to «مستمرة»; no exam at all; axe (FR-022–FR-024)
 
 ---

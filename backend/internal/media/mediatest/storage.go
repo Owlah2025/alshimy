@@ -397,6 +397,18 @@ func (s *Storage) PutPublicFile(ctx context.Context, publicKey, localPath, _ str
 	return s.putPublic(publicKey, body)
 }
 
+// CopyAnswerToPublic puts a prepared recording under its public name.
+func (s *Storage) CopyAnswerToPublic(ctx context.Context, privateKey, publicKey string) error {
+	if err := s.before(ctx, "copy answer", publicKey); err != nil {
+		return err
+	}
+	file, ok := s.PrivateFile(privateKey)
+	if !ok {
+		return storage.ErrObjectGone
+	}
+	return s.putPublic(publicKey, file)
+}
+
 func (s *Storage) putPublic(key string, body []byte) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

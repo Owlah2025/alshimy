@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { questionPath, similarQuestions, type SimilarQuestion } from "@/lib/api/questions";
+import { similarQuestions, type SimilarQuestion } from "@/lib/api/questions";
+import { questionHref } from "@/lib/public-links";
 import { similarText } from "@/lib/questions/form";
 import { strings } from "@/lib/strings";
 
@@ -44,7 +45,7 @@ export function SimilarQuestions({ body }: { body: string }) {
           {questions.map((question) => (
             <li key={question.number}>
               <a
-                href={questionPath(question)}
+                href={questionHref(question)}
                 target="_blank"
                 rel="noopener"
                 className="flex min-h-11 items-center break-words text-sm text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

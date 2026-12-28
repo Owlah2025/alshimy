@@ -63,13 +63,13 @@ test("a section waits for the same feature in every list", () => {
 
 test("visitors and admins see the sections that are built, and no other", () => {
   const ids = (list: readonly (Section & { id: string })[]) => openItems(list).map((item) => item.id);
-  assert.deepEqual(ids(menuItems), ["home", "series", "lectures", "schedule", "exams", "about", "search"]);
-  assert.deepEqual(ids(desktopItems), ["home", "series", "lectures", "schedule", "about"]);
+  assert.deepEqual(ids(menuItems), ["home", "series", "lectures", "qa", "schedule", "exams", "about", "search"]);
+  assert.deepEqual(ids(desktopItems), ["home", "series", "lectures", "qa", "schedule", "about"]);
   assert.deepEqual(ids(bottomItems), ["home", "series", "ask", "search"]);
   assert.equal(isOpen(askSection), true);
   assert.equal(isOpen(accountSection), true);
-  assert.equal(isOpen(answersSection), false);
-  assert.deepEqual(ids(footerItems), ["series", "schedule", "privacy"]);
+  assert.equal(isOpen(answersSection), true);
+  assert.deepEqual(ids(footerItems), ["series", "qa", "schedule", "privacy"]);
   assert.deepEqual(ids(adminItems), ["series", "import", "questions", "exams", "live", "settings"]);
   assert.deepEqual(ids(settingsTabs), ["general", "admins", "channels", "questions", "schedule"]);
 });
@@ -84,6 +84,7 @@ test("the bottom navigation lights the item of contracts/ui-routes.md", () => {
     ["/category/x", "series"],
     ["/ask", "ask"],
     ["/qa", "ask"],
+    ["/qa/7-x", "ask"],
     ["/search", "search"],
     ["/schedule", null],
     ["/about", null],

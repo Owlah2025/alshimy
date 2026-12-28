@@ -296,6 +296,68 @@ twenty a day and the other specs of the panel ask too.
 - **New words for Ahmed**: «رد صوتي على سؤالك …. اسمعه في صفحة المتابعة.» for who forbids recordings in Telegram, and
   `strings.settings.questions.bot`.
 
+## Part 6: published answers (T049–T056)
+
+**The server (T049–T053)**
+
+- **The names that are found** are those of the asker's name with the articles and prefixes of the contract. «عبد الله» finds «الله» too, because
+  each part of a name counts by itself; «انشر برضه» is for that. An `@handle` counts as a link.
+- **The order of publishing a recording**: the key of the copy is written down first, then the file is copied, then the question takes it.
+  Whatever breaks off in between leaves a row that the worker finds by its age, so no public file is without a row that names it.
+- **An answer of the database that gets lost** after a question took the copy does not delete it: a copy that a question names stays.
+- **The copy stays five minutes in a browser** that heard it (`max-age=300`), and is cleared at Cloudflare when it is taken back.
+- `public_answer_cleanup` runs every minute in a loop of its own, so a long film does not hold it up.
+- 2,000 answers of 2.5 KB: the slowest read, the search, took 36 ms on a laptop.
+
+**The panel (T054)**
+
+- The part «النشر في «سؤال وجواب»» stands on the page of the question, under the answer that the admin has to read first, and not on a page of its own.
+- «انقل نص السائل» puts the asker's text into the field; nothing of it is taken over by itself.
+- «انشر برضه» confirms only what was shown. A finding that comes from another change is shown again.
+
+**The public pages (T055)**
+
+- **A title is a link and the rest of its line opens the item**, so both of what the artboard and the contract say work with one press.
+- **An open item shows the longer text of the question too.** The artboard has only the answer, but an answer without all of its question can be
+  understood wrongly.
+- **The sentence with the limit on the front page** has the number of the settings, as the note of the form has.
+- **Another title leads on with 307 and not 308**: a title can become again what it was, and a browser that kept both answers would go round.
+- The words of a search stand in the address of `/qa`, as they do on `/search` since 003, so "back" finds the same list. A page number beside a علم
+  stays there meanwhile.
+- **Without JavaScript** a public recording has the browser's own control, and closed items lead to their pages.
+- A recording that plays stops when its item is closed or another one is opened.
+- `use-search.ts` is the search of 003 taken out of its page, now for both. The words «سؤال وجواب» of the results come from the same line as
+  those of «أسئلة قريبة».
+
+**Turned round on purpose**: `navigation.test.ts` and `e2e/layout.spec.ts` (the section is open), `e2e/public/home.spec.ts` (the card is there),
+`e2e/public/search.spec.ts` (one of the results for «الصلاة» is a question now), `e2e/public/ask.spec.ts` (the card of a closed intake has its
+link to the answers). `e2e/public/about.spec.ts` looks for placeholders in brackets on every page; the text of the seeded answers, which is in
+brackets because nobody writes words for the sheikh, is taken out before it looks, and nothing else is.
+
+**New words for Ahmed**: `strings.desk.publish`, `strings.public.answers` and the placeholder of the search.
+
+## Part 7: what goes, and when (T057, T058)
+
+- **180 days are one constant**, `DetailsDays` in `questions/purge.go`. «الخصوصية» has the number from the web's own constant, and a test
+  compares the two.
+- The job takes 500 at a time and leaves out a question that an admin holds in that moment; an hour later it goes.
+- **Opened again, the days begin anew**, and a question that nobody finished keeps its asker, as «الخصوصية» says.
+- **Deleting a question** takes its rows and its private link at once. All recordings that ever belonged to it go with the next hourly run,
+  also one that was replaced before; a recording for everybody goes with the next run of each minute. A recording that was made for a
+  correction and never saved belongs to no question, so it goes after 30 days like every file that nobody took.
+- The audit log says `QUESTION_DELETED` with the code of the question and nothing else. The asker does not get another question for that day.
+- **A lock that could end in an error**: when Telegram refused an answer, the worker writes one for the email. An admin who changed the answer in
+  the same moment, and the worker, waited for each other until PostgreSQL ended one of them. The admin's lock lets the worker finish now, and the
+  change waits for it. `TestAChangeInTheMomentOfAnotherWay` failed with the lock of before.
+- «امسح السؤال نهائيًا» is in the menu of every question, so an answered one has the menu now too. After deleting, the page says so in the place of
+  the question, with the way to the next one.
+- The sentence «الأعداد» of D21 comes with the counting itself (T060): until then it would not be true.
+
+**Turned round on purpose**: `e2e/public/privacy.spec.ts` (one heading more).
+
+**New words for Ahmed**: `strings.desk.remove`, `removeAsk`, `removed`, and in `strings.public.privacy` the part `asked` and the changed sentences
+of `noAccount` and `services`.
+
 ## Repairs of 005 that came with this branch
 
 - **A film whose picture ends before its sound** keeps its last picture until the sound ends, and a film with one picture of a thirtieth of a
@@ -323,8 +385,3 @@ twenty a day and the other specs of the panel ask too.
 - **The words are one file for each area** (`lib/strings/*.ts`), as on the branch of 007, so a page downloads the areas it shows. All 1,347
   words were compared with those of before: none is missing, new or different.
 - The limit, the number of measurements and the device of the Lighthouse check are untouched.
-
-## Still to do, from the reviews
-
-- T058: the hourly job empties the details of askers. The counts of earlier days go already (`questions/purge.go`; review of `d2cc569`).
-- T049: the look for the asker's name finds «للسيد» when the name is «السيد» (review of the plan).

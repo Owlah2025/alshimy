@@ -123,6 +123,7 @@ func limitedBy(limiter *ratelimit.Limiter, policy ratelimit.Policy, input func(c
 var (
 	pageFormat         = regexp.MustCompile(`^[1-9][0-9]{0,5}$`)
 	lessonNumberFormat = regexp.MustCompile(`^(0|[1-9][0-9]{0,5})$`)
+	questionNumber     = regexp.MustCompile(`^[1-9][0-9]{0,8}$`)
 )
 
 // page is the asked page of a list, the first one when none is asked.
@@ -175,6 +176,12 @@ func pagePath(page publicsite.Page) string {
 	}
 }
 
+// questionPath is the address of a published question. Its number is what counts:
+// the page leads an address with other words to this one.
+func questionPath(question publicsite.AnsweredQuestion) string {
+	return "/qa/" + strconv.FormatInt(question.Number, 10) + "-" + url.PathEscape(question.Slug)
+}
+
 // hero is what opens the front page while nobody is live: the announcement of
 // today, then the series (BR-L1).
 func hero(promo *live.PublicPromo, series *publicsite.HeroSeries) any {
@@ -214,6 +221,7 @@ func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 		week, err := foundation.schedule.Week(ctx)
 		return gin.H{
 			"live": stream, "hero": hero(promo, home.Hero), "ongoing_series": home.Ongoing, "latest": home.Latest, "week": week, "categories": home.Categories,
+			"questions": home.Questions,
 		}, err
 	})
 	mountPublicLive(v1, foundation.live)
@@ -301,10 +309,27 @@ func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 		}
 		return answer, err
 	})
-	publicRead(v1.Group("", foundation.limited(ratelimit.PublicSearchPolicy())), "/search",
-		func(ctx context.Context, r publicRequest) (publicsite.Search, error) {
-			return store.Search(ctx, r.Query("q"))
-		})
+	searching := v1.Group("", foundation.limited(ratelimit.PublicSearchPolicy()))
+	publicRead(searching, "/search", func(ctx context.Context, r publicRequest) (publicsite.Search, error) {
+		return store.Search(ctx, r.Query("q"))
+	})
+	publicRead(v1, "/public-questions", func(ctx context.Context, r publicRequest) (publicsite.Questions, error) {
+		page, err := r.page()
+		if err != nil {
+			return publicsite.Questions{}, err
+		}
+		return store.ListQuestions(ctx, r.Query("category"), page)
+	})
+	publicRead(searching, "/public-questions/search", func(ctx context.Context, r publicRequest) (publicsite.Results[publicsite.Question], error) {
+		return store.FindQuestions(ctx, r.Query("q"), r.Query("category"))
+	})
+	publicRead(v1, "/public-questions/:number", func(ctx context.Context, r publicRequest) (publicsite.QuestionPage, error) {
+		number, err := wholeNumber(questionNumber, r.Param("number"))
+		if err != nil {
+			return publicsite.QuestionPage{}, err
+		}
+		return store.Question(ctx, int64(number))
+	})
 	publicRead(v1, "/sitemap", func(ctx context.Context, _ publicRequest) (gin.H, error) {
 		pages, err := store.Sitemap(ctx)
 		addresses := []sitemapAddress{}
@@ -317,6 +342,13 @@ func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 				path = "/exams/" + url.PathEscape(*page.Exam)
 			}
 			addresses = append(addresses, sitemapAddress{Path: path, UpdatedAt: page.UpdatedAt.UTC()})
+		}
+		if err != nil {
+			return nil, err
+		}
+		answered, err := store.QuestionAddresses(ctx)
+		for _, question := range answered {
+			addresses = append(addresses, sitemapAddress{Path: questionPath(question), UpdatedAt: question.UpdatedAt.UTC()})
 		}
 		return gin.H{"data": addresses}, err
 	})

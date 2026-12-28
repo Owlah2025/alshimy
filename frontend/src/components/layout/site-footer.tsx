@@ -24,7 +24,7 @@ const linkClass =
 /**
  * The footer on the pattern band. Below 1024px it is the Main artboard's: the sheikh's name and the
  * channel links. At 1024px and wider it is the HomeDesktop artboard's three columns: name and
- * mosque line, the open site links (سؤال وجواب comes with 006), and the official channels. A channel with no URL in the site
+ * mosque line, the open site links, and the official channels. A channel with no URL in the site
  * settings is hidden, and so is the channels column when none has one. Both forms lead to «الخصوصية»
  * (spec 004, FR-038).
  */

@@ -99,12 +99,17 @@ func (c *Client) CopyToPublic(ctx context.Context, sourceKey, sourceVersion, pub
 	}); err != nil {
 		return copySourceError(sourceKey, publicKey, err)
 	}
+	return c.checkPublicSize(ctx, publicKey, sizeBytes)
+}
+
+// checkPublicSize says whether a copy arrived whole.
+func (c *Client) checkPublicSize(ctx context.Context, publicKey string, want int64) error {
 	out, err := c.s3.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(c.publicBucket), Key: aws.String(publicKey)})
 	if err != nil {
 		return fmt.Errorf("checking the public copy %q: %w", publicKey, err)
 	}
-	if aws.ToInt64(out.ContentLength) != sizeBytes {
-		return fmt.Errorf("public copy %q has %d bytes, want %d", publicKey, aws.ToInt64(out.ContentLength), sizeBytes)
+	if aws.ToInt64(out.ContentLength) != want {
+		return fmt.Errorf("public copy %q has %d bytes, want %d", publicKey, aws.ToInt64(out.ContentLength), want)
 	}
 	return nil
 }
@@ -134,13 +139,14 @@ func audioDisposition(filename string) string {
 }
 
 // DeletePublicObject removes one published object, for the purge of content
-// deleted more than 30 days ago. A missing object is not an error.
+// deleted more than 30 days ago and for an answer that was taken back. A missing
+// object is not an error.
 func (c *Client) DeletePublicObject(ctx context.Context, publicKey string) error {
 	if c.publicBucket == "" {
 		return ErrPublicBucketNotConfigured
 	}
-	if !strings.HasPrefix(publicKey, "media/") {
-		return fmt.Errorf("refusing to delete %q outside media/", publicKey)
+	if !strings.HasPrefix(publicKey, "media/") && !publicAnswer.MatchString(publicKey) {
+		return fmt.Errorf("refusing to delete %q, which is neither under media/ nor a published answer", publicKey)
 	}
 	if _, err := c.s3.DeleteObject(ctx, &s3.DeleteObjectInput{
 		Bucket: aws.String(c.publicBucket), Key: aws.String(publicKey),

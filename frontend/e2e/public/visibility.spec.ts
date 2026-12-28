@@ -48,14 +48,14 @@ test("no public page says anything of an exam but its numbers", async ({ request
     `/series/${SHUJA.slug}/1`,
     `/exams/${SHUJA.slug}`,
     "/sitemap.xml",
-    `/api/v1/search?q=${encodeURIComponent("سؤال تجريبي")}`,
+    `/api/v1/search?q=${encodeURIComponent("سؤال تجريبي 1")}`,
     `/api/v1/exams`,
     `/api/v1/exams/${SHUJA.slug}`,
   ];
   for (const address of pages) {
     const source = await (await request.get(address)).text();
-    // The search repeats the word itself.
-    const said = address.includes("/search?") ? source.replaceAll("سؤال تجريبي", "") : source;
+    // The search repeats the words itself.
+    const said = address.includes("/search?") ? source.replace('"query":"سؤال تجريبي 1"', "") : source;
     expect(said.match(EXAM_TEXT)?.[0], address).toBeUndefined();
   }
 });

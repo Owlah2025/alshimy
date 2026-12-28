@@ -1,5 +1,6 @@
 import type { ExamGap } from "./admin-exams";
 import type { ManualStream } from "./admin-live";
+import type { Finding } from "./admin-questions";
 
 export type ProblemViolation = {
   code: string;
@@ -33,6 +34,8 @@ export type ApiProblem = {
   resume_at?: string;
   /** With `EXAM_INCOMPLETE`: everything that is missing before publishing. */
   missing?: ExamGap[];
+  /** With `PERSONAL_DETAILS_FOUND`: what may say who asked, and nobody let stand. */
+  findings?: Finding[];
 };
 
 export class ProblemError extends Error {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { MenuDrawer } from "@/components/layout/menu-drawer";
+import { Button } from "@/components/ui/button";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +20,8 @@ export function PageHeader({
 }: {
   title: string;
   search?: boolean;
-  link?: { href: string; label: string };
+  /** `filled`: as a button (QA artboard). */
+  link?: { href: string; label: string; filled?: boolean };
   narrow?: boolean;
   children?: React.ReactNode;
 }) {
@@ -37,7 +39,11 @@ export function PageHeader({
           <MenuDrawer />
         </span>
         <h1 className="text-h2 text-heading lg:text-display">{title}</h1>
-        {link ? (
+        {link?.filled ? (
+          <Button asChild size="sm" className="me-2 lg:hidden">
+            <Link href={link.href}>{link.label}</Link>
+          </Button>
+        ) : link ? (
           <Link
             href={link.href}
             className="flex h-11 items-center rounded-md px-2 text-sm font-medium text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"

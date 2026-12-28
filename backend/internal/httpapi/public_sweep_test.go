@@ -39,11 +39,13 @@ type sweepRequest struct {
 }
 
 // sweepRecords is what the integration test stored: series in the four states,
-// each with a lesson in the four states, and standalone items in the four.
+// each with a lesson in the four states, standalone items in the four, and
+// questions in every state.
 type sweepRecords struct {
-	series  []sweepSeries
-	lessons []sweepLesson
-	singles []sweepSingle
+	series    []sweepSeries
+	lessons   []sweepLesson
+	singles   []sweepSingle
+	questions []sweepQuestion
 }
 
 type sweepSeries struct {
@@ -75,6 +77,13 @@ type sweepLesson struct {
 type sweepSingle struct {
 	id     string
 	slug   string
+	marker string
+	public bool
+}
+
+// sweepQuestion is a question with the number that it has, or would get.
+type sweepQuestion struct {
+	number int
 	marker string
 	public bool
 }
@@ -111,7 +120,7 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 	},
 	"/api/v1/home": func(sweepRecords) []sweepRequest {
 		return []sweepRequest{{path: "/api/v1/home", says: "PUBLIC-مفردة"}, {path: "/api/v1/home", says: "PUBLIC-درس"},
-			{path: "/api/v1/home", says: "PUBLIC-موعد"}, {path: "/api/v1/home", says: "PUBLIC-بث"}}
+			{path: "/api/v1/home", says: "PUBLIC-موعد"}, {path: "/api/v1/home", says: "PUBLIC-بث"}, {path: "/api/v1/home", says: "PUBLIC-سؤال"}}
 	},
 	"/api/v1/live": func(sweepRecords) []sweepRequest {
 		return []sweepRequest{{path: "/api/v1/live", says: "PUBLIC-بث"}}
@@ -200,6 +209,35 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 	"/api/v1/ask": func(sweepRecords) []sweepRequest {
 		return []sweepRequest{{path: "/api/v1/ask", says: `{"open":false,"message":null,"intro":null,"daily_limit":2,"telegram":false,"bot_name":null,"categories":[{"id":"`}, {path: "/api/v1/ask", says: `","name":"PUBLIC-علم"}]}`}}
 	},
+	"/api/v1/public-questions": func(sweepRecords) []sweepRequest {
+		path := func(category string) string { return "/api/v1/public-questions?category=" + url.QueryEscape(category) }
+		return []sweepRequest{
+			{path: "/api/v1/public-questions", says: `],"total":2,"page":1`},
+			{path: path(""), says: `"categories":[{"name":"PUBLIC-علم","slug":"PUBLIC-علم","count":2}]`},
+			{path: path("PUBLIC-علم"), says: "PUBLIC-سؤال"},
+			{path: path("SECRET-علم"), says: `"data":[],"total":0`},
+		}
+	},
+	"/api/v1/public-questions/search": func(sweepRecords) []sweepRequest {
+		path := func(query, category string) string {
+			return "/api/v1/public-questions/search?q=" + url.QueryEscape(query) + "&category=" + url.QueryEscape(category)
+		}
+		return []sweepRequest{
+			{path: path("سؤال", ""), says: `"total":2,"data":[{"number":`},
+			{path: path("رد الشيخ", "PUBLIC-علم"), says: "PUBLIC-سؤال"},
+			{path: path("سؤال", "SECRET-علم"), says: `{"total":0,"data":[]}`},
+			{path: path("secret", ""), says: `{"total":0,"data":[]}`},
+			// What the askers of the published ones wrote themselves.
+			{path: path("كلام السائل", ""), says: `{"total":0,"data":[]}`},
+		}
+	},
+	"/api/v1/public-questions/:number": func(records sweepRecords) []sweepRequest {
+		var requests []sweepRequest
+		for _, question := range records.questions {
+			requests = append(requests, sweepRequest{path: "/api/v1/public-questions/" + strconv.Itoa(question.number), secret: !question.public, says: question.marker})
+		}
+		return requests
+	},
 	"/api/v1/sitemap": func(sweepRecords) []sweepRequest {
 		escaped := func(path string) string { return `"path":"` + path + `"` }
 		return []sweepRequest{
@@ -219,11 +257,13 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 			// Words of descriptions, which every record has.
 			{path: path("وصف"), says: "PUBLIC-سلسلة"},
 			{path: path("شرح"), says: "PUBLIC-مفردة"},
+			{path: path("رد الشيخ"), says: `"questions":{"total":2,"data":[{"number":`},
 			// Words that only secret records have find nothing and count nothing.
-			{path: path("secret"), says: `"series":{"total":0,"data":[]},"lessons":{"total":0,"data":[]}`},
-			{path: path("hidden"), says: `"series":{"total":0,"data":[]},"lessons":{"total":0,"data":[]}`},
+			{path: path("secret"), says: `"series":{"total":0,"data":[]},"lessons":{"total":0,"data":[]},"questions":{"total":0,"data":[]}`},
+			{path: path("hidden"), says: `"series":{"total":0,"data":[]},"lessons":{"total":0,"data":[]},"questions":{"total":0,"data":[]}`},
+			{path: path("كلام السائل"), says: `"series":{"total":0,"data":[]},"lessons":{"total":0,"data":[]},"questions":{"total":0,"data":[]}`},
 			// Words that only exams have.
-			{path: path("سؤال تجريبي"), says: `"series":{"total":0,"data":[]},"lessons":{"total":0,"data":[]}`},
+			{path: path("سؤال تجريبي"), says: `"series":{"total":0,"data":[]},"lessons":{"total":0,"data":[]},"questions":{"total":0,"data":[]}`},
 		}
 	},
 	"/api/v1/items/:id/playback": func(records sweepRecords) []sweepRequest {

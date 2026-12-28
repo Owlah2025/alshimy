@@ -29,6 +29,10 @@ var (
 	entryFields      = shape("weekday time_text title note notice cancelled", under("series", "slug", under("category", termFields)))
 	latestRowFields  = shape("kind", lessonRowFields, lectureRowFields, under("series", "title slug"))
 	mosqueFields     = under("mosque", "name address map_url")
+	// A published answer of «سؤال وجواب», and the line that leads to it.
+	answerLineFields = shape("number slug title parts", under("category", termFields))
+	questionFields   = shape(answerLineFields, "body answered_at", under("answer", "text", under("voice", "url duration_sec"),
+		under("lesson", "title number slug at_sec", under("series", "title slug"))))
 )
 
 // publicFields is every field that an answer to anybody has, for each route of
@@ -37,7 +41,7 @@ var publicFields = map[string]string{
 	"/api/v1/site-settings": "site_name sheikh_name sheikh_short_name mosque_line mosque_name youtube_url facebook_url telegram_url telegram_bot_url contact_email",
 	"/api/v1/home": shape(under("hero", "kind title subtitle image_url link button_label", under("series", seriesCardFields, "description first_number")),
 		under("live", liveFields), under("ongoing_series", seriesCardFields), under("latest", latestRowFields), under("week", entryFields),
-		under("categories", termFields, "series_count item_count")),
+		under("categories", termFields, "series_count item_count"), under("questions", answerLineFields)),
 	"/api/v1/live":                 under("live", liveFields),
 	"/api/v1/categories":           under("data", termFields, "series_count item_count"),
 	"/api/v1/categories/:slug":     shape(termFields, "series_count item_count", under("series", seriesCardFields), under("lectures", lectureRowFields)),
@@ -56,6 +60,9 @@ var publicFields = map[string]string{
 	"/api/v1/ask":         shape("open message intro daily_limit telegram bot_name", under("categories", "id name")),
 	"/api/v1/sitemap":     under("data", "path updated_at"),
 	"/api/v1/search": shape("query", under("series", "total", under("data", seriesCardFields, "matching_lessons")),
-		under("lessons", "total", under("data", latestRowFields))),
-	"/api/v1/items/:id/playback": shape("id series_id title subtitle url duration_sec sound_is_from_video", under("audio", fileFields)),
+		under("lessons", "total", under("data", latestRowFields)), under("questions", "total", under("data", answerLineFields))),
+	"/api/v1/public-questions":         shape(pageFields, under("data", questionFields), under("categories", termFields, "count")),
+	"/api/v1/public-questions/search":  shape("total", under("data", questionFields)),
+	"/api/v1/public-questions/:number": shape(questionFields, under("related", answerLineFields)),
+	"/api/v1/items/:id/playback":       shape("id series_id title subtitle url duration_sec sound_is_from_video", under("audio", fileFields)),
 }

@@ -26,6 +26,12 @@ type Recordings interface {
 	OpenObject(ctx context.Context, key string) (io.ReadCloser, int64, error)
 }
 
+// Storage has the recordings, and makes the copy of one that everybody hears.
+type Storage interface {
+	Recordings
+	CopyAnswerToPublic(ctx context.Context, privateKey, publicKey string) error
+}
+
 // Tracked is a question as its asker sees it. It has neither the address nor the
 // name: whoever got the link by mistake would read them (FR-010).
 type Tracked struct {

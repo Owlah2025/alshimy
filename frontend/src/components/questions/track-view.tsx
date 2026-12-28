@@ -59,6 +59,7 @@ function Question({
   onConnect: () => void;
 }) {
   const now = new Date();
+  const { answer } = question;
   const arrived = arrivedWith(window.location.hash, question, now);
   const sentence = answerSentence(question);
   return (
@@ -81,11 +82,22 @@ function Question({
         </p>
       </section>
       <section>
-        {question.answer ? <Heading>{words.answer(dayOf(question.answer.answered_at, now))}</Heading> : null}
+        {answer ? <Heading>{words.answer(dayOf(answer.answered_at, now))}</Heading> : null}
         <p role="status" className="mb-2 text-sm leading-[1.75] text-nav-muted empty:hidden" data-testid="answer-state">
           {sentence}
         </p>
-        {question.answer ? <AnswerCard answer={question.answer} fetchFile={recording} /> : null}
+        {answer ? (
+          // Another recording after a correction is another sound.
+          <AnswerCard
+            key={answer.edited_at ?? answer.answered_at}
+            voice={answer.voice && { file: recording, duration: answer.voice.duration_sec }}
+            text={answer.text}
+            lesson={answer.lesson}
+          >
+            {answer.lesson_gone ? <p className="text-sm text-muted-foreground">{words.lessonGone}</p> : null}
+            {answer.edited_at ? <p className="text-xs text-muted-foreground">{words.edited(dayOf(answer.edited_at, now))}</p> : null}
+          </AnswerCard>
+        ) : null}
       </section>
     </>
   );

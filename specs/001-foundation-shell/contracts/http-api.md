@@ -80,6 +80,9 @@ POST /api/v1/email-verification-code-resends
 POST /api/v1/password-reset-requests
 POST /api/v1/password-reset-codes
 POST /api/v1/password-resets
+GET /api/v1/public-questions
+GET /api/v1/public-questions/search
+GET /api/v1/public-questions/:number
 GET /api/v1/ask
 POST /api/v1/questions
 POST /api/v1/questions/similar
@@ -179,6 +182,7 @@ GET /api/v1/admin/questions
 POST /api/v1/admin/questions/search
 POST /api/v1/admin/questions/close
 GET /api/v1/admin/questions/:id
+DELETE /api/v1/admin/questions/:id
 GET /api/v1/admin/questions/:id/voice
 PUT /api/v1/admin/questions/:id/draft
 POST /api/v1/admin/questions/:id/answer
@@ -197,6 +201,9 @@ PUT /api/v1/admin/exams/:id/order
 POST /api/v1/admin/exams/:id/publication
 DELETE /api/v1/admin/exams/:id/publication
 DELETE /api/v1/admin/exams/:id/draft
+PUT /api/v1/admin/questions/:id/publication
+DELETE /api/v1/admin/questions/:id/publication
+PUT /api/v1/admin/questions/:id/featured
 PUT /api/v1/admin/question-intake
 GET /api/v1/admin/attention
 GET /api/v1/admin/admins

@@ -17,7 +17,9 @@ import { useAskAttention } from "../attention";
 import { Notice, type NoticeValue } from "../notice";
 import { useNow } from "../use-now";
 import { CloseDialog } from "./close-dialog";
+import { DeleteDialog } from "./delete-dialog";
 import { DraftForm } from "./draft-form";
+import { NextQuestion } from "./next-question";
 import { SentAnswer } from "./sent-answer";
 
 const words = strings.desk;
@@ -31,6 +33,7 @@ type Category = { id: string; name: string };
 export function QuestionScreen({ initial, categories, telegram }: { initial: Question; categories: Category[]; telegram: boolean }) {
   const [{ round, question }, setDesk] = React.useState({ round: 0, question: initial });
   const [notice, setNotice] = React.useState<NoticeValue>(null);
+  const [deleted, setDeleted] = React.useState(false);
   const begin = React.useCallback((next: Question) => setDesk((desk) => ({ round: desk.round + 1, question: next })), []);
   const touched = React.useRef(false);
 
@@ -44,6 +47,7 @@ export function QuestionScreen({ initial, categories, telegram }: { initial: Que
     );
   }, [initial, begin]);
 
+  if (deleted) return <Deleted />;
   return (
     <>
       <Notice value={notice} className="mt-4" />
@@ -55,8 +59,23 @@ export function QuestionScreen({ initial, categories, telegram }: { initial: Que
         onTouch={() => (touched.current = true)}
         onNotice={setNotice}
         onBegin={begin}
+        onDeleted={() => setDeleted(true)}
       />
     </>
+  );
+}
+
+/** In the place of a question that is gone, with the way on. */
+function Deleted() {
+  const said = React.useRef<HTMLParagraphElement>(null);
+  React.useEffect(() => said.current?.focus(), []);
+  return (
+    <div className="mt-4 flex flex-col gap-3.5 rounded-lg border border-border bg-card p-3.5">
+      <p ref={said} tabIndex={-1} data-testid="deleted" className="text-[15px] font-semibold text-heading focus:outline-none">
+        {words.removed}
+      </p>
+      <NextQuestion />
+    </div>
   );
 }
 
@@ -68,6 +87,7 @@ function Desk({
   onTouch,
   onNotice,
   onBegin,
+  onDeleted,
 }: {
   initial: Question;
   categories: Category[];
@@ -76,6 +96,7 @@ function Desk({
   onNotice: (notice: NoticeValue) => void;
   /** Goes on with the question as it is now, and forgets what is written here. */
   onBegin: (question: Question) => void;
+  onDeleted: () => void;
 }) {
   const router = useRouter();
   const now = useNow(30_000);
@@ -83,7 +104,7 @@ function Desk({
   const [question, setQuestion] = React.useState(initial);
   const [fields, setFields] = React.useState(() => fieldsOf(initial.answer));
   const [saving, setSaving] = React.useState<{ state: DraftState; error?: unknown }>({ state: "same" });
-  const [asking, setAsking] = React.useState<"close" | "discard" | null>(null);
+  const [asking, setAsking] = React.useState<"close" | "discard" | "delete" | null>(null);
   /** A recording that the draft does not have yet. */
   const [recording, setRecording] = React.useState(false);
   /** How often the draft was thrown away: a recording on its way goes with it. */
@@ -172,15 +193,14 @@ function Desk({
               </option>
             ))}
           </Select>
-          {open ? (
-            <ActionsMenu
-              label={words.more}
-              actions={[
-                { label: words.close, onChoose: () => setAsking("close") },
-                ...(question.answer ? [{ label: words.discard, destructive: true, onChoose: () => setAsking("discard") }] : []),
-              ]}
-            />
-          ) : null}
+          <ActionsMenu
+            label={words.more}
+            actions={[
+              ...(open ? [{ label: words.close, onChoose: () => setAsking("close") }] : []),
+              ...(open && question.answer ? [{ label: words.discard, destructive: true, onChoose: () => setAsking("discard") }] : []),
+              { label: words.remove, destructive: true, onChoose: () => setAsking("delete") },
+            ]}
+          />
         </div>
       </header>
 
@@ -233,6 +253,7 @@ function Desk({
         <SentAnswer
           question={question}
           answer={question.answer}
+          categories={categories}
           now={now}
           justSent={initial.status !== "answered"}
           change={change}
@@ -303,6 +324,19 @@ function Desk({
           onNotice({ ok: words.discarded });
         }}
         testID="discard-draft"
+      />
+      <DeleteDialog
+        open={asking === "delete"}
+        onOpenChange={(next) => setAsking(next ? "delete" : null)}
+        // As with closing: no draft may come after it.
+        onDelete={async () => {
+          await saver.finish(async (version) => {
+            await questionsApi.remove(id, version);
+            return storedOf(question);
+          });
+          askAttention();
+          onDeleted();
+        }}
       />
       {dialog}
     </article>

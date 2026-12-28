@@ -17,9 +17,9 @@ export const JAR = { id: "17e00000-0000-0000-0000-000000000005", slug: "خطبة
 
 /**
  * What every text of a seeded exam has (`backend/cmd/e2e-seed/exams_test.go`), and its ids. A visitor gets none of it; the rules of an
- * exam say «أسئلة اختيار», so an option is only found with its number.
+ * exam say «أسئلة اختيار», and the answers of «سؤال وجواب» begin with «سؤال تجريبي عن», so both are only found with a number.
  */
-export const EXAM_TEXT = /سؤال تجريبي|اختيار \d|توضيح تجريبي|نقاط الإجابة|e7a000/;
+export const EXAM_TEXT = /سؤال تجريبي \d|اختيار \d|توضيح تجريبي|نقاط الإجابة|e7a000/;
 
 export function lessonID(series: number, lesson: number): string {
   return `1e550000-0000-0000-${String(series).padStart(4, "0")}-${String(lesson).padStart(12, "0")}`;
@@ -62,6 +62,11 @@ export const UNKNOWN_TRACK = `/ask/track/${"A".repeat(43)}`;
 
 /** Pages in the frame of the public site that only a student sees, with specs of their own (`e2e/me.spec.ts`). */
 export const STUDENT_PAGES = ["me/page.tsx"];
+/** The newest published question. Its answer has a text, a recording and a lesson. */
+export const KAHF = { address: "3-سؤال-تجريبي-عن-فضل-سورة-الكهف", title: "سؤال تجريبي عن فضل سورة الكهف" };
+
+/** What stands for the sheikh's words in every seeded answer. */
+export const SEEDED_ANSWER = "[نص رد الشيخ]";
 
 export const PUBLIC_PAGES: PublicPage[] = [
   { file: "page.tsx", path: "/", title: TAWHID.title },
@@ -75,6 +80,8 @@ export const PUBLIC_PAGES: PublicPage[] = [
   { file: "exams/[slug]/page.tsx", path: `/exams/${NAWAWI.slug}`, title: NAWAWI.title },
   { file: "schedule/page.tsx", path: "/schedule", title: "جدول الدروس" },
   { file: "ask/page.tsx", path: "/ask", title: "اسأل الشيخ" },
+  { file: "qa/page.tsx", path: "/qa", title: "سؤال وجواب" },
+  { file: "qa/[address]/page.tsx", path: `/qa/${KAHF.address}`, title: KAHF.title },
   { file: "ask/track/[token]/page.tsx", path: UNKNOWN_TRACK, title: "متابعة السؤال" },
   { file: "about/page.tsx", path: "/about", title: "الشيخ أحمد بن علي الشيمي" },
   { file: "privacy/page.tsx", path: "/privacy", title: "الخصوصية" },

@@ -1,4 +1,5 @@
-import type { Channel, LinkedLesson, Tracked } from "../api/questions";
+import type { LinkedLesson } from "../api/public-types";
+import type { Channel, Tracked } from "../api/questions";
 import { countOf } from "../formatters/count";
 import { formatLessonDate } from "../formatters/lesson-date";
 import { todayInCairo } from "../formatters/relative-day";

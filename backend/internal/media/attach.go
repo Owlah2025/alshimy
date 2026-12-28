@@ -70,6 +70,20 @@ func RetireTx(ctx context.Context, tx pgx.Tx, at time.Time, versionIDs ...string
 	return nil
 }
 
+// ExpireOwnedTx takes every sound, PDF, picture and recording of an owner out of use
+// whose files may not wait: the next run of DeleteRetiredFiles deletes them, also
+// those that the owner let go of earlier.
+func ExpireOwnedTx(ctx context.Context, tx pgx.Tx, at time.Time, ownerKind, ownerID string) error {
+	if _, err := tx.Exec(ctx, `
+		UPDATE media_assets SET retired_at = $3
+		 WHERE owner_kind = $1 AND owner_id = $2::uuid AND kind IN ('AUDIO', 'DOCUMENT', 'IMAGE', 'VOICE')
+		   AND files_deleted_at IS NULL AND (retired_at IS NULL OR retired_at > $3)
+	`, ownerKind, ownerID, at.Add(-RetiredFileRetention)); err != nil {
+		return fmt.Errorf("letting the files of an owner go: %w", err)
+	}
+	return nil
+}
+
 // RemoveFilmsTx takes films out of use that are on their way, and ends the
 // uploads that have not finished, whoever began them: the next address for a
 // part is refused, and the clean-up of abandoned uploads deletes what arrived

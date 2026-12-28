@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { ProblemError, type ApiProblem } from "../api/problem";
 import { HumanCheckError } from "../identity/human-check";
 import { strings } from "../strings";
-import { pressOf, questionLength, refusalOf, similarText, trackAddress, wrongFields, type AskFields } from "./form";
+import { DETAILS_DAYS, pressOf, questionLength, refusalOf, similarText, trackAddress, wrongFields, type AskFields } from "./form";
 
 const words = strings.public.ask;
 const filled: AskFields = { email: "asker@example.com", name: "", category: "", body: "سؤال تجريبي للاختبار", channel: "email" };
@@ -75,4 +77,10 @@ test("a refused field is named where the server says so", () => {
 
 test("the private link is in the path, and what is left stands after the #", () => {
   assert.equal(trackAddress({ code: "Q-7K3M9", track: "abc_-1", left_today: 1 }), "/ask/track/abc_-1#left=1");
+});
+
+test("«الخصوصية» promises the days that the server keeps", () => {
+  const purge = readFileSync(join(process.cwd(), "../backend/internal/questions/purge.go"), "utf8");
+  assert.equal(/^const DetailsDays = (\d+)$/m.exec(purge)?.[1], String(DETAILS_DAYS));
+  assert.match(strings.public.privacy.asked.text(DETAILS_DAYS), /بعد 180 يومًا من الرد أو إغلاق السؤال/);
 });

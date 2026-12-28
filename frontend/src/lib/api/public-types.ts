@@ -114,7 +114,38 @@ export type Search = {
   query: string;
   series: { total: number; data: SeriesResult[] };
   lessons: { total: number; data: LatestRow[] };
+  questions: { total: number; data: QuestionLine[] };
 };
+
+export type AnswerPart = "text" | "voice" | "lesson";
+
+/** A published question as a line with a link to its page (`contracts/http-api.md` of spec 006). */
+export type QuestionLine = { number: number; slug: string; title: string; category: Term | null; parts: AnswerPart[] };
+
+/** A lesson or a lecture that an answer points to, from the second that was chosen. */
+export type LinkedLesson = {
+  title: string;
+  series: { title: string; slug: string } | null;
+  number: number | null;
+  slug: string | null;
+  at_sec: number | null;
+};
+
+/** A published question with its answer, which has at least one part. */
+export type PublicQuestion = QuestionLine & {
+  /** The longer text, when the title does not say all. */
+  body: string;
+  answered_at: string;
+  answer: { text: string | null; voice: { url: string; duration_sec: number } | null; lesson: LinkedLesson | null };
+};
+
+export type QuestionPage = PublicQuestion & { related: QuestionLine[] };
+
+/** One page of the published answers, and the علوم that have any. */
+export type QuestionList = PublicList<PublicQuestion> & { categories: (Term & { count: number })[] };
+
+/** What a search in the published answers found: the number of all, and the first of them. */
+export type FoundQuestions = { total: number; data: PublicQuestion[] };
 
 /** A lesson of the week; 1 is Saturday. */
 export type WeekEntry = {
@@ -164,6 +195,7 @@ export type Home = {
   latest: LatestRow[];
   week: WeekEntry[];
   categories: CategoryCount[];
+  questions: QuestionLine[];
 };
 
 /** The announcement of today. */

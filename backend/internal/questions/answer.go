@@ -112,7 +112,8 @@ type held struct {
 
 // hold locks the question. Every change of an answer begins here, so two admins
 // who press in one moment come one after the other, and the second finds what the
-// first left.
+// first left. The lock lets the worker write a sending of the question meanwhile: it
+// may hold one that this change is going to stop.
 func hold(ctx context.Context, tx pgx.Tx, id string) (held, error) {
 	key, known := hyphenated(id)
 	if !known {
@@ -121,7 +122,7 @@ func hold(ctx context.Context, tx pgx.Tx, id string) (held, error) {
 	question := held{id: key}
 	err := tx.QueryRow(ctx, `
 		SELECT code, status, version, category_id, published_at IS NOT NULL, personal_deleted_at IS NULL
-		  FROM questions WHERE id = $1 FOR UPDATE`, key).Scan(
+		  FROM questions WHERE id = $1 FOR NO KEY UPDATE`, key).Scan(
 		&question.code, &question.status, &question.version, &question.category, &question.published, &question.reachable)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return held{}, content.ErrNotFound
@@ -334,14 +335,12 @@ func (s *Service) Change(ctx context.Context, actor content.Actor, id string, ve
 		if err := s.update(ctx, tx, question, unpublished); err != nil {
 			return err
 		}
-		stopped, err := tx.Exec(ctx, `
-			UPDATE answer_deliveries SET status = 'cancelled', claim = NULL, claimed_until = NULL
-			 WHERE question_id = $1 AND status IN ('waiting', 'sending')`, question.id)
+		stopped, err := stopSendings(ctx, tx, question.id.String())
 		if err != nil {
-			return failed("stopping a sending", err)
+			return err
 		}
 		details := map[string]any{"visibility": kept.visibility, "taken_back": question.published}
-		if resend || stopped.RowsAffected() > 0 {
+		if resend || stopped > 0 {
 			way, err := s.deliver(ctx, tx, question)
 			if err != nil {
 				return err
