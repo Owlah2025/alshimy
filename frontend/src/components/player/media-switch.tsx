@@ -7,6 +7,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import type { PublicItem } from "@/lib/api/public-types";
 import { listening, opensOnSound } from "@/lib/player/listening-store";
 import { isRunning } from "@/lib/player/machine";
+import { countPlay } from "@/lib/player/plays";
 import { strings } from "@/lib/strings";
 import { AudioPanel } from "./audio-panel";
 import { useLessonAudio, usePlayer, type LessonTrack } from "./player-provider";
@@ -69,6 +70,8 @@ export function MediaSwitch({
       onStart={() => {
         player.pause();
         setVideoStarted(true);
+        // YouTube's player does not tell us when it begins, so the press counts.
+        countPlay(lesson.id);
       }}
     />
   ) : null;

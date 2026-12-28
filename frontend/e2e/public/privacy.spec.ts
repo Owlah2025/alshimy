@@ -11,12 +11,14 @@ test("the page names what the site keeps, YouTube's rules and the address to wri
     "ما يبقى على جهازك",
     "لو أنشأت حسابًا",
     "لو سألت الشيخ",
+    "الأعداد",
     "سجلات الخادم",
     "يوتيوب وفيسبوك",
     "خدمات نستخدمها",
     "للتواصل",
   ]);
   await expect(main).toContainText("لا يحتاج الاستماع أو المشاهدة أو البحث ولا إرسال سؤال إلى حساب.");
+  await expect(main).toContainText("نعدّ مرات تشغيل كل درس دون أن نسجّل من شغّله.");
   // What is kept, how long, also of a question that waits, and in the backups.
   await expect(main).toContainText("نحذف البريد والاسم ومعرّف المحادثة بعد 180 يومًا من الرد أو إغلاق السؤال، ويبقى السؤال والرد بدونها.");
   await expect(main).toContainText("وما دام سؤالك ينتظر الرد فإننا نحتفظ بها، لأن الرد لا يصل إليك بدونها.");

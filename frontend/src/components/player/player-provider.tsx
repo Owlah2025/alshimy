@@ -7,6 +7,7 @@ import { goOnFrom, handOver } from "@/lib/player/handover";
 import { listening, offeredPosition, type Medium } from "@/lib/player/listening-store";
 import { clampPosition, isRunning, SKIP_SECONDS, type PlayerState, type Speed, type Track } from "@/lib/player/machine";
 import { listenToLockScreen, showLesson, showPlace } from "@/lib/player/media-session";
+import { countPlay } from "@/lib/player/plays";
 import { openTabsChannel, type TabsChannel } from "@/lib/player/tabs-channel";
 import { useFilm, type FilmPlayer, type FilmTrack } from "./use-film";
 import { useListening } from "./use-listening";
@@ -167,6 +168,10 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   const owner = last === "video" && film.state.track ? film : audio;
   const { track, duration, speed } = owner.state;
   const running = isRunning(owner.state);
+  const playing = owner.state.status === "playing" ? track?.id : undefined;
+  React.useEffect(() => {
+    if (playing !== undefined) countPlay(playing);
+  }, [playing]);
 
   // One thing plays at a time over all the tabs (FR-018).
   const tabs = React.useRef<TabsChannel | null>(null);
