@@ -419,6 +419,26 @@ picture `admin-menu` shows the new entry and the new page behind it, so it waits
 - **Lighthouse** measures `/ask` with its form open, `/qa` and one answer beside the pages of before, with the same limits. On a laptop: 87, 87
   and 88 for performance, 100 for accessibility.
 
+## The quickstart from the first line (T068)
+
+Walked on 2026-12-28 on a new clone with a Docker stack of its own and the fake Telegram, without any account, and all of it taken
+away afterwards. A small program pressed the buttons in Chromium, so what is written here was seen and not only read.
+
+| Step | What happened |
+|---|---|
+| The stack, the first admin, the intake | they start as LOCAL_DEVELOPMENT.md says; the switch in the settings needs «حفظ التغييرات», which was not written down and is now |
+| A1 | an MP3 by hand is ready, and the code to reset a password arrives. The suites ran in the worktree and in CI, not once more in the clone |
+| A2 | the hints, «باقي لك سؤال واحد النهارده», the third question in another spelling refused, the intake closed in between: the text stays each time; no word of the question in the source of its page |
+| A3 | the line is there after the tab was closed; the second admin's change is noticed; only the public lesson is found; one email with number, text and link; a second one only with the box |
+| A4 | ten seconds are heard on the page of the asker and are not in the public storage; without the microphone an M4A is taken; what was said before the page was hidden is kept and not sent. Headless Chromium hides no page, so it was told that it is hidden |
+| A5 | connected after 4.8 s; a text, then a voice message with the button; a blocked bot and no Start at all: by email, and the panel says why |
+| A6 | **two faults of the quickstart, both repaired**: a stopped Mailpit takes the network away from the worker, so it is paused now; and the stack did not hand `EMAIL_DAILY_LIMIT` over. Then: «هنجرّب تاني الساعة …», and the email came at that time; with one place left the oldest answer went out, the others wait until tomorrow, and a code still arrived |
+| A7 | the phone number is pointed out; the question is on the front page, in the list and on its own page, and plays from the public storage; taken back, it is gone at once, and its recording after 39 s. The search was not looked at here; `questions.spec.ts` does it. The asker gave no name, so none was pointed out; the integration tests do that |
+| A8 | the link of a deleted question says that there is none; 181 days later no answered question knows who asked, and a link still opens |
+| A9 | the cards and the services fit what was there; without the fake Telegram «بوت تليجرام» is red. The rehearsal runs in CI |
+
+Afterwards the logs of the API and the worker had no address, no private link, no word of a question and no token.
+
 ## For 007 and 008 (T067)
 
 - **The two cards that are missing** on «الرئيسية» are those of the artboard for ijazahs that wait and essay answers to grade, and in the seven days the new accounts and
