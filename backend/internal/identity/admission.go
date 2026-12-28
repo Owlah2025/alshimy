@@ -140,7 +140,7 @@ func (s *AdmissionService) prepareRegistration(
 	if err != nil {
 		return preparedRegistration{}, err
 	}
-	correspondenceEmail := trimEmail(request.Email)
+	correspondenceEmail := TrimEmail(request.Email)
 	normalizedEmail, err := NormalizeEmail(correspondenceEmail)
 	if err != nil {
 		return preparedRegistration{}, err

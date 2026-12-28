@@ -5,6 +5,7 @@ package storage
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"testing"
@@ -71,6 +72,31 @@ func TestPresignPutAndRead_RealMinIO(t *testing.T) {
 	}
 	if string(got) != string(body) {
 		t.Fatalf("round-tripped content mismatch: got %q, want %q", got, body)
+	}
+}
+
+func TestOpenObject_RealMinIO(t *testing.T) {
+	ctx := context.Background()
+	c, err := New(ctx, testOptions())
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	const key = "integration-test/whole.bin"
+	body := bytes.Repeat([]byte{0xFF, 0xFB, 0x90, 0x00}, 300_000)
+	if err := c.PutObject(ctx, key, body, "audio/mpeg"); err != nil {
+		t.Fatalf("PutObject: %v", err)
+	}
+	file, size, err := c.OpenObject(ctx, key)
+	if err != nil {
+		t.Fatalf("OpenObject: %v", err)
+	}
+	defer file.Close()
+	got, err := io.ReadAll(file)
+	if err != nil || !bytes.Equal(got, body) || size != int64(len(body)) {
+		t.Errorf("read %d bytes of %d, want %d: %v", len(got), size, len(body), err)
+	}
+	if file, _, err := c.OpenObject(ctx, "integration-test/not-there.bin"); file != nil || !errors.Is(err, ErrObjectGone) {
+		t.Errorf("an object that is not there: %v", err)
 	}
 }
 

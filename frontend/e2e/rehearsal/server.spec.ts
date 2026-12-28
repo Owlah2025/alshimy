@@ -1,22 +1,13 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { addLesson, createSeries, lessonPanel, saveLesson, uploadInto } from "../admin-content";
 import { CHANNEL, MAIN_PLAYLIST, playlistLink } from "../youtube";
+import { FIRST_PASSWORD, PASSWORD, signIn } from "./sign-in";
 
 /**
  * The part of the rehearsal that needs a browser (spec 009, quickstart A5). `deploy/test/rehearsal.sh` starts
  * it against a site that runs as on the server, behind a made-up Cloudflare. It is `test` of Playwright itself:
  * here Cloudflare's own script is loaded, with its published test keys.
  */
-const EMAIL = process.env.REHEARSAL_EMAIL!;
-const FIRST_PASSWORD = process.env.REHEARSAL_FIRST_PASSWORD!;
-const PASSWORD = process.env.REHEARSAL_PASSWORD!;
-
-async function signIn(page: Page, password: string) {
-  await page.goto("/auth/login");
-  await page.locator("#email").fill(EMAIL);
-  await page.locator("#password").fill(password);
-  await page.getByRole("button", { name: "تسجيل الدخول" }).click();
-}
 
 test("sign-in: the first sign-in asks for a new password, and only the new one works then", async ({ page }) => {
   test.setTimeout(120_000);

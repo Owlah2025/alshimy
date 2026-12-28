@@ -13,7 +13,7 @@ import { strings } from "@/lib/strings";
 import { useFilms, useUploads } from "@/lib/upload/upload-provider";
 import { cn } from "@/lib/utils";
 import { LessonPanel } from "./lesson-panel";
-import { useLeaveGuard } from "./leave-guard";
+import { useLeaveGuard } from "@/components/common/leave-guard";
 import { MissingVideos } from "./missing-videos";
 import { PageHeader } from "./page-header";
 import { SeriesForm } from "./series-form";

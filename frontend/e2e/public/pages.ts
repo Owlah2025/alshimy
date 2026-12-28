@@ -51,6 +51,18 @@ export type PublicPage = {
   title: string;
 };
 
+/** A private link that is nobody's. `track.spec.ts` has real ones. */
+export const UNKNOWN_TRACK = `/ask/track/${"A".repeat(43)}`;
+
+/** The newest published question. Its answer has a text, a recording and a lesson. */
+export const KAHF = { address: "3-سؤال-تجريبي-عن-فضل-سورة-الكهف", title: "سؤال تجريبي عن فضل سورة الكهف" };
+
+/** Its record. The two before it are the other published questions of the seed. */
+export const SEEDED_QUESTION_ID = "5ec2e70a-0000-0000-0000-000000000902";
+
+/** What stands for the sheikh's words in every seeded answer. */
+export const SEEDED_ANSWER = "[نص رد الشيخ]";
+
 export const PUBLIC_PAGES: PublicPage[] = [
   { file: "page.tsx", path: "/", title: TAWHID.title },
   { file: "series/page.tsx", path: "/series", title: "المكتبة" },
@@ -60,6 +72,10 @@ export const PUBLIC_PAGES: PublicPage[] = [
   { file: "lectures/[slug]/page.tsx", path: `/lectures/${QASWA.slug}`, title: QASWA.title },
   { file: "category/[slug]/page.tsx", path: "/category/رقائق", title: "رقائق" },
   { file: "schedule/page.tsx", path: "/schedule", title: "جدول الدروس" },
+  { file: "ask/page.tsx", path: "/ask", title: "اسأل الشيخ" },
+  { file: "qa/page.tsx", path: "/qa", title: "سؤال وجواب" },
+  { file: "qa/[address]/page.tsx", path: `/qa/${KAHF.address}`, title: KAHF.title },
+  { file: "ask/track/[token]/page.tsx", path: UNKNOWN_TRACK, title: "متابعة السؤال" },
   { file: "about/page.tsx", path: "/about", title: "الشيخ أحمد بن علي الشيمي" },
   { file: "privacy/page.tsx", path: "/privacy", title: "الخصوصية" },
   { file: "search/page.tsx", path: "/search", title: "البحث" },

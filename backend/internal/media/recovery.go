@@ -27,6 +27,9 @@ const (
 	failureVideoSound         failureCategory = "VIDEO_SOUND"
 	failureVideoStalled       failureCategory = "VIDEO_STALLED"
 	failureOriginalChanged    failureCategory = "ORIGINAL_CHANGED"
+	failureVoiceFormat        failureCategory = "VOICE_FORMAT"
+	failureVoiceTooLong       failureCategory = "VOICE_TOO_LONG"
+	failureVoiceSilent        failureCategory = "VOICE_SILENT"
 )
 
 func processingFailureCategory(err error) failureCategory {

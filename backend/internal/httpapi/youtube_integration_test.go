@@ -38,8 +38,11 @@ type youTubeHTTP struct {
 	pool     *pgxpool.Pool
 	fake     *youtubetest.Server
 	live     *live.Service
+	promos   *live.Promos
 	files    *mediatest.Storage
 	media    *media.Service
+	content  *content.Service
+	boundary adminBoundary
 	router   *gin.Engine
 	cookie   *http.Cookie
 	csrf     string
@@ -91,19 +94,21 @@ func newYouTubeHTTPOn(t *testing.T, key string, pool *pgxpool.Pool) *youTubeHTTP
 	if err != nil {
 		t.Fatal(err)
 	}
-	promos, err := live.NewPromos(h.pool, service)
+	h.promos, err = live.NewPromos(h.pool, service)
 	if err != nil {
 		t.Fatal(err)
 	}
-	liveFoundation, err := NewLiveFoundation(h.live, promos)
+	liveFoundation, err := NewLiveFoundation(h.live, h.promos)
 	if err != nil {
 		t.Fatal(err)
 	}
 	router, sessions := realSessionRouterWithFoundation(t, h.pool, testCompromisedSource(t))
-	boundary := adminBoundary{
+	h.content = service
+	h.boundary = adminBoundary{
 		sessions: sessions, authenticator: sessions.authenticator, principals: identity.NewDBPrincipalResolver(h.pool),
 		logger: logging.New(io.Discard, "alshimy-api-test", "development", logging.LevelFromString("info")),
 	}
+	boundary := h.boundary
 	v1 := router.Group("/api/v1")
 	mountContentRoutes(v1.Group("/admin"), foundation, boundary)
 	h.media = trustedMediaService(t, h.pool, h.files)

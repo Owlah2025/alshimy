@@ -41,6 +41,7 @@
 | Originals for 30 days (005, Q2) | 10 h a month | ≈ 40 GB there all the time | ≈ $0.74, and once ≈ $7.40 for each 100 h that are uploaded in one month |
 | Storing the pieces (Class A writes) | ≈ 1,700 for an hour of film | 1 M free | 100 h: $0. 1,000 h in one month: $4.50, once |
 | HLS viewing (Class B reads) | 6 s segments ≈ 600 reads per viewer-hour | 10 M free ≈ **16,000 viewer-hours / month** | Beyond that ≈ $0.22 per 1,000 viewer-hours; Cloudflare cache hits reduce this further |
+| Recorded answers (006) | 3 minutes ≈ 2.2 MB in both formats, and 1.4 MB more while published | 1,000 answers ≈ 4 GB | **under $0.10** |
 | YouTube-hosted video | — | — | **$0** |
 
 The lines on video are reckoned with **$0.0185** for a GB and month, the price for everyone from 2027-03-15, and with 10 GB free
@@ -56,6 +57,10 @@ nothing is added for one.
 | **C — Heavy R2 video:** A + 1,000 h R2 video | A larger plan (price to be read then) | ≤ $17.0 (≤ $91.0 if originals are kept) | $0–20 | **from ≈ $24 (≈ $98)**, plus what the larger server costs more |
 
 Plus the **domain ≈ $11 / year**.
+
+Answers to questions (006) change nothing here: Telegram is free, and the free plan of Resend carries 80 answers a day, because 20
+of its 100 emails are kept for codes. What is over waits for the next day. Pro ($20 a month) is needed only when that happens every
+day.
 
 ## 5. Accounts checklist (who owns what — `PRD.md OQ-11`)
 

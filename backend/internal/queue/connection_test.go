@@ -32,6 +32,7 @@ func loadRedisSettings(
 		"SESSION_CSRF_KEY": strings.Repeat("s", 32), "ANONYMOUS_COOKIE_SIGNING_KEY": strings.Repeat("a", 32),
 		"ANONYMOUS_CSRF_KEY": strings.Repeat("b", 32), "ADMISSION_LIMITER_HMAC_KEY": strings.Repeat("c", 32),
 		"HUMAN_CHECK_SECRET_KEY": "0x4AAAAAAAsecretkey",
+		"QUESTION_KEY":           strings.Repeat("d", 64), "TELEGRAM_WEBHOOK_SECRET": strings.Repeat("e", 64),
 	}
 	if mutate != nil {
 		mutate(settings, secrets)

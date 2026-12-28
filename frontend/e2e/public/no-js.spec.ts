@@ -40,6 +40,14 @@ test("the links lead from the list to a lesson, whose sound has the browser's ow
   await expect(page.locator("audio[controls]"), "a lesson with a sound alone").toBeVisible();
 });
 
+// Its protection and its human check need a script (006), so there is no form that would do nothing.
+test("the form of «اسأل الشيخ» says what it needs", async ({ page }) => {
+  await page.goto("/ask");
+  await expect(page.locator("noscript p")).toHaveText("الفورم محتاج جافاسكريبت شغّال في المتصفح.");
+  await expect(page.locator("noscript p")).toBeVisible();
+  await expect(page.getByTestId("ask-form")).toBeHidden();
+});
+
 test("an address that no page has says so", async ({ page }) => {
   expect((await page.goto("/not-a-page"))?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("هذه الصفحة غير موجودة");

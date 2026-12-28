@@ -29,6 +29,7 @@ const (
 	ActionSignUp Action = "signup"
 	ActionVerify Action = "verify"
 	ActionReset  Action = "reset"
+	ActionAsk    Action = "ask"
 )
 
 // Outcome is the result of one check, in the words of the request log. It

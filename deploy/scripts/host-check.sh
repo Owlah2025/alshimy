@@ -85,25 +85,53 @@ waiting films-waiting "SELECT count(*) FROM media_asset_versions v JOIN media_as
     AND NOT EXISTS (SELECT 1 FROM outbox_events WHERE aggregate_id = v.id AND correlation_id = 'admin-retry' AND occurred_at > now() - interval '24 hours')
     AND NOT EXISTS (SELECT 1 FROM media_asset_versions WHERE kind = 'VIDEO' AND work_claimed_at > now() - interval '24 hours')
     AND NOT EXISTS (SELECT 1 FROM processing_attempts WHERE completed_at > now() - interval '24 hours')"
-# A film that never became ready goes within the hour, everything else after 30 days.
-waiting files-not-cleared "SELECT count(*) FROM media_assets a WHERE a.files_deleted_at IS NULL AND (
+# A film that never became ready goes within the hour, everything else after 30 days,
+# also recorded answers. A recording that is public no more goes within minutes (006).
+waiting files-not-cleared "SELECT (SELECT count(*) FROM media_assets a WHERE a.files_deleted_at IS NULL AND (
   a.retired_at < now() - interval '30 days 6 hours' OR (a.kind = 'VIDEO' AND a.retired_at < now() - interval '6 hours'
-    AND NOT EXISTS (SELECT 1 FROM media_asset_versions v WHERE v.logical_asset_id = a.id AND v.state = 'READY')))"
+    AND NOT EXISTS (SELECT 1 FROM media_asset_versions v WHERE v.logical_asset_id = a.id AND v.state = 'READY'))))
+  + (SELECT count(*) FROM public_voice_copies WHERE released_at < now() - interval '1 hour')"
+
+# Answers to questions (006, FR-044). What Telegram did not take goes out again by
+# email, so only the last sending of an answer counts.
+waiting answers-failed "SELECT count(*) FROM answer_deliveries d WHERE status = 'failed' AND next_attempt_at > now() - interval '1 hour'
+  AND NOT EXISTS (SELECT 1 FROM answer_deliveries later WHERE later.question_id = d.question_id AND later.status <> 'cancelled'
+    AND (later.created_at, later.id) > (d.created_at, d.id))"
+# An answer that waits for the next day of the emails is no fault.
+waiting answers-waiting "SELECT count(*) FROM answer_deliveries
+  WHERE (status = 'waiting' AND next_attempt_at < now() - interval '15 minutes' AND reason IS DISTINCT FROM 'daily_limit')
+    OR (status = 'sending' AND claimed_until < now() - interval '15 minutes')"
+# The bot, only with a token. The worker looks every hour, and every five minutes
+# during a fault. Answers go out by email until it works again.
+if [ -n "$(env_value "$ROOT/env/providers.env" TELEGRAM_BOT_TOKEN)" ]; then
+  waiting telegram-bot "SELECT count(*) FROM (SELECT) bot WHERE NOT EXISTS (SELECT 1 FROM service_checks
+    WHERE name = 'telegram' AND checked_at > now() - interval '2 hours'
+      AND (ok OR COALESCE((detail->>'since')::timestamptz, checked_at) > now() - interval '15 minutes'))"
+fi
 
 # The rule for other sites on the public storage (005, FR-042): without it a film
 # plays on an iPhone and nowhere else. One published film is enough to ask. While
 # there is none, there is nothing to look at. Only an answer with the film (200)
 # says something about the rule: during a fault of the storage the advice to clear
-# all copies would throw away what Cloudflare still has.
+# all copies would throw away what Cloudflare still has. Every other answer has a
+# name of its own, because the film does not play: it is gone, the storage fails, or
+# something in front of it refuses. No answer at all may lie in this server.
 film="$(sql alshimy "SELECT v.public_key FROM items i JOIN media_asset_versions v ON v.id = i.video_asset_id
   LEFT JOIN series s ON s.id = i.series_id WHERE i.state = 'published' AND i.deleted_at IS NULL
     AND (s.id IS NULL OR (s.state = 'published' AND s.deleted_at IS NULL)) ORDER BY v.id LIMIT 1" 2>/dev/null)" || film=""
 if [ -n "$film" ]; then
   site="$(env_value "$ROOT/env/app.env" PUBLIC_ORIGIN)"
   answer="$(curl --silent --head --max-time 10 --header "Origin: $site" "$(env_value "$ROOT/env/app.env" PUBLIC_MEDIA_BASE_URL)/$film" | tr -d '\r')" || answer=""
-  if grep -qE '^HTTP/[0-9.]+ 200( |$)' <<<"$answer" && ! grep -qixF -e "access-control-allow-origin: $site" -e "access-control-allow-origin: *" <<<"$answer"; then
-    problem "media-rules: the storage of films does not answer the pages of the site"
-  fi
+  status="$(sed -nE '1s|^HTTP/[0-9.]+ ([0-9]{3}).*|\1|p' <<<"$answer")"
+  case "$status" in
+    200)
+      if ! grep -qixF -e "access-control-allow-origin: $site" -e "access-control-allow-origin: *" <<<"$answer"; then
+        problem "media-rules: the storage of films does not answer the pages of the site"
+      fi
+      ;;
+    "") ;;
+    *) problem "media-storage: $status for the film of a published lesson" ;;
+  esac
 fi
 
 # YouTube, only with a key: without one nobody expects an answer. Both columns

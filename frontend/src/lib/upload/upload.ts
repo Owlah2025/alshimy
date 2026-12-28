@@ -12,8 +12,8 @@ import { isProblem, ProblemError } from "../api/problem";
  * nobody waits here for its preparing, which takes hours.
  */
 
-/** The files that a form attaches when it is saved. */
-export type AttachedKind = "AUDIO" | "DOCUMENT" | "IMAGE";
+/** The files that a form attaches when it is saved. `VOICE` is a recorded answer (spec 006). */
+export type AttachedKind = "AUDIO" | "DOCUMENT" | "IMAGE" | "VOICE";
 export type FileKind = AttachedKind | "VIDEO";
 
 const MB = 1024 * 1024;
@@ -27,11 +27,19 @@ export const FILE_KINDS: Record<FileKind, { maxBytes: number; types: Record<stri
     types: { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" },
   },
   VIDEO: { maxBytes: 4096 * MB, types: { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime" } },
+  VOICE: {
+    maxBytes: 30 * MB,
+    types: { mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", webm: "audio/webm" },
+  },
 };
+
+/** What browsers call the file of a voice memo. */
+const VOICE_MEMO = "audio/x-m4a";
 
 export function acceptOf(kind: FileKind): string {
   const { types } = FILE_KINDS[kind];
-  return [...Object.keys(types).map((extension) => `.${extension}`), ...new Set(Object.values(types))].join(",");
+  const named = [...new Set(Object.values(types)), ...(kind === "VOICE" ? [VOICE_MEMO] : [])];
+  return [...Object.keys(types).map((extension) => `.${extension}`), ...named].join(",");
 }
 
 export type UploadErrorCode =
@@ -49,7 +57,12 @@ export type UploadErrorCode =
   | "PROCESSING_FAILED"
   /** The lesson no longer waits for this film: somebody removed it or sent another one. */
   | "ENDED"
+  | VoiceFault
   | "REFUSED";
+
+const voiceFaults = ["VOICE_FORMAT", "VOICE_TOO_LONG", "VOICE_SILENT"] as const;
+/** What the server says about a recording that it does not take (FR-020 of spec 006). */
+type VoiceFault = (typeof voiceFaults)[number];
 
 export class UploadError extends Error {
   constructor(
@@ -113,11 +126,17 @@ const POLL_MS = 1_000;
  */
 export const STALL_MS = 60_000;
 
+/** The type of a recording that some program gave a name without an ending: `audio/webm;codecs=opus`. */
+function voiceTypeOf(said: string): string | undefined {
+  const type = said.split(";", 1)[0].trim().toLowerCase();
+  return type === VOICE_MEMO ? "audio/mp4" : Object.values(FILE_KINDS.VOICE.types).find((known) => known === type);
+}
+
 /** The file's type from its name, or the refusal the server would give. */
-export function contentTypeOf(kind: FileKind, file: Pick<File, "name" | "size">): string {
+export function contentTypeOf(kind: FileKind, file: Pick<File, "name" | "size"> & { type?: string }): string {
   const { types, maxBytes } = FILE_KINDS[kind];
   const dot = file.name.lastIndexOf(".");
-  const type = dot > 0 ? types[file.name.slice(dot + 1).toLowerCase()] : undefined;
+  const type = (dot > 0 ? types[file.name.slice(dot + 1).toLowerCase()] : undefined) ?? (kind === "VOICE" ? voiceTypeOf(file.type ?? "") : undefined);
   if (!type) throw new UploadError("FILE_TYPE_NOT_ALLOWED");
   if (file.size === 0) throw new UploadError("FILE_EMPTY");
   if (file.size > maxBytes) throw new UploadError(kind === "VIDEO" ? "FILM_TOO_LARGE" : "FILE_TOO_LARGE");
@@ -403,6 +422,8 @@ export async function waitUntilReady(deps: UploadDeps, assetID: string, signal: 
       misses = 0;
       if (status.status === "ready") return { assetID, durationSec: status.duration_sec };
       if (status.status === "failed") {
+        const fault = voiceFaults.find((known) => known === status.error);
+        if (fault) throw new UploadError(fault);
         throw status.retryable ? new UploadError("PROCESSING_FAILED", assetID) : new UploadError("CONTENT_REFUSED");
       }
     } catch (error) {

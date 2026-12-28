@@ -11,6 +11,7 @@ import {
   startApiLogDrain,
   API_BINARY_PATH,
   SEED_BINARY_PATH,
+  TELEGRAM_BINARY_PATH,
   WORKER_BINARY_PATH,
   YOUTUBE_BINARY_PATH,
   RUN_STATE_FILE_PATH,
@@ -21,11 +22,14 @@ import {
   assertPortIsFree,
   frontendOrigin,
   runPort,
+  telegramOrigin,
   youTubeOrigin,
   API_PORT_ENV,
   FRONTEND_PORT_ENV,
+  TELEGRAM_PORT_ENV,
   YOUTUBE_PORT_ENV,
 } from "../src/lib/api/e2e-ports";
+import { BOT_TOKEN } from "./telegram";
 import { YOUTUBE_KEY } from "./youtube";
 
 const backendDir = path.resolve(__dirname, "../../backend");
@@ -80,6 +84,7 @@ export default async function globalSetup(config?: { workers?: number }) {
   let apiProcess: any = null;
   let workerProcess: any = null;
   let youTubeProcess: any = null;
+  let telegramProcess: any = null;
   let stateWritten = false;
 
   try {
@@ -94,6 +99,8 @@ export default async function globalSetup(config?: { workers?: number }) {
     const youTubePort = runPort(YOUTUBE_PORT_ENV);
     await assertPortIsFree(port, "The run-owned Go API");
     await assertPortIsFree(youTubePort, "The run-owned YouTube fixture");
+    const telegramPort = runPort(TELEGRAM_PORT_ENV);
+    await assertPortIsFree(telegramPort, "The run-owned Telegram fixture");
 
     console.log(`[E2E Setup] Run ID: ${runId}`);
     console.log(`[E2E Setup] Allocated API Port: ${port}`);
@@ -108,6 +115,9 @@ export default async function globalSetup(config?: { workers?: number }) {
 
     console.log("[E2E Setup] Compiling the YouTube fixture to external output path...");
     execSync(`go build -o ${YOUTUBE_BINARY_PATH} ./cmd/youtube-fixture`, { cwd: backendDir, stdio: "inherit" });
+
+    console.log("[E2E Setup] Compiling the Telegram fixture to external output path...");
+    execSync(`go build -o ${TELEGRAM_BINARY_PATH} ./cmd/telegram-fixture`, { cwd: backendDir, stdio: "inherit" });
 
     console.log("[E2E Setup] Compiling E2E seeder binary to external output path...");
     execSync(`go test -c -o ${SEED_BINARY_PATH} ./cmd/e2e-seed`, { cwd: backendDir, stdio: "inherit" });
@@ -159,6 +169,17 @@ export default async function globalSetup(config?: { workers?: number }) {
       throw new Error("[E2E Setup] Failed to spawn the YouTube fixture");
     }
 
+    // A Telegram in memory with one bot (spec 006). It calls the webhook at the API itself, and a spec gives it orders with
+    // `POST /do`.
+    console.log(`[E2E Setup] Starting the Telegram fixture on port ${telegramPort}...`);
+    telegramProcess = spawn(TELEGRAM_BINARY_PATH, ["-listen", `127.0.0.1:${telegramPort}`, "-webhook-base", `http://127.0.0.1:${port}`], {
+      env: { ...process.env, APP_ENV: "development", TELEGRAM_BOT_TOKEN: BOT_TOKEN },
+      stdio: "ignore",
+    });
+    if (!telegramProcess.pid) {
+      throw new Error("[E2E Setup] Failed to spawn the Telegram fixture");
+    }
+
     console.log(`[E2E Setup] Starting Go API server on port ${port}...`);
     const env = {
       ...process.env,
@@ -202,6 +223,11 @@ export default async function globalSetup(config?: { workers?: number }) {
       // Whatever the shell holds, a run talks to its own YouTube and never sends a real key.
       YOUTUBE_API_KEY: YOUTUBE_KEY,
       YOUTUBE_API_BASE_URL: youTubeOrigin(),
+      // The same for the bot. Only the worker gets its token (below).
+      TELEGRAM_BOT_TOKEN: "",
+      TELEGRAM_API_BASE_URL: telegramOrigin(),
+      TELEGRAM_WEBHOOK_SECRET: "e2e-telegram-webhook-secret-canary",
+      QUESTION_KEY: createHash("sha256").update(`alshimy-e2e-questions-${runId}`).digest("hex"),
       // Short enough for a spec to wait for. The worker still looks for due series every 30 seconds.
       SYNC_INTERVAL: "10s",
       LIVE_CHECK_INTERVAL: "5s",
@@ -251,6 +277,7 @@ export default async function globalSetup(config?: { workers?: number }) {
       ...env,
       SERVICE_ROLE: "worker",
       PORT: String(port + 1),
+      TELEGRAM_BOT_TOKEN: BOT_TOKEN,
       EMAIL_ENABLED: "true",
       EMAIL_PROVIDER: "mailpit",
       EMAIL_SMTP_ADDR: process.env.ALSHIMY_E2E_MAILPIT_SMTP || "127.0.0.1:1025",
@@ -284,6 +311,7 @@ export default async function globalSetup(config?: { workers?: number }) {
       workerPid: workerProcess.pid,
       workerExecPath: WORKER_BINARY_PATH,
       youTubePid: youTubeProcess.pid,
+      telegramPid: telegramProcess.pid,
       port,
       apiExecPath: API_BINARY_PATH,
       apiListenAddr: `127.0.0.1:${port}`,
@@ -301,6 +329,7 @@ export default async function globalSetup(config?: { workers?: number }) {
     process.env.ALSHIMY_API_ORIGIN = `http://127.0.0.1:${port}`;
     await waitForHealth(`http://127.0.0.1:${port}/readyz`, 15000);
     await waitForHealth(`${youTubeOrigin()}/_control`, 15000);
+    await waitForHealth(`${telegramOrigin()}/do`, 15000);
     console.log(`[E2E Setup] Go API readiness probe passed on port ${port}.`);
   } catch (err: any) {
     console.error("[E2E Setup Failure] Setup failed. Cleaning up acquired resources...", err);
@@ -313,6 +342,7 @@ export default async function globalSetup(config?: { workers?: number }) {
       apiPid: apiProcess?.pid || null,
       workerPid: workerProcess?.pid || null,
       youTubePid: youTubeProcess?.pid || null,
+      telegramPid: telegramProcess?.pid || null,
       stateFilePath: stateWritten ? RUN_STATE_FILE_PATH : undefined,
     });
     throw err;

@@ -2,12 +2,14 @@ package media
 
 // The per-file upload caps of spec 002 (FR-011, FR-012, FR-013), working
 // defaults marked [PROPOSAL] in the spec: MP3 audio 500 MB, PDF documents
-// 50 MB, cover images 5 MB. A film may have 4 GB (spec 005, FR-001).
+// 50 MB, cover images 5 MB. A film may have 4 GB (spec 005, FR-001) and a recorded
+// answer 30 MB (spec 006, FR-020), which the database repeats.
 const (
 	DefaultVideoMaxBytes    int64 = 4 * 1024 * 1024 * 1024
 	DefaultAudioMaxBytes    int64 = 500 * 1024 * 1024
 	DefaultDocumentMaxBytes int64 = 50 * 1024 * 1024
 	DefaultImageMaxBytes    int64 = 5 * 1024 * 1024
+	VoiceMaxBytes           int64 = 30 * 1024 * 1024
 )
 
 // uploadLimits is the resolved cap set for one Service.
@@ -56,6 +58,8 @@ func (l uploadLimits) perFile(kind AssetKind) int64 {
 		bucket = l.documentMax
 	case KindImage:
 		bucket = l.imageMax
+	case KindVoice:
+		bucket = VoiceMaxBytes
 	}
 	if bucket > l.uploadMax {
 		return l.uploadMax

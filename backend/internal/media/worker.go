@@ -37,6 +37,7 @@ type Worker struct {
 	// built without them leaves publish work retrying, then failed.
 	publisher   PublicCopier
 	audioProber AudioDurationProber
+	voices      VoiceMaker
 
 	// How films are prepared (film_work.go).
 	films         filmLimits
@@ -81,9 +82,11 @@ type WorkerOptions struct {
 	Now                  func() time.Time
 
 	// Publisher copies validated audio, PDFs and images to the public bucket,
-	// and AudioProber reads audio durations (spec 002).
+	// AudioProber reads audio durations (spec 002), and Voices prepares recorded
+	// answers (spec 006).
 	Publisher   PublicCopier
 	AudioProber AudioDurationProber
+	Voices      VoiceMaker
 
 	// Room answers with queue.ErrNotYet while the disk has no room for a film of
 	// this size (spec 005). Without it there is always room.
@@ -139,7 +142,7 @@ func NewWorker(options WorkerOptions) (*Worker, error) {
 		db: options.DB, scanner: options.Scanner, process: options.Process, outbox: options.Outbox,
 		processingTimeout: timeout, workLeaseDuration: lease, now: now,
 		transcodeGate: newConcurrencyGate(concurrency), observeTranscode: options.ObserveTranscode,
-		publisher: options.Publisher, audioProber: options.AudioProber,
+		publisher: options.Publisher, audioProber: options.AudioProber, voices: options.Voices,
 		films: defaultFilmLimits, room: options.Room, folders: options.Folders, cleanupFailed: options.CleanupFailed,
 		ending: make(chan struct{}),
 	}, nil
@@ -485,9 +488,9 @@ func (w *Worker) applyScanState(ctx context.Context, tx pgx.Tx, version versionR
 		if commandTag.RowsAffected() != 1 {
 			return ErrConcurrentModification
 		}
-		// Audio, PDFs and images are made READY by the publish step, which
-		// copies the scanned bytes to the public bucket first (spec 002).
-		if version.Kind.Public() {
+		// Audio, PDFs, images and recordings are made READY by the publish step,
+		// which copies or prepares the scanned bytes first (spec 002, spec 006).
+		if version.Kind.passesPublishStep() {
 			return appendPublishWork(ctx, tx, w.outbox, version.ID, "scan:"+evidence.attemptID)
 		}
 		commandTag, err = tx.Exec(ctx, `

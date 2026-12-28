@@ -205,11 +205,15 @@
    */
   .seek-bar {
     --thumb: 16px;
+    --thumb-colour: white;
+    --full: theme("colors.sh.gold-500");
+    --empty: hsl(var(--on-navy-border));
+    --focus: theme("colors.sh.gold-300");
     --filled: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--seek, 0));
     --bar: linear-gradient(
       to left,
-      theme("colors.sh.gold-500") var(--filled),
-      hsl(var(--on-navy-border)) var(--filled)
+      var(--full) var(--filled),
+      var(--empty) var(--filled)
     );
     @apply -my-[18px] block h-11 w-full cursor-pointer appearance-none rounded-pill bg-transparent focus-visible:outline-none disabled:cursor-default;
   }
@@ -229,20 +233,27 @@
     height: var(--thumb);
     margin-top: calc((8px - var(--thumb)) / 2);
     border-radius: 50%;
-    background: white;
+    background: var(--thumb-colour);
   }
   .seek-bar::-moz-range-thumb {
     width: var(--thumb);
     height: var(--thumb);
     border: 0;
     border-radius: 50%;
-    background: white;
+    background: var(--thumb-colour);
   }
   .seek-bar:focus-visible::-webkit-slider-thumb {
-    box-shadow: 0 0 0 3px theme("colors.sh.gold-300");
+    box-shadow: 0 0 0 3px var(--focus);
   }
   .seek-bar:focus-visible::-moz-range-thumb {
-    box-shadow: 0 0 0 3px theme("colors.sh.gold-300");
+    box-shadow: 0 0 0 3px var(--focus);
+  }
+  /* On a card instead of the navy of the players: the recording of an answer (Track artboard). */
+  .seek-bar-card {
+    --thumb-colour: hsl(var(--primary));
+    --full: hsl(var(--primary));
+    --empty: hsl(var(--input));
+    --focus: hsl(var(--ring) / 0.4);
   }
   @media (min-width: 1024px) {
     .seek-bar {

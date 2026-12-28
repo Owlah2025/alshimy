@@ -213,6 +213,33 @@ func (c *Client) deletePrefix(ctx context.Context, bucket, prefix string) error 
 	return nil
 }
 
+// Sizes adds up what the public and the private bucket hold. It lists them, at a
+// thousand files a call.
+func (c *Client) Sizes(ctx context.Context) (public, private int64, err error) {
+	if public, err = c.size(ctx, c.publicBucket); err != nil {
+		return 0, 0, err
+	}
+	if private, err = c.size(ctx, c.bucket); err != nil {
+		return 0, 0, err
+	}
+	return public, private, nil
+}
+
+func (c *Client) size(ctx context.Context, bucket string) (int64, error) {
+	var bytes int64
+	paginator := s3.NewListObjectsV2Paginator(c.s3, &s3.ListObjectsV2Input{Bucket: aws.String(bucket)})
+	for paginator.HasMorePages() {
+		page, err := paginator.NextPage(ctx)
+		if err != nil {
+			return 0, fmt.Errorf("adding up the files of a bucket: %w", err)
+		}
+		for _, object := range page.Contents {
+			bytes += aws.ToInt64(object.Size)
+		}
+	}
+	return bytes, nil
+}
+
 // NotDeletedError names the files that the storage refused to delete.
 type NotDeletedError struct{ Keys []string }
 
@@ -288,6 +315,23 @@ func (c *Client) OpenObjectVersion(ctx context.Context, key, objectVersion strin
 		return nil, fmt.Errorf("reading object %q with %s identity from byte %d: %w", key, identity.kind, offset, err)
 	}
 	return out.Body, nil
+}
+
+// OpenObject reads an object of the private storage whole, and says how long it
+// is. It is for files that are written once under a random name.
+func (c *Client) OpenObject(ctx context.Context, key string) (io.ReadCloser, int64, error) {
+	out, err := c.s3.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(c.bucket), Key: aws.String(key)})
+	if err != nil {
+		if objectGone(err) {
+			return nil, 0, fmt.Errorf("%w: %q: %v", ErrObjectGone, key, err)
+		}
+		return nil, 0, fmt.Errorf("reading object %q: %w", key, err)
+	}
+	if out.ContentLength == nil {
+		out.Body.Close()
+		return nil, 0, fmt.Errorf("reading object %q: the storage did not say how long it is", key)
+	}
+	return out.Body, *out.ContentLength, nil
 }
 
 // HashObjectVersion computes evidence over the exact stored object identity rather

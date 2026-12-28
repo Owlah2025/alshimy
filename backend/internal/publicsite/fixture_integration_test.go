@@ -6,6 +6,7 @@ import (
 	"context"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/golang-migrate/migrate/v4"
@@ -152,6 +153,43 @@ func (s *site) lecture(title, typeSlug, category, day string) {
 	s.exec(`INSERT INTO items (item_type_id, category_id, title, slug, recorded_at, duration_sec, video_source, youtube_video_id, state, published_at)
 		SELECT t.id, c.id, $1, replace($1, ' ', '-'), $4::date, 60, 'youtube', 'abcdefghijk', 'published', now()
 		  FROM item_types t, categories c WHERE t.slug = $2 AND c.slug = $3`, title, typeSlug, category, day)
+}
+
+// answer stores a published question with a written answer, and returns its number.
+// Who asked and who answered do not matter here, so they are not stored.
+func (s *site) answer(title, category, day string) int64 {
+	s.Helper()
+	tx, err := s.pool.Begin(s.ctx)
+	s.must(err)
+	defer func() { _ = tx.Rollback(s.ctx) }()
+	var number int64
+	s.must(tx.QueryRow(s.ctx, `SELECT set_config('session_replication_role', 'replica', true), nextval('question_public_numbers')`).Scan(new(string), &number))
+	_, err = tx.Exec(s.ctx, `
+		WITH question AS (
+			INSERT INTO questions (request_id, code, track_hash, email, body, category_id, channel, status, finished_at,
+					public_title, public_number, published_at, published_by)
+			SELECT gen_random_uuid(), 'Q-' || translate(lpad($3::bigint::text, 5, 'Z'), '01', 'AB'), sha256($3::bigint::text::bytea), 'asker@example.test',
+				'كلام السائل بنفسه', (SELECT id FROM categories WHERE slug = $2), 'email', 'answered', $4::date, $1, $3::bigint, $4::date, gen_random_uuid()
+			RETURNING id
+		)
+		INSERT INTO answers (question_id, body, visibility, drafted_by, sent_by, sent_at)
+		SELECT id, '[نص رد الشيخ]', 'publishable', id, id, $4::date FROM question`, title, category, number, day)
+	s.must(err)
+	s.must(tx.Commit(s.ctx))
+	return number
+}
+
+// change edits what is stored of one question.
+func (s *site) change(number int64, tables ...string) {
+	s.Helper()
+	for _, assignment := range tables {
+		table, set, _ := strings.Cut(assignment, ": ")
+		where := `public_number = $1`
+		if table == "answers" {
+			where = `question_id = (SELECT id FROM questions WHERE public_number = $1)`
+		}
+		s.exec(`UPDATE `+table+` SET `+set+` WHERE `+where, number)
+	}
 }
 
 func titles(cards []SeriesCard) []string {

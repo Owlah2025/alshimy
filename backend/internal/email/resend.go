@@ -141,12 +141,13 @@ func classifyResendRejection(resp *http.Response, responseBody []byte) error {
 	}
 	_ = json.Unmarshal(responseBody, &providerError)
 	code := safeCode(providerError.Name, resp.StatusCode)
-	retryAfter := parseRetryAfter(resp.Header.Get("Retry-After"))
+	failure := &SendFailure{Kind: FailurePermanent, Class: "provider_rejected", Code: safeClass(code), Status: resp.StatusCode}
 	if resp.StatusCode == http.StatusRequestTimeout || resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 ||
 		(resp.StatusCode == http.StatusConflict && code == "concurrent_idempotent_requests") {
-		return transient(http.StatusText(resp.StatusCode), code, retryAfter)
+		failure.Kind, failure.Class = FailureTransient, safeClass(http.StatusText(resp.StatusCode))
+		failure.RetryAfter = parseRetryAfter(resp.Header.Get("Retry-After"))
 	}
-	return permanent("provider_rejected", code)
+	return failure
 }
 
 func safeCode(value string, status int) string {

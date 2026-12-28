@@ -1,20 +1,14 @@
 "use client";
 
-import * as React from "react";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 import { NextOffer, PlayerControls, PlayerFailure } from "./player-controls";
+import { useHydrated } from "./use-hydrated";
 import type { MediaPlayer } from "./use-media";
 
 type Offer = { title: string; onPlay: () => void };
 
 const words = strings.public.player;
-
-const never = () => () => {};
-/** False in the HTML the server sent, true once the page is alive. */
-function useHydrated(): boolean {
-  return React.useSyncExternalStore(never, () => true, () => false);
-}
 
 /**
  * The large audio player of a lesson (Lesson and LessonDesktop artboards). Until the page is alive, and

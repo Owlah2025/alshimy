@@ -47,6 +47,7 @@ var allowedContentTypes = map[AssetKind]map[string]struct{}{
 	KindAudio:    {"audio/mpeg": {}},
 	KindDocument: {"application/pdf": {}},
 	KindImage:    {"image/jpeg": {}, "image/png": {}, "image/webp": {}},
+	KindVoice:    {"audio/mpeg": {}, "audio/mp4": {}, "audio/ogg": {}, "audio/webm": {}},
 }
 
 type Service struct {
@@ -429,7 +430,7 @@ func (s *Service) applyCatalogueEvidence(ctx context.Context, tx pgx.Tx, evidenc
 	if kind == KindVideo {
 		return appendTranscodeWork(ctx, tx, s.outbox, evidence.AssetVersionID, "out-of-band:"+evidence.Reference)
 	}
-	if kind.Public() {
+	if kind.passesPublishStep() {
 		return appendPublishWork(ctx, tx, s.outbox, evidence.AssetVersionID, "out-of-band:"+evidence.Reference)
 	}
 	if _, err := tx.Exec(ctx, `UPDATE media_asset_versions SET state = 'READY' WHERE id = $1::uuid AND state = 'SCAN_PASSED'`, evidence.AssetVersionID); err != nil {

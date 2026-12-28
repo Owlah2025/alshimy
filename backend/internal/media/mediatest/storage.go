@@ -94,6 +94,50 @@ func (s *Storage) PublicFile(key string) ([]byte, bool) {
 	return bytes.Clone(file.body), ok
 }
 
+// PrivateFile is what stands in the private storage under a name.
+func (s *Storage) PrivateFile(key string) ([]byte, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	file, ok := s.private[key]
+	return bytes.Clone(file.body), ok
+}
+
+// OpenObject reads a prepared file of the private storage.
+func (s *Storage) OpenObject(ctx context.Context, key string) (io.ReadCloser, int64, error) {
+	if err := s.before(ctx, "open private", key); err != nil {
+		return nil, 0, err
+	}
+	file, ok := s.PrivateFile(key)
+	if !ok {
+		return nil, 0, storage.ErrObjectGone
+	}
+	return io.NopCloser(bytes.NewReader(file)), int64(len(file)), nil
+}
+
+// PutObject writes a prepared file into the private storage.
+func (s *Storage) PutObject(ctx context.Context, key string, body []byte, _ string) error {
+	if err := s.before(ctx, "put private", key); err != nil {
+		return err
+	}
+	s.PutPrivate(key, body)
+	return nil
+}
+
+// DeletePrefix empties a folder of the private storage.
+func (s *Storage) DeletePrefix(ctx context.Context, prefix string) error {
+	if err := s.before(ctx, "delete private folder", prefix); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for key := range s.private {
+		if strings.HasPrefix(key, prefix) {
+			delete(s.private, key)
+		}
+	}
+	return nil
+}
+
 // PutPrivate stores an original without an upload and returns its version.
 func (s *Storage) PutPrivate(key string, body []byte) string {
 	s.mu.Lock()
@@ -351,6 +395,18 @@ func (s *Storage) PutPublicFile(ctx context.Context, publicKey, localPath, _ str
 		return err
 	}
 	return s.putPublic(publicKey, body)
+}
+
+// CopyAnswerToPublic puts a prepared recording under its public name.
+func (s *Storage) CopyAnswerToPublic(ctx context.Context, privateKey, publicKey string) error {
+	if err := s.before(ctx, "copy answer", publicKey); err != nil {
+		return err
+	}
+	file, ok := s.PrivateFile(privateKey)
+	if !ok {
+		return storage.ErrObjectGone
+	}
+	return s.putPublic(publicKey, file)
 }
 
 func (s *Storage) putPublic(key string, body []byte) error {

@@ -71,6 +71,13 @@ type addAdminBody struct {
 	Email string `json:"email" binding:"required,max=320"`
 }
 
+// intakeBody has to say whether the intake is open: a word that is missing must
+// not close it.
+type intakeBody struct {
+	Open    *bool  `json:"open" binding:"required"`
+	Message string `json:"message"`
+}
+
 func mountSettingsRoutes(admin *gin.RouterGroup, foundation *SettingsFoundation, boundary adminBoundary) {
 	service := foundation.service
 
@@ -84,6 +91,13 @@ func mountSettingsRoutes(admin *gin.RouterGroup, foundation *SettingsFoundation,
 			value, err := service.Update(c.Request.Context(), contentActor(c), version, *bound[settings.Input](c))
 			answer(c, http.StatusOK, value, err)
 		}))
+
+	// The switch stands in the inbox, so whoever answers questions may press it.
+	boundary.group(admin, "/question-intake", identity.CapContentManagement).PUT("", body[intakeBody](), func(c *gin.Context) {
+		request := bound[intakeBody](c)
+		intake, err := service.SetIntake(c.Request.Context(), contentActor(c), settings.Intake{Open: *request.Open, Message: request.Message})
+		answer(c, http.StatusOK, intake, err)
+	})
 
 	admins := boundary.group(admin, "/admins", identity.CapAdminOperations)
 	admins.GET("", func(c *gin.Context) {

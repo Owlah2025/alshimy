@@ -175,7 +175,7 @@ func TestContentSchema(t *testing.T) {
 			(SELECT string_agg(enumlabel, ',' ORDER BY enumlabel) FROM pg_enum WHERE enumtypid = 'media_asset_visibility'::regtype)`).Scan(&kinds, &visibilities); err != nil {
 			t.Fatal(err)
 		}
-		if kinds != "AUDIO,DOCUMENT,IMAGE,THUMBNAIL,VIDEO" || visibilities != "PRIVATE,PUBLIC" {
+		if kinds != "AUDIO,DOCUMENT,IMAGE,VIDEO,VOICE" || visibilities != "PRIVATE,PUBLIC" {
 			t.Fatalf("kinds=%q visibilities=%q", kinds, visibilities)
 		}
 		var ownerID string
@@ -184,7 +184,7 @@ func TestContentSchema(t *testing.T) {
 		}
 		assertStatementFails(t, pool, ctx, `INSERT INTO media_assets (kind, owner_account_id, visibility) VALUES ('AUDIO', $1, 'PRIVATE')`, ownerID)
 		assertStatementFails(t, pool, ctx, `INSERT INTO media_assets (kind, owner_account_id, visibility) VALUES ('VIDEO', $1, 'PRIVATE')`, ownerID)
-		assertStatementFails(t, pool, ctx, `INSERT INTO media_assets (kind, owner_account_id, visibility) VALUES ('THUMBNAIL', $1, 'PUBLIC')`, ownerID)
+		assertStatementFails(t, pool, ctx, `INSERT INTO media_assets (kind, owner_account_id, visibility) VALUES ('VOICE', $1, 'PUBLIC')`, ownerID)
 		for _, kind := range []string{"AUDIO", "DOCUMENT", "IMAGE", "VIDEO"} {
 			if _, err := pool.Exec(ctx, `INSERT INTO media_assets (kind, owner_account_id, visibility) VALUES ($1::media_asset_kind, $2, 'PUBLIC')`, kind, ownerID); err != nil {
 				t.Fatalf("a public %s asset was refused: %v", kind, err)
@@ -194,7 +194,7 @@ func TestContentSchema(t *testing.T) {
 		if err := pool.QueryRow(ctx, `SELECT string_agg(enumlabel, ',' ORDER BY enumsortorder) FROM pg_enum WHERE enumtypid = 'audit_module'::regtype`).Scan(&modules); err != nil {
 			t.Fatal(err)
 		}
-		if !strings.HasSuffix(modules, ",CONTENT,SETTINGS") {
+		if !strings.HasSuffix(modules, ",CONTENT,SETTINGS,QUESTIONS") {
 			t.Fatalf("audit modules = %q", modules)
 		}
 	})

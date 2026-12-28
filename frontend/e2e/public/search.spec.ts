@@ -22,7 +22,9 @@ test("every spelling finds the lesson, and its series says how many of its lesso
   await expect(page.getByRole("heading", { level: 2, name: "السلاسل (1)" })).toBeVisible();
   await expect(group(page, "السلاسل").getByRole("link")).toContainText("فقه · 36 درسًا · فيها 9 دروس عن الصلاة");
   await expect(page.getByRole("heading", { level: 2, name: "الدروس (9)" })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("status")).toHaveText("لقينا 10 نتائج");
+  await expect(page.getByRole("heading", { level: 2, name: "سؤال وجواب (1)" })).toBeVisible();
+  await expect(group(page, "سؤال وجواب").getByRole("link")).toContainText("سؤال تجريبي عن قصر الصلاة في السفر القصيرفقه · رد صوتي");
+  await expect(page.getByRole("main").getByRole("status")).toHaveText("لقينا 11 نتيجة");
 });
 
 test("a result opens, and back finds the same list", async ({ page }) => {
@@ -59,7 +61,7 @@ test("a search is shared by its address, and nothing in it hints at a secret rec
   expect(answers).toHaveLength(3);
   expect(answers[0]).not.toContain("SECRET");
   for (const answer of answers.slice(1)) {
-    expect(JSON.parse(answer)).toMatchObject({ series: { total: 0, data: [] }, lessons: { total: 0, data: [] } });
+    expect(JSON.parse(answer)).toMatchObject({ series: { total: 0, data: [] }, lessons: { total: 0, data: [] }, questions: { total: 0, data: [] } });
   }
 });
 

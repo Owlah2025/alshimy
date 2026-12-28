@@ -318,14 +318,19 @@ func TestTheRunOfFFmpeg(t *testing.T) {
 	const large = "scale=w='min(iw,1280)':h='min(ih,720)':force_original_aspect_ratio=decrease:force_divisible_by=2,"
 	const small = "scale=w='min(iw,854)':h='min(ih,480)':force_original_aspect_ratio=decrease:force_divisible_by=2"
 	const sound = "aresample=async=1:first_pts=0,aresample=48000,aformat=channel_layouts=mono,"
+	// Between the two ends the last picture stays, or the levels are silent.
+	const stays = "fps=fps='if(gt(source_fps,0),clip(source_fps,10,30),30)':eof_action=pass,tpad=stop_mode=clone:stop_duration="
 	for name, tc := range map[string]struct {
 		film film
 		want string
 	}{
 		"two levels and sound": {hour,
-			"[0:0]" + large + thin + ",split=2[picture0][large];[large]" + small + "[picture1] [1:2]" + sound + "asplit=3[sound0][sound1][sound2]"},
+			"[0:0]" + large + stays + "4.000,format=yuv420p,split=2[picture0][large];[large]" + small + "[picture1] [1:2]" + sound + "asplit=3[sound0][sound1][sound2]"},
 		"HDR without sound": {film{picture: 1, sound: noSound, width: 1080, height: 1920, transfer: "smpte2084"},
 			"[0:1]" + large + colours + thin + ",split=2[picture0][large];[large]" + small + "[picture1]"},
+		"the sound ends first": {film{picture: 0, sound: 1, width: 1280, height: 720, pictureEnd: time.Hour, soundEnd: time.Minute},
+			"[0:0]" + large + thin + ",split=2[picture0][large];[large]" + small + "[picture1] [1:1]" + sound +
+				"asplit=3[heard0][heard1][sound2];[heard0]apad=whole_dur=3600.000[sound0];[heard1]apad=whole_dur=3600.000[sound1]"},
 		"a small one": {film{picture: 0, sound: 1, width: 640, height: 360},
 			"[0:0]" + small + "," + thin + "[picture0] [1:1]" + sound + "asplit=2[sound0][sound1]"},
 	} {

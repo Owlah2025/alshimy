@@ -9,7 +9,9 @@ import { OngoingList } from "@/components/public/ongoing-list";
 import { PageMain } from "@/components/public/page-main";
 import { PromoHero } from "@/components/public/promo-hero";
 import { WeekList } from "@/components/public/week-list";
-import { readHome } from "@/lib/api/public";
+import { AskSection } from "@/components/questions/ask-section";
+import { readHome, readIntake } from "@/lib/api/public";
+import { countOf } from "@/lib/formatters/count";
 import { todayInCairo } from "@/lib/formatters/relative-day";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { getSite } from "@/lib/site-settings";
@@ -25,11 +27,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * `/` (Main and HomeDesktop artboards; FR-012, and spec 004, FR-023). A part with nothing to show is left out
- * with its title, and the اسأل الشيخ card waits for 006 (Q5).
+ * `/` (Main and HomeDesktop artboards; FR-012, spec 004, FR-023, and spec 006, FR-035). A part with nothing to show is left
+ * out with its title.
  */
 export default async function HomePage() {
-  const [home, site] = await Promise.all([readHome(), getSite()]);
+  const [home, site, intake] = await Promise.all([readHome(), getSite(), readIntake()]);
   const today = todayInCairo();
   const { latest, week } = home;
 
@@ -74,6 +76,11 @@ export default async function HomePage() {
             <CategoryTiles categories={home.categories} />
           </PageSection>
         ) : null}
+        <AskSection
+          questions={home.questions}
+          perDay={countOf(intake.daily_limit, "question")}
+          gold={home.live === null && home.hero.kind === "none"}
+        />
       </PageMain>
     </>
   );

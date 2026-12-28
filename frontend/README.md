@@ -44,7 +44,7 @@ src/
 ├── app/          # routes: (auth)/auth/..., the Arabic-only root layout, metadata, global CSS
 ├── components/   # ui (restyled primitives), auth, common, layout, media (HLS player), brand
 ├── config/       # site.ts, the single source of the site identity
-└── lib/          # strings.ts (all interface copy), API client, identity, formatters
+└── lib/          # strings/ (all interface copy, a file for each area), API client, identity, formatters
 ```
 
 Use the design tokens and the existing components; raw hex colours are not allowed under

@@ -11,21 +11,28 @@ import { strings } from "@/lib/strings";
 export function NotFoundContent() {
   return (
     <SitePage>
-      <div
-        className="mx-auto flex w-full max-w-xl flex-col items-center rounded-lg border border-dashed border-border bg-card px-6 py-14 text-center"
-        data-testid="not-found"
-      >
-        <div className="mb-4 flex size-12 items-center justify-center rounded-md bg-sh-navy-50 text-sh-navy-700 dark:bg-secondary dark:text-primary [&_svg]:size-6">
-          <Compass strokeWidth={1.75} aria-hidden="true" />
-        </div>
-        <h1 className="text-h1 text-foreground">{strings.notFound.title}</h1>
-        <p className="mt-2 max-w-md text-small text-muted-foreground">{strings.notFound.body}</p>
-        <div className="mt-6">
-          <Button asChild>
-            <Link href="/">{strings.notFound.home}</Link>
-          </Button>
-        </div>
-      </div>
+      <NotFoundCard />
     </SitePage>
+  );
+}
+
+/** The same words without the site around them. */
+export function NotFoundCard() {
+  return (
+    <div
+      className="mx-auto flex w-full max-w-xl flex-col items-center rounded-lg border border-dashed border-border bg-card px-6 py-14 text-center"
+      data-testid="not-found"
+    >
+      <div className="mb-4 flex size-12 items-center justify-center rounded-md bg-sh-navy-50 text-sh-navy-700 dark:bg-secondary dark:text-primary [&_svg]:size-6">
+        <Compass strokeWidth={1.75} aria-hidden="true" />
+      </div>
+      <h1 className="text-h1 text-foreground">{strings.notFound.title}</h1>
+      <p className="mt-2 max-w-md text-small text-muted-foreground">{strings.notFound.body}</p>
+      <div className="mt-6">
+        <Button asChild>
+          <Link href="/">{strings.notFound.home}</Link>
+        </Button>
+      </div>
+    </div>
   );
 }

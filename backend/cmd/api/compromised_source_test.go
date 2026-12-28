@@ -46,6 +46,8 @@ func productionAdmissionConfig(t *testing.T) *config.Config {
 		"ADMISSION_LIMITER_HMAC_KEY":   strings.Repeat("c", 32),
 		"OUTBOX_PROTECTED_PAYLOAD_KEY": strings.Repeat("d", 32),
 		"EMAIL_API_KEY":                "resend-key-canary",
+		"QUESTION_KEY":                 strings.Repeat("d", 64),
+		"TELEGRAM_WEBHOOK_SECRET":      strings.Repeat("e", 64),
 	}
 	cfg, err := config.LoadFrom(config.MapLookup(settings), secrets)
 	if err != nil {

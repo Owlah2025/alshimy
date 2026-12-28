@@ -4,6 +4,7 @@ import { PageSection } from "@/components/public/page-section";
 import { PatternBand } from "@/components/public/pattern-band";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { getContactEmail, getSite } from "@/lib/site-settings";
+import { DETAILS_DAYS } from "@/lib/questions/form";
 import { strings } from "@/lib/strings";
 
 const words = strings.public.privacy;
@@ -29,6 +30,8 @@ export default async function PrivacyPage() {
     words.noAccount,
     words.device,
     words.account,
+    { title: words.asked.title, text: words.asked.text(DETAILS_DAYS) },
+    words.counts,
     words.logs,
     {
       title: words.players.title,

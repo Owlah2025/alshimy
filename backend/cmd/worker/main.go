@@ -14,12 +14,14 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/dashboard"
 	"github.com/Owlah2025/alshimy/backend/internal/db"
 	"github.com/Owlah2025/alshimy/backend/internal/edgecache"
 	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
+	"github.com/Owlah2025/alshimy/backend/internal/questions"
 	"github.com/Owlah2025/alshimy/backend/internal/queue"
 	"github.com/Owlah2025/alshimy/backend/internal/storage"
 )
@@ -152,8 +154,9 @@ func main() {
 	worker, err := media.NewWorker(media.WorkerOptions{
 		DB: pool, Scanner: scanner, Process: processor, Outbox: writer,
 		// Validated audio, PDFs and covers are copied to the public bucket,
-		// and audio durations read with ffprobe (spec 002).
-		Publisher: storageClient, AudioProber: processor,
+		// and audio durations read with ffprobe (spec 002). Recorded answers get
+		// their two private files in the same step (spec 006).
+		Publisher: storageClient, AudioProber: processor, Voices: processor,
 		ProcessingTimeout:    cfg.MediaProcessingTimeout(),
 		TranscodeConcurrency: cfg.MediaTranscodeConcurrency(),
 		ObserveTranscode: func(observation media.TranscodeObservation) {
@@ -188,6 +191,17 @@ func main() {
 	})
 	if err != nil {
 		exitWorker(logger, "email_dispatcher_build", logging.ErrorClassOf(err))
+		return
+	}
+
+	bot, err := buildBot(cfg)
+	if err != nil {
+		exitWorker(logger, "telegram_bot_build", logging.ErrorClassOf(err))
+		return
+	}
+	courier, err := buildCourier(pool, cfg, bot, storageClient)
+	if err != nil {
+		exitWorker(logger, "answer_courier_build", logging.ErrorClassOf(err))
 		return
 	}
 
@@ -264,6 +278,8 @@ func main() {
 				return err
 			}},
 			{"film_cleanup", worker.RemoveEarlierTries},
+			{"question_purge", func(ctx context.Context) error { return questions.Purge(ctx, pool, time.Now()) }},
+			{"storage_size", func(ctx context.Context) error { return dashboard.MeasureStorage(ctx, pool, storageClient) }},
 		})
 	}()
 	lostFilmsDone := make(chan struct{})
@@ -308,6 +324,28 @@ func main() {
 			runEmailDispatcher(ctx, emailDispatcher, logger)
 		}
 	}()
+	botDone := make(chan struct{})
+	go func() {
+		defer close(botDone)
+		lookAfterBot(ctx, pool, bot, cfg.PublicOrigin(), logger)
+	}()
+	answersDone := make(chan struct{})
+	go func() {
+		defer close(answersDone)
+		if courier != nil {
+			runEvery(ctx, answersTurn, logger, answerJobs(courier))
+		}
+	}()
+	// Beside the purge, which may take long: an answer that was taken back is gone
+	// from the storage and from Cloudflare within five minutes (spec 006, SC-010).
+	publicAnswersDone := make(chan struct{})
+	go func() {
+		defer close(publicAnswersDone)
+		runEvery(ctx, time.Minute, logger, []job{{"public_answer_cleanup", func(ctx context.Context) error {
+			_, err := questions.DeletePublicCopies(ctx, pool, retiredFiles, time.Now())
+			return err
+		}}})
+	}()
 
 	<-ctx.Done()
 	logger.WorkerLifecycle(logging.WorkerDraining)
@@ -325,6 +363,9 @@ func main() {
 	<-verificationDone
 	<-filmCheckDone
 	<-emailDispatcherDone
+	<-botDone
+	<-answersDone
+	<-publicAnswersDone
 	<-contentPurgeDone
 	<-youTubeSyncDone
 	<-youTubeVideosDone
@@ -347,14 +388,7 @@ func buildTransactionalEmailDispatcher(dependencies transactionalEmailDependenci
 	if err != nil {
 		return nil, err
 	}
-	renderer, err := transactionalemail.NewRenderer(transactionalemail.RendererOptions{
-		PublicOrigin: dependencies.config.PublicOrigin(), FromAddress: dependencies.config.Email().FromAddress(),
-		FromName: dependencies.config.Email().FromName(), ReplyTo: dependencies.config.Email().ReplyTo(),
-	})
-	if err != nil {
-		return nil, err
-	}
-	sender, err := transactionalEmailSender(dependencies.config.Email())
+	renderer, sender, err := buildEmail(dependencies.config)
 	if err != nil {
 		return nil, err
 	}
@@ -362,6 +396,19 @@ func buildTransactionalEmailDispatcher(dependencies transactionalEmailDependenci
 		Repository: repository, Outbox: dependencies.outbox, Renderer: renderer, Sender: sender,
 		Observer: dependencies.observer, LeaseDuration: dependencies.config.Email().Timeout() + time.Minute,
 	})
+}
+
+// buildEmail is what every email of the site needs: its shell and its way out.
+func buildEmail(cfg *config.Config) (*transactionalemail.Renderer, transactionalemail.Sender, error) {
+	settings := cfg.Email()
+	renderer, err := transactionalemail.NewRenderer(transactionalemail.RendererOptions{
+		PublicOrigin: cfg.PublicOrigin(), FromAddress: settings.FromAddress(), FromName: settings.FromName(), ReplyTo: settings.ReplyTo(),
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	sender, err := transactionalEmailSender(settings)
+	return renderer, sender, err
 }
 
 func transactionalEmailSender(settings config.EmailSettings) (transactionalemail.Sender, error) {

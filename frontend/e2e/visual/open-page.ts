@@ -4,11 +4,15 @@ import { basename, join } from "node:path";
 import { expect, type BrowserContext, type Page, type TestInfo } from "@playwright/test";
 import type { Item, OwnVideo, Series, VideoUpload } from "../../src/lib/api/content";
 import type { OwnFilm, PublicItem } from "../../src/lib/api/public-types";
+import type { Tracked } from "../../src/lib/api/questions";
+import { faultyServices, fullBoard, QUIET_BOARD, showBoard } from "../boards";
 import { stillFilm } from "../films";
 import { lessonID, LISTENED, NAWAWI } from "../public/pages";
 import { ADMIN } from "../session/principals";
 import { ADMIN_PAGE_PACE_MS, issueSession, signInWithSeededSession } from "../session/sign-in";
-import { FILM_STATES, MAINTENANCE, opensMenu, OWN_STATES, type Picture } from "./pages";
+import { ASK_STATES, DESK_STATES, FILM_STATES, INBOX_STATES, MAINTENANCE, opensMenu, OWN_STATES, TRACK_STATES, type Picture } from "./pages";
+import { openDesk, openInbox } from "./questions";
+import { animationsOver, goInside, writeOver } from "./steps";
 
 /**
  * Shared by the review pictures (screenshots.spec.ts) and the layout baselines (baselines.spec.ts),
@@ -186,19 +190,8 @@ function writeFilms(value: unknown, films: (number: number) => Partial<Item>): v
  */
 async function openWithFilms(page: Page, path: string, films: (number: number) => Partial<Item>): Promise<void> {
   await page.route("**/api/v1/admin/video-uploads*", (route) => route.abort());
-  await page.route(/\/admin\/series\/[^?]+\?.*_rsc=/, async (route) => {
-    const response = await route.fetch();
-    const rows = (await response.text()).split("\n").map((row) => {
-      if (!row.includes('"lessons":[')) return row;
-      const start = row.indexOf(":") + 1;
-      const content: unknown = JSON.parse(row.slice(start));
-      writeFilms(content, films);
-      return row.slice(0, start) + JSON.stringify(content);
-    });
-    await route.fulfill({ response, body: rows.join("\n") });
-  });
-  await page.goto("/admin/series", { waitUntil: "networkidle" });
-  await page.evaluate((to) => (window as unknown as { next: { router: { push(path: string): void } } }).next.router.push(to), path);
+  await writeOver(page, /\/admin\/series\/[^?]+\?.*_rsc=/, ['"lessons":['], (content) => writeFilms(content, films));
+  await goInside(page, "/admin/series", path);
   await expect(page.getByTestId("lessons-table")).toBeVisible();
 }
 
@@ -244,18 +237,6 @@ async function sendHalfAFilm(page: Page, next?: number): Promise<void> {
   }
 }
 
-/** Until everything that opens has opened. Without it two runs gave different bytes, for a menu and for a window. */
-async function animationsOver(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
-        .map((animation) => animation.finished.catch(() => undefined)),
-    ),
-  );
-}
-
 const STILL = "https://media.test/still";
 const STILL_FILM: OwnFilm = {
   source: "own",
@@ -299,19 +280,8 @@ async function openOwnFilm(page: Page, path: string, state: (typeof OWN_STATES)[
       HTMLVideoElement.prototype.canPlayType = () => "";
     });
   }
-  await page.route(/_rsc=/, async (route) => {
-    const response = await route.fetch();
-    const rows = (await response.text()).split("\n").map((row) => {
-      if (!row.includes('"video":') || !row.includes('"lesson":')) return row;
-      const start = row.indexOf(":") + 1;
-      const content: unknown = JSON.parse(row.slice(start));
-      writeOwnFilm(content, state === "silent");
-      return row.slice(0, start) + JSON.stringify(content);
-    });
-    await route.fulfill({ response, body: rows.join("\n") });
-  });
-  await page.goto(path.replace(/\/[^/]+$/, ""), { waitUntil: "networkidle" });
-  await page.evaluate((to) => (window as unknown as { next: { router: { push(path: string): void } } }).next.router.push(to), path);
+  await writeOver(page, /_rsc=/, ['"video":', '"lesson":'], (content) => writeOwnFilm(content, state === "silent"));
+  await goInside(page, path.replace(/\/[^/]+$/, ""), path);
   await expect(page.getByText("مشغّل الموقع")).toBeVisible();
   if (state === "closed") return;
   if (state === "audio") {
@@ -436,6 +406,72 @@ async function holdLastLessonsStill(page: Page): Promise<void> {
   }
 }
 
+/** The private page of an invented question. Its days are the Track artboard's. */
+async function openTracked(page: Page, path: string, state: (typeof TRACK_STATES)[number]): Promise<void> {
+  const received = {
+    code: "Q-7K3M9",
+    status: "received",
+    received_at: state === "sent" ? FIXED_CLOCK.toISOString() : "2026-12-16T12:00:00Z",
+    question: "سؤال تجريبي عن الجمع بين الظهر والعصر لو المسافة قصيرة",
+    category: null,
+    channel: "telegram",
+    telegram: { linked: true, url: null },
+    close_reason: null,
+    answer: null,
+    delivery: null,
+  } satisfies Tracked;
+  const byEmail = { ...received, channel: "email", telegram: null } satisfies Tracked;
+  const lesson = { title: "الحديث الثالث: بني الإسلام على خمس", series: NAWAWI, number: 3, slug: null, at_sec: 760 };
+  const answer = { answered_at: "2026-12-17T12:00:00Z", edited_at: null, text: "[نص رد الشيخ]", voice: { duration_sec: 108 }, lesson, lesson_gone: false };
+  const shown: Record<typeof state, Tracked | null> = {
+    sent: { ...received, telegram: { linked: false, url: "https://t.me/alshimy_example_bot?start=picture" } },
+    linked: { ...received, status: "in_progress" },
+    answered: { ...received, status: "answered", answer, delivery: { channel: "telegram", state: "sent" } },
+    closed: { ...byEmail, status: "closed", close_reason: "unclear" },
+    failed: {
+      ...byEmail,
+      status: "answered",
+      answer: { ...answer, edited_at: "2026-12-18T06:00:00Z", voice: null, lesson: null, lesson_gone: true },
+      delivery: { channel: "email", state: "failed" },
+    },
+    unknown: null,
+  };
+  const question = shown[state];
+  await page.route("**/api/v1/question-track", (route) => route.fulfill(question ? { json: question } : { status: 404, json: {} }));
+  await page.goto(state === "sent" ? `${path}#left=1` : path, { waitUntil: "networkidle" });
+  await expect(page.getByTestId(question ? "track-code" : "unknown-link")).toBeVisible();
+}
+
+/** Fills the form of «اسأل الشيخ». No question of a picture is stored: the refusals are answered here. */
+async function showAsking(page: Page, state: (typeof ASK_STATES)[number]): Promise<void> {
+  const send = page.getByRole("button", { name: "إرسال السؤال" });
+  if (state === "wrong") {
+    await page.getByRole("textbox", { name: "سؤالك" }).fill("سؤال");
+    await send.click();
+    await expect(page.getByText("اكتب إيميلك.")).toBeVisible();
+    return;
+  }
+  const refusal = { limit: { code: "QUESTION_LIMIT_EMAIL", limit: 2 }, network: { code: "QUESTION_LIMIT_NETWORK" } }[state as string];
+  if (refusal) {
+    await page.route("**/api/v1/questions", (route) =>
+      route.fulfill({ status: 409, contentType: "application/problem+json", json: { type: "about:blank", title: "Refused", status: 409, ...refusal } }),
+    );
+  }
+  await page.getByRole("textbox", { name: "البريد الإلكتروني" }).fill(state === "slip" ? "name@gmial.com" : "name@example.com");
+  await page.getByRole("textbox", { name: "سؤالك" }).fill("سؤال تجريبي عن الجمع بين الصلاتين لو السفر قصير");
+  await expect(page.getByTestId("similar-questions").getByRole("link").first()).toBeVisible();
+  if (state === "slip") await expect(page.getByRole("button", { name: /تقصد/ })).toBeVisible();
+  if (refusal) await send.click();
+  if (state === "limit") await expect(page.getByTestId("ask-card")).toBeFocused();
+  if (state === "network") await expect(page.getByText(/وصل من الشبكة دي/)).toBeInViewport();
+  if (state === "leave") {
+    await page.locator('a[href="/"]:visible').first().click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await animationsOver(page);
+  }
+  await page.mouse.move(0, 0);
+}
+
 export async function openForPicture(context: BrowserContext, { route, status = 200 }: Picture): Promise<Page> {
   if (route === MAINTENANCE) {
     const page = await context.newPage();
@@ -475,15 +511,26 @@ export async function openForPicture(context: BrowserContext, { route, status = 
 
   const film = FILM_STATES.find((state) => route.endsWith(`#film-${state}`));
   const own = OWN_STATES.find((state) => route.endsWith(`#own-${state}`));
+  const track = TRACK_STATES.find((state) => route.endsWith(`#track-${state}`));
+  const inbox = INBOX_STATES.find((state) => route.endsWith(`#inbox-${state}`));
+  const desk = DESK_STATES.find((state) => route.endsWith(`#desk-${state}`));
   if (route.endsWith("#films")) await openWithFilms(page, path, (number) => FILM_TABLE[number - 1] ?? {});
   else if (own) {
     await openOwnFilm(page, path, own);
     await animationsOver(page);
     await page.mouse.move(0, 0);
-  } else if (film) await openWithFilms(page, path, (number) => (number === 4 ? (FILMS[film] ?? {}) : {}));
+  } else if (track) await openTracked(page, path, track);
+  else if (inbox) await openInbox(page, path, inbox);
+  else if (desk) await openDesk(page, path, desk, FIXED_CLOCK);
+  else if (film) await openWithFilms(page, path, (number) => (number === 4 ? (FILMS[film] ?? {}) : {}));
   else {
     const response = await page.goto(path, { waitUntil: "networkidle" });
     expect(response?.status(), route).toBe(status);
+  }
+  if (path === "/admin") {
+    const full = fullBoard(FIXED_CLOCK);
+    const day = route.endsWith("#full") ? full : route.endsWith("#faults") ? { ...full, services: faultyServices(FIXED_CLOCK) } : QUIET_BOARD;
+    await showBoard(page, day);
   }
   if (opensMenu(route)) {
     const admin = path.startsWith("/admin");
@@ -551,6 +598,8 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await page.getByLabel("رابط الفيديو").evaluate((element) => element.scrollIntoView({ block: "center" }));
     await page.mouse.move(0, 0);
   }
+  const asking = ASK_STATES.find((state) => route.endsWith(`#ask-${state}`));
+  if (asking) await showAsking(page, asking);
   if (route.endsWith("#missing") || route.endsWith("#unfound")) {
     await page.getByTestId("missing-videos").getByText("اعرض الدروس (").click();
     await page.mouse.move(0, 0);
@@ -571,7 +620,11 @@ export async function openForPicture(context: BrowserContext, { route, status = 
       await expect(page.getByRole("dialog")).toBeVisible();
     }
     if (film === "replace") await box.getByRole("button", { name: "استبدال" }).click();
-    if (film === "back") await page.getByRole("radio", { name: "يوتيوب" }).check();
+    if (film === "back") {
+      await page.getByRole("radio", { name: "يوتيوب" }).check();
+      // Half a second later the server says whether the video plays, and the line under its address changes.
+      await expect(page.getByTestId("link-check")).toContainText("التضمين متاح");
+    }
     if (film === "remove") await box.getByRole("button", { name: "شيل" }).click();
     if (film === "back" || film === "remove") await page.getByRole("button", { name: "حفظ الدرس" }).click();
     if (film === "sound") {

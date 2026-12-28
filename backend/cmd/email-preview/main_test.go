@@ -40,8 +40,8 @@ func TestPreviewRendersEverySupportedContractInArabic(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(supportedContracts) != 2 {
-		t.Fatalf("supported preview contract count = %d, want 2 (BR-T1: verification code and password reset)", len(supportedContracts))
+	if len(supportedContracts) != 3 {
+		t.Fatalf("supported preview contract count = %d, want 3 (BR-T1: verification code, password reset and an answer)", len(supportedContracts))
 	}
 	for _, contract := range supportedContracts {
 		recorder := httptest.NewRecorder()

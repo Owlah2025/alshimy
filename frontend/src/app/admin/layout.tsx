@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AdminHeader, AdminSidebar } from "@/components/layout/admin-sidebar";
+import { AttentionProvider } from "@/components/admin/attention";
 import { KeepSignedIn } from "@/components/admin/keep-signed-in";
 import { UploadLine } from "@/components/admin/upload-line";
 import { requireAdmin } from "@/lib/identity/require-admin";
@@ -23,19 +24,21 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   await requireAdmin();
   return (
     <UploadProvider>
-      <div className="flex min-h-dvh flex-col bg-background lg:flex-row">
-        <KeepSignedIn />
-        <AdminHeader />
-        <div className="hidden flex-[1_1_248px] bg-sh-navy-900 lg:block">
-          <AdminSidebar />
+      <AttentionProvider>
+        <div className="flex min-h-dvh flex-col bg-background lg:flex-row">
+          <KeepSignedIn />
+          <AdminHeader />
+          <div className="hidden flex-[1_1_248px] bg-sh-navy-900 lg:block">
+            <AdminSidebar />
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col lg:flex-[999_1_560px]">
+            <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-8 focus:outline-none sm:px-8 lg:py-10">
+              {children}
+            </main>
+            <UploadLine />
+          </div>
         </div>
-        <div className="flex min-w-0 flex-1 flex-col lg:flex-[999_1_560px]">
-          <main id="main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-8 focus:outline-none sm:px-8 lg:py-10">
-            {children}
-          </main>
-          <UploadLine />
-        </div>
-      </div>
+      </AttentionProvider>
     </UploadProvider>
   );
 }

@@ -14,7 +14,7 @@ What the worker promises, for the tests and for whoever repairs it. Names of sta
 | 5 | Fetch the original into the scratch folder, comparing its SHA-256 with the checked one | storage | 3 tries, each going on from the byte that arrived, of the same stored object |
 | 6 | ffprobe: what is in it, in two looks | | 60 seconds together |
 | 7 | ffmpeg, one run: both levels, sound | | 10 minutes without progress |
-| 8 | Look at the result: every piece that a list names is there and not empty, lists are closed; the length of each list differs from the **end of the picture stream** of the original by at most 2 seconds or 1%, **the smaller of the two counts** (never less than 0.2 seconds, see below). When the file has sound, `sound.mp3` is there, and its length is measured the same way against the **end of the sound stream** it was made from. Ends are counted from the film's second 0 (below) | | a missing piece is `TRANSCODE_FAILED`, a wrong length `VIDEO_FORMAT`: the file was cut or lies; missing sound or sound of a wrong length `VIDEO_SOUND` |
+| 8 | Look at the result: every piece that a list names is there and not empty, lists are closed; the length of each list differs from the **later end of the two streams** of the original by at most 2 seconds or 1%, **the smaller of the two counts** (never less than 0.2 seconds, see below). When the file has sound, `sound.mp3` is there, and its length is measured the same way against the **end of the sound stream** it was made from. Ends are counted from the film's second 0 (below) | | a missing piece is `TRANSCODE_FAILED`, a wrong length `VIDEO_FORMAT`: the file was cut or lies; missing sound or sound of a wrong length `VIDEO_SOUND` |
 | 9 | Store the pieces, four at a time; then the lists of the levels; then the sound; `master.m3u8` last | public storage | 3 tries for a file |
 | 10 | One transaction: evidence, levels, addresses, length, `READY` | database | — |
 | 11 | Delete what earlier tries of this film left: every folder under `media/{version}/hls/` but the one that `public_key` names | public storage, Cloudflare | a failure is logged and changes nothing about the film; the hourly run does it again for every film that became ready in the last 24 hours |
@@ -26,8 +26,9 @@ Steps 4 to 10 together: 12 hours. The job itself, its context and the processor 
 **The smallest difference that counts** is 0.2 seconds, because sound comes in whole blocks: MP3s made from films of 1.5 and
 3 seconds were 0.036 and 0.048 seconds longer than their film (tried), which is more than 1% of them. This matters only
 below 20 seconds, so for films of the tests. From 200 seconds on it is always 2 seconds: a film of four hours may lose 2
-seconds and not 2.4 minutes. Each stream is measured against itself, because with the length of the whole file a good film
-would be refused whose sound goes on for 4 seconds after the picture (tried).
+seconds and not 2.4 minutes. Each has its own end, because with the length of the whole file a good film
+would be refused whose sound goes on for 4 seconds after the picture (tried). A level is made as long as the later end, so
+it is measured against that one; the MP3 against the end of the sound.
 
 **Second 0** of the film is where ffmpeg begins to count: the smallest start of all picture and sound streams in the file,
 also of those that are left out; subtitles and timecodes do not count (tried). The end of a stream is its start + its length
@@ -96,6 +97,8 @@ both             a key picture every 2 seconds, no extra ones at a change of sce
 sound            before both: aresample=async=1:first_pts=0, so that second 0 of the sound is second 0 of the picture
 sound in both    AAC, 1 channel, 48 kHz, 64k; left out only when the file has no sound stream at all
 sound in pieces  it waits for its picture, however long (-max_interleave_delta 0)
+two ends         the picture ends first: its last one stays until the sound ends (tpad), however short it was
+                 the sound ends first: silence in the two levels until the picture ends (apad), nothing in the MP3
 MP3              libmp3lame, 1 channel, 48 kHz, 64k; the same
 taken off        all texts of the file, chapters, subtitles, data
 end              the later end of the two chosen streams + 1%

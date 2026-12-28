@@ -1,4 +1,4 @@
-import { dayNumber, formatLessonDate } from "./lesson-date";
+import { dayNumber, formatFullDate, formatLessonDate } from "./lesson-date";
 
 const cairoDate = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Africa/Cairo",
@@ -22,6 +22,13 @@ const cairoClock = new Intl.DateTimeFormat("ar-u-nu-latn", {
 /** An hour of the day where the admins are: «10:00 ص». */
 export function clockInCairo(time: Date): string {
   return cairoClock.format(time);
+}
+
+const cairoWeekday = new Intl.DateTimeFormat("ar-u-nu-latn", { timeZone: "Africa/Cairo", weekday: "long" });
+
+/** The day it is where the admins are, whole: «الجمعة 18 ديسمبر 2026». */
+export function wholeDayInCairo(now: Date): string {
+  return `${cairoWeekday.format(now)} ${formatFullDate(todayInCairo(now))}`;
 }
 
 /**

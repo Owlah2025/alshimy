@@ -77,7 +77,7 @@ func testFilmAddress(assetVersionID string) string {
 // own folder and never enters that step.
 func TestPublicKinds(t *testing.T) {
 	for kind, want := range map[AssetKind]bool{
-		KindVideo: false, AssetKind("THUMBNAIL"): false, KindAudio: true, KindDocument: true, KindImage: true,
+		KindVideo: false, KindVoice: false, AssetKind("THUMBNAIL"): false, KindAudio: true, KindDocument: true, KindImage: true,
 	} {
 		if kind.Public() != want {
 			t.Errorf("%s.Public() = %v, want %v", kind, kind.Public(), want)

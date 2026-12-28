@@ -16,7 +16,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 SERVER=alshimy-rehearsal
 PLAYWRIGHT="${REHEARSAL_PLAYWRIGHT:-mcr.microsoft.com/playwright:v1.62.0-noble}"
-ALL="install admin sign-in upload film youtube crawl edge release broken rollback gate settings data-image migrate migrate-broken migrate-fails stopped visitor backup restore-test faults logs"
+ALL="install admin sign-in upload film youtube question crawl edge release broken rollback gate settings data-image migrate migrate-broken migrate-fails stopped visitor backup restore-test faults logs"
 
 parts=() keep=no api="" web=""
 while [ $# -gt 0 ]; do
@@ -89,12 +89,17 @@ visitor() {
   docker exec "$SERVER" cat /srv/world/certs/world-ca.crt >"$WORK/world-ca.crt"
   docker exec "$SERVER" cat /root/passwords >"$WORK/passwords"
   chmod 755 "$WORK"
-  docker run --rm --ipc host --env-file "$WORK/passwords" --add-host "alshimy.com:$address" --add-host "www.alshimy.com:$address" \
-    --add-host "media.alshimy.com:$address" --add-host "made-up-account.r2.cloudflarestorage.com:$address" \
+  # The files of the repository lie beside the work as they do in it: a helper of the browser tests reads what Caddy
+  # says about the microphone, and the part question reads the list of routes.
+  docker run --rm --ipc host --env-file "$WORK/passwords" --env-file "$HERE/askers.txt" --add-host "alshimy.com:$address" \
+    --add-host "www.alshimy.com:$address" --add-host "media.alshimy.com:$address" --add-host "made-up-account.r2.cloudflarestorage.com:$address" \
+    --add-host "api.telegram.org:$address" --volume "$REPO/deploy/caddy:/deploy/caddy:ro" --volume "$REPO/specs:/specs:ro" \
     --user "$(id -u):$(id -g)" --env HOME=/tmp --env NO_UPDATE_NOTIFIER=1 --env NODE_EXTRA_CA_CERTS=/trust/world-ca.crt --env ALSHIMY_E2E_EXTERNAL_ORIGIN=https://alshimy.com \
     --env ALSHIMY_PLAYWRIGHT_OUTPUT_DIR="/results/$part" --env ALSHIMY_PLAYWRIGHT_HTML_DIR=/tmp/report \
     --env REHEARSAL_FILM=/trust/film.mp4 --volume "$WORK:/trust:ro" --volume "$RESULTS:/results" --volume "$REPO/frontend:/work:ro" --workdir /work "$PLAYWRIGHT" npx playwright test "$@"
 }
+
+server() { docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh "$1"; }
 
 declare -A result
 failed=0
@@ -104,17 +109,23 @@ for part in "${parts[@]}"; do
   code=0
   case "$part" in
     sign-in) visitor --project=rehearsal --grep "sign-in:" || code=$? ;;
-    upload) { visitor --project=rehearsal --grep "upload:" && docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh upload; } || code=$? ;;
+    upload) { visitor --project=rehearsal --grep "upload:" && server upload; } || code=$? ;;
     film)
       # Playwright's image has no ffmpeg, so the one of the site draws the film: moving figures and a tone.
       { docker run --rm --entrypoint ffmpeg --user "$(id -u):$(id -g)" --volume "$WORK:/out" rehearsal/api -loglevel error \
         -f lavfi -i testsrc2=size=1280x720:rate=25 -f lavfi -i sine=frequency=440:sample_rate=48000 -t 20 \
         -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac /out/film.mp4 \
-        && visitor --project=rehearsal --grep "film:" && docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh film; } || code=$?
+        && visitor --project=rehearsal --grep "film:" && server film; } || code=$?
       ;;
-    youtube) { visitor --project=rehearsal --grep "youtube:" && docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh youtube; } || code=$? ;;
+    youtube) { visitor --project=rehearsal --grep "youtube:" && server youtube; } || code=$? ;;
+    question)
+      # Two people ask, and everything is looked through for them three times: while the site knows them, after the
+      # 180 days, and after their questions were deleted.
+      { server question-before && visitor --project=rehearsal --grep "question:" && server question \
+        && visitor --project=rehearsal --grep "question-end:" && server question-after; } || code=$?
+      ;;
     crawl) visitor --project=site-check || code=$? ;;
-    *) docker exec "$SERVER" /root/source/deploy/test/rehearsal-server.sh "$part" || code=$? ;;
+    *) server "$part" || code=$? ;;
   esac
   if [ "$code" -eq 0 ]; then result[$part]="passed in $((SECONDS - begun)) s"; else result[$part]="FAILED" failed=1; fi
 done

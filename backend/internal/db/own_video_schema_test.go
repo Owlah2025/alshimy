@@ -167,7 +167,7 @@ func TestOwnVideoMigration(t *testing.T) {
 	}
 
 	// Nothing to do the second time.
-	if err := m.Up(); err == nil || err.Error() != "no change" {
+	if err := m.Migrate(OwnVideoSchemaVersion); err == nil || err.Error() != "no change" {
 		t.Errorf("up twice = %v, want no change", err)
 	}
 
@@ -198,7 +198,7 @@ func TestOwnVideoGoingBack(t *testing.T) {
 	freshDatabase(t)
 	pool := openPool(t)
 	m := openMigrator(t)
-	if err := m.Up(); err != nil {
+	if err := m.Migrate(OwnVideoSchemaVersion); err != nil {
 		t.Fatalf("up: %v", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
@@ -255,7 +255,7 @@ func TestOwnVideoGoingBack(t *testing.T) {
 	read(visibility, "PRIVATE")
 	read(`SELECT string_agg(COALESCE(last_failure_category, processing_stage), ',' ORDER BY id) FROM media_asset_versions WHERE kind = 'VIDEO'`,
 		"INVALID_MEDIA,TRANSCODING")
-	if err := m.Up(); err != nil {
+	if err := m.Migrate(OwnVideoSchemaVersion); err != nil {
 		t.Fatalf("up again: %v", err)
 	}
 	read(visibility, "PUBLIC")

@@ -49,6 +49,9 @@ export const WORKER_BINARY_PATH = `${E2E_TMP_DIR}/alshimy-playwright-worker`;
 /** The YouTube that the run's API and worker talk to: no run ever calls the real one (spec 004). */
 export const YOUTUBE_BINARY_PATH = `${E2E_TMP_DIR}/alshimy-playwright-youtube`;
 
+/** The Telegram that the run's worker talks to: no run ever calls the real one (spec 006). */
+export const TELEGRAM_BINARY_PATH = `${E2E_TMP_DIR}/alshimy-playwright-telegram`;
+
 // External staging runs keep using the same safety-gated seed/query binary,
 // but their PostgreSQL endpoint is supplied by the deployment harness rather
 // than assumed to be the local developer Compose port.
@@ -86,8 +89,9 @@ export type RunState = {
   /** PID of the run-owned worker process, when the run started one. */
   workerPid?: number | null;
   workerExecPath?: string;
-  /** PID of the run-owned YouTube fixture. */
+  /** PIDs of the run-owned YouTube and Telegram fixtures. */
   youTubePid?: number | null;
+  telegramPid?: number | null;
   dbName: string;
   lockOwner: string;
   startedAt: string;
@@ -101,6 +105,7 @@ export type CleanupResources = {
   apiPid?: number | null;
   workerPid?: number | null;
   youTubePid?: number | null;
+  telegramPid?: number | null;
   seedBinaryPath?: string;
   adminDSN?: string;
 };
@@ -109,6 +114,7 @@ export type CleanupOutcome = {
   apiTerminated: boolean;
   workerTerminated: boolean;
   youTubeTerminated: boolean;
+  telegramTerminated: boolean;
   dbDropped: boolean;
   stateFileRemoved: boolean;
   lockReleased: boolean;
@@ -384,6 +390,7 @@ export async function cleanupRunResources(resources: CleanupResources): Promise<
     apiTerminated: false,
     workerTerminated: false,
     youTubeTerminated: false,
+    telegramTerminated: false,
     dbDropped: false,
     stateFileRemoved: false,
     lockReleased: false,
@@ -413,12 +420,19 @@ export async function cleanupRunResources(resources: CleanupResources): Promise<
     }
   }
 
-  // 1c. Terminate the run-owned YouTube fixture, which nothing calls any more.
+  // 1c. Terminate the run-owned YouTube and Telegram fixtures, which nothing calls any more.
   if (resources.youTubePid) {
     try {
       outcome.youTubeTerminated = safeTerminateApiProcess(resources.youTubePid, YOUTUBE_BINARY_PATH);
     } catch (e: any) {
       outcome.errors.push(`YouTube fixture termination error: ${e.message}`);
+    }
+  }
+  if (resources.telegramPid) {
+    try {
+      outcome.telegramTerminated = safeTerminateApiProcess(resources.telegramPid, TELEGRAM_BINARY_PATH);
+    } catch (e: any) {
+      outcome.errors.push(`Telegram fixture termination error: ${e.message}`);
     }
   }
 

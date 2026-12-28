@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
@@ -32,7 +33,12 @@ var supportedLocales = []string{"ar"}
 var supportedContracts = []string{
 	email.TemplateVerifyEmailOTP,
 	email.TemplatePasswordReset,
+	answerContract,
 }
+
+// answerContract is the email about an answer (spec 006), which has no template
+// contract of its own: it does not go through the outbox.
+const answerContract = "answer"
 
 func main() {
 	if err := run(os.Args[1:], os.Getenv("APP_ENV")); err != nil {
@@ -117,6 +123,13 @@ func previewHandler(renderer *email.Renderer, contract, locale string) http.Hand
 }
 
 func renderFixture(renderer *email.Renderer, contract, locale string) (email.Message, error) {
+	if contract == answerContract {
+		return renderer.RenderAnswer(email.Answer{
+			Recipient: fixtureDestination, Code: "Q-7K3M9", Page: "/ask/track/" + strings.Repeat("0", 43),
+			Text: "[نص رد الشيخ، أول فقرة]\n[سطر تاني]\n\n[فقرة تانية]", VoiceSec: 185,
+			Lesson: &email.LinkedLesson{Title: "درس تجريبي", Page: "/series/preview/4", AtSec: 760},
+		})
+	}
 	request := email.RenderRequest{
 		Event: outbox.Event{
 			ID:          "preview-" + contract,

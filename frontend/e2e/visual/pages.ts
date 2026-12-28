@@ -1,4 +1,4 @@
-import { NAWAWI, QASWA } from "../public/pages";
+import { KAHF, NAWAWI, QASWA, SEEDED_QUESTION_ID } from "../public/pages";
 import { HELD_SERIES_ID, IMPORTED_SERIES_ID, SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "../session/principals";
 import type { SeedSet } from "../seed-set";
 
@@ -23,6 +23,10 @@ import type { SeedSet } from "../seed-set";
  * `/admin/live#promo` with the form of an announcement. `/admin/series#unfound` has the question of the daily check, with its list
  * open. `#films` is the table of a series whose lessons have films of ours in every state, and `#film-…` the box «فيديو مرفوع» of one
  * lesson in the state that follows (005, D7 to D20). `#own-…` is a lesson with a film of ours at a visitor's (005, D1 to D6).
+ * `/ask#ask-…` is the form of «اسأل الشيخ» with a question in it, in the state that follows (006, D1 to D5), and
+ * `/ask/track/picture#track-…` the private page of a question (D2, D6 to D8). `/admin#full`, `#quiet` and `#faults` are
+ * «الرئيسية» of the panel on such a day (006, D17 to D19). `/admin/questions#inbox-…` is a part of the inbox with questions in it
+ * (D12), and `/admin/questions/<id>#desk-…` the page of one question in the state that follows (D13 to D16).
  */
 export type Picture = {
   route: string;
@@ -50,6 +54,22 @@ export const FILM_STATES = [
 /** The states of our film on the page of its lesson. The film is a still picture, stopped at 1:15 of five minutes. */
 export const OWN_STATES = ["closed", "playing", "audio", "quality", "resume", "ended", "broken", "unplayable", "silent"] as const;
 
+/** The states of the form of «اسأل الشيخ», beside the empty one. */
+export const ASK_STATES = ["similar", "slip", "wrong", "limit", "network", "leave"] as const;
+
+/** The states of a private page: right after sending, connected to the bot, answered with all three, and the rest of D7 and D8. */
+export const TRACK_STATES = ["sent", "linked", "answered", "closed", "failed", "unknown"] as const;
+
+/** The inbox: its six parts, then choosing many, closing them, and a search over all parts. */
+export const INBOX_STATES = ["new", "drafts", "answered", "closed", "to_publish", "published", "choose", "close", "found"] as const;
+
+/** One question in the panel: before its answer is sent, its recording, after it was sent, and on its way to everybody. */
+export const DESK_STATES = [
+  ...["empty", "draft", "lesson", "conflict", "delete"],
+  ...["recording", "refused", "sending", "stopped", "silent", "ready"],
+  ...["sent", "failed", "correction", "closed", "publish", "findings", "forgotten", "published"],
+] as const;
+
 const series = `/admin/series/${SEEDED_SERIES_ID}`;
 const nawawi = `/series/${NAWAWI.slug}`;
 
@@ -62,11 +82,13 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
   // 005 opens «فيديو مرفوع» in the form of a lesson. On 2026-12-25 he accepted that form on every picture that has it, the table
   // with films of ours, the changed privacy page, every state of a film in that form and on the page of its lesson, and the
   // styleguide.
+  // On 2026-12-28 he accepted the pages of 006, the questions and the front page of the panel, and their lines in the menus.
   base: [
     accepted("auth-login", "/auth/login"),
     accepted("human-check-box", "/auth/login#asked"),
     accepted("maintenance", MAINTENANCE),
     accepted("admin-menu", "/admin#menu"),
+    ...["full", "quiet", "faults"].map((day) => accepted(`admin-dashboard-${day}`, `/admin#${day}`)),
     accepted("admin-series", "/admin/series"),
     accepted("admin-series-tab-items", "/admin/series?tab=items"),
     accepted("admin-series-tab-taxonomy", "/admin/series?tab=taxonomy"),
@@ -91,6 +113,17 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("schedule-empty", "/schedule"),
     accepted("about-empty", "/about"),
     accepted("admin-settings-tab-schedule-empty", "/admin/settings?tab=schedule"),
+    accepted("admin-settings-tab-questions", "/admin/settings?tab=questions"),
+    accepted("admin-questions", "/admin/questions"),
+    ...INBOX_STATES.map((state) => {
+      const tab = ["drafts", "answered", "closed", "to_publish", "published"].includes(state) ? `?tab=${state}` : "";
+      return accepted(`admin-questions-${state.replace("_", "-")}`, `/admin/questions${tab}#inbox-${state}`);
+    }),
+    { ...accepted("admin-not-found", "/admin/questions/00000000-0000-0000-0000-000000000000"), status: 404 },
+    // The intake is closed until an admin opens it (006, D4).
+    accepted("ask-closed", "/ask"),
+    // Nothing is published in this set (006).
+    accepted("qa-empty", "/qa"),
     // A development page. It had no baseline before he accepted it with 005.
     accepted("styleguide", "/styleguide"),
   ],
@@ -115,6 +148,14 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("category", "/category/رقائق"),
     accepted("schedule", "/schedule"),
     accepted("about", "/about"),
+    accepted("ask", "/ask"),
+    ...ASK_STATES.map((state) => accepted(`ask-${state}`, `/ask#ask-${state}`)),
+    ...TRACK_STATES.map((state) => accepted(`track-${state}`, `/ask/track/picture#track-${state}`)),
+    accepted("qa", "/qa"),
+    accepted("qa-none", "/qa?q=زلزال"),
+    accepted("question", `/qa/${KAHF.address}`),
+    // «forgotten» came with the review of 67cfddc, after his yes.
+    ...DESK_STATES.map((state) => ({ ...accepted(`admin-question-${state}`, `/admin/questions/${SEEDED_QUESTION_ID}#desk-${state}`), accepted: state !== "forgotten" })),
     accepted("privacy", "/privacy"),
     accepted("admin-settings-tab-schedule", "/admin/settings?tab=schedule"),
     accepted("admin-settings-tab-schedule-form", "/admin/settings?tab=schedule#cancelled"),

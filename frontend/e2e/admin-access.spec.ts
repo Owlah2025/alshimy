@@ -20,15 +20,16 @@ function sessionQuestions(): number {
  */
 
 const sections: [string, string][] = [
+  ["/admin", "الرئيسية"],
   ["/admin/series", "السلاسل والدروس"],
   ["/admin/import", "استيراد من يوتيوب"],
+  ["/admin/questions", "الأسئلة"],
   ["/admin/live", "البث والإعلانات"],
   ["/admin/settings", "الإعدادات"],
 ];
 
-/** Every address that has an admin page: the sections, `/admin` itself, and the pages below them. */
+/** Every address that has an admin page: the sections and the pages below them. */
 const addresses = [
-  "/admin",
   ...sections.map(([path]) => path),
   "/admin/series/new",
   `/admin/series/${SEEDED_SERIES_ID}`,
@@ -38,7 +39,7 @@ const addresses = [
 ];
 
 /** The sections that later features build. Until then they are addresses like any other unknown one. */
-const unbuilt = ["questions", "ijazah", "exams", "grading", "templates"].map((name) => `/admin/${name}`);
+const unbuilt = ["ijazah", "exams", "grading", "templates"].map((name) => `/admin/${name}`);
 
 // SC-007: every admin page, not only one, refuses a signed-out visitor and a student.
 for (const path of addresses) {
@@ -84,6 +85,26 @@ test("the address of a section that is not built tells a visitor nothing", async
   for (const path of unbuilt) expect(await answer(admin, path), path).toEqual(unknown);
 });
 
+// Next.js sends the page of an unknown address along with every page (`app/not-found.tsx`).
+test("a page of the panel does not carry the public site with it", async ({ context }) => {
+  const admin = await signInWithSeededSession(context, ADMIN);
+  const page = await admin.goto("/admin/series");
+  expect(page!.status()).toBe(200);
+  await expect(admin.getByTestId("admin-sidebar")).toBeVisible();
+  expect(await page!.text()).not.toContain("site-footer");
+});
+
+test("a record that the panel does not have is not found, with the panel around it", async ({ context }) => {
+  const admin = await signInWithSeededSession(context, ADMIN);
+  for (const path of ["/admin/items", "/admin/series", "/admin/questions"]) {
+    const response = await admin.goto(`${path}/00000000-0000-4000-8000-000000000000`);
+    expect(response?.status(), path).toBe(404);
+    await expect(admin.getByTestId("not-found"), path).toBeVisible();
+    await expect(admin.getByTestId("site-footer"), path).toHaveCount(0);
+    await expect(admin.getByRole("main"), path).toHaveCount(1);
+  }
+});
+
 test("an admin gets the sidebar, and every section opens with that item active", async ({
   context,
 }) => {
@@ -92,9 +113,8 @@ test("an admin gets the sidebar, and every section opens with that item active",
   await page.goto("/admin");
   const sidebar = page.getByTestId("admin-sidebar");
   await expect(sidebar).toBeVisible();
-  // Until 006 builds the dashboard, `/admin` leads to the first section.
-  await expect(page).toHaveURL(/\/admin\/series$/);
-  await expect(sidebar.locator('[aria-current="page"]')).toHaveText("السلاسل والدروس");
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(sidebar.locator('[aria-current="page"]')).toHaveText("الرئيسية");
   await expect(sidebar.getByRole("link")).toHaveCount(sections.length + 1);
 
   for (const [path, label] of sections) {
@@ -122,7 +142,7 @@ test("on a phone the sections are behind a button, and choosing one closes the m
 
   await button.click();
   await expect(menu.getByRole("link")).toHaveCount(sections.length + 1);
-  await expect(menu.locator('[aria-current="page"]')).toHaveText("السلاسل والدروس");
+  await expect(menu.locator('[aria-current="page"]')).toHaveText("الرئيسية");
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(button).toBeFocused();

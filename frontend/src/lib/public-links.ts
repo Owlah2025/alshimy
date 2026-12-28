@@ -17,6 +17,11 @@ export function categoryHref(slug: string): string {
   return `/category/${encodeURIComponent(slug)}`;
 }
 
+/** A published question: its number stays, and the words are those of its title now (spec 006, research R11). */
+export function questionHref({ number, slug }: { number: number; slug: string }): string {
+  return `/qa/${number}-${encodeURIComponent(slug)}`;
+}
+
 /** Whether two paths are one page. A browser and this file may escape the same Arabic name differently. */
 export function samePage(one: string, other: string): boolean {
   const plain = (path: string) => {

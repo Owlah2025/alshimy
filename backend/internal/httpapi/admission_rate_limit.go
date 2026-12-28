@@ -19,7 +19,13 @@ func (f *AdmissionFoundation) requireRateDecision(
 	endpoint string,
 	identifier func(*gin.Context) string,
 ) gin.HandlerFunc {
-	policy := f.endpointPolicies[endpoint]
+	return f.requireRateDecisionOf(f.endpointPolicies[endpoint], identifier)
+}
+
+func (f *AdmissionFoundation) requireRateDecisionOf(
+	policy ratelimit.Policy,
+	identifier func(*gin.Context) string,
+) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		input := ratelimit.Input{
 			ClientIP:    c.ClientIP(),

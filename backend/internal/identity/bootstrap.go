@@ -118,10 +118,10 @@ func hashNewPassword(
 	}, source)
 }
 
-// trimEmail drops what surrounds a typed or pasted address: whitespace, and the
+// TrimEmail drops what surrounds a typed or pasted address: whitespace, and the
 // invisible direction marks that come along when it is copied from Arabic text.
 // The stored address and its key are both made from the result.
-func trimEmail(address string) string {
+func TrimEmail(address string) string {
 	return strings.TrimFunc(address, func(r rune) bool {
 		return unicode.IsSpace(r) || unicode.Is(unicode.Bidi_Control, r)
 	})
@@ -140,7 +140,7 @@ func trimEmail(address string) string {
 // person's account while its mail went to its own mailbox. An address the email
 // sender would refuse is refused here as well.
 func NormalizeEmail(address string) (string, error) {
-	trimmed := trimEmail(address)
+	trimmed := TrimEmail(address)
 	if trimmed == "" {
 		return "", fmt.Errorf("%w: empty", ErrInvalidEmail)
 	}
@@ -193,7 +193,7 @@ func Bootstrap(ctx context.Context, conn *pgx.Conn, req BootstrapRequest) (Boots
 			ErrInvalidDisplayName, maxDisplayNameRunes)
 	}
 
-	correspondenceEmail := trimEmail(req.Email)
+	correspondenceEmail := TrimEmail(req.Email)
 	normalizedEmail, err := NormalizeEmail(correspondenceEmail)
 	if err != nil {
 		return BootstrapResult{}, err

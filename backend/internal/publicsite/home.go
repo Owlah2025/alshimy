@@ -17,6 +17,7 @@ type Home struct {
 	Ongoing    []SeriesCard
 	Latest     []LatestRow
 	Categories []CategoryCount
+	Questions  []QuestionLine
 }
 
 // HeroSeries is the series the front page opens with.
@@ -91,12 +92,10 @@ func term(name, slug *string) *Term {
 	return &Term{Name: *name, Slug: *slug}
 }
 
-// Home reads the front page. The hero is the ongoing series with the newest
-// lesson; without an ongoing one, the completed series with the newest lesson
-// (BR-L1, state 4; FR-013). Latest mixes lessons and standalone items by the
-// day they were given.
-func (s *Store) Home(ctx context.Context) (Home, error) {
-	var home Home
+// Hero is the ongoing series with the newest lesson; without an ongoing one, the
+// completed series with the newest lesson (BR-L1, state 4; FR-013). It is nil on a
+// site without a lesson.
+func (s *Store) Hero(ctx context.Context) (*HeroSeries, error) {
 	heroes, err := collect(ctx, s.db, "the hero", func(row pgx.CollectableRow) (HeroSeries, error) {
 		var hero HeroSeries
 		err := row.Scan(append(hero.fields(), &hero.Description, &hero.FirstNumber)...)
@@ -104,11 +103,19 @@ func (s *Store) Home(ctx context.Context) (Home, error) {
 	}, `SELECT `+cardColumns+`, s.description, l.first_number`+cardTables+`
 		 WHERE l.lesson_count > 0
 		 ORDER BY (s.status = 'ongoing') DESC, `+latestUpdate+` LIMIT 1`)
-	if err != nil {
-		return home, err
+	if err != nil || len(heroes) == 0 {
+		return nil, err
 	}
-	if len(heroes) > 0 {
-		home.Hero = &heroes[0]
+	return &heroes[0], nil
+}
+
+// Home reads the front page. Latest mixes lessons and standalone items by the day
+// they were given.
+func (s *Store) Home(ctx context.Context) (Home, error) {
+	var home Home
+	var err error
+	if home.Hero, err = s.Hero(ctx); err != nil {
+		return home, err
 	}
 	home.Ongoing, err = collect(ctx, s.db, "the ongoing cards", scanCard,
 		`SELECT `+cardColumns+cardTables+` WHERE l.lesson_count > 0 AND s.status = 'ongoing' ORDER BY `+latestUpdate+` LIMIT $1`, ongoingOnHome)
@@ -120,6 +127,9 @@ func (s *Store) Home(ctx context.Context) (Home, error) {
 	if err != nil {
 		return home, err
 	}
-	home.Categories, err = s.Categories(ctx)
+	if home.Categories, err = s.Categories(ctx); err != nil {
+		return home, err
+	}
+	home.Questions, err = s.questionsForHome(ctx)
 	return home, err
 }

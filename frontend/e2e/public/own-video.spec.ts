@@ -58,6 +58,10 @@ async function expectAccessible(page: Page, label: string): Promise<void> {
 
 test("nothing of a film and nothing that plays it is asked for before the press", async ({ page }) => {
   const asked: string[] = [];
+  const counted: (string | null)[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/v1/plays") counted.push(request.postData());
+  });
   const scripts: Promise<string>[] = [];
   page.on("request", (request) => asked.push(request.url()));
   page.on("response", (response) => {
@@ -71,11 +75,14 @@ test("nothing of a film and nothing that plays it is asked for before the press"
   await expect(page.getByTestId("video-panel")).toContainText("1:00");
   await expect(page.getByRole("link", { name: "افتح على يوتيوب" })).toHaveCount(0);
   expect(ofFilms()).toEqual([]);
+  expect(counted).toEqual([]);
   expect(await playsFilms()).toBe(0);
 
   await press(page);
   await expect.poll(() => position(page)).toBeGreaterThan(0.3);
   expect(await playsFilms()).toBe(1);
+  // One more play of the lesson, once (spec 006, FR-042).
+  expect(counted).toEqual([JSON.stringify({ item_id: film.id })]);
   expect(ofFilms()[0]).toMatch(/\/media\/[0-9a-f-]{36}\/hls\/[0-9a-f]{24}\/master\.m3u8$/);
   // Nobody else is asked, and the film stays in the page.
   expect(new Set(asked.map((url) => new URL(url).hostname))).toEqual(new Set(["127.0.0.1"]));

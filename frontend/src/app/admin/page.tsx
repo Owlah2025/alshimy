@@ -1,11 +1,16 @@
-import { redirect } from "next/navigation";
-import { requireAdmin } from "@/lib/identity/require-admin";
+import type { Metadata } from "next";
+import { BoardScreen } from "@/components/admin/dashboard/board-screen";
+import { adminGet } from "@/lib/api/admin-server";
+import type { Board } from "@/lib/api/dashboard";
+import { getSite } from "@/lib/site-settings";
+import { strings } from "@/lib/strings";
 
-/**
- * `/admin` leads to السلاسل والدروس until 006 builds the dashboard (spec 009, FR-010). The gate comes
- * first, so that a visitor who is sent to sign in carries the page they asked for.
- */
+export const metadata: Metadata = { title: strings.admin.items.dashboard };
+
+/** `/admin`: «الرئيسية» of the panel (`specs/006-ask-the-sheikh/contracts/ui-routes.md`). */
 export default async function Page() {
-  await requireAdmin();
-  redirect("/admin/series");
+  const [board, site] = await Promise.all([adminGet<Board>("/dashboard"), getSite()]);
+  const readMS = Date.now();
+  // Keyed: a visit that comes back to the page begins with its new numbers.
+  return <BoardScreen key={readMS} initial={board} readMS={readMS} sheikh={site.sheikhShortName} />;
 }

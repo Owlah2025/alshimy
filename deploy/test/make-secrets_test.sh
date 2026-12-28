@@ -27,8 +27,8 @@ while IFS='=' read -r name value; do
 done <"$ENV"
 if grep -qE 'PRIVATE KEY|AGE-SECRET' <<<"$output"; then fail "the output shows a key"; fi
 
-[ "$(grep -cE '^(SESSION|ANONYMOUS|IDENTITY|ADMISSION|OUTBOX_PROTECTED_PAYLOAD_KEY=|POSTGRES|REDIS)' "$ENV")" \
-  = "$(grep -E '^(SESSION|ANONYMOUS|IDENTITY|ADMISSION|OUTBOX_PROTECTED_PAYLOAD_KEY=|POSTGRES|REDIS)' "$ENV" | cut -d= -f2- | sort -u | wc -l)" ] \
+[ "$(grep -cE '^(SESSION|ANONYMOUS|IDENTITY|ADMISSION|OUTBOX_PROTECTED_PAYLOAD_KEY=|POSTGRES|REDIS|QUESTION|TELEGRAM)' "$ENV")" \
+  = "$(grep -E '^(SESSION|ANONYMOUS|IDENTITY|ADMISSION|OUTBOX_PROTECTED_PAYLOAD_KEY=|POSTGRES|REDIS|QUESTION|TELEGRAM)' "$ENV" | cut -d= -f2- | sort -u | wc -l)" ] \
   || fail "two names have one value"
 key="$(sed -n 's/^OUTBOX_PROTECTED_PAYLOAD_KEY=//p' "$ENV")"
 [ "${#key}" -eq 32 ] || fail "the outbox key is not 32 characters long"
@@ -52,6 +52,16 @@ sed -i -e '/^IDENTITY_OTP_PEPPER=/d' -e 's/^SESSION_CSRF_KEY=.*/SESSION_CSRF_KEY
 diff <(grep -vE '^(IDENTITY_OTP_PEPPER|SESSION_CSRF_KEY)=' "$WORK/old" | sort) \
   <(grep -vE '^(IDENTITY_OTP_PEPPER|SESSION_CSRF_KEY)=' "$ENV" | sort) >/dev/null || fail "another value changed"
 [ "$(grep -cE '^(IDENTITY_OTP_PEPPER|SESSION_CSRF_KEY)=.{64}$' "$ENV")" -eq 2 ] || fail "a missing value was not made"
+
+# A server from before spec 006 gets the two keys of that release, and keeps the rest.
+cp "$ENV" "$WORK/old"
+sed -i -E '/^(QUESTION_KEY|TELEGRAM_WEBHOOK_SECRET)=/d' "$ENV"
+before="$(sums | grep -v generated.env)"
+[ "$("$SCRIPT" | grep -c ' made ')" -eq 2 ] || fail "not exactly the two new keys were made"
+[ "$before" = "$(sums | grep -v generated.env)" ] || fail "a new key changed another file"
+diff <(grep -vE '^(QUESTION_KEY|TELEGRAM_WEBHOOK_SECRET)=' "$WORK/old") \
+  <(grep -vE '^(QUESTION_KEY|TELEGRAM_WEBHOOK_SECRET)=' "$ENV") >/dev/null || fail "a new key changed another value"
+[ "$(grep -cE '^(QUESTION_KEY|TELEGRAM_WEBHOOK_SECRET)=[0-9a-f]{64}$' "$ENV")" -eq 2 ] || fail "a new key has another form"
 
 verify() { openssl verify -CAfile "$TLS/$1.crt" -purpose "$2" "$TLS/$3.crt" >/dev/null 2>&1; }
 verify edge-ca sslclient cloudflare || fail "Cloudflare's certificate is not good for a client"

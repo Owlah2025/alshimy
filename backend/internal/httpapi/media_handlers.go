@@ -31,7 +31,7 @@ type mediaHandlers struct {
 // usable.
 type uploadIntentBody struct {
 	ClientRequestID string          `json:"client_request_id" binding:"omitempty,uuid"`
-	Kind            media.AssetKind `json:"kind" binding:"required,oneof=AUDIO DOCUMENT IMAGE VIDEO"`
+	Kind            media.AssetKind `json:"kind" binding:"required,oneof=AUDIO DOCUMENT IMAGE VIDEO VOICE"`
 	ItemID          string          `json:"item_id" binding:"omitempty,uuid"`
 	Filename        string          `json:"filename" binding:"required,max=255"`
 	ContentType     string          `json:"content_type" binding:"required"`

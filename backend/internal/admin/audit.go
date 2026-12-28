@@ -21,6 +21,7 @@ const (
 	AuditModuleAudit             = "AUDIT"
 	AuditModuleContent           = "CONTENT"
 	AuditModuleSettings          = "SETTINGS"
+	AuditModuleQuestions         = "QUESTIONS"
 )
 
 // AuditEvent is one row of audit_events.

@@ -36,9 +36,9 @@ has() {
 }
 both=(DATABASE_URL REDIS_PASSWORD SESSION_CSRF_KEY ANONYMOUS_COOKIE_SIGNING_KEY ANONYMOUS_CSRF_KEY IDENTITY_OTP_PEPPER
   ADMISSION_LIMITER_HMAC_KEY OUTBOX_PROTECTED_PAYLOAD_KEY OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION S3_ACCESS_KEY S3_SECRET_KEY
-  YOUTUBE_API_KEY SERVICE_ROLE EMAIL_ENABLED)
+  YOUTUBE_API_KEY QUESTION_KEY TELEGRAM_WEBHOOK_SECRET SERVICE_ROLE EMAIL_ENABLED)
 has api "${both[@]}" HUMAN_CHECK_SECRET_KEY
-has worker "${both[@]}" EMAIL_API_KEY CLOUDFLARE_PURGE_TOKEN
+has worker "${both[@]}" EMAIL_API_KEY CLOUDFLARE_PURGE_TOKEN TELEGRAM_BOT_TOKEN
 has web ALSHIMY_API_ORIGIN
 has caddy SITE_LISTED HSTS_MAX_AGE
 has postgres POSTGRES_USER POSTGRES_DB POSTGRES_PASSWORD
@@ -97,6 +97,20 @@ for change in 's/^YOUTUBE_API_KEY=.*/YOUTUBE_API_KEY=/' '/^YOUTUBE_API_KEY=/d'; 
   compose "$HERE/.." config --format json >"$WORK/config.json"
   [ -z "$(value api YOUTUBE_API_KEY)$(value worker YOUTUBE_API_KEY)" ] || fail "there is still a key for YouTube"
   starts api alshimy-api -check-config
+  starts worker alshimy-worker -check-config
+done
+
+# The same for the bot of Telegram, whose token the API never gets.
+[ "$(value worker TELEGRAM_BOT_TOKEN)" = 100000000:made-up-telegram-token-of-no-bot ] || fail "the token of the bot is not handed on"
+sed -i "s/^TELEGRAM_BOT_TOKEN=.*/TELEGRAM_BOT_TOKEN='made-up-but-no-token'/" "$ALSHIMY_ROOT/env/providers.env"
+compose "$HERE/.." config --format json >"$WORK/config.json"
+if run worker alshimy-worker -check-config >"$WORK/out"; then fail "the worker starts with something that is no token"; fi
+grep -q TELEGRAM_BOT_TOKEN "$WORK/out" || fail "the worker does not name the token that is wrong"
+if grep -q made-up-but-no-token "$WORK/out"; then fail "the worker shows what stands in the place of the token"; fi
+for change in 's/^TELEGRAM_BOT_TOKEN=.*/TELEGRAM_BOT_TOKEN=/' '/^TELEGRAM_BOT_TOKEN=/d'; do
+  sed -i "$change" "$ALSHIMY_ROOT/env/providers.env"
+  compose "$HERE/.." config --format json >"$WORK/config.json"
+  [ -z "$(value worker TELEGRAM_BOT_TOKEN)" ] || fail "there is still a token for Telegram"
   starts worker alshimy-worker -check-config
 done
 

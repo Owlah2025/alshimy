@@ -44,12 +44,15 @@ func address(slug string) string { return norm.NFC.String(slug) }
 
 // offsetOf is where a page starts. A page past the end does not exist; the first
 // page of an empty list does.
-func offsetOf(page, total int) (int, error) {
-	last := max(1, (total+PageSize-1)/PageSize)
+func offsetOf(page, total int) (int, error) { return offsetIn(page, total, PageSize) }
+
+// offsetIn is offsetOf for pages of another length.
+func offsetIn(page, total, size int) (int, error) {
+	last := max(1, (total+size-1)/size)
 	if page < 1 || page > last {
 		return 0, ErrNotFound
 	}
-	return (page - 1) * PageSize, nil
+	return (page - 1) * size, nil
 }
 
 // one turns "no row" into the one answer for anything that is not public.

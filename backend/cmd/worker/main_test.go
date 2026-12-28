@@ -10,6 +10,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/edgecache"
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 	"github.com/Owlah2025/alshimy/backend/internal/storage"
+	"github.com/Owlah2025/alshimy/backend/internal/telegram"
 )
 
 func workerConfig(t *testing.T, emailEnabled bool, emailProvider string) *config.Config {
@@ -38,6 +39,7 @@ func workerConfigWith(t *testing.T, emailEnabled bool, emailProvider string, mor
 		"DATABASE_URL": "postgres://x", "S3_ACCESS_KEY": "a", "S3_SECRET_KEY": "b",
 		"OUTBOX_PROTECTED_PAYLOAD_KEY": "12345678901234567890123456789012",
 		"CLOUDFLARE_PURGE_TOKEN":       "token",
+		"TELEGRAM_BOT_TOKEN":           more["TELEGRAM_BOT_TOKEN"],
 	})
 	if err != nil {
 		t.Fatalf("loading worker configuration: %v", err)
@@ -97,5 +99,28 @@ func TestWorkerClearsTheEdgeWhenItIsConfigured(t *testing.T) {
 	}
 	if _, wrapped := cleared.(*edgecache.Store); !wrapped {
 		t.Fatalf("with Cloudflare the purge uses %T", cleared)
+	}
+}
+
+// Without emails and without a bot answers stay where they are, and the worker
+// still starts. One of the two is enough.
+func TestWorkerBuildsTheCourierWithTheWaysThatItHas(t *testing.T) {
+	with := workerConfig(t, true, string(config.EmailProviderMailpit))
+	without := workerConfig(t, false, string(config.EmailProviderFake))
+	if bot, err := buildBot(without); err != nil || bot != nil {
+		t.Fatalf("a bot without a token: %v, %v", bot, err)
+	}
+	bot, err := buildBot(workerConfigWith(t, false, string(config.EmailProviderFake), map[string]string{"TELEGRAM_BOT_TOKEN": "123456789:a-made-up-token-of-a-bot-for-tests-only"}))
+	if err != nil || bot == nil {
+		t.Fatalf("a bot with a token: %v, %v", bot, err)
+	}
+	for name, test := range map[string]struct {
+		cfg     *config.Config
+		bot     *telegram.Client
+		courier bool
+	}{"emails": {with, nil, true}, "a bot": {without, bot, true}, "both": {with, bot, true}, "neither": {without, nil, false}} {
+		if courier, err := buildCourier(&pgxpool.Pool{}, test.cfg, test.bot, &storage.Client{}); err != nil || (courier != nil) != test.courier {
+			t.Errorf("%s: %v, %v", name, courier, err)
+		}
 	}
 }

@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 	"time"
@@ -38,7 +39,7 @@ func (s YouTubeSettings) LiveCheckInterval() time.Duration { return s.liveCheckI
 func (s YouTubeSettings) SyncInterval() time.Duration      { return s.syncInterval }
 
 func (s YouTubeSettings) validate(environment Environment, p *parser) {
-	if err := validateYouTubeAPIBaseURL(s.apiBaseURL, environment); err != nil {
+	if err := validateProviderAddress(s.apiBaseURL, GoogleYouTubeAPIBaseURL, "YouTube's", environment); err != nil {
 		p.errf("YOUTUBE_API_BASE_URL %v", err)
 	}
 	for _, interval := range []struct {
@@ -59,12 +60,14 @@ func (s YouTubeSettings) validate(environment Environment, p *parser) {
 	}
 }
 
-func validateYouTubeAPIBaseURL(raw string, environment Environment) error {
-	if raw == GoogleYouTubeAPIBaseURL {
+// validateProviderAddress accepts a provider's own address, and in development
+// that of a fake one.
+func validateProviderAddress(raw, own, whose string, environment Environment) error {
+	if raw == own {
 		return nil
 	}
 	if environment != EnvDevelopment {
-		return errors.New("must be YouTube's own address outside development")
+		return fmt.Errorf("must be %s own address outside development", whose)
 	}
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {

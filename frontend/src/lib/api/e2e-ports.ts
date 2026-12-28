@@ -52,6 +52,7 @@ export function runPort(envVar: string): number {
 export const FRONTEND_PORT_ENV = "ALSHIMY_E2E_FRONTEND_PORT";
 export const API_PORT_ENV = "ALSHIMY_E2E_API_PORT";
 export const YOUTUBE_PORT_ENV = "ALSHIMY_E2E_YOUTUBE_PORT";
+export const TELEGRAM_PORT_ENV = "ALSHIMY_E2E_TELEGRAM_PORT";
 
 function externalOrigin(): string | null {
   const configured = process.env.ALSHIMY_E2E_EXTERNAL_ORIGIN;
@@ -76,6 +77,11 @@ export function apiOrigin(): string {
 /** The run's YouTube in memory (`backend/cmd/youtube-fixture`, spec 004). */
 export function youTubeOrigin(): string {
   return `http://127.0.0.1:${runPort(YOUTUBE_PORT_ENV)}`;
+}
+
+/** The run's Telegram in memory (`backend/cmd/telegram-fixture`, spec 006). */
+export function telegramOrigin(): string {
+  return `http://127.0.0.1:${runPort(TELEGRAM_PORT_ENV)}`;
 }
 
 /**

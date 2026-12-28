@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ContentTabs, contentTabs, type ContentTab } from "@/components/admin/content-tabs";
 import { FilterBar, stateFilter } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
+import { Pager } from "@/components/admin/pager";
 import { ItemsTable } from "@/components/admin/items-table";
 import { SeriesTable } from "@/components/admin/series-table";
 import { TaxonomyLists } from "@/components/admin/taxonomy-lists";
@@ -111,21 +112,7 @@ async function ItemsTab({ state, category, type, page }: { state?: string; categ
       <div className="mt-4">
         <ItemsTable items={items.data} filtered={Boolean(state || category || type)} />
       </div>
-      {pages > 1 ? (
-        <nav aria-label={copy.item.pages} className="mt-4 flex items-center justify-center gap-3 text-small">
-          {items.page > 1 ? (
-            <Button asChild variant="secondary" size="sm">
-              <Link href={pageHref(items.page - 1)}>{copy.item.previous}</Link>
-            </Button>
-          ) : null}
-          <span>{copy.item.page(items.page, pages)}</span>
-          {items.page < pages ? (
-            <Button asChild variant="secondary" size="sm">
-              <Link href={pageHref(items.page + 1)}>{copy.item.next}</Link>
-            </Button>
-          ) : null}
-        </nav>
-      ) : null}
+      <Pager page={items.page} pages={pages} label={copy.item.pages} hrefOf={pageHref} />
     </>
   );
 }

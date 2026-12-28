@@ -29,6 +29,9 @@ import (
 // in admin responses until the owning lesson, item or series is published
 // (FR-014). Publishing an owner is the content module's decision, not this
 // one's.
+//
+// A recorded answer takes the same step and stays private: voice.go makes its two
+// files in the private bucket.
 
 // PublicCopier copies one exact private object version to the public bucket.
 type PublicCopier interface {
@@ -111,13 +114,16 @@ func (w *Worker) Publish(ctx context.Context, assetVersionID string, finalAttemp
 	if err != nil || !ok {
 		return err
 	}
+	object := ObjectVersion{
+		AssetVersionID: assetVersionID, StorageObjectKey: target.objectKey,
+		StorageObjectVersion: target.objectVersion, ExpectedSHA256Hex: target.sha256Hex, SizeBytes: target.sizeBytes,
+	}
+	if target.kind == KindVoice {
+		return w.prepareVoice(ctx, target, object, finalAttempt)
+	}
 	if w.publisher == nil || (target.kind == KindAudio && w.audioProber == nil) {
 		return w.publishFailure(ctx, target, assetVersionID, finalAttempt,
 			fmt.Errorf("%w: the public bucket or the audio probe is not configured", errPublishTransient))
-	}
-	object := ObjectVersion{
-		AssetVersionID: assetVersionID, StorageObjectKey: target.objectKey,
-		StorageObjectVersion: target.objectVersion, ExpectedSHA256Hex: target.sha256Hex,
 	}
 	var duration *int
 	if target.kind == KindAudio {
@@ -161,7 +167,7 @@ func (w *Worker) loadPublishTarget(ctx context.Context, assetVersionID string) (
 	if err != nil {
 		return publishTarget{}, false, fmt.Errorf("%w: loading publish target: %v", ErrUnavailable, err)
 	}
-	if !target.kind.Public() {
+	if !target.kind.passesPublishStep() {
 		return publishTarget{}, false, fmt.Errorf("%w: a %s is never published", ErrValidation, target.kind)
 	}
 	// Only a version holding its safety evidence is published. Anything else

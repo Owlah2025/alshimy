@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import {
   accountSection,
+  answersSection,
   activeAdminItem,
   activeBottomItem,
   activeDesktopItem,
@@ -12,6 +13,7 @@ import {
   bottomItems,
   desktopItems,
   footerItems,
+  isOpen,
   menuItems,
   openItems,
   settingsTabs,
@@ -26,7 +28,7 @@ test("the lists have the prototype's lengths", () => {
 });
 
 /** Every list that shows links, and the single buttons. */
-const everySection: Section[] = [...menuItems, ...desktopItems, ...bottomItems, ...footerItems, ...adminItems, accountSection, askSection];
+const everySection: Section[] = [...menuItems, ...desktopItems, ...bottomItems, ...footerItems, ...adminItems, accountSection, askSection, answersSection];
 
 /** The addresses that have a `page.tsx` under src/app; a folder in round brackets is no part of the address. */
 function builtRoutes(): Set<string> {
@@ -38,17 +40,13 @@ function builtRoutes(): Set<string> {
 test("an open section has its page, and one that waits for its feature has none", () => {
   const routes = builtRoutes();
   assert.ok(routes.has("/series") && routes.has("/admin/settings"), "the pages were not found");
-  for (const { href, opensIn } of everySection) {
-    // `/admin` is an address of its own: see the next test.
-    if (href !== "/admin") assert.equal(routes.has(href), opensIn === undefined, href);
-  }
+  for (const { href, opensIn } of everySection) assert.equal(routes.has(href), opensIn === undefined, href);
 });
 
-test("/admin leads to السلاسل والدروس while the dashboard is not built", () => {
+test("/admin is the dashboard and leads to no other page", () => {
   const page = fs.readFileSync(path.resolve(process.cwd(), "src/app/admin/page.tsx"), "utf-8");
-  const dashboard = adminItems.find((item) => item.href === "/admin")!;
-  assert.equal(page.includes('redirect("/admin/series")'), dashboard.opensIn !== undefined);
-  assert.ok(page.indexOf("await requireAdmin()") > 0 && page.indexOf("await requireAdmin()") < page.indexOf('redirect("/admin/series")'));
+  assert.ok(page.includes('adminGet<Board>("/dashboard")'), "the board is read behind the gate");
+  assert.ok(!page.includes("redirect("));
 });
 
 test("a section waits for the same feature in every list", () => {
@@ -61,12 +59,14 @@ test("a section waits for the same feature in every list", () => {
 
 test("visitors and admins see the sections that are built, and no other", () => {
   const ids = (list: readonly (Section & { id: string })[]) => openItems(list).map((item) => item.id);
-  assert.deepEqual(ids(menuItems), ["home", "series", "lectures", "schedule", "about", "search"]);
-  assert.deepEqual(ids(desktopItems), ["home", "series", "lectures", "schedule", "about"]);
-  assert.deepEqual(ids(bottomItems), ["home", "series", "search"]);
-  assert.deepEqual(ids(footerItems), ["series", "schedule", "privacy"]);
-  assert.deepEqual(ids(adminItems), ["series", "import", "live", "settings"]);
-  assert.deepEqual(ids(settingsTabs), ["general", "admins", "channels", "schedule"]);
+  assert.deepEqual(ids(menuItems), ["home", "series", "lectures", "qa", "schedule", "about", "search"]);
+  assert.deepEqual(ids(desktopItems), ["home", "series", "lectures", "qa", "schedule", "about"]);
+  assert.deepEqual(ids(bottomItems), ["home", "series", "ask", "search"]);
+  assert.equal(isOpen(askSection), true);
+  assert.equal(isOpen(answersSection), true);
+  assert.deepEqual(ids(footerItems), ["series", "qa", "schedule", "privacy"]);
+  assert.deepEqual(ids(adminItems), ["dashboard", "series", "import", "questions", "live", "settings"]);
+  assert.deepEqual(ids(settingsTabs), ["general", "admins", "channels", "questions", "schedule"]);
 });
 
 test("the bottom navigation lights the item of contracts/ui-routes.md", () => {
@@ -79,6 +79,7 @@ test("the bottom navigation lights the item of contracts/ui-routes.md", () => {
     ["/category/x", "series"],
     ["/ask", "ask"],
     ["/qa", "ask"],
+    ["/qa/7-x", "ask"],
     ["/search", "search"],
     ["/schedule", null],
     ["/about", null],
@@ -102,5 +103,6 @@ test("the admin sidebar lights the section of the path", () => {
   assert.equal(activeAdminItem("/admin/series/42"), "series");
   // Standalone items are a tab of that section (spec 002).
   assert.equal(activeAdminItem("/admin/items/42"), "series");
+  assert.equal(activeAdminItem("/admin/questions/42"), "questions");
   assert.equal(activeAdminItem("/admin/unknown"), null);
 });

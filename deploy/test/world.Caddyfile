@@ -86,3 +86,20 @@ https://www.googleapis.com {
 		reverse_proxy 127.0.0.1:8090
 	}
 }
+
+# Telegram's API. The rehearsal says by the same name what somebody presses there: POST /do.
+https://api.telegram.org {
+	import tls
+	reverse_proxy 127.0.0.1:8091
+}
+
+# The company that sends the emails. Each one is kept as it was handed over.
+https://api.resend.com {
+	tls /certs/world.crt /certs/world.key
+	log {
+		output file /log/emails.log
+	}
+	log_append email {http.request.body}
+	header Content-Type application/json
+	respond `{"id":"made-up"}` 200
+}

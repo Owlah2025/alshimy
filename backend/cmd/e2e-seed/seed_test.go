@@ -67,12 +67,15 @@ func TestMain(m *testing.M) {
 	var queryEmailVerificationToken bool
 	var queryCredentialState bool
 	var emailParam string
+	var questionCode, questionState string
 	flag.StringVar(&dbName, "dbname", "", "Target database name")
 	flag.BoolVar(&dropOnly, "drop", false, "Drop target database and exit")
 	flag.BoolVar(&queryEmailVerificationToken, "query-email-verification-token", false, "Emit the emailed verification code and Account ID for a registered student")
 	flag.BoolVar(&queryCredentialState, "query-credential-state", false, "Emit the password credential state for an Account, so a browser journey can assert CHANGE_REQUIRED cleared without writing SQL")
 	flag.BoolVar(&issueSessionFlag, "issue-session", false, "Issue a production-valid session for a seeded Account and emit its cookie and CSRF token")
 	flag.StringVar(&emailParam, "email", "", "Account email for a query or session issuance")
+	flag.StringVar(&questionCode, "move-question", "", "Code of a question to bring into the state of -to")
+	flag.StringVar(&questionState, "to", "", "What happened to the question: see questionStates")
 	flag.Parse()
 
 	// Is this the seeding tool, or an ordinary repository-wide `go test ./...`?
@@ -173,6 +176,13 @@ func TestMain(m *testing.M) {
 			log.Fatalf("encoding email verification result: %v", err)
 		}
 		fmt.Printf("%s", encoded)
+		os.Exit(0)
+	}
+
+	if questionCode != "" {
+		if err := moveQuestion(ctx, targetDSN, questionCode, questionState); err != nil {
+			log.Fatalf("moving a question: %v", err)
+		}
 		os.Exit(0)
 	}
 

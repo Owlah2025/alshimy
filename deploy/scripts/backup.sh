@@ -115,5 +115,10 @@ for file in "$ROOT"/backups/*.age; do
 done
 
 FINISHED=yes
+# For the board of the panel (spec 006). The copy is made: it does not fail when
+# this database, or an older one without the table, does not take the note.
+sql alshimy "INSERT INTO service_checks (name, ok, detail) VALUES ('backup', true, jsonb_build_object('name', '${folders[0]}/$name'))
+  ON CONFLICT (name) DO UPDATE SET ok = true, detail = excluded.detail, checked_at = now()" 2>/dev/null \
+  || step "the board of the panel was not told"
 if [ "$MODE" = nightly ]; then ping PING_BACKUP_URL; fi
 step "done: ${folders[0]}/$name"

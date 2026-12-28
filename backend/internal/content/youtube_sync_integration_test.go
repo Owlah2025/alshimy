@@ -821,7 +821,7 @@ func TestSyncGoesOnAfterTheMigrationWasTakenBack(t *testing.T) {
 	f.must(err)
 	before := f.lessons()
 
-	for _, migration := range []string{"0005_ownvideo.down", "0004_youtube.down", "0004_youtube.up", "0005_ownvideo.up"} {
+	for _, migration := range []string{"0006_questions.down", "0005_ownvideo.down", "0004_youtube.down", "0004_youtube.up", "0005_ownvideo.up", "0006_questions.up"} {
 		statements, err := os.ReadFile("../db/migrations/" + migration + ".sql")
 		f.must(err)
 		if _, err := f.pool.Exec(f.ctx, string(statements)); err != nil {

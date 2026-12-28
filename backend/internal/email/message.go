@@ -76,9 +76,11 @@ const (
 // SendFailure contains only bounded safe classifications. Raw provider error
 // text and response bodies never cross the adapter boundary.
 type SendFailure struct {
-	Kind       FailureKind
-	Class      string
-	Code       string
+	Kind  FailureKind
+	Class string
+	Code  string
+	// Status is the provider's answer, and 0 when there was none.
+	Status     int
 	RetryAfter time.Duration
 }
 

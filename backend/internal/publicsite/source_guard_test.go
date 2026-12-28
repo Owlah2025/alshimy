@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	hiddenTables = regexp.MustCompile(`(?i)(^|[^a-z_])(items|series)([^a-z_]|$)`)
+	hiddenTables = regexp.MustCompile(`(?i)(^|[^a-z_])(items|series|questions|answers)([^a-z_]|$)`)
 	attachments  = regexp.MustCompile(`(?i)(^|[^a-z_])item_attachments([^a-z_]|$)`)
 	throughView  = regexp.MustCompile(`(?i)(^|[^a-z_])public_items([^a-z_]|$)`)
 )
@@ -51,7 +51,8 @@ func badLiterals(t *testing.T, name string, source any) []string {
 }
 
 // The tables items, series and item_attachments hold drafts, hidden and deleted
-// records. This package may name only the views (research R1), in any string it
+// records, and questions and answers hold who asked and what is private. This
+// package may name only the views (research R1), in any string it
 // has, so a query built from pieces is caught as well.
 func TestSourceReadsContentOnlyThroughTheViews(t *testing.T) {
 	entries, err := os.ReadDir(".")
@@ -84,6 +85,9 @@ func TestSourceGuardSeesTheTables(t *testing.T) {
 		"`SELECT a.title FROM public_items i JOIN item_attachments a ON a.item_id = i.id`": false,
 		"`SELECT series_id FROM public_items`":                                             false,
 		"`SELECT s.title FROM public_series s`":                                            false,
+		"`SELECT email FROM questions`":                                                    true,
+		"`SELECT q.title FROM public_questions q JOIN answers a ON true`":                  true,
+		"`SELECT title FROM public_questions`":                                             false,
 	} {
 		source := "package p\n\nimport _ \"example.com/items\"\n\ntype row struct {\n\tList string `json:\"series\"`\n}\n\nvar q = " + literal + "\n"
 		if got := len(badLiterals(t, "sample.go", source)) > 0; got != refused {

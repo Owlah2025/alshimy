@@ -67,6 +67,14 @@ ALLOWLIST=(
   # there and nowhere else: not into the address, which Go repeats in its
   # errors, and no error of the client holds a header or an answer.
   "internal/youtube/client.go"
+  # The key of the private links and of the day's counts goes into HMAC-SHA256
+  # once, when the links are built, and is kept in no other form. What comes out
+  # is a link or a counter's key, and neither leads back to it.
+  "internal/questions/links.go"
+  # Telegram takes the bot's token only as a part of the address, and the secret
+  # of the webhook only in the body of setWebhook. Go repeats addresses in its
+  # errors, so no error of the client wraps another one: each is a fixed word.
+  "internal/telegram/client.go"
   # The encoded Argon2id hash goes to the database driver. No password plaintext
   # is read here — that happens only in credential.go, which check 4 enforces.
   "internal/identity/bootstrap.go"

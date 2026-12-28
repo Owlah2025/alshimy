@@ -38,8 +38,10 @@ type filmFiles struct {
 }
 
 // check looks at what ffmpeg made before anything is stored. ffmpeg ends without
-// an error for a film that was cut off, so the lengths decide: each stream is
-// measured against its own end in the original.
+// an error for a film that was cut off, so the lengths decide. A level lasts as
+// long as the later of its two streams, and the sound file as long as the sound.
+// Only what is missing between the two ends is filled up, so a stream that lost
+// a part is still too short.
 func (p *FFmpegProcessor) check(ctx context.Context, directory string, f film, levels []filmLevel) ([]madeLevel, filmFiles, error) {
 	var made []madeLevel
 	var files filmFiles
@@ -48,8 +50,8 @@ func (p *FFmpegProcessor) check(ctx context.Context, directory string, f film, l
 		if err != nil {
 			return nil, filmFiles{}, err
 		}
-		if !sameLength(one.length, f.pictureEnd) {
-			return nil, filmFiles{}, fault(failureVideoFormat, "the film ends after %s and says %s", one.length, f.pictureEnd)
+		if !sameLength(one.length, f.end()) {
+			return nil, filmFiles{}, fault(failureVideoFormat, "the film ends after %s and says %s", one.length, f.end())
 		}
 		made = append(made, one)
 		files.pieces = append(files.pieces, one.pieces...)
