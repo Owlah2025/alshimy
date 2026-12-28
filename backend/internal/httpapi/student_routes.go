@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -27,6 +28,7 @@ type StudentFoundation struct {
 	listening *listening.Store
 	exams     *exams.Service
 	limiter   *ratelimit.Limiter
+	fresh     time.Duration
 }
 
 type StudentFoundationOptions struct {
@@ -34,13 +36,16 @@ type StudentFoundationOptions struct {
 	Listening *listening.Store
 	Exams     *exams.Service
 	Limiter   *ratelimit.Limiter
+	// Fresh is how long ago the password may have been typed for what stops or
+	// deletes an account (research R16).
+	Fresh time.Duration
 }
 
 func NewStudentFoundation(options StudentFoundationOptions) (*StudentFoundation, error) {
-	if options.Students == nil || options.Listening == nil || options.Exams == nil || options.Limiter == nil {
-		return nil, errors.New("the students, their listening, the exams and a rate limiter of their own are required")
+	if options.Students == nil || options.Listening == nil || options.Exams == nil || options.Limiter == nil || options.Fresh <= 0 {
+		return nil, errors.New("the students, their listening, the exams, a rate limiter of their own and the time of a confirmed session are required")
 	}
-	return &StudentFoundation{students: options.Students, listening: options.Listening, exams: options.Exams, limiter: options.Limiter}, nil
+	return &StudentFoundation{students: options.Students, listening: options.Listening, exams: options.Exams, limiter: options.Limiter, fresh: options.Fresh}, nil
 }
 
 // WithStudentFoundation mounts the routes under /me. They need the sessions.

@@ -283,7 +283,7 @@ func productionRouter(
 	if err != nil {
 		t.Fatalf("creating the exams: %v", err)
 	}
-	studentFoundation, err := NewStudentFoundation(StudentFoundationOptions{Students: students, Listening: progress, Exams: examService, Limiter: limiter})
+	studentFoundation, err := NewStudentFoundation(StudentFoundationOptions{Students: students, Listening: progress, Exams: examService, Limiter: limiter, Fresh: 10 * time.Minute})
 	if err != nil {
 		t.Fatalf("creating student foundation: %v", err)
 	}

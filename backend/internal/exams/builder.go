@@ -42,13 +42,19 @@ func (e *IncompleteError) Error() string { return fmt.Sprintf("%d things are mis
 type Service struct {
 	db  *pgxpool.Pool
 	now func() time.Time
+	// cairo is for the times in the file of results.
+	cairo *time.Location
 }
 
 func NewService(db *pgxpool.Pool) (*Service, error) {
 	if db == nil {
 		return nil, errors.New("exams: a database is required")
 	}
-	return &Service{db: db, now: time.Now}, nil
+	cairo, err := time.LoadLocation("Africa/Cairo")
+	if err != nil {
+		return nil, fmt.Errorf("exams: no time zone for Cairo: %w", err)
+	}
+	return &Service{db: db, now: time.Now, cairo: cairo}, nil
 }
 
 // Settings are no part of a version. They hold from the next start on (BR-E10).

@@ -276,6 +276,14 @@ func NotAuthorized() Problem {
 		"This resource is not available to the current session.")
 }
 
+// RecentAuthenticationRequired asks for the password once more: the session is
+// good, and what was asked for cannot be undone.
+func RecentAuthenticationRequired() Problem {
+	return New(http.StatusForbidden, "recent-authentication-required",
+		"Confirm the password",
+		"This needs a session whose password was typed in the last minutes.")
+}
+
 // NotFound reports an absent or concealed resource. §6.1 permits the same 404
 // for absence and invisibility, so this body never distinguishes the two.
 func NotFound() Problem {

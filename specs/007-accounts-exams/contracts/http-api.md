@@ -147,11 +147,12 @@ Under `/admin` with the kept rules of 002. **V** marks routes that need the load
 | **V** `POST /admin/attempts/:id/reopening` | → *whole*; 409 `NOTHING_TO_GRADE`, `ANOTHER_ATTEMPT_OPEN` |
 | **V** `DELETE /admin/attempts/:id` | 204; 409 `STILL_RUNNING` |
 | `POST /admin/students/search` | `{q, state|null, page}` → `{data: [{id, version, name, email, state, created_at, attempts}], total, …}`; an empty `q` lists the newest. In a body: names and addresses do not go into an address (FR-046) |
-| `GET /admin/students/:id` | that, `name_locked`, `telegram: linked`, exams with their lines |
-| **V** `PATCH /admin/students/:id` | `{name}`, also a locked one |
-| **V** `POST`, `DELETE /admin/students/:id/suspension` | `{reason}` of a fixed list, `abuse`, `request`, `other` → the kept rules of `identity/suspension.go`; needs a confirmed session |
+| `GET /admin/students/:id` | *student*: that, `name_locked`, `telegram` (whether results go to a chat), `exams: [{series: {id|null, title}, attempts: [*row*]}]` |
+| **V** `PATCH /admin/students/:id` | `{name}`, also a locked one → *student* |
+| **V** `POST /admin/students/:id/suspension` | `{reason}` of a fixed list, `abuse`, `request`, `other` → *student*. The kept rules of `identity/suspension.go`; needs a session confirmed in the last ten minutes, else 403 `RECENT_AUTHENTICATION_REQUIRED` |
+| **V** `DELETE /admin/students/:id/suspension` | no body → *student*; needs a confirmed session too |
 | **V** `DELETE /admin/students/:id` | the same as `DELETE /me`; needs a confirmed session |
-| `GET /admin/dashboard` | `attention` gains `grading`, `oldest_grading_at`; `week` gains `accounts`, `accounts_before`, `exams_submitted`, `exams_passed`; `activity` gains the kinds of exams, without a name |
+| `GET /admin/dashboard` | `attention` gains `grading`, `oldest_grading_at`, `guessed: [name]` (admins for whose new password the tries of a code were used up in the last 24 hours, research R2); `week` gains `accounts`, `accounts_before`, `exams_submitted`, `exams_passed`; `activity` gains the kinds of exams, without a name |
 | `GET /admin/attention` | gains `grading` |
 
 ```text

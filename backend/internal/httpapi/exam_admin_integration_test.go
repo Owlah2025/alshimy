@@ -330,6 +330,35 @@ func TestGradingOverHTTP(t *testing.T) {
 	}
 	press(http.MethodPost, reopening, id, "", http.StatusConflict, "OWN_ATTEMPT")
 	press(http.MethodGet, one, id, "", http.StatusOK, `"own":true`)
+	press(http.MethodDelete, one, id, "", http.StatusConflict, "OWN_ATTEMPT")
+
+	third, _ := begin()
+	whole := map[string]any{}
+	list = d.press(http.MethodGet, "/exams/:id/attempts", nil, []string{":id", exam.ID}, "", http.StatusOK, `"counts":{"all":3,"running":1,"waiting":0,"passed":0,"failed":2}`)
+	used[http.MethodGet+" /api/v1/admin/exams/:id/attempts"] = true
+	if err := json.Unmarshal(list.Body.Bytes(), &whole); err != nil || whole["total"] != 3.0 || strings.Contains(list.Body.String(), "example.com") {
+		t.Errorf("the attempts of the exam: %s, %v", list.Body, err)
+	}
+	d.press(http.MethodGet, "/exams/:id/attempts?state=running&page=2", nil, []string{":id", exam.ID}, "", http.StatusOK, `"data":[],"total":1,"page":2`)
+	d.press(http.MethodGet, "/exams/:id/attempts?state=all", nil, []string{":id", exam.ID}, "", http.StatusUnprocessableEntity, `state`)
+	d.press(http.MethodGet, "/exams/:id/attempts", nil, []string{":id", uuid.NewString()}, "", http.StatusNotFound, "NOT_FOUND")
+	d.press(http.MethodGet, "/exams/:id/attempts/file", nil, []string{":id", uuid.NewString()}, "", http.StatusNotFound, "NOT_FOUND")
+	file := d.press(http.MethodGet, "/exams/:id/attempts/file", nil, []string{":id", exam.ID}, "", http.StatusOK, "محمد أحمد السيد")
+	used[http.MethodGet+" /api/v1/admin/exams/:id/attempts/file"] = true
+	if file.Header().Get("Content-Type") != "text/csv; charset=utf-8" || file.Header().Get("Content-Disposition") != `attachment; filename="exam-results.csv"` ||
+		!strings.HasPrefix(file.Body.String(), "\ufeff") || strings.Contains(file.Body.String(), "نص تجريبي") {
+		t.Errorf("the file is %v, %q", file.Header(), file.Body)
+	}
+	press(http.MethodDelete, one, third, "", http.StatusConflict, "STILL_RUNNING")
+	press(http.MethodDelete, one, uuid.NewString(), "", http.StatusNotFound, "NOT_FOUND")
+	if err := d.pool.QueryRow(ctx, `SELECT version FROM exam_attempts WHERE id = $1::uuid`, other).Scan(&attempt.Version); err != nil {
+		t.Fatal(err)
+	}
+	attempt.Version++
+	press(http.MethodDelete, one, other, "", http.StatusConflict, "EDIT_CONFLICT")
+	attempt.Version--
+	press(http.MethodDelete, one, other, "", http.StatusNoContent, "")
+	press(http.MethodGet, one, other, "", http.StatusNotFound, "NOT_FOUND")
 	for _, route := range d.router.Routes() {
 		if name := route.Method + " " + route.Path; (strings.Contains(route.Path, "/attempts") || strings.Contains(route.Path, "/grading")) && !used[name] {
 			t.Errorf("never called: %s", name)

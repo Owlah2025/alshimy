@@ -163,9 +163,9 @@ Ahmed: the assumed answers are built.
 
 ## Phase 11: User Story 10 - Look after students and attempts (P2)
 
-- [ ] T056 [P] [US10] Integration tests of the list, the file and deleting an attempt: filter and pages; the file read by a program for spreadsheets, Arabic letters, names and addresses that begin with `=`, `+`, `-`, `@` or a tab, a quote and a line break in a name, 2,000 rows without holding them all; no answer of a student in it; a running attempt is refused; a deleted one gives the attempt back (FR-042, FR-045)
-- [ ] T057 [P] [US10] Integration tests of the students: searched in every spelling, by address, nothing of it in a log; an admin's id is 404; the name also when locked; stopping ends every session at once, signing in answers as for a wrong password; opening; each needs the confirmed session where the contract says so; reasons from the list (FR-043, FR-045, FR-046)
-- [ ] T058 [US10] `exams/export.go`, `httpapi/student_admin_handlers.go`, `internal/dashboard/` with the new numbers, the new kinds of the audit log in 006's test of sentences, and a warning when an admin's address used up its codes (FR-042–FR-045)
+- [x] T056 [P] [US10] Integration tests of the list, the file and deleting an attempt: filter and pages; the file read by a program for spreadsheets, Arabic letters, names and addresses that begin with `=`, `+`, `-`, `@` or a tab, a quote and a line break in a name, 2,000 rows without holding them all; no answer of a student in it; a running attempt is refused; a deleted one gives the attempt back (FR-042, FR-045)
+- [x] T057 [P] [US10] Integration tests of the students: searched in every spelling, by address, nothing of it in a log; an admin's id is 404; the name also when locked; stopping ends every session at once, signing in answers as for a wrong password; opening; each needs the confirmed session where the contract says so; reasons from the list (FR-043, FR-045, FR-046)
+- [x] T058 [US10] `exams/export.go`, `httpapi/student_admin_handlers.go`, `internal/dashboard/` with the new numbers, the new kinds of the audit log in 006's test of sentences, and a warning when an admin's address used up its codes (FR-042–FR-045)
 - [ ] T059 [US10] Tab «الطلاب», `/admin/students/[id]`, tab «المحاولات» of an exam, the dashboard (FR-042–FR-044, D23, D25, D26)
 - [ ] T060 [US10] Playwright: find, rename, stop, open; the file; delete an attempt and start again as the student; the dashboard with and without something; axe (US10)
 

@@ -112,16 +112,17 @@ const (
 		LEFT JOIN exam_notices n ON n.attempt_id = a.id AND n.release = a.release `
 )
 
-// scanRow reads one row, and with it what only the whole attempt says.
-func scanRow(row pgx.CollectableRow, viewer string) (Whole, time.Time, error) {
+// scanRow reads one row, and with it what only the whole attempt says. first are
+// columns in front of rowColumns.
+func scanRow(row pgx.CollectableRow, viewer string, first ...any) (Whole, time.Time, error) {
 	var one Whole
 	var status string
 	var deadlineAt time.Time
 	var auto, essays *int
 	var essaysOf int
-	if err := row.Scan(&one.ID, &one.Version, &one.Student.ID, &one.Student.Name, &one.Series.ID, &one.Series.Title, &one.Number, &one.Attempts,
+	if err := row.Scan(append(first, &one.ID, &one.Version, &one.Student.ID, &one.Student.Name, &one.Series.ID, &one.Series.Title, &one.Number, &one.Attempts,
 		&status, &one.StartedAt, &one.SubmittedAt, &one.SubmittedBy, &auto, &essays, &one.Total, &essaysOf, &one.Passed,
-		&one.GradedBy, &one.Reopened, &one.Notice, &one.PassPct, &one.GradedAt, &deadlineAt); err != nil {
+		&one.GradedBy, &one.Reopened, &one.Notice, &one.PassPct, &one.GradedAt, &deadlineAt)...); err != nil {
 		return Whole{}, deadlineAt, err
 	}
 	one.State, one.Own = try{status: status}.state(), one.Student.ID == viewer
@@ -140,22 +141,13 @@ func scanRow(row pgx.CollectableRow, viewer string) (Whole, time.Time, error) {
 // exam: also from one that is closed or whose series is gone (FR-038). viewer is
 // the admin who reads.
 func (s *Service) Grading(ctx context.Context, viewer string, page int) (Rows, error) {
-	list := Rows{Data: []Row{}, Page: min(max(page, 1), maxPage), PageSize: rowsOnPage}
+	list := Rows{Page: min(max(page, 1), maxPage), PageSize: rowsOnPage}
 	if err := s.db.QueryRow(ctx, `SELECT count(*) FROM exam_attempts WHERE status = 'pending_grading'`).Scan(&list.Total); err != nil {
 		return Rows{}, failed("counting what waits", err)
 	}
-	rows, err := s.db.Query(ctx, `SELECT `+rowColumns+rowTables+`WHERE a.status = 'pending_grading' ORDER BY a.submitted_at, a.id LIMIT $1 OFFSET $2`,
-		rowsOnPage, (list.Page-1)*rowsOnPage)
-	if err != nil {
-		return Rows{}, failed("listing what waits", err)
-	}
-	if list.Data, err = pgx.AppendRows(list.Data, rows, func(row pgx.CollectableRow) (Row, error) {
-		one, _, err := scanRow(row, viewer)
-		return one.Row, err
-	}); err != nil {
-		return Rows{}, failed("listing what waits", err)
-	}
-	return list, nil
+	var err error
+	list.Data, err = s.rows(ctx, viewer, `WHERE a.status = 'pending_grading' ORDER BY a.submitted_at, a.id LIMIT $1 OFFSET $2`, rowsOnPage, (list.Page-1)*rowsOnPage)
+	return list, err
 }
 
 // Whole is one attempt for an admin. One that runs is refused, and one whose time
@@ -217,16 +209,24 @@ func readWhole(ctx context.Context, tx pgx.Tx, viewer, id string) (Whole, error)
 	return whole, nil
 }
 
-// grade does one step of grading under the lock of the attempt and answers with
-// the attempt after it.
+// grade does one step of grading and answers with the attempt after it.
 func (s *Service) grade(ctx context.Context, actor content.Actor, id string, version int, do func(tx pgx.Tx, a *attempt) error) (Whole, error) {
-	if !known(id) {
-		return Whole{}, content.ErrNotFound
-	}
-	if _, err := s.end(ctx, id, wait); err != nil {
+	if err := s.onAttempt(ctx, actor, id, version, do); err != nil {
 		return Whole{}, err
 	}
-	if err := s.write(ctx, func(tx pgx.Tx) error {
+	return s.Whole(ctx, actor.AccountID, id)
+}
+
+// onAttempt does something to a submitted attempt under its lock: not to the admin's
+// own, and only to the version that the page shows.
+func (s *Service) onAttempt(ctx context.Context, actor content.Actor, id string, version int, do func(tx pgx.Tx, a *attempt) error) error {
+	if !known(id) {
+		return content.ErrNotFound
+	}
+	if _, err := s.end(ctx, id, wait); err != nil {
+		return err
+	}
+	return s.write(ctx, func(tx pgx.Tx) error {
 		// The student first, then the attempt, as in a start: taking a result back in
 		// the moment of a start is before it or after it.
 		if _, err := tx.Exec(ctx, `SELECT 1 FROM accounts WHERE id = (SELECT account_id FROM exam_attempts WHERE id = $1::uuid) FOR NO KEY UPDATE`, id); err != nil {
@@ -246,10 +246,7 @@ func (s *Service) grade(ctx context.Context, actor content.Actor, id string, ver
 			return content.ErrEditConflict
 		}
 		return do(tx, a)
-	}); err != nil {
-		return Whole{}, err
-	}
-	return s.Whole(ctx, actor.AccountID, id)
+	})
 }
 
 // Scoring is what an admin gives for one essay. Without points it is open again.

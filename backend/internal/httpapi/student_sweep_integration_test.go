@@ -28,6 +28,8 @@ type studentSite struct {
 	pool   *pgxpool.Pool
 	router *gin.Engine
 	exams  *exams.Service
+	// logs is what the routes of the admins wrote.
+	logs *syncBuffer
 }
 
 func newStudentSite(t *testing.T) *studentSite {
@@ -56,7 +58,7 @@ func newStudentSiteCounting(t *testing.T, store ratelimit.Store) *studentSite {
 	if err != nil {
 		t.Fatal(err)
 	}
-	foundation, err := NewStudentFoundation(StudentFoundationOptions{Students: students, Listening: progress, Exams: service, Limiter: limiter})
+	foundation, err := NewStudentFoundation(StudentFoundationOptions{Students: students, Listening: progress, Exams: service, Limiter: limiter, Fresh: 10 * time.Minute})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +66,13 @@ func newStudentSiteCounting(t *testing.T, store ratelimit.Store) *studentSite {
 		sessions: sessions, authenticator: sessions.authenticator, principals: identity.NewDBPrincipalResolver(pool),
 		logger: logging.New(io.Discard, "alshimy-api-test", "development", logging.LevelFromString("info")),
 	})
-	return &studentSite{t, pool, router, service}
+	logs := &syncBuffer{}
+	logger := logging.New(logs, "alshimy-api-test", "development", logging.LevelFromString("debug"))
+	router.Use(requestLogger(logger))
+	mountStudentAdminRoutes(router.Group("/api/v1/admin"), foundation, adminBoundary{
+		sessions: sessions, authenticator: sessions.authenticator, principals: identity.NewDBPrincipalResolver(pool), logger: logger,
+	})
+	return &studentSite{t, pool, router, service, logs}
 }
 
 func (s *studentSite) exec(sql string, args ...any) {

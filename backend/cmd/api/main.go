@@ -431,7 +431,8 @@ func buildStudentFoundation(cfg *config.Config, pool *pgxpool.Pool, redisClient 
 	if err != nil {
 		return nil, err
 	}
-	return httpapi.NewStudentFoundation(httpapi.StudentFoundationOptions{Students: students, Listening: progress, Exams: examService, Limiter: limiter})
+	return httpapi.NewStudentFoundation(httpapi.StudentFoundationOptions{Students: students, Listening: progress, Exams: examService, Limiter: limiter,
+		Fresh: cfg.Sessions().GeneralRecentAuthWindow()})
 }
 
 func sessionPolicies(environment config.Environment) map[string]ratelimit.Policy {

@@ -137,6 +137,9 @@ func NewRouter(
 		if routerConfig.exams != nil {
 			mountExamAdminRoutes(admin, routerConfig.exams, boundary)
 		}
+		if routerConfig.students != nil {
+			mountStudentAdminRoutes(admin, routerConfig.students, boundary)
+		}
 		if routerConfig.dashboard != nil {
 			mountDashboardRoutes(admin, routerConfig.dashboard, boundary)
 		}

@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 
@@ -54,9 +55,12 @@ func mountExamAdminRoutes(admin *gin.RouterGroup, foundation *ExamFoundation, bo
 	desk.POST("/:id/publication", body[examPublicationBody](), withVersion(h.publish))
 	desk.DELETE("/:id/publication", withVersion(h.close))
 	desk.DELETE("/:id/draft", withVersion(h.discardDraft))
+	desk.GET("/:id/attempts", h.attempts)
+	desk.GET("/:id/attempts/file", h.results)
 	boundary.group(admin, "/grading", identity.CapContentManagement).GET("", h.grading)
 	attempts := boundary.group(admin, "/attempts", identity.CapContentManagement)
 	attempts.GET("/:id", h.attempt)
+	attempts.DELETE("/:id", withVersion(h.removeAttempt))
 	attempts.PUT("/:id/scores", body[exams.Scoring](), withVersion(h.score))
 	attempts.POST("/:id/release", body[attemptReleaseBody](), withVersion(h.release))
 	attempts.POST("/:id/reopening", withVersion(h.reopen))
@@ -148,6 +152,40 @@ func (h *examAdminHandlers) close(c *gin.Context, version int) {
 func (h *examAdminHandlers) discardDraft(c *gin.Context, version int) {
 	exam, err := h.service.DiscardDraft(c.Request.Context(), contentActor(c), c.Param("id"), version)
 	answerExam(c, http.StatusOK, exam, err)
+}
+
+func (h *examAdminHandlers) attempts(c *gin.Context) {
+	page, _ := strconv.Atoi(c.Query("page"))
+	list, err := h.service.Attempts(c.Request.Context(), c.GetString(ctxUserIDKey), c.Param("id"), c.Query("state"), page)
+	answerExam(c, http.StatusOK, list, err)
+}
+
+// results is the file of an exam, sent while it is read. A file that broke in the
+// middle ends the connection, so that no browser keeps it as a whole one.
+func (h *examAdminHandlers) results(c *gin.Context) {
+	begun := false
+	err := h.service.WriteResults(c.Request.Context(), contentActor(c), c.Param("id"), func() io.Writer {
+		begun = true
+		c.Header("Content-Type", "text/csv; charset=utf-8")
+		// The title of the series in a header would need care that nobody needs (research R15).
+		c.Header("Content-Disposition", `attachment; filename="exam-results.csv"`)
+		c.Status(http.StatusOK)
+		return c.Writer
+	})
+	switch {
+	case err != nil && begun:
+		panic(http.ErrAbortHandler)
+	case err != nil:
+		writeExamProblem(c, err)
+	}
+}
+
+func (h *examAdminHandlers) removeAttempt(c *gin.Context, version int) {
+	if err := h.service.DeleteAttempt(c.Request.Context(), contentActor(c), c.Param("id"), version); err != nil {
+		writeExamProblem(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func (h *examAdminHandlers) grading(c *gin.Context) {

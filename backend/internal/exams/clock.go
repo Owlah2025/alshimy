@@ -142,8 +142,12 @@ func (s *Service) EndOverdue(ctx context.Context) (int, error) {
 // endOf submits the attempts of one student whose time is over, before anything
 // is read of them: a result is right when the worker is away.
 func (s *Service) endOf(ctx context.Context, accountID string) error {
-	rows, err := s.db.Query(ctx, `SELECT id::text FROM exam_attempts WHERE account_id = $1::uuid AND status = 'in_progress' AND deadline_at < $2`,
-		accountID, s.now().Add(-Grace))
+	return s.endThose(ctx, `account_id = $1::uuid`, accountID)
+}
+
+func (s *Service) endThose(ctx context.Context, where, id string) error {
+	rows, err := s.db.Query(ctx, `SELECT id::text FROM exam_attempts WHERE `+where+` AND status = 'in_progress' AND deadline_at < $2`,
+		id, s.now().Add(-Grace))
 	if err != nil {
 		return failed("looking for ended attempts", err)
 	}

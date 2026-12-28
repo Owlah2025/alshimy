@@ -85,6 +85,17 @@ var sentences = map[string]sentence{
 	"SETTINGS_UPDATED":       admins("settings"),
 	"ADMIN_ADDED":            admins("admin_added"),
 	"ADMIN_REMOVED":          admins("admin_removed"),
+
+	// Nobody learns here which student it is: the board stays open on screens.
+	"EXAM_PUBLISHED":     admins("exam_published"),
+	"EXAM_CLOSED":        admins("exam_closed"),
+	"EXAM_DELETED":       admins("exam_deleted"),
+	"ATTEMPT_RELEASED":   admins("result_released"),
+	"ATTEMPT_REOPENED":   admins("result_reopened"),
+	"ATTEMPT_DELETED":    admins("attempt_deleted"),
+	"STUDENT_RENAMED":    admins("student_renamed"),
+	"STUDENT_SUSPENDED":  admins("student_suspended"),
+	"STUDENT_REINSTATED": admins("student_reinstated"),
 }
 
 // What does not come from the audit log.
@@ -99,10 +110,13 @@ func (s *Service) lastActivities(ctx context.Context) ([]Activity, error) {
 	byAdmins, bySite := kindsSaid()
 	logged, err := s.activities(ctx, `
 		SELECT e.occurred_at, e.action, e.actor_role = 'SYSTEM', a.display_name,
-		       COALESCE(i.title, s.title, CASE WHEN e.target_type IN ('LESSON', 'ITEM', 'SERIES') THEN e.metadata->>'title' END),
+		       COALESCE(i.title, s.title, x.title, CASE WHEN e.target_type IN ('LESSON', 'ITEM', 'SERIES') THEN e.metadata->>'title' END),
 		       CASE WHEN q.id IS NOT NULL THEN '/admin/questions/' || q.id
 		            WHEN i.id IS NOT NULL THEN '/admin/items/' || i.id
-		            WHEN s.id IS NOT NULL THEN '/admin/series/' || s.id END
+		            WHEN s.id IS NOT NULL THEN '/admin/series/' || s.id
+		            WHEN x.id IS NOT NULL THEN '/admin/exams/' || x.id
+		            WHEN t.id IS NOT NULL THEN '/admin/grading/' || t.id
+		            WHEN p.id IS NOT NULL THEN '/admin/students/' || p.id END
 		  FROM (SELECT * FROM audit_events
 		         WHERE CASE WHEN actor_role = 'SYSTEM' THEN action = ANY($2) ELSE action = ANY($1) END
 		           -- The import of a series says it for its lessons.
@@ -111,7 +125,11 @@ func (s *Service) lastActivities(ctx context.Context) ([]Activity, error) {
 		  LEFT JOIN accounts a ON a.id = e.actor_account_id
 		  LEFT JOIN questions q ON q.id = CASE WHEN e.target_type = 'QUESTION' THEN e.target_id::uuid END
 		  LEFT JOIN items i ON i.id = CASE WHEN e.target_type IN ('LESSON', 'ITEM') THEN e.target_id::uuid END AND i.deleted_at IS NULL
-		  LEFT JOIN series s ON s.id = CASE WHEN e.target_type = 'SERIES' THEN e.target_id::uuid END AND s.deleted_at IS NULL`,
+		  LEFT JOIN series s ON s.id = CASE WHEN e.target_type = 'SERIES' THEN e.target_id::uuid END AND s.deleted_at IS NULL
+		  LEFT JOIN exams m ON m.id = CASE WHEN e.target_type = 'EXAM' THEN e.target_id::uuid END
+		  LEFT JOIN series x ON x.id = m.series_id AND x.deleted_at IS NULL
+		  LEFT JOIN exam_attempts t ON t.id = CASE WHEN e.target_type = 'EXAM_ATTEMPT' THEN e.target_id::uuid END
+		  LEFT JOIN accounts p ON p.id = CASE WHEN e.module = 'STUDENTS' THEN e.target_id::uuid END AND p.role = 'STUDENT' AND p.status <> 'DELETED'`,
 		byAdmins, bySite, activitiesShown)
 	if err != nil {
 		return nil, err
