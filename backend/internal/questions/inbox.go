@@ -47,9 +47,10 @@ const (
 // tabs says which questions q with their answers a are in a tab, and in which
 // order: who waits longest comes first, of the rest what was done last.
 var tabs = map[Tab]struct{ where, order string }{
-	TabNew:       {`q.status = 'received'`, `q.created_at, q.id`},
-	TabDrafts:    {`q.status = 'in_progress'`, `q.created_at, q.id`},
-	TabAnswered:  {`q.status = 'answered'`, `q.finished_at DESC, q.id`},
+	TabNew:    {`q.status = 'received'`, `q.created_at, q.id`},
+	TabDrafts: {`q.status = 'in_progress'`, `q.created_at, q.id`},
+	// First what did not arrive and can be sent again: the board leads here.
+	TabAnswered:  {`q.status = 'answered'`, `(q.personal_deleted_at IS NULL AND d.status IS NOT DISTINCT FROM 'failed') DESC, q.finished_at DESC, q.id`},
 	TabClosed:    {`q.status = 'closed'`, `q.finished_at DESC, q.id`},
 	TabToPublish: {`q.status = 'answered' AND a.visibility = 'publishable' AND q.published_at IS NULL`, `q.finished_at DESC, q.id`},
 	TabPublished: {`q.published_at IS NOT NULL`, `q.published_at DESC, q.id`},

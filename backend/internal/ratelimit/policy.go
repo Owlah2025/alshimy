@@ -155,6 +155,21 @@ func SimilarQuestionsPolicy() Policy {
 	}
 }
 
+// PlaysPolicy limits how often lessons are counted as played (spec 006, BR-D3): it
+// is against a page that is stuck, and a number that is lost harms nobody.
+func PlaysPolicy() Policy {
+	return Policy{
+		ID:       "plays-v1",
+		Category: "PUBLIC_SITE",
+		Endpoint: "plays",
+		Window:   time.Minute,
+		Rules: []Rule{
+			{Dimension: DimensionSourceAddr, Limit: 30, LocalLimit: 30},
+		},
+		LocalMaxKeys: 8192,
+	}
+}
+
 // QuestionTrackPolicy limits what is asked with a private link (spec 006,
 // contracts/http-api.md). A page that waits for the bot asks twelve times a
 // minute, and several people can share an address.

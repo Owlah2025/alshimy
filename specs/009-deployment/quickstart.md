@@ -55,6 +55,7 @@ running. With `--keep` the server stays: `docker exec -it alshimy-rehearsal bash
 | `sign-in` | in a browser, with Cloudflare's real check: the forced new password, and only the new one works then |
 | `upload` | an MP3, a PDF and a cover through a browser; another origin is refused |
 | `youtube` (004) | with a made-up YouTube: a playlist becomes a series through a browser, the channel is looked at, the frames of YouTube and Facebook may show; without a key the site stays as it is |
+| `question` (006) | with a made-up Telegram and a made-up sender of emails: one person asks by each, an admin answers with a recording, changes, publishes, takes back and publishes again, all through a browser. Their address, name, chat and wording, and their private links, are looked for in every table, key, log, message, page and answer of the API: each may stand in the one place that the part names. The same after 180 days, and after both questions were deleted |
 | `crawl` | 0 dead links, 0 placeholders |
 | `edge` | without the client certificate no connection; a visitor who forges three headers cannot get another budget for searches; `www` redirects; the headers of `contracts/edge.md` |
 | `release` | A, then B; no request fails for more than 5 seconds |

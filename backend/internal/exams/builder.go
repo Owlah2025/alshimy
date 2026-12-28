@@ -436,7 +436,7 @@ func (s *Service) ChangeSettings(ctx context.Context, actor content.Actor, id st
 
 // keep stores the questions as the draft. A draft that says what is published
 // already is none.
-func (s *Service) keep(ctx context.Context, tx pgx.Tx, actor content.Actor, exam held, questions []Question, action string, details map[string]any) error {
+func (s *Service) keep(ctx context.Context, tx pgx.Tx, actor content.Actor, exam held, questions []Question, change string, details map[string]any) error {
 	next := Content{Questions: questions}
 	if Compare(Content{Questions: exam.questions()}, next) == None {
 		return nil
@@ -451,7 +451,7 @@ func (s *Service) keep(ctx context.Context, tx pgx.Tx, actor content.Actor, exam
 	if err := s.update(ctx, tx, actor, exam, `draft = $4`, draft); err != nil {
 		return err
 	}
-	return s.audit(ctx, tx, actor, action, exam.id, exam.version+1, details)
+	return s.audit(ctx, tx, actor, change, exam.id, exam.version+1, details)
 }
 
 func place(questions []Question, id string) int {
@@ -466,17 +466,17 @@ func (s *Service) PutQuestion(ctx context.Context, actor content.Actor, id strin
 		return Exam{}, err
 	}
 	return s.change(ctx, id, version, func(tx pgx.Tx, exam held) error {
-		questions, action := exam.questions(), "EXAM_QUESTION_CHANGED"
+		questions, change := exam.questions(), "EXAM_QUESTION_CHANGED"
 		at := place(questions, question.ID)
 		if at < 0 {
 			if len(questions) == MaxQuestions {
 				return refused("questions", content.CodeTooLong)
 			}
-			at, action = len(questions), "EXAM_QUESTION_ADDED"
+			at, change = len(questions), "EXAM_QUESTION_ADDED"
 			questions = append(questions, question)
 		}
 		questions[at] = question
-		return s.keep(ctx, tx, actor, exam, questions, action, map[string]any{"question": question.ID, "number": at + 1, "kind": question.Kind})
+		return s.keep(ctx, tx, actor, exam, questions, change, map[string]any{"question": question.ID, "number": at + 1, "kind": question.Kind})
 	})
 }
 

@@ -77,6 +77,9 @@ func NewRouter(
 	if routerConfig.questions != nil && routerConfig.admission == nil {
 		return nil, fmt.Errorf("question foundation requires an anonymous admission boundary")
 	}
+	if routerConfig.dashboard != nil && routerConfig.admission == nil {
+		return nil, fmt.Errorf("dashboard foundation requires an anonymous admission boundary")
+	}
 
 	v1 := r.Group("/api/v1")
 	var until emailUntil
@@ -142,6 +145,9 @@ func NewRouter(
 	}
 	if routerConfig.questions != nil {
 		mountQuestionRoutes(v1, routerConfig.questions, routerConfig.admission)
+	}
+	if routerConfig.dashboard != nil {
+		mountPlays(v1, routerConfig.dashboard, routerConfig.admission)
 	}
 
 	return r, nil

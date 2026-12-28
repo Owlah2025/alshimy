@@ -1,5 +1,6 @@
 # What is outside the server, made up for the rehearsal: Cloudflare in front of the
-# site, R2, GitHub's registry, the address that clears copies, YouTube, and the monitor.
+# site, R2, GitHub's registry, the address that clears copies, YouTube, Telegram, the
+# company that sends the emails, and the monitor.
 # One Caddy answers for all of them under their names (deploy/test/world.Caddyfile).
 
 name: world
@@ -14,6 +15,9 @@ services:
       - /srv/world/log:/log
     ports:
       - "${WORLD_ADDRESS:?}:443:443"
+    # Telegram calls the site by its name. It lives beside the gate, which is that name.
+    extra_hosts:
+      - "alshimy.com:127.0.0.1"
     networks:
       world:
         ipv4_address: 10.88.0.10
@@ -23,6 +27,8 @@ services:
           - purge.alshimy.test
           - api.pwnedpasswords.com
           - www.googleapis.com
+          - api.telegram.org
+          - api.resend.com
 
   storage:
     image: pgsty/minio@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
@@ -52,6 +58,23 @@ services:
     network_mode: service:gate
     healthcheck:
       test: ["CMD", "nc", "-z", "127.0.0.1", "8090"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
+
+  # A Telegram in memory with one bot (spec 006), for the same reason in the same place.
+  telegram:
+    image: rehearsal/youtube
+    pull_policy: never
+    entrypoint: [alshimy-telegram-fixture, -listen, "127.0.0.1:8091"]
+    environment:
+      # As fill-env.sh gives it to the worker.
+      TELEGRAM_BOT_TOKEN: 100000000:made-up-telegram-token-of-no-bot
+    volumes:
+      - /srv/world/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+    network_mode: service:gate
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8091"]
       interval: 2s
       timeout: 5s
       retries: 20

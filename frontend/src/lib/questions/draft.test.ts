@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { AnswerInput } from "../api/admin-questions";
+import { questionsApi, type AnswerInput } from "../api/admin-questions";
 import { ProblemError } from "../api/problem";
 import { DraftSaver, emptyAnswer, sameAnswer, type DraftState, type StoredDraft } from "./draft";
 
@@ -10,7 +10,7 @@ function desk(from: Partial<StoredDraft> = {}) {
   const timers = new Map<number, { at: number; run: () => void }>();
   let now = 0;
   let next = 0;
-  const calls: { kind: string; answer?: AnswerInput; version?: number; closing?: boolean }[] = [];
+  const calls: { kind: string; answer?: AnswerInput; version?: number }[] = [];
   const states: DraftState[] = [];
   /** What the next requests meet. */
   const plan: ("lost" | "stored, answer lost" | "conflict" | "over" | "refused" | "slow")[] = [];
@@ -19,8 +19,8 @@ function desk(from: Partial<StoredDraft> = {}) {
   const saver = new DraftSaver(
     { version: server.version, answer: server.answer },
     {
-      async save(answer, version, closing) {
-        calls.push({ kind: "save", answer, version, closing });
+      async save(answer, version) {
+        calls.push({ kind: "save", answer, version });
         const meets = plan.shift();
         if (meets === "lost") throw new TypeError("no network");
         if (meets === "refused") throw problem(422, "VALIDATION_FAILED");
@@ -78,7 +78,7 @@ test("two seconds after the last change it is saved, once", async () => {
   await pass(1_900);
   assert.equal(saves().length, 0);
   await pass(100);
-  assert.deepEqual(saves(), [{ kind: "save", answer: written("أول رد"), version: 1, closing: false }]);
+  assert.deepEqual(saves(), [{ kind: "save", answer: written("أول رد"), version: 1 }]);
   assert.equal(server.answer.text, "أول رد");
   assert.deepEqual(states, ["waiting", "saving", "saved"]);
   await pass(60_000);
@@ -97,12 +97,12 @@ test("looking at a question saves nothing, and neither does writing something an
   assert.equal(saves().length, 0);
 });
 
-test("a hidden page saves at once, in a way that outlives it", async () => {
+test("a hidden page saves at once", async () => {
   const { saver, saves, pass } = desk();
   saver.change(written("نص"));
   saver.flush();
   await settled();
-  assert.deepEqual(saves(), [{ kind: "save", answer: written("نص"), version: 1, closing: true }]);
+  assert.deepEqual(saves(), [{ kind: "save", answer: written("نص"), version: 1 }]);
   await pass(10_000);
   assert.equal(saves().length, 1);
 });
@@ -123,6 +123,41 @@ test("what is written while it saves is saved after it, with the new version", a
     ["تاني", 2],
   ]);
   assert.equal(server.answer.text, "تاني");
+});
+
+test("a page that is hidden while it saves sends what was written meanwhile right after it", async () => {
+  const { saver, pass, saves, plan, release, states } = desk();
+  plan.push("slow");
+  saver.change(written("أول"));
+  await pass(2_000);
+  saver.change(written("تاني"));
+  saver.flush();
+  await settled();
+  assert.equal(saves().length, 1);
+  release();
+  await settled();
+  assert.deepEqual(saves().map(({ answer, version }) => [answer?.text, version]), [
+    ["أول", 1],
+    ["تاني", 2],
+  ]);
+  assert.equal(states.at(-1), "saved");
+  await pass(60_000);
+  assert.equal(saves().length, 2);
+});
+
+test("every saving of a draft outlives its page, also one that began before the page was closed", async () => {
+  const originalFetch = globalThis.fetch;
+  const drafts: (RequestInit | undefined)[] = [];
+  globalThis.fetch = async (input, init) => {
+    if (init?.method === "PUT") drafts.push(init);
+    return new Response(JSON.stringify({ csrf_token: "csrf" }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  try {
+    await questionsApi.saveDraft("q", 3, written("نص"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.deepEqual(drafts.map((init) => init?.keepalive), [true]);
 });
 
 test("without a network the text stays, and it is tried again", async () => {

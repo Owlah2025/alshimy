@@ -1,0 +1,10 @@
+# Two people who do not exist and ask the sheikh in the rehearsal (part question).
+# Each word is looked for wherever the site could have left it (spec 006, SC-008),
+# so it stands nowhere else. Read by bash and by docker run --env-file.
+FIRST_EMAIL=markedaddress7q2x@example.com
+FIRST_NAME=markedname7q2x
+FIRST_WORD=markedwording7q2x
+FIRST_CHAT=7100200300400
+SECOND_EMAIL=otheraddress7q2x@example.com
+SECOND_NAME=othername7q2x
+SECOND_WORD=otherwording7q2x

@@ -47,6 +47,7 @@ func TestTheLimitsOfTheSite(t *testing.T) {
 			DimensionEndpoint: 60, DimensionNetwork: 30, DimensionAnonymous: 10, DimensionGlobal: 300,
 		}, false},
 		{SimilarQuestionsPolicy(), "similar-questions-v1", map[Dimension]int64{DimensionSourceAddr: 30}, false},
+		{PlaysPolicy(), "plays-v1", map[Dimension]int64{DimensionSourceAddr: 30}, false},
 		{SessionReadPolicy("session-resolution"), "session-resolution-v2", reads, false},
 		{SessionPolicy("admin-ping"), "admin-ping-v1", session, false},
 		{SessionPolicy("session-renewals"), "session-renewals-v1", session, false},

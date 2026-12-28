@@ -19,6 +19,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/dashboard"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
+	"github.com/Owlah2025/alshimy/backend/internal/publicsite"
 	"github.com/Owlah2025/alshimy/backend/internal/questions"
 	"github.com/Owlah2025/alshimy/backend/internal/settings"
 )
@@ -58,7 +59,7 @@ func newQuestionDesk(t *testing.T) *questionDesk {
 	if err != nil {
 		t.Fatal(err)
 	}
-	numbers, err := dashboard.NewService(desk.pool, desk.content)
+	numbers, err := dashboard.NewService(desk.boardOf(desk.content))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,6 +73,18 @@ func newQuestionDesk(t *testing.T) *questionDesk {
 	mountDashboardRoutes(admin, board, desk.boundary)
 	desk.exec(`UPDATE site_settings SET question_intake_open = true`)
 	return desk
+}
+
+// boardOf is what the dashboard is read from, with these films on their way.
+func (d *questionDesk) boardOf(films interface {
+	VideoUploads(ctx context.Context) ([]content.LessonVideoUpload, error)
+}) dashboard.Options {
+	d.Helper()
+	site, err := publicsite.NewStore(d.pool, d.files.PublicURL)
+	if err != nil {
+		d.Fatal(err)
+	}
+	return dashboard.Options{DB: d.pool, Films: films, Live: d.live, Promos: d.promos, Site: site, EmailsOn: true, EmailDailyLimit: 100}
 }
 
 func (d *questionDesk) exec(statement string, args ...any) {
@@ -160,6 +173,7 @@ func TestAnsweringOverHTTP(t *testing.T) {
 	desk.press(http.MethodPut, "/questions/:id/category", &question, `{"category_id":"`+desk.category+`"}`, http.StatusOK, `"name":"علم تجريبي"`)
 	desk.press(http.MethodPost, "/questions/:id/answer", &question, deskAnswer("[نص رد الشيخ]", "publishable"), http.StatusOK, `"status":"answered"`)
 	desk.press(http.MethodGet, "/attention", nil, "", http.StatusOK, `{"questions":1,"to_publish":1,"failed_deliveries":0,"lessons":0}`)
+	desk.press(http.MethodGet, "/dashboard", nil, "", http.StatusOK, `"activity":[{"at":"`)
 	desk.exec(`UPDATE answer_deliveries SET status = 'failed', reason = 'email_refused'`)
 	desk.press(http.MethodGet, "/attention", nil, "", http.StatusOK, `"failed_deliveries":1`)
 	desk.press(http.MethodPost, "/questions/:id/deliveries", &question, "", http.StatusOK, `"reason":"email_refused"`)
@@ -198,7 +212,7 @@ func TestAnsweringOverHTTP(t *testing.T) {
 	// A route that is added later has to be walked here as well.
 	for _, route := range frozenRoutes(t) {
 		path := strings.SplitN(route, " ", 2)[1]
-		ofQuestions := strings.HasPrefix(path, "/api/v1/admin/question") || path == "/api/v1/admin/attention"
+		ofQuestions := strings.HasPrefix(path, "/api/v1/admin/question") || path == "/api/v1/admin/attention" || path == "/api/v1/admin/dashboard"
 		if ofQuestions && !desk.used[route] {
 			t.Errorf("%s was not looked through for the asker's address", route)
 		}
@@ -300,7 +314,7 @@ func TestWhatWaitsForAnAdmin(t *testing.T) {
 	desk.press(http.MethodGet, "/attention", nil, "", http.StatusOK, `{"questions":0,"to_publish":0,"failed_deliveries":0,"lessons":2}`)
 
 	// Of the films on their way, only one that failed needs somebody.
-	numbers, err := dashboard.NewService(desk.pool, filmsOnTheirWay{media.FilmUploading, media.FilmPreparing, media.FilmFailed, media.FilmStopped})
+	numbers, err := dashboard.NewService(desk.boardOf(filmsOnTheirWay{media.FilmUploading, media.FilmPreparing, media.FilmFailed, media.FilmStopped}))
 	if err != nil {
 		t.Fatal(err)
 	}

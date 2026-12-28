@@ -174,7 +174,10 @@ func main() {
 	if err != nil {
 		log.Fatalf("building public foundation: %v", err)
 	}
-	dashboardService, err := dashboard.NewService(pool, contentService)
+	dashboardService, err := dashboard.NewService(dashboard.Options{
+		DB: pool, Films: contentService, Live: liveService, Promos: promos, Site: publicStore,
+		EmailsOn: cfg.Email().Enabled(), EmailDailyLimit: cfg.Questions().EmailDailyLimit(),
+	})
 	if err != nil {
 		log.Fatalf("building the dashboard: %v", err)
 	}

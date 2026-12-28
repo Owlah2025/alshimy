@@ -27,6 +27,7 @@ session and is in neither table fails it.
 | `POST /password-reset-codes` | of 007, the same as the first; three tries |
 | `POST /password-resets` | needs the one-time token that a right code gives, with the strictest limits of all |
 | `POST /questions/similar` | stores nothing and sends nothing: it looks in what everybody can read, 30 a minute for one address |
+| `POST /plays` | counts that a lesson began to play and stores nothing about the visitor; only from our own pages, 30 a minute for one address |
 
 ### Order on such a route
 

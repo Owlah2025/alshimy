@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/dashboard"
 	"github.com/Owlah2025/alshimy/backend/internal/db"
 	"github.com/Owlah2025/alshimy/backend/internal/edgecache"
 	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
@@ -280,6 +281,7 @@ func main() {
 			}},
 			{"film_cleanup", worker.RemoveEarlierTries},
 			{"question_purge", func(ctx context.Context) error { return questions.Purge(ctx, pool, time.Now()) }},
+			{"storage_size", func(ctx context.Context) error { return dashboard.MeasureStorage(ctx, pool, storageClient) }},
 		})
 	}()
 	lostFilmsDone := make(chan struct{})

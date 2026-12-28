@@ -9,6 +9,7 @@ import (
 
 	"github.com/Owlah2025/alshimy/backend/internal/dashboard"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 )
 
 // DashboardFoundation is what the panel says at a glance (spec 006, US9).
@@ -42,4 +43,29 @@ func mountDashboardRoutes(admin *gin.RouterGroup, foundation *DashboardFoundatio
 		waiting, err := foundation.service.Attention(c.Request.Context())
 		answer(c, http.StatusOK, waiting, err)
 	})
+	boundary.group(admin, "/dashboard", identity.CapContentManagement).GET("", func(c *gin.Context) {
+		board, err := foundation.service.Board(c.Request.Context(), c.GetString(ctxUserIDKey))
+		answer(c, http.StatusOK, board, err)
+	})
+}
+
+type playRequest struct {
+	ItemID string `json:"item_id"`
+}
+
+const playBodyLimit = 256
+
+// mountPlays mounts what a page says when a lesson begins to play. It takes no
+// cookie, and nothing about the listener is stored (BR-D3). A lesson that visitors
+// do not see gets the same answer as any other.
+func mountPlays(v1 *gin.RouterGroup, foundation *DashboardFoundation, boundary *AdmissionFoundation) {
+	v1.POST(
+		"/plays",
+		boundary.security.requireOwnPage(),
+		boundary.requireRateDecisionOf(ratelimit.PlaysPolicy(), nil),
+		strictJSONMiddleware(func() any { return &playRequest{} }, playBodyLimit),
+		func(c *gin.Context) {
+			answerEmpty(c, foundation.service.CountPlay(c.Request.Context(), bound[playRequest](c).ItemID))
+		},
+	)
 }

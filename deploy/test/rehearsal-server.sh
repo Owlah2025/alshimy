@@ -128,6 +128,61 @@ cloudflare_away() { cp -p "$ROOT/tls/cloudflare.crt" /root/cloudflare.crt; cp /s
 cloudflare_back() { cp -p /root/cloudflare.crt "$ROOT/tls/cloudflare.crt"; }
 # header NAME: of the front page.
 header() { asked cloudflare / -o /dev/null -D - | tr -d '\r' | sed -n "s/^$1: //Ip"; }
+redis() { docker exec -e REDISCLI_AUTH="$(env_value "$ROOT/env/generated.env" REDIS_PASSWORD)" "$(container redis)" redis-cli --no-auth-warning --tls --cacert /certs/redis-ca.crt "$@"; }
+
+# The people of askers.txt, and what the parts question and question-after look through for them.
+# where_is WORD: each column of each table that holds it, also as bytes.
+where_is() {
+  in_postgres psql --username alshimy --dbname alshimy --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 --set "word=$1" <<'SQL'
+SELECT format($$SELECT DISTINCT %L || '.' || held.key FROM %I.%I AS line, jsonb_each_text(to_jsonb(line)) AS held
+  WHERE strpos(lower(held.value), lower(%L)) > 0 OR strpos(held.value, encode(convert_to(%L, 'UTF8'), 'hex')) > 0$$,
+  tablename, schemaname, tablename, :'word', :'word')
+FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')
+\gexec
+SQL
+}
+# only_in WORD PLACE…: the database holds the word there and nowhere else.
+only_in() {
+  local word="$1" held
+  shift
+  held="$(where_is "$word" | sort | xargs)"
+  [ "$held" = "$*" ] || fail "the database holds $word in: ${held:-no place}. It may be in: ${*:-no place}"
+}
+# redis_holds: every key with everything in it.
+redis_holds() {
+  local key
+  redis --scan | while read -r key; do
+    echo "$key"
+    case "$(redis TYPE "$key" </dev/null)" in
+      string) redis GET "$key" </dev/null ;;
+      hash) redis HGETALL "$key" </dev/null ;;
+      list) redis LRANGE "$key" 0 -1 </dev/null ;;
+      set) redis SMEMBERS "$key" </dev/null ;;
+      zset) redis ZRANGE "$key" 0 -1 WITHSCORES </dev/null ;;
+      stream) redis XRANGE "$key" - + </dev/null ;;
+      none) ;;
+      *) echo "NOT READ" ;;
+    esac
+  done
+}
+# nowhere_else WORD…: no program wrote one of the words into its log, no key of
+# Redis has it, and the pages keep no copy with it.
+nowhere_else() {
+  local word words=()
+  for word in "$@"; do words+=(-e "$word"); done
+  sleep 2
+  journalctl --no-pager >/srv/world/log/journal.log
+  grep -q '"READY"' /srv/world/log/containers.log || fail "the logs of the containers are not there"
+  if grep -hoiF "${words[@]}" /srv/world/log/containers.log /srv/world/log/scripts.log /srv/world/log/journal.log "$ROOT"/state/log/* | sort | uniq -c | grep .; then
+    fail "a log has something of somebody who asked"
+  fi
+  redis_holds >/tmp/held
+  [ -s /tmp/held ] || fail "Redis holds nothing, so nothing was looked through"
+  if grep -q '^NOT READ$' /tmp/held; then fail "Redis has a key that nobody reads here"; fi
+  if grep -oiF "${words[@]}" /tmp/held | sort | uniq -c | grep .; then fail "Redis holds something of somebody who asked"; fi
+  if docker exec alshimy-web-1 grep -rlF "${words[@]}" /app; then fail "the pages keep a copy with something of somebody who asked"; fi
+}
+
 # in_file FILE NAME VALUE
 in_file() { sed -i "s|^$2=.*|$2=$3|" "$ROOT/env/$1.env"; }
 
@@ -322,6 +377,95 @@ MUTE
     seen "a playlist became a series and the channel is looked at; without a key the site stays as it is"
     ;;
 
+  question-before)
+    # What Redis is told from here on. A key can be gone again before anybody looks.
+    redis MONITOR >/tmp/redis-heard 2>&1 </dev/null &
+    disown
+    until grep -q rehearsal:heard /tmp/redis-heard; do
+      [ "${waited:=0}" -lt 30 ] || fail "nobody hears what Redis is told"
+      sleep 1
+      waited=$((waited + 1))
+      redis DEL rehearsal:heard >/dev/null
+    done
+    ;;
+
+  question)
+    # shellcheck source=askers.txt
+    . "$SOURCE/deploy/test/askers.txt"
+    docker exec "$(container redis)" pkill -f 'redis-cli.*MONITOR' || fail "Redis was not listened to until the end"
+    # The site knows both now, and each word stands in its one place.
+    only_in "${FIRST_EMAIL%@*}" questions.email
+    only_in "${SECOND_EMAIL%@*}" questions.email
+    only_in "$FIRST_NAME" questions.name
+    only_in "$SECOND_NAME" questions.name
+    only_in "$FIRST_CHAT" questions.telegram_chat_id
+    only_in "$FIRST_WORD" questions.body
+    only_in "$SECOND_WORD" questions.body
+    [ "$(sql alshimy "SELECT count(*) >= 7 FROM audit_events WHERE module = 'QUESTIONS'")" = t ] || fail "the audit log has too little of what the admin did"
+
+    # What went to the two of them, and to nobody else.
+    telegram() { curl -s --max-time 25 --resolve "api.telegram.org:443:$(address)" https://api.telegram.org/do --data "$1"; }
+    telegram "{\"do\":\"messages\",\"chat\":$FIRST_CHAT}" >/tmp/chat
+    [ "$(jq '[.[] | select(.kind == "voice")] | length' /tmp/chat)" = 2 ] || { jq -c .[] /tmp/chat && fail "the recording did not come twice"; }
+    jq -c '.email | fromjson' /srv/world/log/emails.log >/tmp/emails
+    [ "$(jq -r '.to[]' /tmp/emails | grep -cxF "$SECOND_EMAIL")" = 1 ] || fail "not one email for whoever asked by email"
+    [ "$(jq -r '.to[]' /tmp/emails | grep -cxF "$FIRST_EMAIL")" = 0 ] || fail "an email for whoever asked by Telegram"
+    words=("${FIRST_EMAIL%@*}" "$FIRST_NAME" "$FIRST_WORD" "$FIRST_CHAT" "${SECOND_EMAIL%@*}" "$SECOND_NAME" "$SECOND_WORD")
+    for word in "${words[@]}"; do
+      if { jq -c 'del(.to)' /tmp/emails && cat /tmp/chat; } | grep -qiF "$word"; then fail "$word was sent to somebody"; fi
+    done
+    first="$(jq -r '[.[].button_url | strings][0] | split("/") | last' /tmp/chat)"
+    second="$(jq -r --arg to "$SECOND_EMAIL" 'select(.to[0] == $to) | .text' /tmp/emails | grep -oE '/ask/track/[A-Za-z0-9_-]{43}' | head -n 1 | sed 's|.*/||')"
+    [ "${#first}" = 43 ] && [ "${#second}" = 43 ] || fail "a message has no private link"
+    only_in "$first"
+    only_in "$second"
+
+    # PostgreSQL shows a refused row to whoever sent it, and only the name of the rule to its log.
+    refused="$(sql alshimy "UPDATE questions SET channel = 'nothing' WHERE telegram_chat_id IS NOT NULL" 2>&1 || true)"
+    [[ "$refused" == *questions_channel_known* && "$refused" == *"$FIRST_NAME"* ]] || fail "no row was refused"
+    for _ in 1 2 3 4 5; do if grep -q questions_channel_known /srv/world/log/containers.log; then break; fi; sleep 1; done
+    grep -q questions_channel_known /srv/world/log/containers.log || fail "PostgreSQL's log says nothing about the refused row"
+    nowhere_else "${words[@]}" "$first" "$second"
+    [ "$(wc -l </tmp/redis-heard)" -gt 50 ] || fail "Redis was told almost nothing"
+    for word in "${words[@]}" "$first" "$second"; do
+      if grep -qiF -e "$word" /tmp/redis-heard; then fail "Redis was told $word"; fi
+    done
+
+    # 181 days later the worker forgets who asked. It looks at once when it starts, and then every hour.
+    sql alshimy "UPDATE questions SET finished_at = now() - interval '181 days'"
+    docker restart alshimy-worker-1 >/dev/null
+    until [ "$(sql alshimy 'SELECT count(*) FROM questions WHERE personal_deleted_at IS NULL')" = 0 ]; do
+      [ "${waited:=0}" -lt 120 ] || fail "nobody was forgotten"
+      sleep 2
+      waited=$((waited + 2))
+    done
+    for word in "${FIRST_EMAIL%@*}" "${SECOND_EMAIL%@*}" "$FIRST_NAME" "$SECOND_NAME" "$FIRST_CHAT"; do only_in "$word"; done
+    only_in "$FIRST_WORD" questions.body
+    only_in "$SECOND_WORD" questions.body
+    for token in "$first" "$second"; do
+      asked cloudflare /api/v1/question-track -H "X-Tracking-Token: $token" | jq -e '.status == "answered" and .answer != null' >/dev/null || fail "a private link does not open any more"
+    done
+    seen "each detail of two people who asked stood in one column, and in no log, message, key or copy; after 181 days in none, and their links still open"
+    ;;
+
+  question-after)
+    # shellcheck source=askers.txt
+    . "$SOURCE/deploy/test/askers.txt"
+    [ "$(sql alshimy 'SELECT count(*) FROM questions')" = 0 ] || fail "there is still a question"
+    words=("${FIRST_EMAIL%@*}" "$FIRST_NAME" "$FIRST_WORD" "$FIRST_CHAT" "${SECOND_EMAIL%@*}" "$SECOND_NAME" "$SECOND_WORD")
+    for word in "${words[@]}"; do only_in "$word"; done
+    nowhere_else "${words[@]}"
+    # The recordings: what everybody could hear goes within five minutes, the private ones with the next hourly look.
+    docker restart alshimy-worker-1 >/dev/null
+    recordings() { for folder in alshimy-media/answers alshimy-private/voice; do docker exec world-storage-1 mc ls --recursive "local/$folder/"; done; }
+    until [ -z "$(recordings)" ]; do
+      [ "${waited:=0}" -lt 300 ] || { recordings && fail "a recording is still there"; }
+      sleep 5
+      waited=$((waited + 5))
+    done
+    seen "two deleted questions left nothing, and their recordings are gone"
+    ;;
+
   edge)
     refused() { if curl -sk --max-time 5 -o /dev/null "$@"; then fail "a connection without the right certificate: $*"; fi; }
     refused --resolve alshimy.com:443:127.0.0.1 https://alshimy.com/
@@ -465,7 +609,6 @@ HEADERS
 
   data-image)
     base
-    redis() { docker exec -e REDISCLI_AUTH="$(env_value "$ROOT/env/generated.env" REDIS_PASSWORD)" "$(container redis)" redis-cli --no-auth-warning --tls --cacert /certs/redis-ca.crt "$@"; }
     redis RPUSH rehearsal:queue one two >/dev/null
     before="$(container redis)"
     ends 0 "$(scripts)/release.sh" "$REDIS"
@@ -593,8 +736,15 @@ HEADERS
     rows="$(counts alshimy)"
     series() { asked cloudflare /series | grep -oE '/series/[^"/<]+' | sort -u; }
     shown="$(series)"
+    # A database that does not take the note for the panel has a backup all the same.
+    sql alshimy 'ALTER TABLE service_checks RENAME TO service_checks_away'
+    ends 0 "$(scripts)/backup.sh"
+    sql alshimy 'ALTER TABLE service_checks_away RENAME TO service_checks'
+    said "was not told"
     ends 0 "$(scripts)/backup.sh"
     copy="$(jq -r .name "$STATE/last-backup.json")"
+    noted="$(sql alshimy "SELECT detail->>'name' FROM service_checks WHERE name = 'backup' AND ok AND checked_at > now() - interval '5 minutes'")"
+    [ "$noted" = "$copy" ] || fail "the panel knows of the backup \"$noted\", and the newest is $copy"
     ends 0 "$(scripts)/restore.sh" --list
     said "$copy"
     for ending in dump json; do

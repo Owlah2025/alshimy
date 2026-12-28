@@ -113,7 +113,7 @@ One sending of one revision by one way. No detail of the asker.
 | `question_counters` | `day`, `kind` (`email` \| `network`), `key` (bytea, 32), `used` | primary key of the first three. `day` is the day in Cairo. Rows older than yesterday are deleted hourly |
 | `public_voice_copies` | `key` (primary key, `^answers/[0-9a-f]{32}/answer\.mp3$`), `created_at`, `released_at` | every copy of a recording that is, or may be, in the public storage. It does not name its question: deleting a question must not lose the key of a file that is still public |
 | `play_counts` | `day`, `item_id` → `items`, `plays` | primary key of the first two; deleted with the lesson |
-| `service_checks` | `name`, `ok`, `detail` (jsonb), `checked_at` | `telegram` {username, waiting, error}, `storage` {public_bytes, private_bytes}, `email` {paused_until}, by the worker; `backup` {name}, by `backup.sh` |
+| `service_checks` | `name`, `ok`, `detail` (jsonb), `checked_at` | `telegram` {username, waiting, error, and since while there is one}, `storage` {public_bytes, private_bytes}, `email` {paused_until}, by the worker; `backup` {name}, by `backup.sh` |
 
 `detail` never holds a text that a service sent: it is shown to admins, and the texts of Telegram can name addresses.
 

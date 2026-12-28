@@ -38,6 +38,7 @@ type youTubeHTTP struct {
 	pool     *pgxpool.Pool
 	fake     *youtubetest.Server
 	live     *live.Service
+	promos   *live.Promos
 	files    *mediatest.Storage
 	media    *media.Service
 	content  *content.Service
@@ -93,11 +94,11 @@ func newYouTubeHTTPOn(t *testing.T, key string, pool *pgxpool.Pool) *youTubeHTTP
 	if err != nil {
 		t.Fatal(err)
 	}
-	promos, err := live.NewPromos(h.pool, service)
+	h.promos, err = live.NewPromos(h.pool, service)
 	if err != nil {
 		t.Fatal(err)
 	}
-	liveFoundation, err := NewLiveFoundation(h.live, promos)
+	liveFoundation, err := NewLiveFoundation(h.live, h.promos)
 	if err != nil {
 		t.Fatal(err)
 	}

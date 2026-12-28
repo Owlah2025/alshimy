@@ -88,6 +88,44 @@ row media-waiting "INSERT INTO outbox_events (id, event_type, schema_version, so
 row files-not-cleared "INSERT INTO media_assets (id, kind, owner_account_id, visibility, retired_at) VALUES ('$event', 'AUDIO', '$event', 'PUBLIC', now() - interval '31 days')" \
   "DELETE FROM media_assets WHERE id = '$event'"
 
+# A recording that a question does not show any more, and that visitors can still open.
+row files-not-cleared "INSERT INTO public_voice_copies (key, released_at) VALUES ('answers/$(printf '0%.0s' {1..32})/answer.mp3', now() - interval '61 minutes')" \
+  "DELETE FROM public_voice_copies WHERE key LIKE 'answers/000000000000%'"
+
+# sending CHANNEL STATUS REASON MINUTES: one that was due, or that ended, so long ago.
+sending() {
+  echo "INSERT INTO answer_deliveries (question_id, revision, channel, status, reason, next_attempt_at, created_at)
+    VALUES ('$event', 1, '$1', '$2', NULLIF('$3', ''), now() - interval '$4 minutes', now() - interval '$4 minutes');"
+}
+no_answers="DELETE FROM answer_deliveries WHERE question_id = '$event'"
+row answers-failed "$(sending email failed email_refused 1)" "$no_answers"
+row answers-waiting "$(sending email waiting "" 16)" "$no_answers"
+# A worker that stopped in the middle of it, and nobody went on.
+row answers-waiting "INSERT INTO answer_deliveries (question_id, revision, channel, status, claim, claimed_until)
+  VALUES ('$event', 1, 'telegram', 'sending', '$event', now() - interval '16 minutes')" "$no_answers"
+# An older fault, an answer that Telegram did not take and that goes by email, and
+# one that waits for the next day.
+row fine "$(sending email failed email_refused 61)" "$no_answers"
+row fine "$(sending telegram failed chat_gone 2) $(sending email waiting "" 1)" "$no_answers"
+row fine "$(sending email waiting daily_limit 600)" "$no_answers"
+
+# bot NAME CHANGE: what the worker wrote down about the bot, and the check says NAME.
+bot() {
+  row "$1" "CREATE TABLE rehearsal_bot AS SELECT * FROM service_checks WHERE name = 'telegram'; $2" \
+    "DELETE FROM service_checks WHERE name = 'telegram'; INSERT INTO service_checks SELECT * FROM rehearsal_bot; DROP TABLE rehearsal_bot"
+}
+silent() { echo "UPDATE service_checks SET ok = false, detail = detail || jsonb_build_object('error', 'network', 'since', now() - interval '$1 minutes') WHERE name = 'telegram'"; }
+gone="DELETE FROM service_checks WHERE name = 'telegram'"
+bot telegram-bot "$(silent 16)"
+bot telegram-bot "$gone"
+bot telegram-bot "UPDATE service_checks SET checked_at = now() - interval '121 minutes' WHERE name = 'telegram'"
+bot fine "$(silent 5)"
+# Without a token there is no bot to look after.
+cp -p "$ROOT/env/providers.env" "$FAKE/providers.env"
+sed -i '/^TELEGRAM_BOT_TOKEN=/d' "$ROOT/env/providers.env"
+bot fine "$gone"
+cp -p "$FAKE/providers.env" "$ROOT/env/providers.env"
+
 # films STATE WHAT_ELSE: two films that arrived three days ago.
 films() {
   local id
