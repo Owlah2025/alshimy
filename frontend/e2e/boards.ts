@@ -9,7 +9,8 @@ const READER = "قارئ تجريبي";
 
 /** A day as the artboard draws it: answers wait, a film failed and the emails are near their limit. `now` is the page's clock. */
 export function fullBoard(now: Date): Board {
-  const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString();
+  // Half a minute more: the page counts from the moment it was opened, which can be before `now`.
+  const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000 - 30_000).toISOString();
   const happened = (minutes: number, kind: Activity["kind"], rest: Partial<Activity> = {}): Activity => ({
     at: ago(minutes),
     kind,
@@ -27,6 +28,7 @@ export function fullBoard(now: Date): Board {
       to_publish: 3,
       failed_deliveries: 1,
       lessons: 2,
+      grading: 0,
       oldest_question_at: ago(2 * 24 * 60),
       lessons_why: { marked: 1, lectures: 0, missing: 0, films: 1 },
     },
@@ -60,6 +62,7 @@ export const QUIET_BOARD: Board = {
     to_publish: 0,
     failed_deliveries: 0,
     lessons: 0,
+    grading: 0,
     oldest_question_at: null,
     lessons_why: { marked: 0, lectures: 0, missing: 0, films: 0 },
   },
