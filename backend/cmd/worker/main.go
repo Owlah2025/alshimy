@@ -206,6 +206,12 @@ func main() {
 		return
 	}
 
+	notices, err := buildNotices(pool, bot, cfg.PublicOrigin())
+	if err != nil {
+		exitWorker(logger, "exam_notices_build", logging.ErrorClassOf(err))
+		return
+	}
+
 	mux := asynq.NewServeMux()
 	if err := worker.Register(mux); err != nil {
 		exitWorker(logger, "worker_registration", logging.ErrorClassOf(err))
@@ -347,6 +353,8 @@ func main() {
 			runEvery(ctx, answersTurn, logger, answerJobs(courier))
 		}
 	}()
+	noticesDone := make(chan struct{})
+	go func() { defer close(noticesDone); runEvery(ctx, examsTurn, logger, noticeJobs(notices)) }()
 	// Beside the purge, which may take long: an answer that was taken back is gone
 	// from the storage and from Cloudflare within five minutes (spec 006, SC-010).
 	publicAnswersDone := make(chan struct{})
@@ -376,6 +384,7 @@ func main() {
 	<-emailDispatcherDone
 	<-botDone
 	<-answersDone
+	<-noticesDone
 	<-accountsDone
 	<-examsDone
 	<-publicAnswersDone

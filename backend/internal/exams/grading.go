@@ -331,6 +331,9 @@ func (s *Service) Release(ctx context.Context, actor content.Actor, id string, v
 			reopened_at = NULL, `, essays, passed, actor.AccountID, s.now()); err != nil {
 			return err
 		}
+		if err := announce(ctx, tx, a, a.release+1, s.now()); err != nil {
+			return err
+		}
 		return s.auditAttempt(ctx, tx, actor, "ATTEMPT_RELEASED", a, map[string]any{
 			"points": []*int{nil, &points}, "of": a.totals.Points, "passed": passed, "release": a.release + 1,
 		})
@@ -362,6 +365,9 @@ func (s *Service) Reopen(ctx context.Context, actor content.Actor, id string, ve
 		points := *a.auto + *a.essays
 		if err := s.step(ctx, tx, a, `status = 'pending_grading', essay_points = NULL, passed = NULL, graded_by = NULL, graded_at = NULL, reopened_at = $2, `,
 			s.now()); err != nil {
+			return err
+		}
+		if err := withdraw(ctx, tx, a.id); err != nil {
 			return err
 		}
 		return s.auditAttempt(ctx, tx, actor, "ATTEMPT_REOPENED", a, map[string]any{"points": []*int{&points, nil}, "of": a.totals.Points, "release": a.release})

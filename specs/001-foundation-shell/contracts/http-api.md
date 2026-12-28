@@ -72,6 +72,8 @@ POST /api/v1/session-confirmations
 GET /api/v1/me
 GET /api/v1/me/listening
 GET /api/v1/me/series
+POST /api/v1/me/telegram
+DELETE /api/v1/me/telegram
 GET /api/v1/me/exams
 GET /api/v1/me/exams/:slug
 POST /api/v1/me/attempts

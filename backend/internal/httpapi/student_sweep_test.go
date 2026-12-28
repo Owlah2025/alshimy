@@ -34,9 +34,11 @@ const (
 const ownAccountOnly = "no id in the request: the account is the session's (TestNothingUnderMeShowsAnotherStudent)"
 
 var studentCases = map[string]studentCase{
-	"GET /api/v1/me":           {foreign: ownAccountOnly},
-	"GET /api/v1/me/listening": {foreign: ownAccountOnly},
-	"GET /api/v1/me/series":    {foreign: ownAccountOnly},
+	"GET /api/v1/me":             {foreign: ownAccountOnly},
+	"POST /api/v1/me/telegram":   {foreign: ownAccountOnly},
+	"DELETE /api/v1/me/telegram": {foreign: ownAccountOnly},
+	"GET /api/v1/me/listening":   {foreign: ownAccountOnly},
+	"GET /api/v1/me/series":      {foreign: ownAccountOnly},
 	// An id of a lesson is everybody's, and says nothing of who heard it.
 	"POST /api/v1/me/listening": {
 		body:    `{"changes":[{"item":"55555555-5555-4555-8555-555555555555","sound":{"sec":60,"duration":3000,"ago":1}}]}`,

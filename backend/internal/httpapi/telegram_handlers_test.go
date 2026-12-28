@@ -85,3 +85,45 @@ func TestWhoMayCallTheWebhook(t *testing.T) {
 		}
 	}
 }
+
+// studentsOnly answers starts with the word of a student, or fails.
+type studentsOnly struct{ err error }
+
+func (s studentsOnly) HearBot(_ context.Context, heard telegram.Heard, _ string) (*telegram.Answer, bool, error) {
+	if !strings.HasPrefix(heard.Word, "me_") {
+		return nil, false, nil
+	}
+	return telegram.NewAnswer(heard.Chat, "طالب", nil), true, s.err
+}
+
+// 007, research R14: the students are asked first, and the questions hear only what
+// is not about a student. A database that is away makes Telegram call again.
+func TestTheWebhookAsksTheStudentsFirst(t *testing.T) {
+	for name, test := range map[string]struct {
+		text   string
+		fails  error
+		status int
+		says   string
+		heard  int
+	}{
+		"the word of a student":                 {"/start me_x", nil, 200, "طالب", 0},
+		"the word of a question":                {"/start x", nil, 200, "نص", 1},
+		"a student while the database is away":  {"/start me_x", errors.New("away"), 503, "", 0},
+		"a question while the database is away": {"/start x", errors.New("away"), 200, "نص", 1},
+	} {
+		bot := &hearingBot{}
+		router := gin.New()
+		router.POST("/api/v1/telegram/webhook", (&telegramHandlers{bot: bot, students: studentsOnly{test.fails}, secret: testWebhookSecret}).webhook)
+		response := callWebhook(router, `{"message":{"chat":{"id":7,"type":"private"},"text":"`+test.text+`"}}`, testWebhookSecret.Expose())
+		if response.Code != test.status || len(bot.heard) != test.heard || !strings.Contains(response.Body.String(), test.says) {
+			t.Errorf("%s: %d %s, the questions heard %d", name, response.Code, response.Body, len(bot.heard))
+		}
+	}
+
+	// The whole site has both: this word is no student's, and only the students say so.
+	site, _ := authzRouter(t, fixedPrincipals{})
+	if response := callWebhook(site, `{"message":{"chat":{"id":7,"type":"private"},"text":"/start me_x"}}`, testWebhookSecret.Expose()); response.Code != http.StatusOK ||
+		!strings.Contains(response.Body.String(), "افتح حسابي") {
+		t.Errorf("the whole site: %d %s", response.Code, response.Body)
+	}
+}

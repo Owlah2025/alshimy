@@ -81,6 +81,10 @@ func NewRouter(
 		return nil, fmt.Errorf("dashboard foundation requires an anonymous admission boundary")
 	}
 
+	if routerConfig.questions != nil && routerConfig.students != nil {
+		routerConfig.questions = routerConfig.questions.hearing(routerConfig.students.students)
+	}
+
 	v1 := r.Group("/api/v1")
 	var until emailUntil
 	if routerConfig.recovery != nil {

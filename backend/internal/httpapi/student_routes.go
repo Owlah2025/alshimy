@@ -108,6 +108,8 @@ func (f *StudentFoundation) routes() []studentRoute {
 	return []studentRoute{
 		{method: http.MethodGet, path: "", limit: everythingElse, handle: h.profile},
 		{method: http.MethodPatch, path: "", limit: everythingElse, body: func() any { return &studentNameRequest{} }, handle: h.rename},
+		{method: http.MethodPost, path: "/telegram", limit: everythingElse, handle: h.telegramLink},
+		{method: http.MethodDelete, path: "/telegram", limit: everythingElse, handle: h.disconnectTelegram},
 		{method: http.MethodGet, path: "/series", limit: everythingElse, handle: h.series},
 		{method: http.MethodGet, path: "/listening", limit: everythingElse, handle: h.places},
 		{method: http.MethodPost, path: "/listening", limit: listeningChanges, body: func() any { return &listeningRequest{} }, handle: h.listen},

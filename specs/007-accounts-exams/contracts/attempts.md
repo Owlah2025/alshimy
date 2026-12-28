@@ -130,6 +130,10 @@ In the worker, every 5 seconds, one at a time, after the deliveries of 006. Clai
 {points} من {total} ({percent}%) · {ناجح | لم تنجح هذه المرة}
 ```
 
+Without a bot, or while the admins have it switched off, a release writes no notice, and one that still waits is
+`cancelled` (`bot_refused`): it would come as old news. One that belongs to another release than the attempt has now is
+`cancelled` (`reopened`).
+
 After a stop between 2 and 3 the row has `begun_at` and no end: `unclear`, and it is not sent again. The panel shows with
 each attempt whether its message went out.
 

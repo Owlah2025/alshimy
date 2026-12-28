@@ -8,6 +8,7 @@ import (
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/problem"
+	"github.com/Owlah2025/alshimy/backend/internal/requestid"
 	"github.com/Owlah2025/alshimy/backend/internal/telegram"
 )
 
@@ -18,9 +19,26 @@ type botService interface {
 	Hear(ctx context.Context, heard telegram.Heard) (*telegram.Answer, error)
 }
 
+// studentBot answers what is about the account of a student, and says false for
+// everything else (spec 007).
+type studentBot interface {
+	HearBot(ctx context.Context, heard telegram.Heard, requestID string) (*telegram.Answer, bool, error)
+}
+
 type telegramHandlers struct {
 	bot    botService
 	secret config.Secret
+	// students is nil where no routes of students are mounted.
+	students studentBot
+}
+
+func (h *telegramHandlers) hear(ctx context.Context, heard telegram.Heard) (*telegram.Answer, error) {
+	if h.students != nil {
+		if answer, ours, err := h.students.HearBot(ctx, heard, requestid.FromContext(ctx)); ours || err != nil {
+			return answer, err
+		}
+	}
+	return h.bot.Hear(ctx, heard)
 }
 
 // webhook takes what people write to the bot (FR-028). Only Telegram knows the
@@ -53,7 +71,7 @@ func (h *telegramHandlers) webhook(c *gin.Context) {
 		c.Status(http.StatusOK)
 		return
 	}
-	answer, err := h.bot.Hear(c.Request.Context(), heard)
+	answer, err := h.hear(c.Request.Context(), heard)
 	if err != nil {
 		writeProblem(c, problem.DependencyUnavailable())
 		return

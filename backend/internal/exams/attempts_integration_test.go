@@ -546,13 +546,17 @@ type cutting struct{}
 
 func (d *dying) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQueryStartData) context.Context {
 	d.steps++
-	if d.steps != d.at {
+	switch {
+	case d.steps < d.at:
 		return ctx
+	case d.steps == d.at && d.after:
+		return context.WithValue(ctx, cutting{}, true)
 	}
-	if !d.after {
-		d.cut()
-	}
-	return context.WithValue(ctx, cutting{}, true)
+	// Nothing goes out any more, also from code that goes on after a cut.
+	d.cut()
+	ctx, cancel := context.WithCancel(ctx)
+	cancel()
+	return ctx
 }
 
 func (d *dying) TraceQueryEnd(ctx context.Context, conn *pgx.Conn, _ pgx.TraceQueryEndData) {
@@ -578,6 +582,7 @@ func (f *fixture) killing(prepare func(), do func(context.Context, *Service) err
 					f.Fatal(err)
 				}
 				settings.MaxConns, settings.ConnConfig.Tracer = 1, d
+				settings.ConnConfig.RuntimeParams["application_name"] = "dying"
 				// Without a round trip that prepares a statement each statement is one step.
 				settings.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec
 				pool, err := pgxpool.NewWithConfig(f.ctx, settings)
@@ -594,6 +599,11 @@ func (f *fixture) killing(prepare func(), do func(context.Context, *Service) err
 				told := do(ctx, service) == nil
 				cut()
 				pool.Close()
+				// The server takes a moment to see that nobody is there any more. Until then
+				// it holds what the dead one had locked.
+				for f.text(`SELECT count(*)::text FROM pg_stat_activity WHERE application_name = 'dying' AND datname = current_database()`) != "0" {
+					time.Sleep(time.Millisecond)
+				}
 				check(told)
 				if f.Failed() {
 					f.Fatalf("killed at step %d, after it: %v", step, after)

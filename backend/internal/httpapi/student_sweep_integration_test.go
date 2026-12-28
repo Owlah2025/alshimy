@@ -128,6 +128,7 @@ func TestNothingUnderMeShowsAnotherStudent(t *testing.T) {
 			INSERT INTO items (series_id, number, title, recorded_at, duration_sec, video_source, youtube_video_id, state, published_at)
 			SELECT id, 1, 'درس 1', '2026-01-01', 60, 'youtube', 'abcdefghijk', 'published', now() FROM heard RETURNING id)
 		INSERT INTO listening_progress (account_id, item_id, heard, heard_at) SELECT $2::uuid, id, true, now() FROM lesson`, heard, first.account)
+	site.exec(`INSERT INTO service_checks (name, ok, detail) VALUES ('telegram', true, '{"username":"alshimy_example_bot"}')`)
 	for _, route := range studentRoutes(t, site.router) {
 		if route.foreign != ownAccountOnly {
 			continue

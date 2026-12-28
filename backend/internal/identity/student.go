@@ -9,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Owlah2025/alshimy/backend/internal/telegram"
 )
 
 // ErrNameLocked refuses a new name after the first request for an award (BR-A3).
@@ -51,10 +53,13 @@ type StudentTelegram struct {
 // Profile reads the account of one student.
 func (s *Students) Profile(ctx context.Context, accountID string) (StudentProfile, error) {
 	var profile StudentProfile
+	var bot bool
+	var chat StudentTelegram
 	err := s.db.QueryRow(ctx, `
-		SELECT display_name, email, name_locked_at IS NOT NULL
+		SELECT display_name, email, name_locked_at IS NOT NULL, telegram_chat_id IS NOT NULL, telegram_dropped_at IS NOT NULL,
+		       (SELECT `+telegram.BotName+` IS NOT NULL FROM site_settings WHERE site_settings.id = 1)
 		  FROM accounts WHERE id = $1::uuid AND role = 'STUDENT' AND status = 'ACTIVE'`, accountID,
-	).Scan(&profile.Name, &profile.Email, &profile.NameLocked)
+	).Scan(&profile.Name, &profile.Email, &profile.NameLocked, &chat.Linked, &chat.Dropped, &bot)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return StudentProfile{}, ErrAccountNotFound
 	}
@@ -62,6 +67,9 @@ func (s *Students) Profile(ctx context.Context, accountID string) (StudentProfil
 		return StudentProfile{}, unnamed("reading a student's profile", err)
 	}
 	profile.NameComplete = CompleteName(profile.Name)
+	if bot {
+		profile.Telegram = &chat
+	}
 	return profile, nil
 }
 

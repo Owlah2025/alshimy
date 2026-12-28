@@ -40,6 +40,24 @@ func (h *studentHandlers) rename(c *gin.Context) {
 	c.JSON(http.StatusOK, profile)
 }
 
+// telegramLink gives a student the link that connects the bot (BR-A5).
+func (h *studentHandlers) telegramLink(c *gin.Context) {
+	link, err := h.students.NewTelegramLink(c.Request.Context(), signedInAccount(c))
+	if err != nil {
+		writeStudentProblem(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, link)
+}
+
+func (h *studentHandlers) disconnectTelegram(c *gin.Context) {
+	if err := h.students.DisconnectTelegram(c.Request.Context(), signedInAccount(c), requestid.FromContext(c.Request.Context())); err != nil {
+		writeStudentProblem(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 // series is «أكمل الاستماع» of «حسابي».
 func (h *studentHandlers) series(c *gin.Context) {
 	series, err := h.listening.Series(c.Request.Context(), signedInAccount(c))
@@ -79,6 +97,8 @@ func writeStudentProblem(c *gin.Context, err error) {
 		writeProblem(c, nameProblem(name, "name"))
 	case errors.Is(err, identity.ErrNameLocked):
 		writeProblem(c, problem.NameLocked())
+	case errors.Is(err, identity.ErrTelegramOff):
+		writeProblem(c, problem.TelegramOff())
 	case errors.Is(err, listening.ErrChanges):
 		writeProblem(c, problem.ValidationFailed().WithViolations(problem.Violation{
 			Code: "INVALID_VALUE", Detail: "The changes do not fit.", Location: problem.LocationBody, Pointer: "#/changes",

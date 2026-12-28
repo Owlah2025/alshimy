@@ -356,6 +356,13 @@ func NameLocked() Problem {
 		"Only an admin can change this name now.")
 }
 
+// TelegramOff refuses to connect a chat while the site has no bot (spec 007).
+func TelegramOff() Problem {
+	return New(http.StatusConflict, "telegram-off",
+		"There is no bot",
+		"Results are not sent to Telegram at the moment.")
+}
+
 // IntakeClosed refuses a question while no new ones are taken (BR-Q6).
 func IntakeClosed(message string) Problem {
 	p := New(http.StatusConflict, "intake-closed",
