@@ -4,6 +4,7 @@ import { BegunSeries } from "@/components/account/begun-series";
 import { OwnExams } from "@/components/account/own-exams";
 import { ProfileCard } from "@/components/account/profile-card";
 import { SessionList } from "@/components/account/session-list";
+import { TelegramLine } from "@/components/account/telegram-line";
 import { PageHeader } from "@/components/public/page-header";
 import { PageMain } from "@/components/public/page-main";
 import { PageSection } from "@/components/public/page-section";
@@ -36,6 +37,7 @@ export default async function AccountPage() {
       <PageHeader title={strings.layout.account} search={false} narrow />
       <PageMain className="pt-4 lg:max-w-[768px]">
         <ProfileCard initial={profile} />
+        {profile.telegram ? <TelegramLine initial={profile.telegram} /> : null}
         <PageSection title={strings.attempt.mine.title} className="mt-[22px]">
           <OwnExams exams={exams.data} />
         </PageSection>

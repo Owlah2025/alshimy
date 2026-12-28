@@ -7,6 +7,17 @@ export const account = {
   saving: "بيتحفظ…",
   cancel: "إلغاء",
   saved: "الاسم اتحفظ.",
+  telegram: {
+    title: "تليجرام",
+    linked: "مربوط · نتايج اختباراتك بتوصلك هناك",
+    unlink: "إلغاء الربط",
+    unlinked: "مش مربوط",
+    link: "اربط تليجرام",
+    dropped: "البوت مبقاش يقدر يبعتلك. اربطه تاني.",
+    /** Before the bot's name, which opens it. */
+    press: "دوس Start في",
+    off: "البوت واقف دلوقتي. نتايجك بتظهر هنا.",
+  },
   listening: {
     title: "أكمل الاستماع",
     /** Of the lessons of a series. */

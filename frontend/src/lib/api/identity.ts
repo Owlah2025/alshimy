@@ -110,6 +110,15 @@ export type StudentProfile = {
   telegram: { linked: boolean; dropped: boolean } | null;
 };
 
+/** The link that connects the bot: once, for ten minutes (BR-A5). */
+export function newTelegramLink(csrf: string) {
+  return authenticatedRequest<{ url: string; expires_at: string }>("/me/telegram", "POST", csrf) as Promise<{ url: string; expires_at: string }>;
+}
+
+export function disconnectTelegram(csrf: string) {
+  return authenticatedRequest<null>("/me/telegram", "DELETE", csrf);
+}
+
 /** One series that the student began (`GET /me/series`). */
 export type BegunSeries = { title: string; slug: string; image: string | null; heard: number; lessons: number; at: string | null };
 
