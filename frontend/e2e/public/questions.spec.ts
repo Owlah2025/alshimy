@@ -130,7 +130,8 @@ test("the number finds a question, and other words lead to its address", async (
 });
 
 test("an answer is heard where it stands, and one thing plays at a time", async ({ page }) => {
-  await page.goto(`/series/${NAWAWI.slug}/4`);
+  // The fifth lesson has no video, so its player is there at once.
+  await page.goto(`/series/${NAWAWI.slug}/5`);
   await page.getByRole("button", { name: "تشغيل", exact: true }).click();
   const lesson = page.getByTestId("player-slot");
   await page.getByTestId("bottom-nav").getByRole("link", { name: "اسأل الشيخ" }).click();
