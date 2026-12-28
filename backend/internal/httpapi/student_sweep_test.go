@@ -35,6 +35,7 @@ const ownAccountOnly = "no id in the request: the account is the session's (Test
 
 var studentCases = map[string]studentCase{
 	"GET /api/v1/me":             {foreign: ownAccountOnly},
+	"DELETE /api/v1/me":          {foreign: ownAccountOnly},
 	"POST /api/v1/me/telegram":   {foreign: ownAccountOnly},
 	"DELETE /api/v1/me/telegram": {foreign: ownAccountOnly},
 	"GET /api/v1/me/listening":   {foreign: ownAccountOnly},

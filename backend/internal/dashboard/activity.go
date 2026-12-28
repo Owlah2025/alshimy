@@ -96,6 +96,7 @@ var sentences = map[string]sentence{
 	"STUDENT_RENAMED":    admins("student_renamed"),
 	"STUDENT_SUSPENDED":  admins("student_suspended"),
 	"STUDENT_REINSTATED": admins("student_reinstated"),
+	"STUDENT_DELETED":    admins("student_deleted"),
 }
 
 // What does not come from the audit log.

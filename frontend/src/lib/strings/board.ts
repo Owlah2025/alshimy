@@ -78,6 +78,7 @@ export const board = {
     student_renamed: (admin: string) => `${admin} عدّل اسم طالب`,
     student_suspended: (admin: string) => `${admin} وقّف حساب`,
     student_reinstated: (admin: string) => `${admin} شغّل حساب`,
+    student_deleted: (admin: string) => `${admin} مسح حساب`,
   },
   services: "حالة الخدمات",
   names: {

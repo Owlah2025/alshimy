@@ -83,6 +83,7 @@ PUT /api/v1/me/attempts/:id/answers
 POST /api/v1/me/attempts/:id/submission
 POST /api/v1/me/listening
 PATCH /api/v1/me
+DELETE /api/v1/me
 POST /api/v1/student-registrations
 POST /api/v1/email-verification-codes
 POST /api/v1/email-verification-code-resends
@@ -222,6 +223,7 @@ POST /api/v1/admin/attempts/:id/reopening
 POST /api/v1/admin/students/search
 GET /api/v1/admin/students/:id
 PATCH /api/v1/admin/students/:id
+DELETE /api/v1/admin/students/:id
 POST /api/v1/admin/students/:id/suspension
 DELETE /api/v1/admin/students/:id/suspension
 PUT /api/v1/admin/questions/:id/publication

@@ -144,6 +144,8 @@ func discoverDeliveries(ctx context.Context, tx pgx.Tx, batch claimBatch) error 
 		 WHERE e.safe_payload->>'locale' IN ('ar', 'en')
 		   AND e.occurred_at >= $4
 		   AND e.occurred_at >= now() - interval '14 days'
+		   -- An address goes after seven days (DeleteOldAddresses).
+		   AND EXISTS (SELECT 1 FROM outbox_protected_payloads p WHERE p.event_id = e.id)
 		ON CONFLICT (event_id) DO NOTHING`, batch.provider, batch.now, contracts, activatedAt)
 	if err != nil {
 		return fmt.Errorf("discovering transactional email intents: %w", err)
@@ -151,16 +153,21 @@ func discoverDeliveries(ctx context.Context, tx pgx.Tx, batch claimBatch) error 
 	return nil
 }
 
+// exhaustStaleDeliveries ends what is not tried again: after the last try, and when
+// the address is gone meanwhile. One such email would stop all others.
 func exhaustStaleDeliveries(ctx context.Context, tx pgx.Tx, now time.Time) error {
 	_, err := tx.Exec(ctx, `
 		WITH stale AS (
-			SELECT event_id, attempt_count, lease_token
-			  FROM transactional_email_deliveries
-			 WHERE status='SENDING' AND lease_expires_at <= $1 AND attempt_count >= 5
-			 FOR UPDATE
+			SELECT d.event_id, d.attempt_count, d.lease_token,
+			       CASE WHEN reach.gone THEN 'address_gone' ELSE 'lease_expired' END AS class
+			  FROM transactional_email_deliveries d
+			 CROSS JOIN LATERAL (SELECT NOT EXISTS (SELECT 1 FROM outbox_protected_payloads p WHERE p.event_id = d.event_id) AS gone) reach
+			 WHERE (d.status='SENDING' AND d.lease_expires_at <= $1 AND (d.attempt_count >= 5 OR reach.gone))
+			    OR (d.status='QUEUED' AND reach.gone)
+			 FOR UPDATE OF d
 		), closed_attempts AS (
 			UPDATE transactional_email_attempts a
-			   SET outcome='EXHAUSTED', failure_class='lease_expired', finished_at=$1
+			   SET outcome='EXHAUSTED', failure_class=s.class, finished_at=$1
 			  FROM stale s
 			 WHERE a.event_id=s.event_id AND a.attempt_number=s.attempt_count
 			   AND a.lease_token=s.lease_token AND a.outcome='STARTED'
@@ -168,7 +175,7 @@ func exhaustStaleDeliveries(ctx context.Context, tx pgx.Tx, now time.Time) error
 		)
 		UPDATE transactional_email_deliveries d
 		   SET status='EXHAUSTED', terminal_at=$1, lease_token=NULL, lease_expires_at=NULL,
-		       last_failure_class='lease_expired', updated_at=$1
+		       last_failure_class=s.class, updated_at=$1
 		  FROM stale s
 		 WHERE d.event_id=s.event_id`, now)
 	if err != nil {
@@ -375,6 +382,17 @@ func completeDelivery(ctx context.Context, tx pgx.Tx, completed completion) erro
 	}
 	if result.RowsAffected() != 1 {
 		return errors.New("transactional email delivery lease is no longer current")
+	}
+	return nil
+}
+
+// DeleteOldAddresses takes away the encrypted address, with the code or the answer
+// for it, seven days after it was written (spec 007, FR-047). A code is dead after
+// ten minutes and the sending gives up after 42. The table itself refuses a younger
+// row, so its clock decides.
+func DeleteOldAddresses(ctx context.Context, pool *pgxpool.Pool) error {
+	if _, err := pool.Exec(ctx, `DELETE FROM outbox_protected_payloads WHERE created_at < now() - interval '7 days'`); err != nil {
+		return errors.New("deleting old addresses of emails failed")
 	}
 	return nil
 }

@@ -3,7 +3,9 @@
 package exams
 
 import (
+	"bytes"
 	"context"
+	crand "crypto/rand"
 	"fmt"
 	"math/rand/v2"
 	"net/http/httptest"
@@ -14,6 +16,8 @@ import (
 	"time"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
+	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 	"github.com/Owlah2025/alshimy/backend/internal/telegram"
 	"github.com/Owlah2025/alshimy/backend/internal/telegram/telegramtest"
 )
@@ -122,6 +126,31 @@ func (n *news) wantLedger(when, id, want string) {
 func (n *news) chatOf(account string) string {
 	n.Helper()
 	return n.text(`SELECT concat_ws(' ', COALESCE(telegram_chat_id::text, 'none'), CASE WHEN telegram_dropped_at IS NOT NULL THEN 'dropped' END) FROM accounts WHERE id = $1::uuid`, account)
+}
+
+// leaves deletes the account as its student does.
+func (n *news) leaves(account string) {
+	n.Helper()
+	writer, err := outbox.NewWriter("test-v1", bytes.Repeat([]byte{0x42}, 32))
+	if err != nil {
+		n.Fatal(err)
+	}
+	codes, err := identity.NewEmailCodes(identity.EmailCodesOptions{
+		Pool: n.pool, Outbox: writer, Pepper: config.NewSecret(strings.Repeat("p", 32)), TTL: 10 * time.Minute, Now: time.Now, Random: crand.Reader,
+	})
+	if err != nil {
+		n.Fatal(err)
+	}
+	students, err := identity.NewStudents(n.pool, codes)
+	if err != nil {
+		n.Fatal(err)
+	}
+	if err := students.DeleteOwn(n.ctx, identity.AdminAction{
+		Principal: identity.Principal{AccountID: account}, Session: identity.Session{AccountID: account, AuthenticatedAt: time.Now()},
+		Fresh: time.Minute, RequestID: "request-delete",
+	}); err != nil {
+		n.Fatal(err)
+	}
 }
 
 func sentCount(messages []telegramtest.Message) int {
@@ -364,6 +393,25 @@ func TestWhatChangesWhileAMessageWaits(t *testing.T) {
 	_, chat, whole = released()
 	n.exec(`DELETE FROM exam_attempts WHERE id = $1::uuid`, whole.ID)
 	nothing("a deleted attempt", chat, whole.ID, "nothing")
+
+	// The student deletes the account while the message is on its way, and while
+	// Telegram says that the chat is gone: neither brings anything back.
+	for name, blocked := range map[string]bool{"sent": false, "refused": true} {
+		account, chat, whole = released()
+		if blocked {
+			n.order(telegramtest.Command{Do: "block", Chat: chat})
+		}
+		n.notices.bot = &through{to: n.client, during: func() { n.leaves(account) }}
+		n.send()
+		n.notices.bot = n.client
+		if n.send() {
+			t.Errorf("deleted on the way, %s: something is left to send", name)
+		}
+		n.wantLedger("deleted on the way, "+name, whole.ID, "nothing")
+		if got := n.chatOf(account); got != "none" {
+			t.Errorf("deleted on the way, %s: the chat is %s", name, got)
+		}
+	}
 
 	// Taken back while the message is on its way, and while Telegram wants to be
 	// asked again: the old result does not go out later.

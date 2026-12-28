@@ -54,7 +54,8 @@ type StudentAccount struct {
 	Telegram bool `json:"telegram"`
 }
 
-// AdminAction is who changes the account of a student, and with which session.
+// AdminAction is who changes the account of a student, and with which session: an
+// admin, or for deleting also the student.
 type AdminAction struct {
 	Principal Principal
 	Session   Session

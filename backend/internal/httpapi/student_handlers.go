@@ -3,9 +3,11 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Owlah2025/alshimy/backend/internal/auth"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/listening"
 	"github.com/Owlah2025/alshimy/backend/internal/problem"
@@ -15,6 +17,7 @@ import (
 type studentHandlers struct {
 	students  *identity.Students
 	listening *listening.Store
+	fresh     time.Duration
 }
 
 type studentNameRequest struct {
@@ -38,6 +41,16 @@ func (h *studentHandlers) rename(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, profile)
+}
+
+// delete deletes the account of the student, whose cookie goes with it (BR-D2).
+func (h *studentHandlers) delete(c *gin.Context) {
+	if err := h.students.DeleteOwn(c.Request.Context(), signedInAction(c, h.fresh)); err != nil {
+		writeStudentProblem(c, err)
+		return
+	}
+	auth.ClearSessionCookie(c.Writer)
+	c.Status(http.StatusNoContent)
 }
 
 // telegramLink gives a student the link that connects the bot (BR-A5).
@@ -97,6 +110,8 @@ func writeStudentProblem(c *gin.Context, err error) {
 		writeProblem(c, nameProblem(name, "name"))
 	case errors.Is(err, identity.ErrNameLocked):
 		writeProblem(c, problem.NameLocked())
+	case errors.Is(err, identity.ErrRecentAuthRequired):
+		writeProblem(c, problem.RecentAuthenticationRequired())
 	case errors.Is(err, identity.ErrTelegramOff):
 		writeProblem(c, problem.TelegramOff())
 	case errors.Is(err, listening.ErrChanges):

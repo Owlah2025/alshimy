@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -271,7 +272,17 @@ func productionRouter(
 		t.Fatalf("creating dashboard foundation: %v", err)
 	}
 
-	students, err := identity.NewStudents(pool)
+	mails, err := outbox.NewWriter("test-v1", bytes.Repeat([]byte{0x42}, 32))
+	if err != nil {
+		t.Fatalf("creating the outbox: %v", err)
+	}
+	codes, err := identity.NewEmailCodes(identity.EmailCodesOptions{
+		Pool: pool, Outbox: mails, Pepper: config.NewSecret(strings.Repeat("p", 32)), TTL: 10 * time.Minute, Now: time.Now, Random: rand.Reader,
+	})
+	if err != nil {
+		t.Fatalf("creating the codes: %v", err)
+	}
+	students, err := identity.NewStudents(pool, codes)
 	if err != nil {
 		t.Fatalf("creating the students: %v", err)
 	}

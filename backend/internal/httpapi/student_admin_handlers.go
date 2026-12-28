@@ -28,6 +28,7 @@ func mountStudentAdminRoutes(admin *gin.RouterGroup, foundation *StudentFoundati
 	students := boundary.group(admin, "/students", identity.CapSecurityOperations)
 	students.POST("/search", body[studentSearchBody](), h.search)
 	students.GET("/:id", h.read)
+	students.DELETE("/:id", withVersion(h.delete))
 	students.PATCH("/:id", body[studentNameRequest](), withVersion(h.rename))
 	students.POST("/:id/suspension", body[suspensionBody](), withVersion(h.suspend))
 	students.DELETE("/:id/suspension", withVersion(h.reinstate))
@@ -94,6 +95,18 @@ func (h *studentAdminHandlers) reinstate(c *gin.Context, version int) {
 	}
 }
 
+func (h *studentAdminHandlers) delete(c *gin.Context, version int) {
+	id, ok := studentID(c)
+	if !ok {
+		return
+	}
+	if err := h.students.DeleteByAdmin(c.Request.Context(), h.by(c), id, version); err != nil {
+		writeStudentAdminProblem(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 // answer is the student after a change, with the exams beside it.
 func (h *studentAdminHandlers) answer(c *gin.Context, account identity.StudentAccount, err error) {
 	whole := wholeStudent{StudentAccount: account}
@@ -118,9 +131,14 @@ func studentID(c *gin.Context) (string, bool) {
 }
 
 func (h *studentAdminHandlers) by(c *gin.Context) identity.AdminAction {
+	return signedInAction(c, h.fresh)
+}
+
+// signedInAction is who is signed in, with the session that has to be fresh.
+func signedInAction(c *gin.Context, fresh time.Duration) identity.AdminAction {
 	principal, _ := principalFrom(c)
 	return identity.AdminAction{
-		Principal: principal, Session: c.MustGet("authenticated_session").(identity.Session), Fresh: h.fresh,
+		Principal: principal, Session: c.MustGet("authenticated_session").(identity.Session), Fresh: fresh,
 		RequestID: requestid.FromContext(c.Request.Context()),
 	}
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Owlah2025/alshimy/backend/internal/email"
 	"github.com/Owlah2025/alshimy/backend/internal/exams"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/telegram"
@@ -24,12 +25,15 @@ func examJobs(service *exams.Service) []job {
 }
 
 // accountJobs take away what is over: the forms that wait for a code hold a name
-// and an address of somebody who may never have finished (spec 007, FR-005).
+// and an address of somebody who may never have finished (spec 007, FR-005), and an
+// email its address (FR-047).
 func accountJobs(pool *pgxpool.Pool) []job {
 	return []job{{"email_code_cleanup", func(ctx context.Context) error {
 		return identity.CleanEmailCodes(ctx, pool, time.Now())
 	}}, {"telegram_link_cleanup", func(ctx context.Context) error {
 		return identity.CleanTelegramLinks(ctx, pool, time.Now())
+	}}, {"email_address_cleanup", func(ctx context.Context) error {
+		return email.DeleteOldAddresses(ctx, pool)
 	}}}
 }
 

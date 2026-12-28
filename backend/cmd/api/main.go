@@ -423,7 +423,11 @@ func buildStudentFoundation(cfg *config.Config, pool *pgxpool.Pool, redisClient 
 	if err != nil {
 		return nil, err
 	}
-	students, err := identity.NewStudents(pool)
+	codes, err := buildEmailCodes(cfg, pool)
+	if err != nil {
+		return nil, err
+	}
+	students, err := identity.NewStudents(pool, codes)
 	if err != nil {
 		return nil, err
 	}

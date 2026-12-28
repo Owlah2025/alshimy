@@ -44,7 +44,7 @@ func newBotSite(t *testing.T) *botSite {
 	if err != nil {
 		t.Fatal(err)
 	}
-	students, err := identity.NewStudents(site.pool)
+	students, err := identity.NewStudents(site.pool, realEmailCodes(t, site.pool))
 	if err != nil {
 		t.Fatal(err)
 	}

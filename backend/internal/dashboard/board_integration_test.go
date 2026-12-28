@@ -416,7 +416,7 @@ func TestExamsAndStudentsAmongTheActivities(t *testing.T) {
 	for n, entry := range [][3]string{
 		{"EXAM_PUBLISHED", "EXAM", exam}, {"EXAM_CLOSED", "EXAM", exam}, {"EXAM_DELETED", "EXAM", gone},
 		{"ATTEMPT_RELEASED", "EXAM_ATTEMPT", attempt}, {"ATTEMPT_REOPENED", "EXAM_ATTEMPT", attempt}, {"ATTEMPT_DELETED", "EXAM_ATTEMPT", gone},
-		{"STUDENT_RENAMED", "ACCOUNT", student}, {"STUDENT_SUSPENDED", "ACCOUNT", student}, {"STUDENT_REINSTATED", "ACCOUNT", gone},
+		{"STUDENT_RENAMED", "ACCOUNT", student}, {"STUDENT_SUSPENDED", "ACCOUNT", student}, {"STUDENT_REINSTATED", "ACCOUNT", gone}, {"STUDENT_DELETED", "ACCOUNT", gone},
 		{"EXAM_RESULTS_DOWNLOADED", "EXAM", exam}, {"ATTEMPT_SCORED", "EXAM_ATTEMPT", attempt},
 	} {
 		module := "EXAMS"
@@ -440,7 +440,7 @@ func TestExamsAndStudentsAmongTheActivities(t *testing.T) {
 	if want := []string{
 		"exam_published|أدمن أول|سلسلة تجريبية|/admin/exams/" + l.series, "exam_closed|أدمن أول|سلسلة تجريبية|/admin/exams/" + l.series, "exam_deleted|أدمن أول||",
 		"result_released|أدمن أول||/admin/grading/" + attempt, "result_reopened|أدمن أول||/admin/grading/" + attempt, "attempt_deleted|أدمن أول||",
-		"student_renamed|أدمن أول||/admin/students/" + student, "student_suspended|أدمن أول||/admin/students/" + student, "student_reinstated|أدمن أول||",
+		"student_renamed|أدمن أول||/admin/students/" + student, "student_suspended|أدمن أول||/admin/students/" + student, "student_reinstated|أدمن أول||", "student_deleted|أدمن أول||",
 	}; !slices.Equal(got, want) {
 		t.Errorf("the board says\n%s", strings.Join(got, "\n"))
 	}

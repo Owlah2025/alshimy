@@ -20,15 +20,17 @@ var ErrNameLocked = errors.New("the name is locked")
 // Students is what a student sees and changes of the own account (spec 007, US3).
 // The account comes from the session and never from a request.
 type Students struct {
-	db  *pgxpool.Pool
-	now func() time.Time
+	db *pgxpool.Pool
+	// codes knows the lock and the forms of an address, for deleting an account.
+	codes *EmailCodes
+	now   func() time.Time
 }
 
-func NewStudents(db *pgxpool.Pool) (*Students, error) {
-	if db == nil {
-		return nil, errors.New("the students need a database")
+func NewStudents(db *pgxpool.Pool, codes *EmailCodes) (*Students, error) {
+	if db == nil || codes == nil {
+		return nil, errors.New("the students need a database and the codes by email")
 	}
-	return &Students{db: db, now: time.Now}, nil
+	return &Students{db: db, codes: codes, now: time.Now}, nil
 }
 
 // StudentProfile is the account as its owner sees it.

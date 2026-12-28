@@ -107,12 +107,13 @@ type studentRoute struct {
 }
 
 func (f *StudentFoundation) routes() []studentRoute {
-	h := &studentHandlers{students: f.students, listening: f.listening}
+	h := &studentHandlers{students: f.students, listening: f.listening, fresh: f.fresh}
 	e := &examHandlers{exams: f.exams}
 	sheet := func() any { return &exams.Sheet{} }
 	return []studentRoute{
 		{method: http.MethodGet, path: "", limit: everythingElse, handle: h.profile},
 		{method: http.MethodPatch, path: "", limit: everythingElse, body: func() any { return &studentNameRequest{} }, handle: h.rename},
+		{method: http.MethodDelete, path: "", limit: everythingElse, handle: h.delete},
 		{method: http.MethodPost, path: "/telegram", limit: everythingElse, handle: h.telegramLink},
 		{method: http.MethodDelete, path: "/telegram", limit: everythingElse, handle: h.disconnectTelegram},
 		{method: http.MethodGet, path: "/series", limit: everythingElse, handle: h.series},

@@ -209,7 +209,7 @@ func TestNoStepTellsWhoHasAnAccount(t *testing.T) {
 	}
 	deleted := func(d *codeDesk) {
 		insertSessionAccount(d.T, d.pool, owner, StatusActive, true)
-		emptyAccounts(d)
+		deleteAccounts(d)
 	}
 	nothing := func(*codeDesk) {}
 	for name, situation := range map[string]struct{ before, during func(*codeDesk) }{
@@ -220,7 +220,7 @@ func TestNoStepTellsWhoHasAnAccount(t *testing.T) {
 		"an admin's":                   {admins, nothing},
 		"the owner signs up meanwhile": {nothing, func(d *codeDesk) { ownerSignsUp(d, owner) }},
 		"stopped meanwhile":            {account(StatusActive), func(d *codeDesk) { d.exec(`UPDATE accounts SET status = 'SUSPENDED'`) }},
-		"deleted meanwhile":            {account(StatusActive), emptyAccounts},
+		"deleted meanwhile":            {account(StatusActive), deleteAccounts},
 	} {
 		for _, purpose := range []codePurpose{signUpCode, resetCode} {
 			t.Run(string(purpose)+" "+name, func(t *testing.T) {
@@ -243,14 +243,30 @@ func ownerSignsUp(d *codeDesk, email string) {
 	}
 }
 
-// emptyAccounts leaves every account as a deleted one is left.
-func emptyAccounts(d *codeDesk) {
+// deleteAccounts lets every student delete the account.
+func deleteAccounts(d *codeDesk) {
 	d.Helper()
-	d.exec(`DELETE FROM password_credentials`)
-	d.exec(`UPDATE email_codes SET decoy = true, account_id = NULL, normalized_email = NULL, email = NULL, full_name = NULL, password_hash = NULL,
-		code_digest = sha256(uuid_send(gen_random_uuid())) WHERE NOT decoy AND used_at IS NULL AND (account_id IS NOT NULL OR purpose = 'signup')`)
-	d.exec(`UPDATE accounts SET status = 'DELETED', normalized_email = 'deleted-' || id || '@account.invalid', email = 'deleted-' || id || '@account.invalid',
-		display_name = 'حساب محذوف', email_verified_at = NULL`)
+	students, err := NewStudents(d.pool, d.codes)
+	if err != nil {
+		d.Fatal(err)
+	}
+	students.now = d.now
+	rows, err := d.pool.Query(context.Background(), `SELECT id::text FROM accounts WHERE role = 'STUDENT' AND status <> 'DELETED'`)
+	if err != nil {
+		d.Fatal(err)
+	}
+	accounts, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(accounts) == 0 {
+		d.Fatalf("no account to delete: %v", err)
+	}
+	for _, id := range accounts {
+		if err := students.DeleteOwn(context.Background(), AdminAction{
+			Principal: Principal{AccountID: id, Role: RoleStudent, Status: StatusActive},
+			Session:   Session{AccountID: id, AuthenticatedAt: d.now()}, Fresh: 10 * time.Minute, RequestID: "request-delete",
+		}); err != nil {
+			d.Fatal(err)
+		}
+	}
 }
 
 // aStrangersForm is everything somebody sees who fills in a form for an address

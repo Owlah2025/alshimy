@@ -46,7 +46,7 @@ func newStudentSiteCounting(t *testing.T, store ratelimit.Store) *studentSite {
 	if err != nil {
 		t.Fatal(err)
 	}
-	students, err := identity.NewStudents(pool)
+	students, err := identity.NewStudents(pool, realEmailCodes(t, pool))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestNothingUnderMeShowsAnotherStudent(t *testing.T) {
 		INSERT INTO listening_progress (account_id, item_id, heard, heard_at) SELECT $2::uuid, id, true, now() FROM lesson`, heard, first.account)
 	site.exec(`INSERT INTO service_checks (name, ok, detail) VALUES ('telegram', true, '{"username":"alshimy_example_bot"}')`)
 	for _, route := range studentRoutes(t, site.router) {
-		if route.foreign != ownAccountOnly {
+		if route.foreign != ownAccountOnly || route.key == deleteOwn {
 			continue
 		}
 		rec := second.ask(route.method, strings.TrimPrefix(route.path, "/api/v1"), route.body)
@@ -163,7 +163,17 @@ func TestNothingUnderMeShowsAnotherStudent(t *testing.T) {
 			t.Errorf("%s of a student who heard nothing is %s", path, rec.Body.String())
 		}
 	}
+
+	// The last of them ends the account, and no other one.
+	if rec := second.ask(http.MethodDelete, "/me", ""); rec.Code != http.StatusNoContent || rec.Body.Len() != 0 {
+		t.Errorf("%s = %d: %s", deleteOwn, rec.Code, rec.Body.String())
+	}
+	if rec := first.ask(http.MethodGet, "/me/series", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), heard) {
+		t.Errorf("after another account was deleted: %d %s", rec.Code, rec.Body.String())
+	}
 }
+
+const deleteOwn = "DELETE /api/v1/me"
 
 // FR-013, FR-014: what one device sends is there on the next one, in the shape of
 // contracts/http-api.md.

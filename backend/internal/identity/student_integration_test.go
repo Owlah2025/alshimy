@@ -13,10 +13,10 @@ import (
 
 // FR-010, BR-A3: a student's own name, and what is written down about it.
 func TestAStudentCorrectsTheName(t *testing.T) {
-	pool := admissionPool(t)
-	ctx := context.Background()
+	desk := newCodeDesk(t, 0)
+	pool, ctx := desk.pool, context.Background()
 	id := insertSessionAccount(t, pool, "student@example.com", StatusActive, true)
-	students, err := NewStudents(pool)
+	students, err := NewStudents(pool, desk.codes)
 	if err != nil {
 		t.Fatal(err)
 	}
