@@ -546,9 +546,11 @@ func (s *Service) audit(ctx context.Context, tx pgx.Tx, actor content.Actor, act
 	return nil
 }
 
+// known says whether this can be an id of ours. There is one way to write each: the
+// limits count what a caller names, and other spellings would be other names.
 func known(id string) bool {
-	_, err := uuid.Parse(id)
-	return err == nil
+	parsed, err := uuid.Parse(id)
+	return err == nil && parsed.String() == id
 }
 
 // write runs one change in a transaction. What refuses it comes back as it is.
