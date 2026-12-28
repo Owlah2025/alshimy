@@ -366,6 +366,13 @@ of `noAccount` and `services`.
   every line of every program, the pages and answers of public and panel, and what was sent. In the database each has the one column that may
   hold it (`only_in` in `rehearsal-server.sh`); the pages that may show one are a list in `question.spec.ts`, each with its reason.
 - `question-end` deletes both questions in the panel, and `question-after` looks again.
+- **Cut answers (T065)**: a visitor with a window of no byte (`nghttp`) leaves in the middle of a recording, of a private page and of a search.
+  Caddy's log must have its line about each, so what is not found in it was really dropped.
+- **A restore (T065)**: a copy from before the 180 days were over comes back, knows both askers again, and the worker forgets them again as soon
+  as the site is back.
+- **The two keys (T065)**: the part `migrate` begins on a server that has none. The part `logs` looks for the keys of before as well.
+- The emails of the rehearsal go to a made-up Resend that keeps them, not to Mailpit: 009 has no Mailpit in it. `e2e/ask-and-answer.spec.ts`
+  is the one that reads an answer in Mailpit.
 - **Repaired on the way** (`6b7481b`): the box of the findings and «تعديل الرد» after a correction got the focus from a timer that could end
   before they were drawn. They are drawn first now.
 - The test waits three seconds before each page of the panel, because a session may ask 30 times a minute who it is. The limit is untouched.

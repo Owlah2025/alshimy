@@ -24,8 +24,8 @@ one, without reloading. In the browser's tools block `challenges.cloudflare.com`
 cd frontend && npm run test && npm run test:e2e -- site-check layout
 ```
 
-By hand at 390 px and 1440 px: the bottom bar has three places, `/ask` says "not found" with the site's header, and `/admin`
-opens السلاسل والدروس.
+By hand at 390 px and 1440 px: the menus have no way to a section that is not built (since 006 that is none of «سؤال وجواب»,
+«اسأل الشيخ» and الرئيسية of the panel), and its address says "not found" with the site's header.
 
 ### A3. Sessions
 
@@ -55,13 +55,13 @@ running. With `--keep` the server stays: `docker exec -it alshimy-rehearsal bash
 | `sign-in` | in a browser, with Cloudflare's real check: the forced new password, and only the new one works then |
 | `upload` | an MP3, a PDF and a cover through a browser; another origin is refused |
 | `youtube` (004) | with a made-up YouTube: a playlist becomes a series through a browser, the channel is looked at, the frames of YouTube and Facebook may show; without a key the site stays as it is |
-| `question` (006) | with a made-up Telegram and a made-up sender of emails: one person asks by each, an admin answers with a recording, changes, publishes, takes back and publishes again, all through a browser. Their address, name, chat and wording, and their private links, are looked for in every table, key, log, message, page and answer of the API: each may stand in the one place that the part names. The same after 180 days, and after both questions were deleted |
+| `question` (006) | with a made-up Telegram and a made-up sender of emails: one person asks by each, an admin answers with a recording, changes, publishes, takes back and publishes again, all through a browser. Their address, name, chat and wording, and their private links, are looked for in every table, key, log, message, page and answer of the API: each may stand in the one place that the part names. Three answers are cut in the middle first, because Caddy writes a line about those. The same after 180 days, after an older copy of the database came back, and after both questions were deleted |
 | `crawl` | 0 dead links, 0 placeholders |
 | `edge` | without the client certificate no connection; a visitor who forges three headers cannot get another budget for searches; `www` redirects; the headers of `contracts/edge.md` |
 | `release` | A, then B; no request fails for more than 5 seconds |
 | `broken` | C, which never gets healthy: B answers again within 3 minutes, exit 1 |
 | `rollback` | from B to A |
-| `migrate` | a release with a test migration: backup, maintenance page for a visitor while the checks get 200, live; then its undo asks for the date and restores |
+| `migrate` | a server without the two keys of 006: the release says so and changes nothing, and `make-secrets.sh` adds only them; then a release with a test migration: backup, maintenance page for a visitor while the checks get 200, live; then its undo asks for the date and restores |
 | `migrate-broken` | the same with a version that never gets healthy after its migration: the backup is restored without a question, the old version answers, exit 1, the page is off |
 | `migrate-fails` | a release whose migration fails half-way and leaves the schema dirty: the backup is restored without a question, `alshimy-migrate version` is clean at the old number, the old version answers, exit 1, the page is off |
 | `stopped` | `release.sh` killed in three places: with a dirty schema, after a good migration, and just after `opened`. The first two, each once with the same good commit (restored first, no second backup, migrated, live) and once with `rollback` (old version, no question). The third: a row written after the stop is still there after the next release. With the page removed by hand: exit 2, nothing restored |

@@ -183,6 +183,26 @@ nowhere_else() {
   if docker exec alshimy-web-1 grep -rlF "${words[@]}" /app; then fail "the pages keep a copy with something of somebody who asked"; fi
 }
 
+# leaves ADDRESS HEADER…: a visitor who is gone when the answer has begun. He takes
+# no byte of it, so also a short one is cut.
+leaves() {
+  local address="$1" headers=() header
+  shift
+  for header in "$@"; do headers+=(-H "$header"); done
+  nghttp --null-out --window-bits=0 --timeout=2 --cert="$ROOT/tls/cloudflare.crt" --key="$ROOT/tls/cloudflare.key" \
+    -H ':authority: alshimy.com' "${headers[@]}" "https://127.0.0.1$address" >/tmp/left 2>&1 || true
+  grep -q Timeout /tmp/left || { cat /tmp/left && fail "nobody left in the middle of an answer"; }
+}
+# forgotten: until the worker knows nobody any more who asked and was answered long ago.
+forgotten() {
+  local waited=0
+  until [ "$(sql alshimy 'SELECT count(*) FROM questions WHERE personal_deleted_at IS NULL')" = 0 ]; do
+    [ "$waited" -lt 120 ] || fail "nobody was forgotten"
+    sleep 2
+    waited=$((waited + 2))
+  done
+}
+
 # in_file FILE NAME VALUE
 in_file() { sed -i "s|^$2=.*|$2=$3|" "$ROOT/env/$1.env"; }
 
@@ -425,6 +445,15 @@ MUTE
     [[ "$refused" == *questions_channel_known* && "$refused" == *"$FIRST_NAME"* ]] || fail "no row was refused"
     for _ in 1 2 3 4 5; do if grep -q questions_channel_known /srv/world/log/containers.log; then break; fi; sleep 1; done
     grep -q questions_channel_known /srv/world/log/containers.log || fail "PostgreSQL's log says nothing about the refused row"
+    # A line of Caddy names each request that was cut. These three have something of somebody who asked.
+    leaves /api/v1/question-track/voice "X-Tracking-Token: $first"
+    leaves "/ask/track/$first"
+    leaves "/search?q=$FIRST_WORD"
+    for left in /api/v1/question-track/voice /ask/- '/search?-'; do
+      cut_there() { grep -F 'aborting with incomplete response' /srv/world/log/containers.log | grep -qF "\"uri\":\"$left\""; }
+      for _ in 1 2 3 4 5; do if cut_there; then break; fi; sleep 1; done
+      cut_there || fail "Caddy's log says nothing about an answer of $left that was cut"
+    done
     nowhere_else "${words[@]}" "$first" "$second"
     [ "$(wc -l </tmp/redis-heard)" -gt 50 ] || fail "Redis was told almost nothing"
     for word in "${words[@]}" "$first" "$second"; do
@@ -432,20 +461,25 @@ MUTE
     done
 
     # 181 days later the worker forgets who asked. It looks at once when it starts, and then every hour.
+    docker stop alshimy-worker-1 >/dev/null
     sql alshimy "UPDATE questions SET finished_at = now() - interval '181 days'"
-    docker restart alshimy-worker-1 >/dev/null
-    until [ "$(sql alshimy 'SELECT count(*) FROM questions WHERE personal_deleted_at IS NULL')" = 0 ]; do
-      [ "${waited:=0}" -lt 120 ] || fail "nobody was forgotten"
-      sleep 2
-      waited=$((waited + 2))
-    done
+    ends 0 "$(scripts)/backup.sh"
+    copy="$(jq -r .name "$STATE/last-backup.json")"
+    docker start alshimy-worker-1 >/dev/null
+    forgotten
+    # A copy from before that knows them again, and only until the site is back.
+    type_date "$copy" "$(scripts)/restore.sh" --name "$copy" --replace
+    [ "$(sql alshimy 'SELECT count(*) FROM questions WHERE personal_deleted_at IS NULL')" = 2 ] || fail "the copy does not know who asked"
+    ends 0 "$(scripts)/release.sh" restart
+    page_is off
+    forgotten
     for word in "${FIRST_EMAIL%@*}" "${SECOND_EMAIL%@*}" "$FIRST_NAME" "$SECOND_NAME" "$FIRST_CHAT"; do only_in "$word"; done
     only_in "$FIRST_WORD" questions.body
     only_in "$SECOND_WORD" questions.body
     for token in "$first" "$second"; do
       asked cloudflare /api/v1/question-track -H "X-Tracking-Token: $token" | jq -e '.status == "answered" and .answer != null' >/dev/null || fail "a private link does not open any more"
     done
-    seen "each detail of two people who asked stood in one column, and in no log, message, key or copy; after 181 days in none, and their links still open"
+    seen "each detail of two people who asked stood in one column, and in no log, message, key or copy; after 181 days in none, also when an older copy came back, and their links still open"
     ;;
 
   question-after)
@@ -624,6 +658,17 @@ HEADERS
 
   migrate)
     base
+    # A server from before the questions has no keys for them. The release says so and changes nothing, and what
+    # make-secrets.sh adds changes nothing else.
+    grep -E '^(QUESTION_KEY|TELEGRAM_WEBHOOK_SECRET)=' "$ROOT/env/generated.env" >/root/keys-before
+    sed -i -E '/^(QUESTION_KEY|TELEGRAM_WEBHOOK_SECRET)=/d' "$ROOT/env/generated.env"
+    old="$(sort "$ROOT/env/generated.env" | sha256sum)"
+    ends 2 "$(scripts)/release.sh" "$GOOD"
+    said "QUESTION_KEY has no value"
+    runs "$B"
+    no_release
+    "$(scripts)/make-secrets.sh" >/dev/null
+    [ "$(grep -vE '^(QUESTION_KEY|TELEGRAM_WEBHOOK_SECRET)=' "$ROOT/env/generated.env" | sort | sha256sum)" = "$old" ] || fail "make-secrets.sh changed another value"
     watch
     ends 0 "$(scripts)/release.sh" "$GOOD"
     watched
@@ -641,7 +686,7 @@ HEADERS
     runs "$B"
     page_is off
     [ "$(version)" = "$SCHEMA" ] || fail "after the undo the database has version $(version)"
-    seen "a change of the database with a backup before it, away for $((gap / 1000)) s; its undo asks for the date"
+    seen "two new keys, then a change of the database with a backup before it, away for $((gap / 1000)) s; its undo asks for the date"
     ;;
 
   migrate-broken | migrate-fails)
@@ -858,6 +903,8 @@ HEADERS
       echo "$name $(env_value "$ROOT/env/generated.env" "$name")" >>/tmp/secrets
     done
     for name in S3_SECRET_KEY EMAIL_API_KEY HUMAN_CHECK_SECRET_KEY CLOUDFLARE_PURGE_TOKEN YOUTUBE_API_KEY TELEGRAM_BOT_TOKEN; do echo "$name $(env_value "$ROOT/env/providers.env" "$name")" >>/tmp/secrets; done
+    # The part migrate made new ones of these.
+    if [ -f /root/keys-before ]; then sed 's/=/-before /' /root/keys-before >>/tmp/secrets; fi
     echo "BACKUP_SECRET_KEY $(env_value "$ROOT/env/backup.env" BACKUP_SECRET_KEY)" >>/tmp/secrets
     echo "backup.key $(grep '^AGE-SECRET-KEY' "$ROOT/env/backup.key")" >>/tmp/secrets
     echo "first-password $REHEARSAL_FIRST_PASSWORD" >>/tmp/secrets
