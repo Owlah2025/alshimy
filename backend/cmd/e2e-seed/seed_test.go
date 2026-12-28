@@ -63,8 +63,8 @@ func TestMain(m *testing.M) {
 	var issueSessionFlag bool
 	var queryCredentialState bool
 	var emailParam string
-	var questionCode, questionState, codeForm string
-	var codeAge time.Duration
+	var questionCode, questionState, codeForm, attempt string
+	var age time.Duration
 	flag.StringVar(&dbName, "dbname", "", "Target database name")
 	flag.BoolVar(&dropOnly, "drop", false, "Drop target database and exit")
 	flag.BoolVar(&queryCredentialState, "query-credential-state", false, "Emit the password credential state for an Account, so a browser journey can assert CHANGE_REQUIRED cleared without writing SQL")
@@ -73,7 +73,8 @@ func TestMain(m *testing.M) {
 	flag.StringVar(&questionCode, "move-question", "", "Code of a question to bring into the state of -to")
 	flag.StringVar(&questionState, "to", "", "What happened to the question: see questionStates")
 	flag.StringVar(&codeForm, "age-code", "", "Id of the form of a code whose last code is made older by -by")
-	flag.DurationVar(&codeAge, "by", 0, "How much older the code of -age-code gets")
+	flag.StringVar(&attempt, "age-attempt", "", "Id of a running attempt at an exam that is made older by -by")
+	flag.DurationVar(&age, "by", 0, "How much older the code of -age-code or the attempt of -age-attempt gets")
 	flag.Parse()
 
 	// Is this the seeding tool, or an ordinary repository-wide `go test ./...`?
@@ -154,8 +155,15 @@ func TestMain(m *testing.M) {
 	}
 
 	if codeForm != "" {
-		if err := ageCode(ctx, targetDSN, codeForm, codeAge); err != nil {
+		if err := ageCode(ctx, targetDSN, codeForm, age); err != nil {
 			log.Fatalf("moving the time of a code: %v", err)
+		}
+		os.Exit(0)
+	}
+
+	if attempt != "" {
+		if err := ageAttempt(ctx, targetDSN, attempt, age); err != nil {
+			log.Fatalf("moving the time of an attempt: %v", err)
 		}
 		os.Exit(0)
 	}
@@ -288,6 +296,9 @@ func seedFixtures(ctx context.Context, pool *pgxpool.Pool, set string) error {
 	}
 	if err := seedStudents(ctx, tx, passwordHash.Expose(), now); err != nil {
 		return fmt.Errorf("seeding the students: %w", err)
+	}
+	if err := seedTries(ctx, tx, set); err != nil {
+		return fmt.Errorf("seeding the attempts: %w", err)
 	}
 	// As migration 0004 says of every lesson that an admin made.
 	if _, err := tx.Exec(ctx, `UPDATE items SET locally_edited = true`); err != nil {

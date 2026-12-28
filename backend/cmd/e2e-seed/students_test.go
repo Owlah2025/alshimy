@@ -21,6 +21,23 @@ var seededStudents = []struct {
 	{"a7000000-0000-0000-0000-000000000003", "locked@example.test", "خالد سعيد عمر", true},
 	// One test corrects this name.
 	{"a7000000-0000-0000-0000-000000000004", "short@example.test", "منى سالم", false},
+	// With attempts of every state: attempts_test.go.
+	{gradedStudent, "graded@example.test", "ليلى سعيد عمر", false},
+	{waitingStudent, "waiting@example.test", "طارق حسن علي", false},
+	{reopenedStudent, "reopened@example.test", "هدى محمود سالم", false},
+	{failedStudent, "failed@example.test", "عماد يوسف أحمد", false},
+	// Without any. Each journey takes an exam as one of its own.
+	{"a7000000-0000-0000-0000-000000000011", "examinee-1@example.test", "أحمد سالم علي", false},
+	{"a7000000-0000-0000-0000-000000000012", "examinee-2@example.test", "مريم خالد حسن", false},
+	{"a7000000-0000-0000-0000-000000000013", "examinee-3@example.test", "يوسف عمر سعيد", false},
+	{"a7000000-0000-0000-0000-000000000014", "examinee-4@example.test", "سلمى طارق أحمد", false},
+	{"a7000000-0000-0000-0000-000000000015", "examinee-5@example.test", "حسن محمود عمر", false},
+	{"a7000000-0000-0000-0000-000000000016", "examinee-6@example.test", "نور سعيد خالد", false},
+	{"a7000000-0000-0000-0000-000000000017", "examinee-7@example.test", "علي يوسف سالم", false},
+	{"a7000000-0000-0000-0000-000000000018", "examinee-8@example.test", "أمل حسن محمود", false},
+	// Of before, with two words for a name; the exam asks for the third.
+	{"a7000000-0000-0000-0000-000000000019", "examinee-9@example.test", "سمير فؤاد", false},
+	{"a7000000-0000-0000-0000-000000000020", "examinee-10@example.test", "دينا سالم خالد", false},
 }
 
 // listenerID heard the first lessons of two series and stopped in the next one.
