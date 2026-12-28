@@ -51,7 +51,7 @@ func TestTheCleaningJobsLeaveTheRecordingsOfAnswers(t *testing.T) {
 
 	clean := func(days int) int {
 		t.Helper()
-		at := time.Now().Add(time.Duration(days) * 24 * time.Hour)
+		at := f.now.Add(time.Duration(days) * 24 * time.Hour)
 		if err := media.RetireUnattachedFiles(f.ctx, f.pool, at); err != nil {
 			t.Fatal(err)
 		}

@@ -32,7 +32,7 @@ func (f *fixture) admin(name string) content.Actor {
 func (f *fixture) recording() string {
 	f.Helper()
 	id := uuid.NewString()
-	f.replica(`INSERT INTO media_assets (id, kind, owner_account_id) VALUES ('`+id+`', 'VOICE', '`+id+`')`,
+	f.replica(`INSERT INTO media_assets (id, kind, owner_account_id, created_at) VALUES ('`+id+`', 'VOICE', '`+id+`', '`+f.now.Format(time.RFC3339)+`')`,
 		`INSERT INTO media_asset_versions (id, logical_asset_id, kind, storage_object_key, storage_object_version, content_type, size_bytes, state, voice_folder, duration_sec)
 			VALUES ('`+id+`', '`+id+`', 'VOICE', 'source/`+id+`', 'v1', 'audio/webm', 1000, 'READY', 'voice/`+id+`/0123456789abcdef01234567/', 108)`)
 	return id

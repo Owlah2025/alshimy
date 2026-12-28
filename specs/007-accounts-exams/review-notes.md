@@ -103,12 +103,11 @@ file in `lib/strings/`. Nothing else changed: 1,332 texts before and after, comp
 | `/admin/series` | 175 kB | 164 kB |
 | `/me` | 163 kB | 157 kB |
 
-A word that 006 still adds to the old file goes into its area when 006 is merged in here.
+006 has the same files since its commit `2fe505f`. Where both branches had one, this branch's words were kept: 006 changed none of them
+since the merge before.
 
-Next.js also puts `app/not-found.tsx` into every page of the site, so the panel downloaded the player, the menus and the header of the
-public site: 49 kB that it never shows. That page now asks for its parts when an address is not found
-(`components/public/unknown-address-on-request.tsx`). The server still sends it whole, also without JavaScript (`visibility.spec.ts`
-and `no-js.spec.ts` are unchanged). `/admin/series` went from 83 to 88 on the same machine.
+Next.js also puts `app/not-found.tsx` into every page of the site, and with it came the player, the menus and the header of the
+public site. 006 found the same and its version is used here: only the page itself has the site around it.
 
 ## Listening on several devices, the server (T024, T025)
 

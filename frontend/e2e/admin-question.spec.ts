@@ -233,12 +233,18 @@ test("a page that is left or closed in the middle keeps the draft, and a draft c
 
   await text(page).fill("[نص اتحفظ]");
   await expect(draftState(page)).toHaveText("اتحفظ");
+  // It failed once on CI, and nothing said whether the page had sent anything.
+  const last: string[] = [];
+  const isDraft = (request: Request) => request.method() === "PUT" && request.url().endsWith("/draft");
+  context.on("request", (request) => isDraft(request) && last.push("sent"));
+  context.on("response", (response) => isDraft(response.request()) && last.push(String(response.status())));
+  context.on("requestfailed", (request) => isDraft(request) && last.push(request.failure()?.errorText ?? "failed"));
   await text(page).fill("[نص قبل ما الصفحة تتقفل]");
   await page.close({ runBeforeUnload: true });
   const again = await context.newPage();
   await expect(async () => {
     await again.goto(question.page);
-    await expect(text(again)).toHaveValue("[نص قبل ما الصفحة تتقفل]", { timeout: 1_000 });
+    await expect(text(again), `the draft of the closed page: ${last.join(", ") || "not sent"}`).toHaveValue("[نص قبل ما الصفحة تتقفل]", { timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
 
   await menu(again, "امسح المسودة");

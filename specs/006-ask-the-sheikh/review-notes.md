@@ -200,7 +200,7 @@ into this branch. The answers of [owner-checklist.md](owner-checklist.md) are th
 - **After sending** the page looks every 4 seconds for 2 minutes whether the answer is out, and then no more.
 - The page has no words of the question in its title or address.
 - The box «بوت تليجرام» of the settings came with T047: part 5, "The bot".
-- **New words for Ahmed**: `strings.desk` in `frontend/src/lib/strings.ts` (the page of a question, its picker, its states), and
+- **New words for Ahmed**: `strings.desk` in `frontend/src/lib/strings/desk.ts` (the page of a question, its picker, its states), and
   `strings.settings.questions`.
 
 ## Part 4: answering with the voice (T031–T037)
@@ -305,11 +305,26 @@ twenty a day and the other specs of the panel ask too.
 - **A film whose sound ends first** gets silence in its two levels, and the MP3 stays as it was. Ten minutes of 720p with 5 seconds of sound:
   382 MB at most before, 213 MB now.
 - What is filled up is exactly the time between the two ends, so a stream that lost a part is still found too short.
+- The picture `admin-film-back-1440` differed between two runs, because the line under the address changes half a second after the choice.
+  `b1e1239` waits for it; the comparison of the two runs is as strict as before.
 - **`host-check.sh`** says `media-storage` when the film of a published lesson answers 404 or 5xx (review of `b506293`), with a section in the
   runbook. No answer at all still says nothing: that may be the server's own line.
 
+## Lighter pages
+
+`/admin/series` measured 84 of 100 in runs of 005, 006 and 007, and the least is 85. Neither the questions nor the recorder were in it.
+
+- **The page of an unknown address was in every page.** `app/not-found.tsx` wore the public site, and Next.js sends the root's "not found" with
+  each page, so the panel downloaded the public header, footer, theme switch and player: about 35 KB of 205 KB of script. It wears the site only
+  as a page of its own now.
+- **What looks different, for Ahmed:** a record of the panel that does not exist says «not found» inside the panel now, beside the menu, and not
+  in the public site (`app/admin/not-found.tsx`). The words are the same. There is no picture of it yet (T066).
+- **`/en` is an unknown address like any other.** Its own page is gone.
+- **The words are one file for each area** (`lib/strings/*.ts`), as on the branch of 007, so a page downloads the areas it shows. All 1,347
+  words were compared with those of before: none is missing, new or different.
+- The limit, the number of measurements and the device of the Lighthouse check are untouched.
+
 ## Still to do, from the reviews
 
-- T058 deletes the rows of `question_counters` that are older than yesterday, with a test (review of `d2cc569`).
-- The picture `admin-film-back-1440` differed between two runs. It gets steady without a wider tolerance (reviewer, 2026-12-25).
+- T058: the hourly job empties the details of askers. The counts of earlier days go already (`questions/purge.go`; review of `d2cc569`).
 - T049: the look for the asker's name finds «للسيد» when the name is «السيد» (review of the plan).

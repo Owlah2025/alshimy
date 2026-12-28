@@ -85,6 +85,26 @@ test("the address of a section that is not built tells a visitor nothing", async
   for (const path of unbuilt) expect(await answer(admin, path), path).toEqual(unknown);
 });
 
+// Next.js sends the page of an unknown address along with every page (`app/not-found.tsx`).
+test("a page of the panel does not carry the public site with it", async ({ context }) => {
+  const admin = await signInWithSeededSession(context, ADMIN);
+  const page = await admin.goto("/admin/series");
+  expect(page!.status()).toBe(200);
+  await expect(admin.getByTestId("admin-sidebar")).toBeVisible();
+  expect(await page!.text()).not.toContain("site-footer");
+});
+
+test("a record that the panel does not have is not found, with the panel around it", async ({ context }) => {
+  const admin = await signInWithSeededSession(context, ADMIN);
+  for (const path of ["/admin/items", "/admin/series", "/admin/questions"]) {
+    const response = await admin.goto(`${path}/00000000-0000-4000-8000-000000000000`);
+    expect(response?.status(), path).toBe(404);
+    await expect(admin.getByTestId("not-found"), path).toBeVisible();
+    await expect(admin.getByTestId("site-footer"), path).toHaveCount(0);
+    await expect(admin.getByRole("main"), path).toHaveCount(1);
+  }
+});
+
 test("an admin gets the sidebar, and every section opens with that item active", async ({
   context,
 }) => {
