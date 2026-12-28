@@ -402,6 +402,16 @@ picture `admin-menu` shows the new entry and the new page behind it, so it waits
 
 **New words for Ahmed**: `strings.board`, and «الأعداد» in «الخصوصية» as it stands in [contracts/ui-routes.md](contracts/ui-routes.md).
 
+## Part 10: speed (T064)
+
+- **5,000 published answers** stand beside the 600 lessons and 200 lectures in `TestEveryPublicReadIsFast`; there were 2,000 before. On a laptop:
+  similar questions 98 ms, the search of «سؤال وجواب» 77 ms when every answer has the words, the search of the site 60 ms, one answer 37 ms, the
+  list 28 ms, the front page 18 ms.
+- **A limit is another one now**: the search of «سؤال وجواب» and the similar questions have 300 ms, as SC-011 says, and not the 100 ms of one
+  read of three, because each is the only read that its page waits for. All others keep 100 ms.
+- **Lighthouse** measures `/ask` with its form open, `/qa` and one answer beside the pages of before, with the same limits. On a laptop: 87, 87
+  and 88 for performance, 100 for accessibility.
+
 ## Repairs of 005 that came with this branch
 
 - **A film whose picture ends before its sound** keeps its last picture until the sound ends, and a film with one picture of a thirtieth of a
