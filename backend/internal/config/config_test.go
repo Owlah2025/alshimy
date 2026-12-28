@@ -803,6 +803,19 @@ func TestAdmissionDurationsMustBePositive(t *testing.T) {
 	}
 }
 
+// Both emails with a code and the page where it is typed say «صالح 10 دقائق»
+// (spec 007, FR-003). With another life of a code they would say a wrong time.
+func TestACodeLivesAsLongAsTheEmailsSay(t *testing.T) {
+	for _, other := range []string{"5m", "9m59s", "15m"} {
+		wantErrContaining(t, func(s map[string]string, _ MapSecretResolver) {
+			s["EMAIL_OTP_TTL"] = other
+		}, "EMAIL_OTP_TTL must be 10m")
+	}
+	if got := mustLoad(t, func(s map[string]string, _ MapSecretResolver) { s["EMAIL_OTP_TTL"] = "600s" }).Admission().EmailOTPTTL(); got != 10*time.Minute {
+		t.Errorf("a code lives %s", got)
+	}
+}
+
 func TestMediaProcessingTimeoutMustBePositive(t *testing.T) {
 	wantErrContaining(t, func(s map[string]string, _ MapSecretResolver) {
 		s["MEDIA_PROCESSING_TIMEOUT"] = "0s"

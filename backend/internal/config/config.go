@@ -238,6 +238,10 @@ func (a AdmissionSettings) ProtectedPayloadKey() Secret       { return a.protect
 // secret so rotating it invalidates only live verification challenges.
 func (a AdmissionSettings) EmailOTPPepper() Secret { return a.emailOTPPepper }
 
+// emailCodeLife is a rule and a text at once (spec 007, FR-003): whoever changes it
+// changes both emails and the page of the code as well.
+const emailCodeLife = 10 * time.Minute
+
 // EmailOTPTTL is short on purpose: a six-digit code is read off a screen within a
 // minute, and every extra minute it stays live is more time an online guesser has
 // against a small space.
@@ -693,7 +697,7 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 		// Ten minutes: long enough for a mail hop and a distracted reader,
 		// short enough that a live six-digit challenge is never sitting in a
 		// mailbox overnight.
-		emailOTPTTL: p.duration("EMAIL_OTP_TTL", 10*time.Minute),
+		emailOTPTTL: p.duration("EMAIL_OTP_TTL", emailCodeLife),
 		// Shorter than email verification on purpose: a reset secret replaces a
 		// password, so its window of usefulness to an attacker who reaches the
 		// mailbox is worth less time.
@@ -1046,6 +1050,9 @@ func (c *Config) validate(p *parser) {
 		if d.v <= 0 {
 			p.errf("%s must be positive", d.name)
 		}
+	}
+	if ttl := c.admission.emailOTPTTL; ttl > 0 && ttl != emailCodeLife {
+		p.errf("EMAIL_OTP_TTL must be 10m: the emails and the pages say that a code is good for 10 minutes")
 	}
 	if c.loginAdmission.verificationConcurrency <= 0 {
 		p.errf("LOGIN_PASSWORD_VERIFY_CONCURRENCY must be positive")
