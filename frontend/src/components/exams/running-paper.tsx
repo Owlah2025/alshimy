@@ -34,11 +34,14 @@ export function RunningPaper({ paper, store, moved, onTakeBack }: {
     window.addEventListener("online", store.back);
     window.addEventListener("pageshow", store.back);
     window.addEventListener("pagehide", store.away);
+    // A closing browser waits for this one, and only half a second for the other.
+    window.addEventListener("beforeunload", store.away);
     document.addEventListener("visibilitychange", seen);
     return () => {
       window.removeEventListener("online", store.back);
       window.removeEventListener("pageshow", store.back);
       window.removeEventListener("pagehide", store.away);
+      window.removeEventListener("beforeunload", store.away);
       document.removeEventListener("visibilitychange", seen);
     };
   }, [store]);
