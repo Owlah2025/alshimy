@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { strings } from "../src/lib/strings";
 import { expect, test } from "./test";
 import { codeFor, codeField, fillSignUp, setNewPassword, signIn as submitSignIn } from "./accounts";
 import { ADMIN } from "./session/principals";
@@ -195,6 +196,10 @@ test("a password that somebody else chose for a listed email never opens the adm
   await expect(stranger.getByTestId("auth-done")).toBeVisible({ timeout: 20_000 });
   const victim = await (await context.browser()!.newContext()).newPage();
 
+  // The sign-up signed them in. Out again, so that it is the password that opens the account.
+  await stranger.goto("/me");
+  await stranger.getByRole("button", { name: strings.auth.session.signOut, exact: true }).click();
+  await expect(stranger).toHaveURL(/\/auth\/login/);
   await signIn(stranger, owner, theirs);
   await stranger.goto("/admin");
   await expect(stranger.getByRole("heading", { name: "هذه الصفحة للأدمن فقط" })).toBeVisible();
