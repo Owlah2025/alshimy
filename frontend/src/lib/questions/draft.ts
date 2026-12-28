@@ -44,6 +44,24 @@ export function isUnclear(error: unknown): boolean {
   return !(error instanceof ProblemError) || error.problem.status >= 500 || error.problem.status === 429;
 }
 
+/**
+ * Calls `save` as soon as the page is hidden, closed or left, and answers how to stop that. A browser waits only a moment
+ * for `pagehide` when a tab closes, and a busy page misses it. It asks the page before that, with `beforeunload`.
+ */
+export function whenLeft(page: EventTarget, shown: EventTarget & { visibilityState: string }, save: () => void): () => void {
+  const hidden = () => {
+    if (shown.visibilityState === "hidden") save();
+  };
+  shown.addEventListener("visibilitychange", hidden);
+  page.addEventListener("beforeunload", save);
+  page.addEventListener("pagehide", save);
+  return () => {
+    shown.removeEventListener("visibilitychange", hidden);
+    page.removeEventListener("beforeunload", save);
+    page.removeEventListener("pagehide", save);
+  };
+}
+
 type Work = {
   /** The page may be gone before the answer comes, at every saving: the request has to outlive it. */
   save: (answer: AnswerInput, version: number) => Promise<StoredDraft>;
