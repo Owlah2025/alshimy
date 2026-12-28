@@ -1,3 +1,4 @@
+import { forgetPapers } from "../exams/paper-box";
 import { ACCOUNT_LISTENING_KEY, PLAYER_KEY } from "../player/listening-keys";
 import type { SessionRole } from "./return-to";
 
@@ -37,6 +38,7 @@ function clear(): void {
     storage.removeItem(ACCOUNT_LISTENING_KEY);
     storage.removeItem(KEY);
   });
+  forgetPapers();
 }
 
 /** At each sign-in. An admin has the panel, which asks anyway, and takes the place of a student. */
@@ -80,6 +82,7 @@ export function checkAccount(): boolean {
   } finally {
     leaving = false;
     own = accountMark();
+    forgetPapers();
   }
   return false;
 }

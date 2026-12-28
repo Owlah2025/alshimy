@@ -6,8 +6,11 @@ import { accountMark, checkAccount, forgetAccount, hasAccountMark, leaveAccount,
 import { clearSession, resetSessionForTest, setSession, type AuthenticatedSession } from "./session";
 
 const kept = new Map<string, string>();
+/** What this tab alone keeps. */
+const ofTheTab = new Map<string, string>();
 beforeEach(() => {
   kept.clear();
+  ofTheTab.clear();
   resetAccountForTest();
   resetSessionForTest();
   (globalThis as { window?: unknown }).window = {
@@ -15,6 +18,13 @@ beforeEach(() => {
       getItem: (key: string) => kept.get(key) ?? null,
       setItem: (key: string, value: string) => void kept.set(key, value),
       removeItem: (key: string) => void kept.delete(key),
+    },
+    sessionStorage: {
+      get length() {
+        return ofTheTab.size;
+      },
+      key: (at: number) => [...ofTheTab.keys()][at] ?? null,
+      removeItem: (key: string) => void ofTheTab.delete(key),
     },
   };
 });
@@ -121,6 +131,29 @@ test("a tab finds out that the account it began with is gone, once, and is told 
     assert.deepEqual(told, [[true, false]]);
     assert.deepEqual([checkAccount(), told.length, accountMark()], [true, 1, next]);
     off();
+  }
+});
+
+test("what was typed into an exam goes with the account, at every way out (FR-015)", () => {
+  const typed = "alshimy.paper.v1.an-attempt";
+  const ways: Record<string, () => void> = {
+    "signing out here": forgetAccount,
+    "somebody else signs in here": () => markAccount("STUDENT"),
+    "signing out in another tab": () => {
+      elsewhere(null);
+      checkAccount();
+    },
+  };
+  for (const [way, leave] of Object.entries(ways)) {
+    elsewhere("1");
+    resetAccountForTest();
+    checkAccount();
+    ofTheTab.set(typed, "an essay");
+    ofTheTab.set("alshimy.code.v1.signup", "a code");
+    checkAccount();
+    assert.equal(ofTheTab.has(typed), true, way);
+    leave();
+    assert.deepEqual([...ofTheTab.keys()], ["alshimy.code.v1.signup"], way);
   }
 });
 
