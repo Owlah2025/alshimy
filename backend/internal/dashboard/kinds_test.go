@@ -54,6 +54,16 @@ var withoutSentence = map[string]string{
 	"QUESTION_FEATURED":          "an order",
 	"QUESTION_WORDING_CHANGED":   "a correction",
 	"QUESTION_ANSWER_SENT_AGAIN": "the state of the delivery says it",
+
+	"EXAM_CREATED":            "an empty draft: the board says when it is published",
+	"EXAM_SETTINGS_CHANGED":   "a step of building an exam",
+	"EXAM_QUESTION_ADDED":     "a step of building an exam",
+	"EXAM_QUESTION_CHANGED":   "a step of building an exam",
+	"EXAM_QUESTION_REMOVED":   "a step of building an exam",
+	"EXAM_REORDERED":          "a step of building an exam",
+	"EXAM_DRAFT_DISCARDED":    "a step of building an exam",
+	"EXAM_RESULTS_DOWNLOADED": "a look, and nothing changed",
+	"ATTEMPT_SCORED":          "a step of grading",
 }
 
 // Every kind that the code writes has a sentence or a reason for none (FR-041).
@@ -88,13 +98,14 @@ var parts = map[string][]string{
 	"v.action":         {"CATEGORY", "ITEM_TYPE"},
 	"stateActions[to]": {"UNPUBLISHED", "PUBLISHED", "HIDDEN"},
 	"action":           {"QUESTION_PUBLISHED", "QUESTION_WORDING_CHANGED"},
+	"change":           {"EXAM_QUESTION_ADDED", "EXAM_QUESTION_CHANGED"},
 }
 
 var (
 	aKind      = regexp.MustCompile(`^"[A-Z][A-Z0-9_]*"$`)
 	inSQL      = regexp.MustCompile(`'([A-Z][A-Z0-9_]*)'`)
-	notAKind   = []string{"SYSTEM", "IDENTITY_AND_ACCESS", "ACCOUNT", "SETTINGS", "ADMIN_ENTRY", "MEDIA_AND_ASSETS", "MEDIA_ASSET_VERSION", "CHANGE_REQUIRED", "ACTIVE"}
-	kindIsItem = map[string]int{"audit": 3, "appendMediaAudit": 4}
+	notAKind   = []string{"SYSTEM", "ADMIN", "STUDENTS", "IDENTITY_AND_ACCESS", "ACCOUNT", "SETTINGS", "ADMIN_ENTRY", "MEDIA_AND_ASSETS", "MEDIA_ASSET_VERSION", "CHANGE_REQUIRED", "ACTIVE"}
+	kindIsItem = map[string]int{"audit": 3, "auditAttempt": 3, "auditStudent": 4, "appendMediaAudit": 4, "keep": 5}
 )
 
 // writtenKinds reads the program itself: each call that writes an entry, and each

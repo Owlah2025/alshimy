@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { activeBottomItem, bottomItems, openItems } from "@/components/layout/navigation";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
+import { useBars } from "./bars";
 
 /** The open places share the width equally. */
 const places = openItems(bottomItems);
@@ -18,6 +19,7 @@ const itemBox = "flex min-h-16 flex-col items-center justify-center gap-[3px] te
 export function BottomNav() {
   const pathname = usePathname() ?? "/";
   const active = activeBottomItem(pathname);
+  if (!useBars()) return null;
 
   return (
     <nav
@@ -53,6 +55,7 @@ export function BottomNav() {
  * the bar at any text size and above any home indicator, and the bar never covers the end of a page.
  */
 export function BottomNavSpace() {
+  if (!useBars()) return null;
   return (
     <div aria-hidden className="invisible grid auto-cols-fr grid-flow-col pb-[env(safe-area-inset-bottom)] lg:hidden">
       {places.map((item) => (

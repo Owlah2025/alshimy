@@ -1,3 +1,4 @@
+import { WithBars } from "@/components/layout/bars";
 import { BottomNav, BottomNavSpace } from "@/components/layout/bottom-nav";
 import { DesktopHeader } from "@/components/layout/desktop-header";
 import { SiteFooter } from "@/components/layout/site-footer";
@@ -17,7 +18,9 @@ export function PublicFrame({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-dvh flex-col bg-background">
         <DesktopHeader />
         {children}
-        <SiteFooter />
+        <WithBars>
+          <SiteFooter />
+        </WithBars>
         <MiniPlayerSpace />
         <BottomNavSpace />
         <div className="fixed inset-x-0 bottom-0 z-40">

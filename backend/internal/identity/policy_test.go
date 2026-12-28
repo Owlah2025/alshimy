@@ -36,6 +36,20 @@ func TestRestrictedBootstrapAdminIsDeniedEverythingButPasswordChange(t *testing.
 	}
 }
 
+// A deleted account can do nothing at all, whatever its role or password said
+// before (BR-D2).
+func TestADeletedAccountMayDoNothing(t *testing.T) {
+	for _, role := range []Role{RoleStudent, RoleAdmin} {
+		for _, cred := range []CredentialState{CredentialActive, CredentialChangeRequired} {
+			for _, c := range AllCapabilities {
+				if d := Authorize(principal(role, StatusDeleted, cred), c); d.Allowed || d.Reason != DenyAccountDeleted {
+					t.Errorf("deleted %s/%s/%s = %+v, want denial with %q", role, cred, c, d, DenyAccountDeleted)
+				}
+			}
+		}
+	}
+}
+
 // Suspension outranks the restricted principal's own password-change
 // permission. A suspended Account must not be able to act at all — including
 // to rehabilitate itself.
@@ -79,12 +93,12 @@ func TestRoleCapabilityMatrix(t *testing.T) {
 		RoleAdmin: {
 			CapPasswordChange: true, CapSessionTerminate: true,
 			CapAdminOperations: true, CapSecurityOperations: true,
-			CapContentManagement: true,
+			CapContentManagement: true, CapOwnLearning: false,
 		},
 		RoleStudent: {
 			CapPasswordChange: true, CapSessionTerminate: true,
 			CapAdminOperations: false, CapSecurityOperations: false,
-			CapContentManagement: false,
+			CapContentManagement: false, CapOwnLearning: true,
 		},
 	}
 
@@ -106,19 +120,10 @@ func TestRoleCapabilityMatrix(t *testing.T) {
 	}
 }
 
-// An unverified Account can only manage its own credential and session. It is
-// not yet a participant in anything else.
-func TestUnverifiedAccountIsLimited(t *testing.T) {
-	p := principal(RoleStudent, StatusPendingVerification, CredentialActive)
-
-	if !Authorize(p, CapPasswordChange).Allowed {
-		t.Error("an unverified Account could not change its password")
-	}
-	if !Authorize(p, CapSessionTerminate).Allowed {
-		t.Error("an unverified Account could not end its session")
-	}
-	if d := Authorize(p, CapAdminOperations); d.Allowed || d.Reason != DenyAccountUnverified {
-		t.Errorf("unverified admin access = %+v, want denial with %q", d, DenyAccountUnverified)
+// A student who has to change the password first has nothing under /me either.
+func TestOwnLearningNeedsAPasswordInOrder(t *testing.T) {
+	if d := Authorize(principal(RoleStudent, StatusActive, CredentialChangeRequired), CapOwnLearning); d.Allowed || d.Reason != DenyPasswordChangeRequired {
+		t.Errorf("own learning with a password to change = %+v, want denial with %q", d, DenyPasswordChangeRequired)
 	}
 }
 
@@ -132,7 +137,7 @@ func TestIncoherentPrincipalIsDenied(t *testing.T) {
 		{"no account ID", Principal{Role: RoleAdmin, Status: StatusActive, CredentialState: CredentialActive}},
 		{"unknown role", principal("SUPERUSER", StatusActive, CredentialActive)},
 		{"a third role", principal("TEACHER", StatusActive, CredentialActive)},
-		{"unknown status", principal(RoleAdmin, "DELETED", CredentialActive)},
+		{"unknown status", principal(RoleAdmin, "PENDING_VERIFICATION", CredentialActive)},
 		{"unknown credential state", principal(RoleAdmin, StatusActive, "EXPIRED")},
 		{"zero value", Principal{}},
 	}
@@ -172,7 +177,7 @@ func TestUnknownCapabilityIsDenied(t *testing.T) {
 // unlabelled default on a combination nobody wrote a test for.
 func TestPolicyIsTotal(t *testing.T) {
 	roles := []Role{RoleStudent, RoleAdmin}
-	statuses := []AccountStatus{StatusPendingVerification, StatusActive, StatusSuspended}
+	statuses := []AccountStatus{StatusDeleted, StatusActive, StatusSuspended}
 	creds := []CredentialState{CredentialActive, CredentialChangeRequired}
 
 	combinations := 0

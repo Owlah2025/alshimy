@@ -26,6 +26,14 @@ const nouns = {
   video: { zero: "0 فيديو", one: "فيديو واحد", two: "2 فيديو", few: "فيديو", many: "فيديو", other: "فيديو" },
   // «اسأل الشيخ» speaks the dialect too: «الحد سؤالين في اليوم» (BR-Q3).
   question: { zero: "0 سؤال", one: "سؤال واحد", two: "سؤالين", few: "أسئلة", many: "سؤال", other: "سؤال" },
+  // «باقي لك 4 محاولات»
+  attempt: { zero: "0 محاولة", one: "محاولة واحدة", two: "محاولتين", few: "محاولات", many: "محاولة", other: "محاولة" },
+  // The points of a question and of an exam: «درجة», «5 درجات» (AdminExam artboard).
+  point: { zero: "0 درجة", one: "درجة", two: "درجتين", few: "درجات", many: "درجة", other: "درجة" },
+  // The rules of an exam: «فيه 5 أسئلة اختيار وسؤالين مقاليين» (Exam artboard).
+  choiceQuestion: { zero: "0 سؤال اختيار", one: "سؤال اختيار", two: "سؤالين اختيار", few: "أسئلة اختيار", many: "سؤال اختيار", other: "سؤال اختيار" },
+  essayQuestion: { zero: "0 سؤال مقالي", one: "سؤال مقالي", two: "سؤالين مقاليين", few: "أسئلة مقالية", many: "سؤال مقالي", other: "سؤال مقالي" },
+  student: { zero: "0 طالب", one: "طالب واحد", two: "طالبين", few: "طلاب", many: "طالب", other: "طالب" },
   // «3 ردود هتتبعت بكرة», on the board of the panel.
   adminAnswer: { zero: "0 رد", one: "رد واحد", two: "ردين", few: "ردود", many: "رد", other: "رد" },
   // The last seconds of a recording: «باقي 30 ثانية».

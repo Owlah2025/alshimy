@@ -2,6 +2,7 @@ import "server-only";
 
 import { notFound } from "next/navigation";
 import { adminRead, gatedRead } from "@/lib/identity/require-admin";
+import type { WholeAttempt } from "./admin-attempts";
 import type { OwnSession } from "./identity";
 
 /**
@@ -20,4 +21,11 @@ export async function adminGet<T>(path: string, query: Record<string, string | u
 export async function ownSessions(): Promise<OwnSession[]> {
   const response = await gatedRead("/sessions");
   return ((await response.json()) as { data: OwnSession[] }).data;
+}
+
+/** An attempt with everything in it, or until when it runs at the latest (spec 007). */
+export async function readAttempt(id: string): Promise<WholeAttempt | { ends_at: string }> {
+  const response = await gatedRead(`/admin/attempts/${encodeURIComponent(id)}`, { conflicts: true });
+  if (response.status === 404) notFound();
+  return (await response.json()) as WholeAttempt | { ends_at: string };
 }

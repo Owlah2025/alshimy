@@ -206,7 +206,6 @@ type AdmissionSettings struct {
 	protectedPayloadKeyVersion string
 
 	anonymousSessionTTL        time.Duration
-	verificationTokenTTL       time.Duration
 	emailOTPTTL                time.Duration
 	passwordResetTokenTTL      time.Duration
 	rateLimitTimeout           time.Duration
@@ -224,7 +223,6 @@ func (a AdmissionSettings) Reason() string                         { return a.ca
 func (a AdmissionSettings) PasswordScreenMode() PasswordScreenMode { return a.passwordScreenMode }
 func (a AdmissionSettings) ProtectedPayloadKeyVersion() string     { return a.protectedPayloadKeyVersion }
 func (a AdmissionSettings) AnonymousSessionTTL() time.Duration     { return a.anonymousSessionTTL }
-func (a AdmissionSettings) VerificationTokenTTL() time.Duration    { return a.verificationTokenTTL }
 func (a AdmissionSettings) PasswordResetTokenTTL() time.Duration   { return a.passwordResetTokenTTL }
 func (a AdmissionSettings) RateLimitTimeout() time.Duration        { return a.rateLimitTimeout }
 func (a AdmissionSettings) CompromisedPasswordTimeout() time.Duration {
@@ -240,10 +238,13 @@ func (a AdmissionSettings) ProtectedPayloadKey() Secret       { return a.protect
 // secret so rotating it invalidates only live verification challenges.
 func (a AdmissionSettings) EmailOTPPepper() Secret { return a.emailOTPPepper }
 
-// EmailOTPTTL is deliberately far shorter than VerificationTokenTTL. A link is
-// a long random secret a Student may open hours later from another device; a
-// six-digit code is read off a screen within a minute, and every extra minute
-// it stays live is more time an online guesser has against a small space.
+// emailCodeLife is a rule and a text at once (spec 007, FR-003): whoever changes it
+// changes both emails and the page of the code as well.
+const emailCodeLife = 10 * time.Minute
+
+// EmailOTPTTL is short on purpose: a six-digit code is read off a screen within a
+// minute, and every extra minute it stays live is more time an online guesser has
+// against a small space.
 func (a AdmissionSettings) EmailOTPTTL() time.Duration { return a.emailOTPTTL }
 
 // LoginAdmissionSettings bounds the only public path that performs password
@@ -693,15 +694,14 @@ func LoadFrom(lookup Lookup, resolver SecretResolver) (*Config, error) {
 		passwordAdapterApproved:    passwordAdapterApproved,
 		protectedPayloadKeyVersion: p.str("OUTBOX_PROTECTED_PAYLOAD_KEY_VERSION", ""),
 		anonymousSessionTTL:        p.duration("ANONYMOUS_SESSION_TTL", 30*time.Minute),
-		verificationTokenTTL:       p.duration("VERIFICATION_TOKEN_TTL", 24*time.Hour),
 		// Ten minutes: long enough for a mail hop and a distracted reader,
 		// short enough that a live six-digit challenge is never sitting in a
 		// mailbox overnight.
-		emailOTPTTL: p.duration("EMAIL_OTP_TTL", 10*time.Minute),
+		emailOTPTTL: p.duration("EMAIL_OTP_TTL", emailCodeLife),
 		// Shorter than email verification on purpose: a reset secret replaces a
 		// password, so its window of usefulness to an attacker who reaches the
 		// mailbox is worth less time.
-		passwordResetTokenTTL:      p.duration("PASSWORD_RESET_TOKEN_TTL", time.Hour),
+		passwordResetTokenTTL:      p.duration("PASSWORD_RESET_TOKEN_TTL", 15*time.Minute),
 		rateLimitTimeout:           p.duration("ADMISSION_RATE_LIMIT_TIMEOUT", 100*time.Millisecond),
 		compromisedPasswordTimeout: p.duration("COMPROMISED_PASSWORD_TIMEOUT", 3*time.Second),
 		anonymousCookieSigningKey:  secrets["ANONYMOUS_COOKIE_SIGNING_KEY"],
@@ -735,7 +735,6 @@ type admissionCapabilityInput struct {
 	passwordAdapterApproved    bool
 	protectedPayloadKeyVersion string
 	anonymousSessionTTL        time.Duration
-	verificationTokenTTL       time.Duration
 	emailOTPTTL                time.Duration
 	passwordResetTokenTTL      time.Duration
 	rateLimitTimeout           time.Duration
@@ -753,7 +752,6 @@ func admissionCapability(in admissionCapabilityInput, p *parser) AdmissionSettin
 		passwordScreenMode:         in.passwordScreenMode,
 		protectedPayloadKeyVersion: in.protectedPayloadKeyVersion,
 		anonymousSessionTTL:        in.anonymousSessionTTL,
-		verificationTokenTTL:       in.verificationTokenTTL,
 		emailOTPTTL:                in.emailOTPTTL,
 		passwordResetTokenTTL:      in.passwordResetTokenTTL,
 		rateLimitTimeout:           in.rateLimitTimeout,
@@ -1042,7 +1040,6 @@ func (c *Config) validate(p *parser) {
 		{"UPLOAD_URL_EXPIRY", c.uploadURLExpiry},
 		{"MEDIA_PROCESSING_TIMEOUT", c.mediaProcessingTimeout},
 		{"ANONYMOUS_SESSION_TTL", c.admission.anonymousSessionTTL},
-		{"VERIFICATION_TOKEN_TTL", c.admission.verificationTokenTTL},
 		{"EMAIL_OTP_TTL", c.admission.emailOTPTTL},
 		{"PASSWORD_RESET_TOKEN_TTL", c.admission.passwordResetTokenTTL},
 		{"ADMISSION_RATE_LIMIT_TIMEOUT", c.admission.rateLimitTimeout},
@@ -1053,6 +1050,9 @@ func (c *Config) validate(p *parser) {
 		if d.v <= 0 {
 			p.errf("%s must be positive", d.name)
 		}
+	}
+	if ttl := c.admission.emailOTPTTL; ttl > 0 && ttl != emailCodeLife {
+		p.errf("EMAIL_OTP_TTL must be 10m: the emails and the pages say that a code is good for 10 minutes")
 	}
 	if c.loginAdmission.verificationConcurrency <= 0 {
 		p.errf("LOGIN_PASSWORD_VERIFY_CONCURRENCY must be positive")

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { playsNote, todoCards } from "@/lib/admin/board";
+import { accountsNote, playsNote, todoCards, type PlaysNote } from "@/lib/admin/board";
 import { readBoard, type Board } from "@/lib/api/dashboard";
 import { wholeDayInCairo } from "@/lib/formatters/relative-day";
 import { since } from "@/lib/formatters/since";
@@ -44,6 +44,11 @@ export function BoardScreen({ initial, readMS, sheikh }: { initial: Board; readM
         </div>
         <OnTheSite board={board} sheikh={sheikh} />
       </header>
+      {board.attention.guessed.length > 0 ? (
+        <p data-testid="board-guessed" className="rounded-[10px] bg-badge-youtube px-4 py-3 text-small font-medium text-badge-youtube-foreground">
+          {words.guessed(board.attention.guessed)}
+        </p>
+      ) : null}
       <TodoCards cards={todoCards(board.attention, board.services.video.link, now)} />
       <div className="flex flex-wrap items-start gap-5">
         <div className="flex min-w-0 flex-[999_1_460px] flex-col gap-5">
@@ -83,19 +88,29 @@ function LastWeek({ week }: { week: Board["week"] }) {
       <h2 id="board-week" className={cn(headingClass, "mb-2.5")}>
         {words.week}
       </h2>
-      <dl data-testid="board-week" className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border">
+      <dl data-testid="board-week" className="grid grid-cols-2 gap-px sm:grid-cols-4 overflow-hidden rounded-lg border border-border bg-border">
         <Fact label={words.plays} value={week.plays}>
-          {plays === null ? null : (
-            <span className={plays.better ? "text-badge-completed-foreground" : undefined}>
-              {plays.change === null ? null : <bdi dir="ltr">{plays.change}</bdi>} {plays.text}
-            </span>
-          )}
+          {plays === null ? null : <Change note={plays} />}
+        </Fact>
+        <Fact label={words.accounts} value={week.accounts}>
+          <Change note={accountsNote(week)} />
         </Fact>
         <Fact label={words.answered} value={week.questions_answered}>
           {week.questions_answered > week.questions_received ? words.received(received) : words.ofReceived(received)}
         </Fact>
+        <Fact label={words.exams} value={week.exams_submitted}>
+          {week.exams_submitted === 0 ? null : words.passed(week.exams_passed)}
+        </Fact>
       </dl>
     </section>
+  );
+}
+
+function Change({ note: { change, text, better } }: { note: PlaysNote }) {
+  return (
+    <span className={better ? "text-badge-completed-foreground" : undefined}>
+      {change === null ? null : <bdi dir="ltr">{change}</bdi>} {text}
+    </span>
   );
 }
 

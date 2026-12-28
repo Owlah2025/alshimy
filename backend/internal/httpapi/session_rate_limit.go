@@ -49,6 +49,10 @@ func loginRateIdentifier(c *gin.Context) string {
 	return rateLimitEmailIdentifier(request.Email)
 }
 
+// signedInAccount is for a limit that a new sign-in must not begin again. It
+// needs requireAuth before it.
+func signedInAccount(c *gin.Context) string { return c.GetString(ctxUserIDKey) }
+
 func sessionRateIdentifier(c *gin.Context) string {
 	if digest := c.GetString(sessionCredentialDigestContextKey); digest != "" {
 		return digest

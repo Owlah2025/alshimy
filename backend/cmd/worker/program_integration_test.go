@@ -185,6 +185,7 @@ func TestOnlyAWorkerThatBeginsEmptiesTheScratchFolder(t *testing.T) {
 		}
 	}
 
+	oldForms, overdue := oldAndNewForms(t), attemptThatIsOver(t)
 	worker := run(nil)
 	log, err := worker.StdoutPipe()
 	if err != nil {
@@ -202,10 +203,96 @@ func TestOnlyAWorkerThatBeginsEmptiesTheScratchFolder(t *testing.T) {
 			if there(filepath.Dir(atWork)) || !there(other) {
 				t.Errorf("when the worker is ready, its leftover is there: %v, and a file of somebody else: %v", there(atWork), there(other))
 			}
+			oldForms()
+			overdue()
 			_ = worker.Process.Signal(syscall.SIGTERM)
 		}
 	}
 	if err := worker.Wait(); err != nil || !ready {
 		t.Fatalf("the worker was ready: %v, and ended with %v", ready, err)
+	}
+}
+
+// attemptThatIsOver writes an attempt whose time ended a minute ago. What it returns
+// says whether the worker submitted it (spec 007, FR-029).
+func attemptThatIsOver(t *testing.T) func() {
+	t.Helper()
+	ctx := context.Background()
+	connection, err := pgx.Connect(ctx, programDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = connection.Close(ctx) })
+	if _, err := connection.Exec(ctx, `
+		WITH admin AS (
+			INSERT INTO accounts (normalized_email, email, role, status, display_name, email_verified_at)
+			VALUES ('admin@example.com', 'admin@example.com', 'ADMIN', 'ACTIVE', 'مشرف', now()) RETURNING id),
+		student AS (
+			INSERT INTO accounts (normalized_email, email, role, status, display_name, email_verified_at)
+			VALUES ('student@example.com', 'student@example.com', 'STUDENT', 'ACTIVE', 'محمد أحمد السيد', now()) RETURNING id),
+		subject AS (INSERT INTO categories (name, slug) VALUES ('حديث', 'حديث') RETURNING id),
+		one AS (
+			INSERT INTO series (title, slug, category_id, status, state, published_at, created_by, updated_by)
+			SELECT 'سلسلة تجريبية', 'one', subject.id, 'completed', 'published', now(), admin.id, admin.id FROM subject, admin RETURNING id),
+		exam AS (
+			INSERT INTO exams (series_id, pass_pct, draft, created_by, updated_by)
+			SELECT one.id, 60, '{"questions": []}', admin.id, admin.id FROM one, admin RETURNING id),
+		version AS (
+			INSERT INTO exam_versions (exam_id, number, series_title, content, questions, essays, points, essay_points, created_by, created_at)
+			SELECT exam.id, 1, 'سلسلة تجريبية', '{"questions": [{"id": "00000000-0000-4000-8000-000000000001", "kind": "true_false", "text": "سؤال تجريبي 1", "right": "true", "explanation": null}]}',
+			       1, 0, 1, 0, admin.id, now() FROM exam, admin RETURNING id, exam_id)
+		INSERT INTO exam_attempts (exam_id, version_id, account_id, started_at, deadline_at, pass_pct, question_order)
+		SELECT version.exam_id, version.id, student.id, now() - interval '21 minutes', now() - interval '1 minute', 60, '[]' FROM version, student`); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		var state string
+		for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+			if err := connection.QueryRow(ctx, `SELECT status || ' ' || COALESCE(submitted_by, '-') FROM exam_attempts`).Scan(&state); err != nil {
+				t.Error(err)
+				return
+			}
+			if state == "graded deadline" {
+				return
+			}
+		}
+		t.Errorf("the worker left the attempt %s", state)
+	}
+}
+
+// oldAndNewForms writes a form of 23 hours ago and one of now, with the lines that
+// the limits count. What it returns says whether the worker took the old form
+// away and nothing else (spec 007, FR-005).
+func oldAndNewForms(t *testing.T) func() {
+	t.Helper()
+	ctx := context.Background()
+	connection, err := pgx.Connect(ctx, programDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = connection.Close(ctx) })
+	if _, err := connection.Exec(ctx, `
+		INSERT INTO email_codes (purpose, address_key, decoy, code_digest, created_at, sent_at, expires_at)
+		SELECT 'signup', sha256('address'), true, sha256('code'), at, at, at + interval '10 minutes'
+		  FROM (VALUES (now()), (now() - interval '23 hours 1 minute')) AS asked (at)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connection.Exec(ctx, `
+		INSERT INTO email_code_requests (purpose, address_key, network_key, asked_at)
+		SELECT 'signup', sha256('address'), sha256('network'), now() - make_interval(hours => h) FROM (VALUES (0), (23), (25)) AS asked (h)`); err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		var forms, lines int
+		for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+			if err := connection.QueryRow(ctx, `SELECT (SELECT count(*) FROM email_codes), (SELECT count(*) FROM email_code_requests)`).Scan(&forms, &lines); err != nil {
+				t.Error(err)
+				return
+			}
+			if forms == 1 && lines == 2 {
+				return
+			}
+		}
+		t.Errorf("the worker left %d forms and %d lines, want 1 and 2", forms, lines)
 	}
 }

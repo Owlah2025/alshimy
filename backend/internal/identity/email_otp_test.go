@@ -2,10 +2,13 @@ package identity
 
 import (
 	"bytes"
+	"crypto/rand"
 	"crypto/sha256"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 )
@@ -19,6 +22,20 @@ func testPepper(t *testing.T, fill byte) EmailOTPPepper {
 	return pepper
 }
 
+// issued makes a code as EmailCodes does.
+func issued(t *testing.T, pepper EmailOTPPepper) (id, code string, digest []byte) {
+	t.Helper()
+	code, err := randomNumericCode(rand.Reader, emailOTPDigits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id = uuid.NewString()
+	if digest, err = pepper.digestFor(emailOTPDomain, id, code); err != nil {
+		t.Fatal(err)
+	}
+	return id, code, digest
+}
+
 func TestEmailOTPPepperRefusesShortKeyMaterial(t *testing.T) {
 	for _, length := range []int{0, 1, 31} {
 		if _, err := NewEmailOTPPepper(config.NewSecret(strings.Repeat("x", length))); err == nil {
@@ -29,15 +46,10 @@ func TestEmailOTPPepperRefusesShortKeyMaterial(t *testing.T) {
 
 func TestIssuedCodeIsSixDigitsAndUniformOverTheSpace(t *testing.T) {
 	pepper := testPepper(t, 'k')
-	now := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
 	counts := map[byte]int{}
 	const draws = 2000
 	for i := 0; i < draws; i++ {
-		otp, err := newEmailOTP(emailOTPOptions{Pepper: pepper, Now: now, TTL: time.Minute})
-		if err != nil {
-			t.Fatalf("newEmailOTP: %v", err)
-		}
-		code := otp.Code.Expose()
+		_, code, _ := issued(t, pepper)
 		if len(code) != emailOTPDigits {
 			t.Fatalf("code %q is not %d digits", code, emailOTPDigits)
 		}
@@ -68,28 +80,19 @@ func TestIssuedCodeIsSixDigitsAndUniformOverTheSpace(t *testing.T) {
 // server-held key material that never enters the row.
 func TestStoredDigestIsNotAPlainHashOfTheCode(t *testing.T) {
 	pepper := testPepper(t, 'k')
-	otp, err := newEmailOTP(emailOTPOptions{
-		Pepper: pepper, Now: time.Now().UTC(), TTL: time.Minute,
-	})
+	id, code, digest := issued(t, pepper)
+	plain := sha256.Sum256([]byte(code))
+	if bytes.Equal(digest, plain[:]) {
+		t.Fatal("the stored digest is a bare SHA-256 of the code")
+	}
+	// And the right code with the wrong key must not find it either.
+	other := testPepper(t, 'q')
+	guess, err := other.digestFor(emailOTPDomain, id, code)
 	if err != nil {
 		t.Fatal(err)
 	}
-	code := otp.Code.Expose()
-	plain := sha256.Sum256([]byte(code))
-	if bytes.Equal(otp.Digest, plain[:]) {
-		t.Fatal("the stored digest is a bare SHA-256 of the code")
-	}
-	// And exhausting the space with the wrong key must not find it either.
-	other := testPepper(t, 'q')
-	for candidate := 0; candidate < 1000; candidate++ {
-		guess, err := other.digest(otp.ChallengeID, code)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if bytes.Equal(guess, otp.Digest) {
-			t.Fatal("a different pepper reproduced the stored digest")
-		}
-		break
+	if bytes.Equal(guess, digest) {
+		t.Fatal("a different pepper reproduced the stored digest")
 	}
 }
 
@@ -98,38 +101,31 @@ func TestStoredDigestIsNotAPlainHashOfTheCode(t *testing.T) {
 // becoming a general forgery.
 func TestDigestIsBoundToItsChallenge(t *testing.T) {
 	pepper := testPepper(t, 'k')
-	now := time.Now().UTC()
-	first, err := newEmailOTP(emailOTPOptions{Pepper: pepper, Now: now, TTL: time.Minute})
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := newEmailOTP(emailOTPOptions{Pepper: pepper, Now: now, TTL: time.Minute})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if first.ChallengeID == second.ChallengeID {
+	first, code, digest := issued(t, pepper)
+	second, _, _ := issued(t, pepper)
+	if first == second {
 		t.Fatal("two challenges share an identifier")
 	}
-	if pepper.MatchesEmailOTP(second.ChallengeID, first.Code.Expose(), first.Digest) {
+	if pepper.matches(emailOTPDomain, second, code, digest) {
 		t.Fatal("a code matched a digest under the wrong challenge")
 	}
-	if !pepper.MatchesEmailOTP(first.ChallengeID, first.Code.Expose(), first.Digest) {
+	// Nor does a code of a sign-up open the form for a new password.
+	if pepper.matches(codeKinds[resetCode].digestDomain, first, code, digest) {
+		t.Fatal("a code matched a digest under the wrong purpose")
+	}
+	if !pepper.matches(emailOTPDomain, first, code, digest) {
 		t.Fatal("a code did not match its own digest")
 	}
 }
 
 func TestMatchesRejectsEveryWrongCode(t *testing.T) {
 	pepper := testPepper(t, 'k')
-	otp, err := newEmailOTP(emailOTPOptions{Pepper: pepper, Now: time.Now().UTC(), TTL: time.Minute})
-	if err != nil {
-		t.Fatal(err)
-	}
-	code := otp.Code.Expose()
+	id, code, digest := issued(t, pepper)
 	for _, wrong := range []string{"000000", "999999", code[:5] + string(rune('0'+(int(code[5]-'0')+1)%10)), "", "12345", "1234567"} {
 		if wrong == code {
 			continue
 		}
-		if pepper.MatchesEmailOTP(otp.ChallengeID, wrong, otp.Digest) {
+		if pepper.matches(emailOTPDomain, id, wrong, digest) {
 			t.Fatalf("wrong code %q matched", wrong)
 		}
 	}
@@ -139,10 +135,10 @@ func TestMatchesRejectsEveryWrongCode(t *testing.T) {
 // accepts nothing, rather than silently degrading to an unkeyed digest.
 func TestUnusablePepperFailsClosed(t *testing.T) {
 	var absent EmailOTPPepper
-	if _, err := newEmailOTP(emailOTPOptions{Pepper: absent, Now: time.Now(), TTL: time.Minute}); err != ErrOTPUnavailable {
+	if _, err := absent.digestFor(emailOTPDomain, "11111111-1111-4111-8111-111111111111", "123456"); err != ErrOTPUnavailable {
 		t.Fatalf("issuing with no pepper returned %v, want ErrOTPUnavailable", err)
 	}
-	if absent.MatchesEmailOTP("11111111-1111-4111-8111-111111111111", "123456", make([]byte, 32)) {
+	if absent.matches(emailOTPDomain, "11111111-1111-4111-8111-111111111111", "123456", make([]byte, 32)) {
 		t.Fatal("a match succeeded with no pepper")
 	}
 }
@@ -182,6 +178,10 @@ func TestMaskEmailShowsEnoughToRecogniseAndNotEnoughToRead(t *testing.T) {
 		"not-an-address":       "***",
 		"@example.com":         "***",
 		"user@localhost":       "us***@***",
+		// A pasted address can begin with a direction mark of three bytes. Cut in
+		// half, it showed broken characters on the page (note c668e35).
+		"\u200Fahmed@example.com":        "ah***@e***.com",
+		"\u2067 ahmed@example.com\u2069": "ah***@e***.com",
 	}
 	for input, want := range cases {
 		if got := MaskEmail(input); got != want {
@@ -198,14 +198,11 @@ func TestMaskEmailShowsEnoughToRecogniseAndNotEnoughToRead(t *testing.T) {
 // renders and the refusal the server applies on one clock.
 func TestResendCooldownIsDerivedFromIssueTime(t *testing.T) {
 	now := time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC)
-	otp, err := newEmailOTP(emailOTPOptions{Pepper: testPepper(t, 'k'), Now: now, TTL: 10 * time.Minute})
-	if err != nil {
-		t.Fatal(err)
+	challenge := (&EmailCodes{ttl: 10 * time.Minute}).challenge(signUpCode, "id", now)
+	if !challenge.ResendAvailableAt.Equal(now.Add(EmailOTPResendCooldown)) {
+		t.Fatalf("resend available at %v, want %v", challenge.ResendAvailableAt, now.Add(EmailOTPResendCooldown))
 	}
-	if !otp.ResendAvailableAt().Equal(now.Add(EmailOTPResendCooldown)) {
-		t.Fatalf("resend available at %v, want %v", otp.ResendAvailableAt(), now.Add(EmailOTPResendCooldown))
-	}
-	if !otp.ExpiresAt.Equal(now.Add(10 * time.Minute)) {
-		t.Fatalf("expiry %v, want %v", otp.ExpiresAt, now.Add(10*time.Minute))
+	if !challenge.ExpiresAt.Equal(now.Add(10 * time.Minute)) {
+		t.Fatalf("expiry %v, want %v", challenge.ExpiresAt, now.Add(10*time.Minute))
 	}
 }

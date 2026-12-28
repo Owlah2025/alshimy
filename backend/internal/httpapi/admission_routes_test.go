@@ -47,9 +47,8 @@ func mountedAdmissionRouterWithObserver(
 	}
 	endpointPolicies := make(map[string]ratelimit.Policy)
 	for _, endpoint := range []string{
-		"student-registrations", "email-verification-requests", "email-verifications",
-		"email-verification-codes", "email-verification-code-resends",
-		"password-reset-requests", "password-resets",
+		"student-registrations", "email-verification-codes", "email-verification-code-resends",
+		"password-reset-requests", "password-reset-codes", "password-resets",
 	} {
 		policy := ratelimit.AdmissionPolicy(endpoint)
 		policy.LocalMaxKeys = localMaxKeys
@@ -86,8 +85,9 @@ func mountedAdmissionRouterWithObserver(
 		})
 	}
 	v1 := router.Group("/api/v1")
+	mountAnonymousBootstrap(v1, foundation, recoveryFoundation.recovery.EmailUntil)
 	mountStudentAdmissionRoutes(v1, foundation)
-	mountRecoveryRoutes(v1, recoveryFoundation, false)
+	mountRecoveryRoutes(v1, recoveryFoundation)
 	return router
 }
 
@@ -115,8 +115,7 @@ func admittedRegistrationRequest(
 ) *http.Request {
 	t.Helper()
 	cookie, csrf := bootstrapAdmissionBrowser(t, router)
-	body := `{"display_name":"Nora Ahmed","email":"student@example.com",` +
-		`"password":"correct horse battery staple","locale":"ar"}`
+	body := `{"full_name":"نورة أحمد محمود","email":"student@example.com","password":"correct horse battery staple"}`
 	request := httptest.NewRequest(
 		http.MethodPost, "/api/v1/student-registrations", strings.NewReader(body),
 	)

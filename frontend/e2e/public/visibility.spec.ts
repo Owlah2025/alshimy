@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { signedInAdmin } from "./admin-api";
-import { lessonID, PUBLIC_PAGES, SECRET_ID, SECRET_TEXT, SHUJA, TAWHID } from "./pages";
+import { EXAM_TEXT, lessonID, PUBLIC_PAGES, SECRET_ID, SECRET_TEXT, SHUJA, TAWHID } from "./pages";
 import { STUDENT } from "../session/principals";
 import { signInWithSeededSession } from "../session/sign-in";
 import { inOneOrder } from "../../src/lib/api/e2e-page-data";
@@ -26,6 +26,9 @@ const SECRET_ADDRESSES = [
   "/lectures/SECRET-item-hidden",
   "/lectures/SECRET-item-deleted",
   "/category/SECRET-علم",
+  "/exams/SECRET-series-draft",
+  "/exams/SECRET-series-hidden",
+  "/exams/SECRET-series-deleted",
 ];
 
 test("no public page says anything of a secret record", async ({ request }) => {
@@ -34,6 +37,26 @@ test("no public page says anything of a secret record", async ({ request }) => {
     const source = await (await request.get(address)).text();
     expect(source.includes(SECRET_TEXT), `${address} shows a secret text`).toBe(false);
     expect(source.includes(SECRET_ID), `${address} shows a secret id or file`).toBe(false);
+  }
+});
+
+// Research R11: a question leaves the server only inside a started attempt (FR-023).
+test("no public page says anything of an exam but its numbers", async ({ request }) => {
+  const pages = [
+    ...PUBLIC_PAGES.map((page) => page.path),
+    `/series/${SHUJA.slug}`,
+    `/series/${SHUJA.slug}/1`,
+    `/exams/${SHUJA.slug}`,
+    "/sitemap.xml",
+    `/api/v1/search?q=${encodeURIComponent("سؤال تجريبي 1")}`,
+    `/api/v1/exams`,
+    `/api/v1/exams/${SHUJA.slug}`,
+  ];
+  for (const address of pages) {
+    const source = await (await request.get(address)).text();
+    // The search repeats the words itself.
+    const said = address.includes("/search?") ? source.replace('"query":"سؤال تجريبي 1"', "") : source;
+    expect(said.match(EXAM_TEXT)?.[0], address).toBeUndefined();
   }
 });
 

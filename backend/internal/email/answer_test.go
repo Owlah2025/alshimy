@@ -14,7 +14,7 @@ import (
 var writeCodes = flag.Bool("write-codes", false, "write the two emails with codes into testdata")
 
 // The answers got a second kind of content in the same shell (spec 006, T041).
-// The two emails with codes stay as they were, byte for byte.
+// The two emails with codes stay as spec 007 left them, byte for byte.
 func TestTheEmailsWithCodesAreAsTheyWere(t *testing.T) {
 	renderer := testRenderer(t)
 	for eventType, template := range eventTemplates {

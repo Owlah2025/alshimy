@@ -500,15 +500,15 @@ func TestTheSwitchOfTheIntake(t *testing.T) {
 func TestAdminsList(t *testing.T) {
 	f := newFixture(t)
 	student := f.account("student@example.test", "STUDENT", "ACTIVE")
-	unverified := f.account("unverified@example.test", "STUDENT", "PENDING_VERIFICATION")
+	stopped := f.account("stopped@example.test", "STUDENT", "SUSPENDED")
 
 	// The password of an existing account may be somebody else's, even when the
 	// address is verified, so listing it promotes nobody (BR-A6).
 	if added := f.add(" Student@Example.test "); added.Status != "pending" || !added.NeedsNewPassword || f.role(student) != "STUDENT" {
 		t.Fatalf("an existing student was promoted without a new password: %+v, %s", added, f.role(student))
 	}
-	if added := f.add("unverified@example.test"); added.Status != "pending" || added.NeedsNewPassword || f.role(unverified) != "STUDENT" {
-		t.Fatalf("an unverified account: %+v", added)
+	if added := f.add("stopped@example.test"); added.Status != "pending" || added.NeedsNewPassword || f.role(stopped) != "STUDENT" {
+		t.Fatalf("a stopped account: %+v", added)
 	}
 	// The direction marks came along with the paste.
 	if added := f.add("\u200Fnobody@example.test\u200F"); added.Email != "nobody@example.test" || added.Status != "pending" || added.NeedsNewPassword || added.Name != nil {

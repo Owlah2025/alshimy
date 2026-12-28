@@ -2,10 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { noteSignOutFrom, signOutInProgressAt, workspaceRedirect, workspaceRoleOf } from "./surface-access";
 
-test("names the role that owns the admin area", () => {
+test("names the role that owns the admin area and the student's account", () => {
   assert.equal(workspaceRoleOf("/admin"), "ADMIN");
   assert.equal(workspaceRoleOf("/admin/settings"), "ADMIN");
-  for (const path of ["/", "/series", "/me", "/auth/login", "/administration", "/ar/admin", "relative/admin"]) {
+  assert.equal(workspaceRoleOf("/me"), "STUDENT");
+  assert.equal(workspaceRoleOf("/me/attempts/1"), "STUDENT");
+  for (const path of ["/", "/series", "/media", "/auth/login", "/administration", "/ar/admin", "relative/admin"]) {
     assert.equal(workspaceRoleOf(path), null, `${path} is not a role area`);
   }
 });
@@ -19,6 +21,7 @@ test("a visitor with no session is asked to sign in and returned to the page aft
     workspaceRedirect({ path: "/admin/settings?tab=channels", resolution: "ANONYMOUS" }),
     "/auth/login?returnTo=%2Fadmin%2Fsettings%3Ftab%3Dchannels",
   );
+  assert.equal(workspaceRedirect({ path: "/me", resolution: "ANONYMOUS" }), "/auth/login?returnTo=%2Fme");
 });
 
 test("nothing moves a signed-in principal, an unresolved session, or a public page", () => {

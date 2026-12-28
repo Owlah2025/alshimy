@@ -40,6 +40,7 @@ type SeriesHeader struct {
 	Matn          *File   `json:"matn"`
 	ShareImageURL *string `json:"share_image_url"`
 	FirstNumber   *int    `json:"first_number"`
+	Exam          *Exam   `json:"exam"`
 }
 
 // LessonRow is a lesson in a list. HasVideo is true only for a source this
@@ -110,6 +111,7 @@ type Lesson struct {
 	Series   SeriesCard `json:"series"`
 	Previous *LessonRow `json:"previous"`
 	Next     *LessonRow `json:"next"`
+	Exam     *Exam      `json:"exam"`
 }
 
 // List is one page of a longer list.

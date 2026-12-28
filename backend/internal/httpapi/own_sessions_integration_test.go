@@ -18,8 +18,9 @@ type listedSessions struct {
 	} `json:"data"`
 }
 
-// FR-039 on the real router, database and permission policy.
-func TestAnAdminSeesAndEndsOnlyTheirOwnSessions(t *testing.T) {
+// FR-039 of 009 and FR-009 of 007 on the real router, database and permission
+// policy: an admin and a student each see and end only their own.
+func TestEverybodySeesAndEndsOnlyTheirOwnSessions(t *testing.T) {
 	pool := freshHTTPAdmissionPool(t)
 	for _, email := range []string{"first@example.com", "second@example.com", "student@example.com"} {
 		insertHTTPSessionAccount(t, pool, email, identity.StatusActive, true)
@@ -49,12 +50,6 @@ func TestAnAdminSeesAndEndsOnlyTheirOwnSessions(t *testing.T) {
 	here, csrf := signIn("first@example.com")
 	second, _ := signIn("second@example.com")
 	student, studentCSRF := signIn("student@example.com")
-
-	for _, method := range []string{http.MethodGet, http.MethodDelete} {
-		if refused := serveSessionRequest(router, sessionRequest(method, "/api/v1/sessions", student, studentCSRF)); refused.Code != http.StatusForbidden {
-			t.Fatalf("a student's %s = %d: %s", method, refused.Code, refused.Body.String())
-		}
-	}
 
 	list := func(cookie *http.Cookie) listedSessions {
 		answer := serveSessionRequest(router, sessionRequest(http.MethodGet, "/api/v1/sessions", cookie, ""))
@@ -91,5 +86,21 @@ func TestAnAdminSeesAndEndsOnlyTheirOwnSessions(t *testing.T) {
 	}
 	if got := list(second).Data; len(got) != 1 {
 		t.Fatalf("the second admin lost their session: %+v", got)
+	}
+
+	if got := list(student).Data; len(got) != 1 || !got[0].Current {
+		t.Fatalf("the student's list = %+v, want only their own", got)
+	}
+	phone, _ := signIn("student@example.com")
+	if ended := serveSessionRequest(router, sessionRequest(http.MethodDelete, "/api/v1/sessions", student, studentCSRF)); ended.Code != http.StatusNoContent {
+		t.Fatalf("a student ending all = %d: %s", ended.Code, ended.Body.String())
+	}
+	for name, cookie := range map[string]*http.Cookie{"the student's laptop": student, "the student's phone": phone} {
+		if after := serveSessionRequest(router, sessionRequest(http.MethodGet, "/api/v1/session", cookie, "")); after.Code != http.StatusUnauthorized {
+			t.Fatalf("%s still answers %d", name, after.Code)
+		}
+	}
+	if got := list(second).Data; len(got) != 1 {
+		t.Fatalf("a student ended an admin's session: %+v", got)
 	}
 }

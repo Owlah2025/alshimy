@@ -73,7 +73,8 @@ out; **later** means the spec named in the notes does it.
   - Players: YouTube iframe (privacy-enhanced domain), Gradex HLS player, custom audio player (Media Session API, speed, resume).
     The public site has one `<audio>`, in the public layout, so the sound goes on from page to page; one tab
     plays at a time (`BroadcastChannel`). What was heard and where it stopped stays in the browser's
-    `localStorage` and is never sent (003, FR-021; `007` adds the sync for students).
+    `localStorage` and is never sent (003, FR-021). While a student is signed in, a second store is used, filled from the server and sent on; signing
+    out removes it, and the device's own one is there again (007).
   - The voice recorder in the admin uses `MediaRecorder`.
 - **api (Go/Gin)**, REST JSON. Modules:
   `auth` · `content` · `media` · `youtube` · `live` · `questions` · `answers` · `telegram` · `exams` · `awards` · `schedule` · `settings` · `publicsite` · `audit`.
@@ -88,6 +89,10 @@ out; **later** means the spec named in the notes does it.
     - `youtube_videos`: the videos in use, each once a day
     - `nightly_backup` at 03:00 Cairo
     - `purge_asker_pii` hourly (`BR-D1`, 006)
+    - exams: every 5 seconds the attempts whose end is more than 30 seconds ago are submitted, and results that were released go
+      to Telegram. Both look into the database and use no queue, because a task that is lost with Redis would leave an exam open
+      (007)
+    - codes: hourly, forms older than 23 hours, lines of the limits older than 24, encrypted addresses older than 7 days (007)
     - the bot of Telegram: its name and whether its webhook is still ours, hourly (006)
     - the size of both storages, daily (006)
   - On-demand jobs:
@@ -122,7 +127,7 @@ site_settings      site_name, sheikh_name, sheikh_short_name, mosque_line, about
                    question_intro(=''), answers_by_telegram(=true)
 admin_entries      email UNIQUE, status[active|pending], account_id?, added_by?, added_at,
                    activated_at?                                  -- at most 4 rows (BR-A6);
-                   -- pending → active only at the end of a password reset by the emailed link
+                   -- pending → active only at the end of a password reset by the emailed code
 
 categories         name, slug, sort_order, version
 item_types         name, slug, sort_order, version                -- محاضرة / موعظة / خطبة (BR-C1)
@@ -156,11 +161,22 @@ media_asset_versions  asset, storage_object_key (private bucket), public_key? (p
 video_renditions   version, name[720p|480p], address of its list, width, height, bitrate
 item_attachments   item_id, asset_id, title, sort_order, version
 
-users              full_name, email, password_hash, email_verified_at,
-                   role[admin|student], name_locked_at?,
-                   telegram_chat_id?, status[active|disabled]
-email_codes        email, purpose[signup|reset], code_hash, expires_at, attempts
-playback_progress  user_id, item_id, position_sec, completed       -- PK(user_id,item_id)
+accounts           display_name (a student's full name), email, normalized_email UNIQUE, email_verified_at?,
+                   role[ADMIN|STUDENT], status[ACTIVE|SUSPENDED|DELETED],
+                   -- added in 007:
+                   name_locked_at?, telegram_chat_id?, telegram_linked_at?, telegram_dropped_at?,
+                   telegram_link_hash? UNIQUE, telegram_link_expires_at?
+                   -- a deleted account keeps its row, empty: the audit log and the security events name it, and only grow
+
+-- Built in 007. A form waits beside the code that was sent for it, and the code makes the account:
+email_codes        purpose[signup|reset], address_key(keyed hash), decoy(bool),
+                   normalized_email?, email?, full_name?, password_hash?,   -- an open sign-up only
+                   account_id?,                                             -- an open reset only
+                   code_digest, tries, sends, sent_at, expires_at, used_at?   -- deleted after 23 hours
+                   -- an address that cannot get a code has a row too, a decoy, so that no answer tells it apart
+email_code_requests  purpose, address_key, network_key, asked_at        -- one line a code; the limits of 24 hours count it
+listening_progress account_id, item_id, position_sec?, duration_sec?, position_at?,
+                   film_position_sec?, film_duration_sec?, film_position_at?, heard, heard_at?   -- PK(account_id, item_id)
 
 -- Built in 006. The only table with details of an asker is questions; they are emptied after 180 days:
 questions          request_id UNIQUE, code UNIQUE, track_hash UNIQUE, start_hash? UNIQUE,
@@ -181,17 +197,20 @@ public_voice_copies  key PK, released_at?                     -- recordings of p
 play_counts        day, item_id, plays                           -- BR-D3
 service_checks     name[telegram|storage|email|backup] PK, ok, detail, checked_at
 
-exams              series_id UNIQUE, version, duration_min, max_attempts, pass_pct,
-                   shuffle, reveal_policy[after_pass_or_last|after_each], published
-exam_questions     exam_id, version, type[mcq|true_false|essay], prompt, points,
-                   explanation?, max_chars?, grader_notes?, sort_order   -- grader_notes never sent to students
-exam_options       question_id, text, is_correct, sort_order
-exam_attempts      exam_id, exam_version, user_id, started_at, deadline_at,
-                   status[in_progress|pending_grading|graded], submitted_at?,
-                   auto_points?, essay_points?, total_points?, score_pct?, passed?,
-                   graded_by?, graded_at?                            -- BR-E8, BR-E11
-attempt_answers    attempt_id, question_id, option_id?, essay_text?, -- autosaved
-                   essay_points?, grader_comment?
+-- Built in 007. The questions of an exam are one document, and a published version is a copy that never changes: an exam is
+-- always read, shown and graded as a whole.
+exams              series_id? UNIQUE, duration_min?, max_attempts?, pass_pct(=60), shuffle(=true),
+                   reveal[final|each], draft(jsonb)?, published_version_id?, published_at?, published_by?, version
+exam_versions      exam_id, number, series_title, content(jsonb), questions, essays, points, essay_points
+                   -- content has the right answers, the explanations and the notes for graders: never sent as it is
+exam_attempts      exam_id, version_id, account_id, status[in_progress|pending_grading|graded],
+                   started_at, deadline_at, pass_pct, question_order(jsonb), holder, saved_seq, saved_at?,
+                   submitted_at?, submitted_by[student|deadline]?, auto_points?, essay_points?, passed?,
+                   graded_by?, graded_at?, release(=0), reopened_at?, version          -- BR-E8, BR-E11
+                   UNIQUE(exam_id, account_id) among attempts that are not graded
+attempt_answers    attempt_id, question_id, choice?, essay?, points?, comment?          -- PK(attempt_id, question_id)
+exam_notices       attempt_id, release, status[waiting|sending|sent|failed|unclear|cancelled], tries, …  -- PK of the first two
+public_exams       (a view) numbers of published exams, without a text; the only one that the public side reads
 
 award_templates    type[certificate|ijazah], version, background_asset_id,
                    signature_asset_id, html_template, active
@@ -245,6 +264,8 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 - The api has no token of the bot: it answers inside Telegram's own call. Only the worker has it, registers the webhook when it
   starts and looks every hour whether it is still ours. The token is part of every address at Telegram, so no error carries one.
 - **Linking** (`BR-Q7`, `BR-A5`):
+  0. For a student (007) the start token is `me_` and 32 random characters, good once and for ten minutes; the student's row
+     holds its hash. The beginning tells the webhook whose it is before it looks anywhere.
   1. The deep link `https://t.me/{bot}?start={token}` carries a 32-char `[A-Za-z0-9_-]` token that cannot be guessed. For a
      question it is computed with a key from its id, like the tracking link, and one does not lead to the other: the database
      holds only their hashes (006).
@@ -253,12 +274,17 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 - **Delivery:**
   - `sendMessage` (text + inline button to the tracking page or the linked lesson).
   - `sendVoice` (OGG/Opus) for voice answers.
-- **Failures:** a bot can only message users who started it. A 403 (blocked bot) → fall back to email (`BR-Q7`).
+- **Failures:** a bot can only message users who started it. A 403 (blocked bot) → fall back to email (`BR-Q7`). For a result
+  of an exam there is no email (`BR-T1`): the connection ends, and the result is in `/me`. A result goes out once at most: when
+  nobody knows whether Telegram took it, it is not sent again (007).
 
 ### 5.3 Email — Resend
 
 - Verified sending domain `alshimy.com` (SPF/DKIM/DMARC in Cloudflare DNS). Sender `no-reply@alshimy.com`.
 - Templates: signup code, reset code, answer notification (tracking link + text if short).
+- **Codes** (007): 6 digits, 10 minutes, 5 tries for sign-up and 3 for a new password. In 24 hours 6 for one address and purpose,
+  4 of them from one network, 30 from one network. They are counted in PostgreSQL and not in Redis, which may forget. At the
+  day's cap, or while Resend has paused the sending, the forms refuse everybody, before anything about the address is looked up.
 - The queue respects the free plan's **100/day** cap with priority ordering (`BR-T4`). The day begins at midnight UTC. Answers
   stop 20 emails before the cap, wait for the next day in their order, and never begin while a code is due (006).
 - Answers have their own ledger, `answer_deliveries`, which names the question and no address: the ledger of the codes can only
@@ -268,7 +294,7 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 ### 5.4 Cloudflare
 
 - DNS + proxy for `alshimy.com`. Caddy holds origin TLS (Full/strict).
-- **Turnstile:** verified by the API, once for each attempt, on sign-in, sign-up, the request for a verification code and the
+- **Turnstile:** verified by the API, once for each attempt, on sign-in, sign-up and the
   request for a password reset (009), and on `/ask` (006). When Cloudflare does not answer, these forms refuse; reading and
   listening go on.
 - **R2 custom domain** `media.alshimy.com` on the public bucket (requires the zone on Cloudflare).
@@ -342,6 +368,14 @@ audit_log          (Gradex)          jobs  (queue, if not in Gradex)
 - ffmpeg reads files that people upload: no network, a short list of formats, no key in its environment or in that of a process
   it could read, limits for time and pixels (005).
 - Secure HTTP-only cookies; CSRF protection on forms.
+- **Two boundaries**, each with a sweep over all its routes: the panel for admins (002), and `/me` for students (007). The second
+  one is also asked by another student, who gets 404 for everything that belongs to the first.
+- What a student gets of an exam has three shapes, for a running, a waiting and a graded attempt, built field by field. The type
+  of the stored question is never written into an answer, so a right answer cannot come along by itself (007).
+- **Who is signed in** may be asked 12,000 times a minute for the site and 3,000 times for a network, instead of 120 and 60 (009).
+  Every page that is loaded asks it once, and the students of one exam would otherwise lock each other out while their time runs.
+  Nothing under `/me` has a number for the site or for a network; one account is bounded by itself [ACCEPTED 2026-12-25, 007 Q9].
+- What cannot be undone asks for the password again: stopping, opening and deleting an account (007).
 - Telegram webhook secret.
 - Questions store neither the address of the network nor a hash of it. The limits of a day count with a keyed hash, for two days
   (006).

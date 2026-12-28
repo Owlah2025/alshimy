@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FileText } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
+import { ExamCard } from "@/components/exams/exam-card";
 import { ContinueButton, SeriesHeard } from "@/components/public/series-listening";
 import { JsonLd } from "@/components/public/json-ld";
 import { LessonRows } from "@/components/public/lesson-row";
@@ -17,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { readLessonNumbers, readLessons, readSeries } from "@/lib/api/public";
 import { pageParam, publicPath, textParam, type QueryValue } from "@/lib/api/public-params";
+import { shownAward } from "@/lib/awards";
 import { formatLessonDate } from "@/lib/formatters/lesson-date";
 import { todayInCairo } from "@/lib/formatters/relative-day";
 import { absoluteUrl, seriesHref } from "@/lib/public-links";
@@ -42,7 +44,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   });
 }
 
-/** `/series/{slug}` (SeriesDetail artboard, without the exam card until 005). */
+/** `/series/{slug}` (SeriesDetail artboard). */
 export default async function SeriesPage({ params, searchParams }: Props) {
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const newestFirst = textParam(query.order) === NEWEST;
@@ -58,7 +60,7 @@ export default async function SeriesPage({ params, searchParams }: Props) {
   const today = todayInCairo();
   const path = seriesHref(series.slug);
   const href = (view: { order: string; page?: number | "" }) => publicPath(["series", series.slug], view);
-  const award = words.award[series.award_type];
+  const award = words.award[shownAward(series.award_type)];
   const facts = seriesFacts(series);
   if (series.last_lesson_on) facts.push(words.lastLesson(formatLessonDate(series.last_lesson_on, today)));
 
@@ -119,6 +121,7 @@ export default async function SeriesPage({ params, searchParams }: Props) {
           </p>
         ) : null}
         <SeriesHeard series={series} />
+        {series.exam ? <ExamCard exam={series.exam} className="mt-4 max-w-[760px] lg:mt-6" /> : null}
         <div className="mt-5 flex items-center justify-between lg:mt-8">
           <h2 className="text-h2 text-heading">{words.lessons}</h2>
           {lessons.total > 1 ? (

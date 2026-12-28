@@ -10,9 +10,29 @@ import { stillFilm } from "../films";
 import { lessonID, LISTENED, NAWAWI } from "../public/pages";
 import { ADMIN } from "../session/principals";
 import { ADMIN_PAGE_PACE_MS, issueSession, signInWithSeededSession } from "../session/sign-in";
-import { ASK_STATES, DESK_STATES, FILM_STATES, INBOX_STATES, MAINTENANCE, opensMenu, OWN_STATES, TRACK_STATES, type Picture } from "./pages";
+import { openBuilder, openGrading, openStudent, showStudents } from "./exams";
+import {
+  ACCOUNT_STATES,
+  ASK_STATES,
+  ATTEMPT_STATES,
+  BUILD_STATES,
+  CARD_STATES,
+  DESK_STATES,
+  FILM_STATES,
+  GRADE_STATES,
+  INBOX_STATES,
+  MAINTENANCE,
+  opensMenu,
+  OWN_STATES,
+  SIGN_STATES,
+  START_STATES,
+  STUDENT_STATES,
+  TRACK_STATES,
+  type Picture,
+} from "./pages";
 import { openDesk, openInbox } from "./questions";
 import { animationsOver, goInside, writeOver } from "./steps";
+import { openAccount, openAttempt, openCard, openSigning, openStart, studentOf, studentPage } from "./students";
 
 /**
  * Shared by the review pictures (screenshots.spec.ts) and the layout baselines (baselines.spec.ts),
@@ -482,7 +502,14 @@ export async function openForPicture(context: BrowserContext, { route, status = 
   if (path.startsWith("/admin")) await new Promise((resolve) => setTimeout(resolve, ADMIN_PAGE_PACE_MS));
   // «الأجهزة المفتوح عليها حسابك» needs another device to show.
   if (path.endsWith("tab=admins")) issueSession(ADMIN);
-  const page = path.startsWith("/admin") ? await signInWithSeededSession(context, ADMIN) : await context.newPage();
+  const stateOf = <T extends string>(kind: string, states: readonly T[]) => states.find((state) => route.endsWith(`#${kind}-${state}`));
+  const account = stateOf("account", ACCOUNT_STATES);
+  const start = stateOf("start", START_STATES);
+  const card = stateOf("card", CARD_STATES);
+  const attempt = stateOf("attempt", ATTEMPT_STATES);
+  const student = studentOf(account ?? start ?? card ?? attempt);
+  if (student) await new Promise((resolve) => setTimeout(resolve, ADMIN_PAGE_PACE_MS));
+  const page = path.startsWith("/admin") ? await signInWithSeededSession(context, ADMIN) : student ? await studentPage(context, student) : await context.newPage();
   await page.clock.setFixedTime(FIXED_CLOCK);
   // next-themes follows the device unless a choice is stored; store none, so the project's colour
   // scheme decides the theme.
@@ -514,7 +541,20 @@ export async function openForPicture(context: BrowserContext, { route, status = 
   const track = TRACK_STATES.find((state) => route.endsWith(`#track-${state}`));
   const inbox = INBOX_STATES.find((state) => route.endsWith(`#inbox-${state}`));
   const desk = DESK_STATES.find((state) => route.endsWith(`#desk-${state}`));
-  if (route.endsWith("#films")) await openWithFilms(page, path, (number) => FILM_TABLE[number - 1] ?? {});
+  const sign = stateOf("sign", SIGN_STATES);
+  const build = stateOf("build", BUILD_STATES);
+  const grade = stateOf("grade", GRADE_STATES);
+  const known = stateOf("student", STUDENT_STATES);
+  if (path.endsWith("tab=students")) await showStudents(page);
+  if (sign) await openSigning(page, path, sign, FIXED_CLOCK);
+  else if (account) await openAccount(page, path, account, student!, holdOwnSessionsStill);
+  else if (start) await openStart(page, path, start);
+  else if (card) await openCard(page, path, card);
+  else if (attempt) await openAttempt(page, path, attempt);
+  else if (build) await openBuilder(page, path, build);
+  else if (grade) await openGrading(page, path, grade);
+  else if (known) await openStudent(page, path, known);
+  else if (route.endsWith("#films")) await openWithFilms(page, path, (number) => FILM_TABLE[number - 1] ?? {});
   else if (own) {
     await openOwnFilm(page, path, own);
     await animationsOver(page);
@@ -598,6 +638,7 @@ export async function openForPicture(context: BrowserContext, { route, status = 
     await page.getByLabel("رابط الفيديو").evaluate((element) => element.scrollIntoView({ block: "center" }));
     await page.mouse.move(0, 0);
   }
+  if (sign || account || start || card || attempt || build || grade || known) await page.mouse.move(0, 0);
   const asking = ASK_STATES.find((state) => route.endsWith(`#ask-${state}`));
   if (asking) await showAsking(page, asking);
   if (route.endsWith("#missing") || route.endsWith("#unfound")) {

@@ -91,7 +91,22 @@ orders are in [delivery.md](../specs/006-ask-the-sheikh/contracts/delivery.md), 
 A microphone works on `localhost` without a certificate, but not on the address of your machine in the network, so a phone
 cannot record an answer here.
 
-## 4. Work on one part outside Docker
+## 4. An account and an exam in five minutes
+
+1. As the admin: http://localhost:3000/admin/series → a series of your own with a lesson, «مكتملة» and «منشورة». Then
+   http://localhost:3000/admin/exams → «اعمل اختبار», a question or two («سؤال تجريبي 1», one of them an essay), a duration and a
+   number of attempts, «نشر الاختبار».
+2. In a private window: http://localhost:3000/auth/signup with a name of three words and any address. The code is in Mailpit
+   (http://localhost:8025). No email leaves your machine.
+3. http://localhost:3000/exams → «ابدأ الاختبار», answer, «سلّم الاختبار».
+4. As the admin: http://localhost:3000/admin/grading → points for the essay, «اعتماد النتيجة». In the private window the result
+   stands in http://localhost:3000/me.
+
+With the fake Telegram of section 3 «اربط تليجرام» in `/me` works too. A walk through everything is in
+[quickstart.md](../specs/007-accounts-exams/quickstart.md). Never write a real question of an exam into a test, a picture or a file
+of the repository.
+
+## 5. Work on one part outside Docker
 
 Start only the infrastructure, then run the part you are changing:
 
@@ -112,7 +127,7 @@ npm run dev                 # http://localhost:3000, forwards /api to http://127
 
 `/styleguide` (the design tokens page) exists only in development.
 
-## 5. Run the checks
+## 6. Run the checks
 
 These are the same checks CI runs (`.github/workflows/ci.yml`).
 
@@ -120,7 +135,7 @@ These are the same checks CI runs (`.github/workflows/ci.yml`).
 # Backend: format, build, vet, unit tests
 cd backend && make ci
 
-# Backend integration tests (needs the infrastructure from step 4)
+# Backend integration tests (needs the infrastructure from step 5)
 cd backend && go test -tags=integration ./...
 
 # Frontend: lint, types, unit tests, build

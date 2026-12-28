@@ -66,6 +66,24 @@ func WriteSessionResponse(
 	return err
 }
 
+// WriteResetGrant hands out the one-time token that a code for a new password was
+// exchanged for. Like a session's values, it is unwrapped only into a no-store body.
+func WriteResetGrant(w http.ResponseWriter, status int, grant identity.ResetGrant) error {
+	body, err := json.Marshal(struct {
+		Token     string `json:"token"`
+		ExpiresAt string `json:"expires_at"`
+	}{grant.Token.Expose(), grant.ExpiresAt.UTC().Format(time.RFC3339)})
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(status)
+	_, err = w.Write(body)
+	return err
+}
+
 // ClearSessionCookie expires the host cookie. Callers invoke this only after
 // authoritative server-side revocation has committed.
 func ClearSessionCookie(w http.ResponseWriter) {

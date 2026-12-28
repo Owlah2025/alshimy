@@ -240,6 +240,13 @@ func (s *Service) Purge(ctx context.Context, store media.RetiredFileStore) (Purg
 		if err != nil {
 			return err
 		}
+		// An exam that nobody took goes with its series. One with attempts stays
+		// without it, because the results are the students' (007, FR-037), until the
+		// last of them is gone.
+		if _, err := tx.Exec(ctx, `DELETE FROM exams e WHERE (e.series_id = ANY($1::uuid[]) OR e.series_id IS NULL)
+			AND NOT EXISTS (SELECT 1 FROM exam_attempts a WHERE a.exam_id = e.id)`, series); err != nil {
+			return fmt.Errorf("purging exams: %w", err)
+		}
 		items, err := collect(ctx, tx, pgx.RowTo[string], `SELECT id::text FROM items
 			WHERE deleted_at <= $1 OR series_id = ANY($2::uuid[]) FOR UPDATE`, limit, series)
 		if err != nil {

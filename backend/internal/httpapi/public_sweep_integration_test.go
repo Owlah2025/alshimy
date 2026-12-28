@@ -26,12 +26,29 @@ import (
 // sweepStates are the four states a record can be in. Only published is public.
 var sweepStates = []string{"published", "draft", "hidden", "deleted"}
 
+// sweepSeriesKinds are series in the four states with a published exam each, and
+// public ones whose exam a visitor may not see, or not begin yet.
+var sweepSeriesKinds = []struct {
+	name, state, status string
+	// exam is how the exam stands, and shows what a visitor may know of it.
+	exam, shows string
+}{
+	{"published", "published", "completed", "published", "open"},
+	{"draft", "draft", "completed", "published", ""},
+	{"hidden", "hidden", "completed", "published", ""},
+	{"deleted", "deleted", "completed", "published", ""},
+	{"goes-on", "published", "ongoing", "published", "waits"},
+	{"exam-in-work", "published", "completed", "draft", ""},
+	{"exam-closed", "published", "completed", "closed", ""},
+}
+
 // sweepStore writes records whose every text, address name and upload name has
 // a marker, PUBLIC- or SECRET-, and remembers the ids of the secret ones.
 type sweepStore struct {
 	*testing.T
 	pool    *pgxpool.Pool
 	account string
+	student string
 	secrets []string
 }
 
@@ -85,6 +102,30 @@ func (s *sweepStore) film(public bool) string {
 	return version
 }
 
+// exam is an exam whose every text is secret, with changes that are not published
+// and an attempt of a student. Its state is published, closed or draft.
+func (s *sweepStore) exam(series, state string) {
+	s.Helper()
+	exam, version, right := s.id(false), s.id(false), s.id(false)
+	document := fmt.Sprintf(`{"questions":[{"id":%q,"kind":"choice","text":"SECRET-سؤال تجريبي 1","options":[{"id":%q,"text":"SECRET-اختيار 1"},{"id":%q,"text":"SECRET-اختيار 2"}],
+		"right":%q,"explanation":"SECRET-توضيح"},{"id":%q,"kind":"essay","text":"SECRET-سؤال تجريبي 2","points":5,"max_length":1500,"notes":"SECRET-نقاط"}]}`,
+		s.id(false), right, s.id(false), right, s.id(false))
+	s.exec(`INSERT INTO exams (id, series_id, draft, created_by, updated_by) VALUES ($1::uuid, $2::uuid, $3::jsonb, $4::uuid, $4::uuid)`, exam, series, document, s.account)
+	if state == "draft" {
+		return
+	}
+	s.exec(`INSERT INTO exam_versions (id, exam_id, number, series_title, content, questions, essays, points, essay_points, created_by)
+		VALUES ($1::uuid, $2::uuid, 1, 'SECRET-سلسلة', $3::jsonb, 2, 1, 6, 5, $4::uuid)`, version, exam, document, s.account)
+	s.exec(`UPDATE exams SET published_version_id = $2::uuid, duration_min = 20, max_attempts = 3 WHERE id = $1::uuid`, exam, version)
+	if state == "published" {
+		s.exec(`UPDATE exams SET published_at = now(), published_by = $2::uuid WHERE id = $1::uuid`, exam, s.account)
+	}
+	attempt := s.id(false)
+	s.exec(`INSERT INTO exam_attempts (id, exam_id, version_id, account_id, status, started_at, deadline_at, pass_pct, question_order, submitted_at, submitted_by, auto_points)
+		VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'pending_grading', now() - interval '1 hour', now(), 60, '[]', now(), 'student', 1)`, attempt, exam, version, s.student)
+	s.exec(`INSERT INTO attempt_answers (attempt_id, question_id, essay) VALUES ($1::uuid, $2::uuid, 'SECRET-إجابة')`, attempt, s.id(false))
+}
+
 // state turns one of the four states into the columns that hold it.
 func (s *sweepStore) state(table, id, state string) {
 	s.Helper()
@@ -122,10 +163,11 @@ func (s *sweepStore) records() sweepRecords {
 	s.exec(`INSERT INTO categories (id, name, slug, sort_order) VALUES ($1::uuid, 'SECRET-علم', 'SECRET-علم', 101)`, secretCategory)
 
 	video := 0
-	for _, seriesState := range sweepStates {
-		public := seriesState == "published"
+	for _, kind := range sweepSeriesKinds {
+		seriesState := kind.name
+		public := kind.state == "published"
 		id := s.id(public)
-		series := sweepSeries{slug: marked(public, "سلسلة-"+seriesState), marker: marked(public, "سلسلة "+seriesState), public: public}
+		series := sweepSeries{slug: marked(public, "سلسلة-"+seriesState), marker: marked(public, "سلسلة "+seriesState), public: public, exam: kind.shows}
 		cover := s.file("IMAGE", "image/png", "png", "cover "+seriesState, public)
 		matn := s.file("DOCUMENT", "application/pdf", "pdf", "matn "+seriesState, public)
 		in := category
@@ -135,7 +177,9 @@ func (s *sweepStore) records() sweepRecords {
 		s.exec(`INSERT INTO series (id, title, slug, description, category_id, cover_asset_id, matn_asset_id, created_by, updated_by)
 			VALUES ($1::uuid, $2, $3, $4, $5::uuid, $6::uuid, $7::uuid, $8::uuid, $8::uuid)`,
 			id, series.marker, series.slug, marked(public, "وصف"), in, cover, matn, s.account)
-		s.state("series", id, seriesState)
+		s.state("series", id, kind.state)
+		s.exec(`UPDATE series SET status = $2, award_type = 'ijazah' WHERE id = $1::uuid`, id, kind.status)
+		s.exam(id, kind.exam)
 		records.series = append(records.series, series)
 		// The time of a lesson at the mosque is public, and what it says of a secret
 		// series is nothing.
@@ -346,6 +390,9 @@ func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
 	}
 	// Who wrote a record is as secret as the hidden records.
 	store.secrets = append(store.secrets, store.account)
+	store.student = store.id(false)
+	store.exec(`INSERT INTO accounts (id, normalized_email, email, role, status, display_name, email_verified_at)
+		VALUES ($1::uuid, 'student@example.com', 'student@example.com', 'STUDENT', 'ACTIVE', 'SECRET-طالب', now())`, store.student)
 	records := store.records()
 	r, _ := productionRouter(t, pool, fixedPrincipals{}, identity.Session{}, nil)
 
@@ -368,6 +415,7 @@ func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
 
 	privateFields := []string{"state", "hidden_reason", "version", "deleted_at", "deleted_by", "created_by", "updated_by",
 		"started_by", "ends_at", "detection", "manual", "checked_at", "problem", "starts_on", "ends_on", "when", "shown", "image_asset_id"}
+	fields := map[string]map[string]bool{}
 	sweep := func(route string, asked []sweepRequest) {
 		t.Run(route, func(t *testing.T) {
 			shown := 0
@@ -395,6 +443,17 @@ func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
 					continue
 				}
 				shown++
+				// The sweep asks for the list around a lesson together with the lesson.
+				answers := strings.TrimSuffix(route, " with an announcement")
+				if strings.Contains(request.path, "/lessons?around=") {
+					answers = "/api/v1/series/:slug/lessons"
+				}
+				if fields[answers] == nil {
+					fields[answers] = map[string]bool{}
+				}
+				for _, name := range fieldsIn(t, body, "") {
+					fields[answers][name] = true
+				}
 				if status != http.StatusOK || request.says == "" || !strings.Contains(body, request.says) {
 					t.Errorf("%s answers %d without %q: %s", request.path, status, request.says, body)
 				}
@@ -428,6 +487,9 @@ func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
 		for _, series := range records.series {
 			if series.public {
 				want = append(want, "/series/"+url.PathEscape(series.slug))
+			}
+			if series.exam == "open" {
+				want = append(want, "/exams/"+url.PathEscape(series.slug))
 			}
 		}
 		for _, lesson := range records.lessons {
@@ -509,4 +571,21 @@ func TestPublicSweepShowsNoSecretRecord(t *testing.T) {
 		{path: "/api/v1/home", says: `"hero":{"kind":"promo","title":"PUBLIC-إعلان","subtitle":"PUBLIC-سطر","image_url":"https://media.example/`},
 		{path: "/api/v1/home", says: `"link":"/PUBLIC-link","button_label":"PUBLIC-زرار"}`},
 	})
+
+	// Name for name against the contracts, so that no new field leaves without a decision. What the
+	// records of this sweep do not fill, such as the film of a lesson, may be missing below the first level.
+	for route, seen := range fields {
+		want := map[string]bool{}
+		for _, name := range strings.Fields(publicFields[route]) {
+			want[name] = true
+			if !seen[name] && (!strings.Contains(name, ".") || strings.Contains(name, "exam.")) {
+				t.Errorf("%s does not have the field %s of its contract", route, name)
+			}
+		}
+		for name := range seen {
+			if !want[name] {
+				t.Errorf("%s has the field %s, which no contract gives to everybody", route, name)
+			}
+		}
+	}
 }

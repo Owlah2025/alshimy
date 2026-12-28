@@ -33,11 +33,19 @@ export type Services = {
 
 export type Waiting = Attention & {
   oldest_question_at: string | null;
+  oldest_grading_at: string | null;
+  /** Admins for whose new password the tries of a code were used up in the last 24 hours. */
+  guessed: string[];
   lessons_why: { marked: number; lectures: number; missing: number; films: number };
 };
 
 /** `plays_before`: of the seven days before, once plays were counted for fourteen. */
-export type Week = { plays: number; plays_before: number | null; questions_answered: number; questions_received: number };
+export type Week = { plays: number; plays_before: number | null; questions_answered: number; questions_received: number } & {
+  accounts: number;
+  accounts_before: number;
+  exams_submitted: number;
+  exams_passed: number;
+};
 
 export type Board = {
   /** The name of who asks. */

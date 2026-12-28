@@ -15,6 +15,7 @@ import type {
   Lesson,
   LessonNumber,
   LessonRow,
+  PublicExam,
   PublicList,
   QuestionList,
   QuestionPage,
@@ -133,4 +134,14 @@ export async function readLessons(
 export async function readLesson(slug: string, number: string): Promise<Lesson> {
   const path = publicPath(["series", orNotFound(slugParam(slug)), "lessons", orNotFound(lessonNumberParam(number))]);
   return (await publicRead(path)) as Lesson;
+}
+
+/** The exams that are open now. */
+export async function readExams(): Promise<PublicExam[]> {
+  return ((await publicRead("/exams")) as { data: PublicExam[] }).data;
+}
+
+/** The exam of a series; one that is not published is not found. */
+export async function readExam(slug: string): Promise<PublicExam> {
+  return (await publicRead(publicPath(["exams", orNotFound(slugParam(slug))]))) as PublicExam;
 }

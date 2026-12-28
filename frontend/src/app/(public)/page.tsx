@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { DeletedNote } from "@/components/account/deleted-note";
 import { SiteHeader } from "@/components/layout/site-header";
 import { CategoryTiles } from "@/components/public/category-tiles";
 import { SeriesHero, SiteHero } from "@/components/public/hero";
@@ -52,6 +53,7 @@ export default async function HomePage() {
         }
         className="flex flex-col gap-7 pt-6 lg:gap-12 lg:pb-14 lg:pt-12"
       >
+        <DeletedNote />
         {home.ongoing_series.length > 0 ? (
           <PageSection large title={words.ongoingSeries} more={{ href: "/series", label: words.showAll }}>
             <OngoingList series={home.ongoing_series} today={today} />

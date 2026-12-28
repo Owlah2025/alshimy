@@ -5,10 +5,11 @@ import { useSite } from "@/components/site-provider";
 import { readNextLesson, readPlayback } from "@/lib/api/playback";
 import { goOnFrom, handOver } from "@/lib/player/handover";
 import { listening, offeredPosition, type Medium } from "@/lib/player/listening-store";
-import { clampPosition, isRunning, SKIP_SECONDS, type PlayerState, type Speed, type Track } from "@/lib/player/machine";
+import { clampPosition, hasMoved, isRunning, SKIP_SECONDS, type KeptPlace, type PlayerState, type Speed, type Track } from "@/lib/player/machine";
 import { listenToLockScreen, showLesson, showPlace } from "@/lib/player/media-session";
 import { countPlay } from "@/lib/player/plays";
 import { openTabsChannel, type TabsChannel } from "@/lib/player/tabs-channel";
+import { useAccountListening } from "./use-account-listening";
 import { useFilm, type FilmPlayer, type FilmTrack } from "./use-film";
 import { useListening } from "./use-listening";
 import { soundFile, useMedia, type MediaPlayer } from "./use-media";
@@ -64,15 +65,15 @@ const lockScreen = () => navigator.mediaSession as MediaSession | undefined;
  * tab that only holds a lesson does not write over what another tab heard since, nor the sound over its film.
  */
 function useKeeper<T extends LessonTrack, E extends HTMLMediaElement>({ state, now }: MediaPlayer<T, E>) {
-  const kept = React.useRef<{ id: string; position: number } | null>(null);
+  const kept = React.useRef<KeptPlace | null>(null);
   /** Another player keeps this place already. */
   const settle = React.useCallback(() => {
-    const { track, position } = now();
-    kept.current = track && { id: track.id, position };
+    const { track, position, status } = now();
+    kept.current = track && { id: track.id, position, ended: status === "ended" };
   }, [now]);
   const keep = React.useCallback(() => {
     const { track, position, duration, resumeFrom } = now();
-    if (!track || resumeFrom !== null || (kept.current?.id === track.id && kept.current.position === position)) return;
+    if (!track || resumeFrom !== null || !hasMoved(kept.current, now())) return;
     settle();
     listening.keep(track, position, duration);
   }, [now, settle]);
@@ -141,7 +142,8 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     if (id === null) return;
     let left = false;
     void readPlayback(id).then((answer) => {
-      if (left || answer === null) return;
+      // Somebody can have signed out meanwhile, and the lesson with them.
+      if (left || answer === null || listening.held() !== id) return;
       if (answer === "gone") listening.forget(id);
       else if (heard().track === null) load(answer, remembered(answer));
     });
@@ -154,10 +156,6 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     if (held) listening.hold(heldStatus === "ended" ? null : held.id);
   }, [held, heldStatus]);
-  React.useEffect(() => {
-    window.addEventListener("storage", listening.announce);
-    return () => window.removeEventListener("storage", listening.announce);
-  }, []);
 
   // Whichever of the two played last has the lock screen and the tabs.
   const filmRuns = isRunning(film.state);
@@ -284,6 +282,19 @@ export function PlayerProvider({ children }: { children: React.ReactNode }) {
     lend,
     takeBack,
   };
+
+  useAccountListening({
+    running: soundRuns || filmRuns,
+    close() {
+      closeFilm();
+      player.close();
+    },
+    goOn() {
+      const { track, position } = heard();
+      const place = track && offeredPosition(listening.all()[track.id], "audio", track.oneRecording);
+      if (place !== null && place !== Math.floor(position)) audio.restore(place);
+    },
+  });
 
   // The lock screen and the headset (FR-020).
   const controls = React.useRef(player.film as Pick<Player, "play" | "pause" | "skip" | "seek">);

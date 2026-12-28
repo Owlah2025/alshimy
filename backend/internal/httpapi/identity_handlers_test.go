@@ -6,44 +6,29 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
 	"github.com/Owlah2025/alshimy/backend/internal/problem"
 )
 
 type fakeAdmissionService struct {
 	registerErr error
-	requestErr  error
-	verifyErr   error
-	resendErr   error
 	codeErr     error
 	grant       identity.SessionGrant
 	challenge   identity.VerificationChallenge
+	registered  identity.StudentRegistration
 }
 
-func (f *fakeAdmissionService) RegisterStudent(
-	context.Context,
-	identity.StudentRegistration,
-) (identity.VerificationChallenge, error) {
+func (f *fakeAdmissionService) RegisterStudent(_ context.Context, request identity.StudentRegistration) (identity.VerificationChallenge, error) {
+	f.registered = request
 	return f.challenge, f.registerErr
-}
-
-func (f *fakeAdmissionService) RequestEmailVerification(
-	context.Context,
-	identity.VerificationRequest,
-) (identity.VerificationChallenge, error) {
-	return f.challenge, f.requestErr
-}
-
-func (f *fakeAdmissionService) ResendEmailVerificationOTP(
-	context.Context, string, string,
-) (identity.VerificationChallenge, error) {
-	return f.challenge, f.resendErr
 }
 
 func (f *fakeAdmissionService) VerifyEmailOTP(
@@ -52,26 +37,29 @@ func (f *fakeAdmissionService) VerifyEmailOTP(
 	return f.grant, f.codeErr
 }
 
-func (f *fakeAdmissionService) VerifyEmail(context.Context, string, string) error {
-	return f.verifyErr
-}
-
-// fakeRecoveryService stands in for RecoveryService at the route boundary. It
-// exposes only the reset request, mirroring recoveryCommands: there is no
-// completion operation to fake because none is routable yet.
+// fakeRecoveryService stands in for RecoveryService at the route boundary.
 type fakeRecoveryService struct {
 	requestErr  error
+	codeErr     error
+	againErr    error
 	completeErr error
+	until       *time.Time
+	untilErr    error
+	challenge   identity.VerificationChallenge
+	grant       identity.ResetGrant
 	requests    int
 	completions int
+	networks    []netip.Addr
 }
 
-func (f *fakeRecoveryService) RequestPasswordReset(
-	context.Context,
-	identity.PasswordResetRequest,
-) error {
+func (f *fakeRecoveryService) RequestPasswordReset(_ context.Context, request identity.PasswordResetRequest) (identity.VerificationChallenge, error) {
 	f.requests++
-	return f.requestErr
+	f.networks = append(f.networks, request.Network)
+	return f.challenge, f.requestErr
+}
+
+func (f *fakeRecoveryService) ProvePasswordReset(context.Context, string, string, string) (identity.ResetGrant, error) {
+	return f.grant, f.codeErr
 }
 
 func (f *fakeRecoveryService) CompletePasswordReset(
@@ -82,35 +70,42 @@ func (f *fakeRecoveryService) CompletePasswordReset(
 	return f.completeErr
 }
 
-func admissionHandlerRouter(t *testing.T, service *fakeAdmissionService) *gin.Engine {
+func (f *fakeRecoveryService) AskAgain(_ context.Context, _ string, network netip.Addr, _ string) (identity.VerificationChallenge, error) {
+	f.networks = append(f.networks, network)
+	again := f.challenge
+	again.MaskedEmail = ""
+	return again, f.againErr
+}
+
+func (f *fakeRecoveryService) EmailUntil(context.Context) (*time.Time, error) {
+	return f.until, f.untilErr
+}
+
+func admissionHandlerRouter(t *testing.T, service *fakeAdmissionService, recovery *fakeRecoveryService) *gin.Engine {
 	t.Helper()
-	handlers := &identityHandlers{service: service, recovery: &fakeRecoveryService{}}
+	handlers := &identityHandlers{service: service, recovery: recovery}
 	router := gin.New()
-	router.POST("/register", func(c *gin.Context) {
-		var request studentRegistrationRequest
-		if bindStrictJSON(c, &request, registrationBodyLimit) {
-			handlers.registerStudent(c, &request)
-		}
-	})
-	router.POST("/request", func(c *gin.Context) {
-		var request verificationRequestBody
-		if bindStrictJSON(c, &request, verificationRequestBodyLimit) {
-			handlers.requestVerification(c, &request)
-		}
-	})
-	router.POST("/verify", func(c *gin.Context) {
-		var request verificationConsumptionBody
-		if bindStrictJSON(c, &request, verificationConsumptionBodyLimit) {
-			handlers.consumeVerification(c, &request)
-		}
-	})
-	router.POST("/verify-code", func(c *gin.Context) {
-		var request verificationCodeBody
-		if bindStrictJSON(c, &request, verificationConsumptionBodyLimit) {
-			handlers.consumeVerificationCode(c, &request)
-		}
-	})
+	router.POST("/register", strictJSONMiddleware(func() any { return &studentRegistrationRequest{} }, registrationBodyLimit), handlers.registerStudent)
+	router.POST("/verify-code", strictJSONMiddleware(func() any { return &codeBody{} }, codeBodyLimit), handlers.consumeVerificationCode)
+	router.POST("/again", strictJSONMiddleware(func() any { return &codeResendBody{} }, codeBodyLimit), handlers.resendCode)
+	router.POST("/reset", strictJSONMiddleware(func() any { return &passwordResetRequestBody{} }, passwordResetRequestBodyLimit), handlers.requestPasswordReset)
+	router.POST("/reset-code", strictJSONMiddleware(func() any { return &codeBody{} }, codeBodyLimit), handlers.provePasswordReset)
 	return router
+}
+
+const (
+	registrationJSON = `{"full_name":"نورة أحمد محمود","email":"student@example.com","password":"correct horse battery staple"}`
+	resetJSON        = `{"email":"student@example.com"}`
+	codeJSON         = `{"challenge_id":"3f1d0a86-6f4a-4a1f-9d0b-2f3a4b5c6d7e","code":"482913"}`
+	againJSON        = `{"challenge_id":"3f1d0a86-6f4a-4a1f-9d0b-2f3a4b5c6d7e"}`
+)
+
+func postJSON(router *gin.Engine, path, body string) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	return response
 }
 
 // BR-001: hidden registration and resend outcomes share one acknowledgment
@@ -131,28 +126,14 @@ func TestAdmissionAcknowledgmentsAreFixedAndNoStore(t *testing.T) {
 		ExpiresAt:         time.Date(2026, 9, 1, 12, 10, 0, 0, time.UTC),
 		ResendAvailableAt: time.Date(2026, 9, 1, 12, 1, 0, 0, time.UTC),
 	}
-	tests := map[string]struct {
-		path     string
-		body     string
-		wantCode string
-	}{
-		"registration": {
-			path: "/register",
-			body: `{"display_name":"Nora Ahmed","email":"student@example.com",` +
-				`"password":"correct horse battery staple","locale":"ar"}`,
-			wantCode: "REGISTRATION_REQUEST_ACCEPTED",
-		},
-		"verification request": {
-			path: "/request", body: `{"email":"student@example.com"}`,
-			wantCode: "VERIFICATION_REQUEST_ACCEPTED",
-		},
-	}
-	for scenario, test := range tests {
+	challenge.MaximumAttempts = 3
+	for scenario, test := range map[string]struct{ path, body, wantCode string }{
+		"registration":   {"/register", registrationJSON, "REGISTRATION_REQUEST_ACCEPTED"},
+		"password reset": {"/reset", resetJSON, "PASSWORD_RESET_REQUEST_ACCEPTED"},
+		"asking again":   {"/again", againJSON, "VERIFICATION_REQUEST_ACCEPTED"},
+	} {
 		t.Run(scenario, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodPost, test.path, strings.NewReader(test.body))
-			request.Header.Set("Content-Type", "application/json")
-			response := httptest.NewRecorder()
-			admissionHandlerRouter(t, &fakeAdmissionService{challenge: challenge}).ServeHTTP(response, request)
+			response := postJSON(admissionHandlerRouter(t, &fakeAdmissionService{challenge: challenge}, &fakeRecoveryService{challenge: challenge}), test.path, test.body)
 			if response.Code != http.StatusAccepted {
 				t.Fatalf("response = %d %q", response.Code, response.Body.String())
 			}
@@ -171,8 +152,12 @@ func TestAdmissionAcknowledgmentsAreFixedAndNoStore(t *testing.T) {
 				t.Fatal("acknowledgment carries no verification context")
 			}
 			wantKeys := []string{
-				"challenge_id", "masked_email", "expires_at",
-				"resend_available_at", "code_length", "maximum_attempts",
+				"challenge_id", "expires_at", "resend_available_at", "code_length", "maximum_attempts",
+			}
+			// The server does not know the address of a decoy, so nobody who asks
+			// again is shown one.
+			if scenario != "asking again" {
+				wantKeys = append(wantKeys, "masked_email")
 			}
 			if len(verification) != len(wantKeys) {
 				t.Fatalf("verification context key set changed: %v", verification)
@@ -182,10 +167,13 @@ func TestAdmissionAcknowledgmentsAreFixedAndNoStore(t *testing.T) {
 					t.Fatalf("verification context is missing %q", key)
 				}
 			}
+			if verification["maximum_attempts"] != 3.0 || verification["code_length"] != 6.0 {
+				t.Fatalf("the numbers of the code are not the domain's: %v", verification)
+			}
 			// Nothing in the acknowledgment may name the Account, the address,
 			// or the code.
 			raw := response.Body.String()
-			for _, forbidden := range []string{"student@example.com", "Nora Ahmed"} {
+			for _, forbidden := range []string{"student@example.com", "نورة أحمد"} {
 				if strings.Contains(raw, forbidden) {
 					t.Fatalf("acknowledgment echoed %q", forbidden)
 				}
@@ -208,8 +196,6 @@ func TestAdmissionAcknowledgmentsAreFixedAndNoStore(t *testing.T) {
 // proved here is that the boundary emits the same shape for both, with values
 // that differ only in ways an attacker already controls or already knows.
 func TestRegistrationAcknowledgmentDoesNotDistinguishAKnownAddress(t *testing.T) {
-	body := `{"display_name":"Nora Ahmed","email":"student@example.com",` +
-		`"password":"correct horse battery staple","locale":"ar"}`
 	shapes := make([]string, 0, 2)
 	for _, challenge := range []identity.VerificationChallenge{
 		{
@@ -225,10 +211,7 @@ func TestRegistrationAcknowledgmentDoesNotDistinguishAKnownAddress(t *testing.T)
 			ResendAvailableAt: time.Date(2026, 9, 1, 12, 1, 0, 0, time.UTC),
 		},
 	} {
-		request := httptest.NewRequest(http.MethodPost, "/register", strings.NewReader(body))
-		request.Header.Set("Content-Type", "application/json")
-		response := httptest.NewRecorder()
-		admissionHandlerRouter(t, &fakeAdmissionService{challenge: challenge}).ServeHTTP(response, request)
+		response := postJSON(admissionHandlerRouter(t, &fakeAdmissionService{challenge: challenge}, &fakeRecoveryService{}), "/register", registrationJSON)
 		if response.Code != http.StatusAccepted {
 			t.Fatalf("response = %d", response.Code)
 		}
@@ -251,83 +234,105 @@ func TestRegistrationAcknowledgmentDoesNotDistinguishAKnownAddress(t *testing.T)
 	}
 }
 
-func TestVerificationConsumptionReturnsSuccessWithoutSession(t *testing.T) {
-	request := httptest.NewRequest(
-		http.MethodPost, "/verify", strings.NewReader(`{"token":"`+strings.Repeat("A", 43)+`"}`),
-	)
-	request.Header.Set("Content-Type", "application/json")
-	response := httptest.NewRecorder()
-	admissionHandlerRouter(t, &fakeAdmissionService{}).ServeHTTP(response, request)
-	if response.Code != http.StatusOK ||
-		strings.TrimSpace(response.Body.String()) != `{"status":"VERIFIED"}` {
+// FR-006: the code for a new password gives the right to the next step and nothing
+// else. No cookie, so nobody is signed in by it, and no store keeps the token.
+func TestTheCodeOfAResetGivesATokenAndNoSession(t *testing.T) {
+	recovery := &fakeRecoveryService{grant: identity.ResetGrant{
+		Token: config.NewSecret("one-time-token"), ExpiresAt: time.Date(2026, 9, 1, 12, 15, 0, 0, time.UTC),
+	}}
+	response := postJSON(admissionHandlerRouter(t, &fakeAdmissionService{}, recovery), "/reset-code", codeJSON)
+	if response.Code != http.StatusOK || response.Body.String() != `{"token":"one-time-token","expires_at":"2026-09-01T12:15:00Z"}` {
 		t.Fatalf("response = %d %q", response.Code, response.Body.String())
 	}
-	if len(response.Result().Cookies()) != 0 {
-		t.Fatal("verification issued a session cookie")
+	if len(response.Result().Cookies()) != 0 || response.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("the answer has a cookie or can be stored: %v", response.Header())
 	}
 }
 
 func TestAdmissionDomainErrorsMapToSafeProblemClasses(t *testing.T) {
-	tests := map[string]struct {
-		service    *fakeAdmissionService
-		path       string
-		body       string
-		wantStatus int
-		wantCode   string
+	full := &identity.EmailDayFullError{ResumeAt: time.Now().Add(90 * time.Minute)}
+	for name, test := range map[string]struct {
+		err    error
+		status int
+		code   string
 	}{
-		"credential dependency": {
-			service: &fakeAdmissionService{registerErr: identity.ErrAdmissionUnavailable},
-			path:    "/register",
-			body: `{"display_name":"Nora Ahmed","email":"student@example.com",` +
-				`"password":"correct horse battery staple","locale":"ar"}`,
-			wantStatus: http.StatusServiceUnavailable, wantCode: "REGISTRATION_UNAVAILABLE",
-		},
-		"delivery admission": {
-			service: &fakeAdmissionService{requestErr: identity.ErrDeliveryUnavailable},
-			path:    "/request", body: `{"email":"student@example.com"}`,
-			wantStatus: http.StatusServiceUnavailable, wantCode: "TRANSACTIONAL_DELIVERY_UNAVAILABLE",
-		},
-		"invalid token": {
-			service: &fakeAdmissionService{verifyErr: identity.ErrTokenInvalid},
-			path:    "/verify", body: `{"token":"` + strings.Repeat("A", 43) + `"}`,
-			wantStatus: http.StatusBadRequest, wantCode: "TOKEN_INVALID",
-		},
-	}
-	for scenario, test := range tests {
-		t.Run(scenario, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodPost, test.path, strings.NewReader(test.body))
-			request.Header.Set("Content-Type", "application/json")
-			response := httptest.NewRecorder()
-			admissionHandlerRouter(t, test.service).ServeHTTP(response, request)
-			if response.Code != test.wantStatus {
-				t.Fatalf("status = %d, want %d: %s", response.Code, test.wantStatus, response.Body.String())
-			}
+		"credential dependency":  {identity.ErrAdmissionUnavailable, http.StatusServiceUnavailable, "REGISTRATION_UNAVAILABLE"},
+		"delivery admission":     {identity.ErrDeliveryUnavailable, http.StatusServiceUnavailable, "TRANSACTIONAL_DELIVERY_UNAVAILABLE"},
+		"the day is full":        {full, http.StatusServiceUnavailable, "EMAIL_DAY_FULL"},
+		"too many codes":         {identity.ErrCodeLimitReached, http.StatusTooManyRequests, "CODE_LIMIT_REACHED"},
+		"asked again too soon":   {identity.ErrOTPResendTooSoon, http.StatusTooManyRequests, "VERIFICATION_CODE_RESEND_TOO_SOON"},
+		"asked again too late":   {identity.ErrCodeRequestOver, http.StatusGone, "CODE_REQUEST_OVER"},
+		"a wrong code":           {identity.ErrOTPInvalid, http.StatusBadRequest, "VERIFICATION_CODE_INVALID"},
+		"no tries left":          {identity.ErrOTPAttemptsExhausted, http.StatusTooManyRequests, "VERIFICATION_CODE_EXHAUSTED"},
+		"an address without use": {identity.ErrInvalidEmail, http.StatusUnprocessableEntity, "VALIDATION_FAILED"},
+		"invalid token":          {identity.ErrTokenInvalid, http.StatusBadRequest, "TOKEN_INVALID"},
+		"a fault":                {errors.New("database fault at student@example.com"), http.StatusInternalServerError, "INTERNAL_ERROR"},
+	} {
+		router := admissionHandlerRouter(t, &fakeAdmissionService{registerErr: test.err, codeErr: test.err},
+			&fakeRecoveryService{requestErr: test.err, codeErr: test.err, againErr: test.err})
+		for path, body := range map[string]string{"/register": registrationJSON, "/verify-code": codeJSON, "/again": againJSON, "/reset": resetJSON, "/reset-code": codeJSON} {
+			response := postJSON(router, path, body)
 			var got problem.Problem
 			if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil {
-				t.Fatalf("decoding problem: %v", err)
+				t.Fatalf("%s at %s: %v", name, path, err)
 			}
-			if got.Code != test.wantCode {
-				t.Fatalf("code = %q, want %q", got.Code, test.wantCode)
+			if response.Code != test.status || got.Code != test.code {
+				t.Errorf("%s at %s: %d %s, want %d %s", name, path, response.Code, got.Code, test.status, test.code)
 			}
-			if test.wantStatus == http.StatusServiceUnavailable &&
-				response.Header().Get("Cache-Control") != "no-store" {
-				t.Fatal("503 response is cacheable")
+			if response.Header().Get("Cache-Control") != "no-store" || strings.Contains(response.Body.String(), "student@example.com") {
+				t.Errorf("%s at %s: the answer can be stored, or repeats the address", name, path)
 			}
-		})
+			if (got.ResumeAt != nil) != (test.err == error(full)) || test.err == error(full) && (!got.ResumeAt.Equal(full.ResumeAt) || response.Header().Get("Retry-After") != "5400") {
+				t.Errorf("%s at %s: resume_at %v, Retry-After %q", name, path, got.ResumeAt, response.Header().Get("Retry-After"))
+			}
+		}
+	}
+}
+
+// BR-A2: the answer names the field and what it misses, and not what was typed.
+func TestSigningUpNamesTheFieldThatIsRefused(t *testing.T) {
+	for want, refused := range map[string]error{
+		`{"code":"TOO_FEW_WORDS","detail":"The full name does not fit.","location":"body","pointer":"#/full_name"}`: identity.NameTooFewWords,
+		`{"code":"INVALID_VALUE","detail":"This field is invalid.","location":"body","pointer":"#/email"}`:          identity.ErrInvalidEmail,
+		`{"code":"INVALID_VALUE","detail":"This field is invalid.","location":"body","pointer":"#/password"}`:       identity.ErrPasswordPolicy,
+	} {
+		response := postJSON(admissionHandlerRouter(t, &fakeAdmissionService{registerErr: refused}, &fakeRecoveryService{}), "/register", registrationJSON)
+		if response.Code != http.StatusUnprocessableEntity || !strings.Contains(response.Body.String(), `"errors":[`+want+`]`) {
+			t.Errorf("%v: %d %s", refused, response.Code, response.Body)
+		}
+	}
+}
+
+// The limits of FR-005 count networks, so every request for a code says where it
+// comes from.
+func TestEveryRequestForACodeSaysItsNetwork(t *testing.T) {
+	admissions, recoveries := &fakeAdmissionService{}, &fakeRecoveryService{}
+	router := admissionHandlerRouter(t, admissions, recoveries)
+	postJSON(router, "/register", registrationJSON)
+	postJSON(router, "/reset", resetJSON)
+	postJSON(router, "/again", againJSON)
+	want := netip.MustParseAddr("192.0.2.1")
+	if admissions.registered.Network != want || len(recoveries.networks) != 2 || recoveries.networks[0] != want || recoveries.networks[1] != want {
+		t.Fatalf("the networks are %v and %v", admissions.registered.Network, recoveries.networks)
+	}
+}
+
+// D3: the page learns before anything is typed that no code would go out. When that
+// cannot be found out, it says nothing.
+func TestTheBootstrapSaysWhenCodesGoOutAgain(t *testing.T) {
+	at := time.Date(2026, 9, 2, 0, 0, 0, 0, time.UTC)
+	for want, recovery := range map[string]*fakeRecoveryService{
+		`"email_until":"2026-09-02T00:00:00Z"`: {until: &at},
+		`"email_until":null`:                   {untilErr: errors.New("a fault")},
+	} {
+		router := gin.New()
+		router.GET("/bootstrap", newTestAnonymousSecurity(t).bootstrapHandler(testHumanCheck(t), recovery.EmailUntil))
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/bootstrap", nil))
+		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), want) {
+			t.Errorf("bootstrap = %d %s, want %s", response.Code, response.Body, want)
+		}
 	}
 }
 
 var _ admissionCommands = (*fakeAdmissionService)(nil)
-
-func TestAdmissionFakeDoesNotMaskUnexpectedErrors(t *testing.T) {
-	unexpected := errors.New("database fault")
-	request := httptest.NewRequest(
-		http.MethodPost, "/request", strings.NewReader(`{"email":"student@example.com"}`),
-	)
-	request.Header.Set("Content-Type", "application/json")
-	response := httptest.NewRecorder()
-	admissionHandlerRouter(t, &fakeAdmissionService{requestErr: unexpected}).ServeHTTP(response, request)
-	if response.Code != http.StatusInternalServerError {
-		t.Fatalf("unexpected domain error mapped to %d, want 500", response.Code)
-	}
-}

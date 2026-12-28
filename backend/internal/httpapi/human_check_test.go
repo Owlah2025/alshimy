@@ -24,7 +24,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/ratelimit"
 )
 
-// checkedForms are the five forms that anyone can send, with a body that each
+// checkedForms are the four forms that anyone can send, with a body that each
 // of them accepts.
 var checkedForms = []struct {
 	path   string
@@ -32,8 +32,7 @@ var checkedForms = []struct {
 	body   string
 }{
 	{"/api/v1/sessions", humancheck.ActionSignIn, `{"email":"visitor@example.com","password":"correct password"}`},
-	{"/api/v1/student-registrations", humancheck.ActionSignUp, `{"display_name":"Nora Ahmed","email":"visitor@example.com","password":"correct horse battery staple","locale":"ar"}`},
-	{"/api/v1/email-verification-requests", humancheck.ActionVerify, `{"email":"visitor@example.com"}`},
+	{"/api/v1/student-registrations", humancheck.ActionSignUp, `{"full_name":"نورة أحمد محمود","email":"visitor@example.com","password":"correct horse battery staple"}`},
 	{"/api/v1/password-reset-requests", humancheck.ActionReset, `{"email":"visitor@example.com"}`},
 	{"/api/v1/questions", humancheck.ActionAsk, `{"request_id":"6b1f0f7e-4a57-4c0e-9d0a-111111111111","email":"visitor@example.com","body":"سؤال تجريبي عن الصلاة","channel":"email"}`},
 }
@@ -58,11 +57,6 @@ func (s *countingAdmissions) RegisterStudent(ctx context.Context, r identity.Stu
 	return s.fakeAdmissionService.RegisterStudent(ctx, r)
 }
 
-func (s *countingAdmissions) RequestEmailVerification(ctx context.Context, r identity.VerificationRequest) (identity.VerificationChallenge, error) {
-	s.calls++
-	return s.fakeAdmissionService.RequestEmailVerification(ctx, r)
-}
-
 type countingQuestions struct {
 	refusingQuestions
 	asked []questions.Submission
@@ -73,7 +67,7 @@ func (s *countingQuestions) Ask(_ context.Context, input questions.Submission) (
 	return questions.Receipt{Code: "Q-7K3M9", Track: "track-canary", LeftToday: 1}, nil
 }
 
-// checkedSite is the five forms with everything around the check counted.
+// checkedSite is the four forms with everything around the check counted.
 type checkedSite struct {
 	router     *gin.Engine
 	log        *syncBuffer
@@ -124,8 +118,8 @@ func newCheckedSite(t *testing.T, outcome humancheck.Outcome) *checkedSite {
 	}
 	policies := map[string]ratelimit.Policy{"session-bootstrap": ratelimit.DevelopmentAnonymousBootstrapPolicy()}
 	for _, endpoint := range []string{
-		"student-registrations", "email-verification-requests", "email-verifications", "email-verification-codes",
-		"email-verification-code-resends", "password-reset-requests", "password-resets",
+		"student-registrations", "email-verification-codes", "email-verification-code-resends",
+		"password-reset-requests", "password-reset-codes", "password-resets",
 	} {
 		policies[endpoint] = ratelimit.AdmissionPolicy(endpoint)
 	}
@@ -145,9 +139,9 @@ func newCheckedSite(t *testing.T, outcome humancheck.Outcome) *checkedSite {
 	site.router = gin.New()
 	site.router.Use(requestIDMiddleware(), requestLogger(logger))
 	v1 := site.router.Group("/api/v1")
-	mountSessionRoutes(v1, sessions, fakeAuth{}, fixedPrincipals{}, logger)
-	mountStudentAdmissionRoutesWithBootstrap(v1, admission, false)
-	mountRecoveryRoutes(v1, recovery, false)
+	mountSessionRoutes(v1, sessions, fakeAuth{}, fixedPrincipals{}, logger, site.recoveries.EmailUntil)
+	mountStudentAdmissionRoutes(v1, admission)
+	mountRecoveryRoutes(v1, recovery)
 	mountQuestionRoutes(v1, &QuestionFoundation{service: site.questions}, admission)
 	return site
 }
@@ -307,6 +301,9 @@ func TestTheBootstrapGivesTheSiteKeyInEveryComposition(t *testing.T) {
 		if body.CSRF == "" || (body.Check.SiteKey != "site-key" && body.Check.SiteKey != config.TurnstileTestSiteKey) {
 			t.Errorf("%s: bootstrap = %s", name, response.Body)
 		}
+		if !strings.Contains(response.Body.String(), `"email_until":null`) {
+			t.Errorf("%s: the bootstrap does not say that codes go out: %s", name, response.Body)
+		}
 	}
 }
 
@@ -320,9 +317,11 @@ func recoveryOnlyRouter(t *testing.T, check *HumanCheck) *gin.Engine {
 		PublicOrigin: "https://alshimy.example", CookieSigningKey: bytes.Repeat([]byte("a"), 32),
 		CSRFKey: bytes.Repeat([]byte("b"), 32), AnonymousSessionTTL: time.Hour, HumanCheck: check, Limiter: limiter,
 		EndpointPolicies: map[string]ratelimit.Policy{
-			"password-reset-requests": ratelimit.AdmissionPolicy("password-reset-requests"),
-			"password-resets":         ratelimit.PasswordResetCompletionPolicy(),
-			"session-bootstrap":       ratelimit.DevelopmentAnonymousBootstrapPolicy(),
+			"password-reset-requests":         ratelimit.AdmissionPolicy("password-reset-requests"),
+			"password-reset-codes":            ratelimit.AdmissionPolicy("password-reset-codes"),
+			"email-verification-code-resends": ratelimit.AdmissionPolicy("email-verification-code-resends"),
+			"password-resets":                 ratelimit.PasswordResetCompletionPolicy(),
+			"session-bootstrap":               ratelimit.DevelopmentAnonymousBootstrapPolicy(),
 		},
 	})
 	if err != nil {
@@ -333,7 +332,9 @@ func recoveryOnlyRouter(t *testing.T, check *HumanCheck) *gin.Engine {
 		t.Fatal(err)
 	}
 	router := gin.New()
-	mountRecoveryRoutes(router.Group("/api/v1"), recovery, true)
+	v1 := router.Group("/api/v1")
+	mountAnonymousBootstrap(v1, boundary, recovery.recovery.EmailUntil)
+	mountRecoveryRoutes(v1, recovery)
 	return router
 }
 
@@ -402,7 +403,8 @@ func TestEveryAnonymousRouteIsInOneOfTheTwoTables(t *testing.T) {
 		"/api/v1/password-changes":                `{"current_password":"correct password","new_password":"correct horse battery staple"}`,
 		"/api/v1/email-verification-codes":        `{"challenge_id":"00000000-0000-0000-0000-000000000001","code":"123456"}`,
 		"/api/v1/email-verification-code-resends": `{"challenge_id":"00000000-0000-0000-0000-000000000001"}`,
-		"/api/v1/email-verifications":             `{"token":"x"}`,
+		"/api/v1/session-confirmations":           `{"password":"correct password"}`,
+		"/api/v1/password-reset-codes":            `{"challenge_id":"00000000-0000-0000-0000-000000000001","code":"123456"}`,
 		"/api/v1/questions/similar":               `{"text":"سؤال تجريبي"}`,
 		"/api/v1/password-resets":                 `{"token":"x","new_password":"correct horse battery staple"}`,
 	}

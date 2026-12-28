@@ -7,6 +7,7 @@ import { strings } from "../../lib/strings";
 import {
   passwordMaximum,
   passwordMinimum,
+  passwordMistake,
   validPassword,
 } from "../../lib/identity/validation";
 
@@ -48,9 +49,9 @@ function backendPasswordPolicy(): { min: number; max: number } {
 }
 
 const PASSWORD_SURFACES = [
-  "components/auth/registration-form.tsx",
+  "components/auth/signup-form.tsx",
   "components/auth/password-change-form.tsx",
-  "components/auth/recovery-reset-form.tsx",
+  "components/auth/reset-form.tsx",
 ];
 
 test("the shipped minimum is eight characters in both layers", () => {
@@ -89,8 +90,8 @@ test("the boundary counts characters, not bytes or UTF-16 units", () => {
 test("every password sentence states the minimum the product actually enforces", () => {
   const stated = [
     strings.auth.common.passwordRule,
-    strings.auth.register.invalidPassword,
-    strings.auth.resetPassword.weak,
+    strings.auth.common.passwordShort,
+    strings.auth.common.passwordStillShort,
     strings.auth.passwordChange.weak,
     strings.auth.passwordChange.rejected,
   ];
@@ -156,80 +157,45 @@ test("the shared password field reserves space on the side the reveal control is
 });
 
 /**
- * D-100: an accepted reset request replaces the form.
- *
- * The old screen left the address and a live "Send reset link" on display under
- * a success banner, so a completed step and an outstanding one were on screen
- * together. These assert the two properties that matter and cannot be read off
- * a screenshot: that the accepted branch renders no field and no submit, and
- * that nothing outside the resolved success path can put the screen into it.
+ * A finished step does not stay on the screen beside the next one: an address with a live «ابعت الكود» under "accepted" was
+ * pressed again. These hold what a picture does not show: that one step is there at a time, and that only the server's answer
+ * leads to the next one.
  */
-test("an accepted reset request replaces the form rather than annotating it", () => {
-  const source = readFrontend("components/auth/recovery-request-form.tsx");
-
-  const accepted = source.slice(source.indexOf("if (acceptedEmail) {"));
-  const acceptedBranch = accepted.slice(0, accepted.indexOf("\n  return (\n    <form"));
-  assert.ok(acceptedBranch.length > 0, "the accepted branch is no longer a separate return");
-  assert.ok(
-    !/<Input\b/.test(acceptedBranch),
-    "the accepted screen still renders the email field",
-  );
-  assert.ok(
-    !/type="submit"/.test(acceptedBranch),
-    "the accepted screen still renders the original submit control",
-  );
-  assert.ok(
-    acceptedBranch.includes("recovery-resend"),
-    "the accepted screen offers no way to ask again",
-  );
-  assert.ok(
-    acceptedBranch.includes("backToSignIn"),
-    "the accepted screen offers no way back to sign in",
-  );
+test("a step of a new password replaces the one before it", () => {
+  const source = readFrontend("components/auth/reset-form.tsx");
+  assert.match(source, /\{step === "email" \? \(\s*<EmailStep/);
+  assert.match(source, /\{step === "code" && waiting \? \(\s*<CodeStep/);
+  assert.match(source, /\{step === "password" \? \(\s*<PasswordStep/);
+  const code = readFrontend("components/auth/code-step.tsx");
+  assert.ok(code.includes("askAgain"), "the step with the code offers no way to ask again");
+  assert.match(source, /back=\{\{ href: signIn, label: strings\.auth\.page\.backToSignIn \}\}/);
 });
 
-test("only a resolved server acceptance can show the accepted screen", () => {
-  const source = readFrontend("components/auth/recovery-request-form.tsx");
+test("only the server's answer leads to the next step", () => {
+  const source = readFrontend("components/auth/reset-form.tsx");
+  assert.match(source, /onAsked\(pendingCode\(await humanCheck\.send\(\(token\) => requestPasswordReset\(email, token\)\)\)\)/);
+  assert.match(source, /token\.current = \(await proveResetCode\(waiting\.id, code\)\)\.token;\s*keepWaiting\(null\);\s*setStep\("password"\)/);
+  assert.match(source, /await completePasswordReset\(token\.current!, password\);[\s\S]{0,160}setStep\("done"\)/);
+  for (const [, next] of source.matchAll(/setStep\("(\w+)"\)/g)) assert.ok(["code", "password", "done", "email"].includes(next));
+  assert.equal(source.match(/setStep\("password"\)/g)?.length, 1);
+  assert.equal(source.match(/setStep\("done"\)/g)?.length, 1);
 
-  // Every assignment of the accepted address, and where it sits.
-  const assignments = [...source.matchAll(/setAcceptedEmail\(/g)].map((match) => match.index ?? 0);
-  assert.equal(assignments.length, 1, "the accepted state is set from more than one place");
-
-  const submitBody = source.slice(
-    source.indexOf("async function submit"),
-    source.indexOf("async function resend"),
-  );
-  const awaitIndex = submitBody.indexOf("await humanCheck.send((token) => requestPasswordReset(requested, token))");
-  const setIndex = submitBody.indexOf("setAcceptedEmail(requested)");
-  assert.ok(awaitIndex >= 0 && setIndex > awaitIndex, "the screen accepts before the server does");
-
-  const catchBody = submitBody.slice(submitBody.indexOf("} catch (caught) {"));
-  assert.ok(
-    !catchBody.includes("setAcceptedEmail"),
-    "a failed request can still show the accepted screen",
-  );
-
-  // Anti-enumeration: the accepted copy has to be true for an address with no
-  // account behind it, so it may not claim an account or a delivery.
-  const copy = `${strings.auth.recover.acceptedTitle} ${strings.auth.recover.acceptedBody} ${strings.auth.recover.acceptedNext}`;
-  assert.ok(
-    !/حسابك|أرسلنا/.test(copy),
-    "the accepted copy asserts something only an existing account makes true",
-  );
+  // It has to be true for an address without an account (FR-004): nothing here says that there is one.
+  const { silent } = strings.auth.recover;
+  assert.match(silent, /^لو الإيميل عليه حساب/);
+  assert.ok(!/حسابك|بعتنا/.test(`${strings.auth.code.resetTitle} ${strings.auth.code.sentAgain} ${silent}`));
 });
 
 test("a server refusal of a long-enough password is not reported as a length problem", () => {
-  for (const sentence of [strings.auth.register.passwordRejected, strings.auth.resetPassword.rejected]) {
-    assert.ok(sentence.includes(String(passwordMinimum)), `does not state the minimum: ${sentence}`);
-    assert.notEqual(sentence, strings.auth.register.invalidPassword);
-    assert.notEqual(sentence, strings.auth.resetPassword.weak);
+  const { passwordEasy, passwordShort, passwordLong } = strings.auth.common;
+  assert.equal(new Set([passwordEasy, passwordShort, passwordLong]).size, 3);
+  assert.ok(!/\d/.test(passwordEasy), "the sentence for a refused password speaks of its length");
+  // The length is looked at first, so what the server refuses afterwards is something else.
+  for (const surface of ["components/auth/signup-form.tsx", "components/auth/reset-form.tsx"]) {
+    const source = readFrontend(surface);
+    assert.ok(source.indexOf("passwordMistake(") > 0 && source.includes("strings.auth.common.passwordEasy"), surface);
   }
-  const root = process.cwd().endsWith("/frontend") ? process.cwd() : path.join(process.cwd(), "frontend");
-  const registration = fs.readFileSync(path.join(root, "src/components/auth/registration-form.tsx"), "utf8");
-  assert.match(
-    registration,
-    /backendErrors\.password = validPassword\(fields\.password\)\s*\? strings\.auth\.register\.passwordRejected\s*: strings\.auth\.register\.invalidPassword;/,
-  );
-  const reset = fs.readFileSync(path.join(root, "src/components/auth/recovery-reset-form.tsx"), "utf8");
-  assert.match(reset, /setError\(validPassword\(password\) \? "rejected" : "weak"\);/);
+  assert.equal(passwordMistake("frt9xqz"), passwordShort);
+  assert.equal(passwordMistake("frt9xqzm"), null);
+  assert.equal(passwordMistake("x".repeat(passwordMaximum + 1)), passwordLong);
 });

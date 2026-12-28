@@ -53,7 +53,11 @@ type Visitor = { requested: string; cookieHeader: string };
 
 /** The visitor's cookies and the page they asked for. One with no session goes to sign in unasked. */
 async function currentVisitor(): Promise<Visitor> {
-  const requested = (await headers()).get(pathnameHeader) ?? "/admin";
+  return visitorOf((await headers()).get(pathnameHeader) ?? "/admin");
+}
+
+/** The same for a page that knows its own address. */
+export async function visitorOf(requested: string): Promise<Visitor> {
   const jar = (await cookies()).getAll();
   if (!carriesSession(jar.map((cookie) => cookie.name))) redirect(withReturnTo(signInPath, requested));
   return { requested, cookieHeader: jar.map((cookie) => `${cookie.name}=${cookie.value}`).join("; ") };
@@ -100,10 +104,13 @@ export function adminRead(path: string): Promise<Response> {
   return gatedRead(`/admin${path}`);
 }
 
-/** The same for an address outside `/admin/` that the API opens to admins only. */
-export async function gatedRead(path: string): Promise<Response> {
+/**
+ * The same for an address outside `/admin/` that the API opens to admins only. `conflicts`: the page has something to say
+ * when the record is not to be read now.
+ */
+export async function gatedRead(path: string, { conflicts = false } = {}): Promise<Response> {
   const visitor = await currentVisitor();
   const response = await apiRequest(path, visitor.cookieHeader);
-  if (response.ok || response.status === 404) return response;
+  if (response.ok || response.status === 404 || (conflicts && response.status === 409)) return response;
   return turnAway(response.status, visitor);
 }

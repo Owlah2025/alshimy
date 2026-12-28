@@ -119,7 +119,7 @@ export function AdminsList({ initial, limit }: { initial: AdminEntry[]; limit: n
               <div className="flex gap-2">
                 <Input
                   {...describe(`${id}-email`, emailError)}
-                  // Not type="email", for the reason in the sign-up form.
+                  // Not type="email", for the reason in `EmailField`.
                   type="text"
                   inputMode="email"
                   autoCapitalize="none"

@@ -109,6 +109,37 @@ row fine "$(sending email failed email_refused 61)" "$no_answers"
 row fine "$(sending telegram failed chat_gone 2) $(sending email waiting "" 1)" "$no_answers"
 row fine "$(sending email waiting daily_limit 600)" "$no_answers"
 
+# attempt_of MINUTES: one that should have ended so long ago. result STATUS MINUTES: the message about one.
+attempt_of() {
+  echo "INSERT INTO exam_attempts (id, exam_id, version_id, account_id, started_at, deadline_at, pass_pct, question_order)
+    VALUES ('$event', '$event', '$event', '$event', now() - interval '1 hour', now() - interval '$1 minutes', 60, '[]')"
+}
+result() {
+  local held="NULL, NULL"
+  if [ "$1" = sending ]; then held="'$event', now() - interval '$2 minutes'"; fi
+  echo "INSERT INTO exam_notices (attempt_id, release, status, next_attempt_at, claim, claimed_until)
+    VALUES ('$event', 1, '$1', now() - interval '$2 minutes', $held)"
+}
+no_attempt="DELETE FROM exam_attempts WHERE id = '$event'"
+no_result="DELETE FROM exam_notices WHERE attempt_id = '$event'"
+row attempts-not-submitted "$(attempt_of 3)" "$no_attempt"
+row fine "$(attempt_of 1)" "$no_attempt"
+row results-waiting "$(result waiting 16)" "$no_result"
+row results-waiting "$(result sending 16)" "$no_result"
+row fine "$(result waiting 14)" "$no_result"
+# used_up ROLE MINUTES: somebody tried all codes for the new password of this account.
+used_up() {
+  echo "INSERT INTO accounts (id, normalized_email, email, role, status, display_name, email_verified_at)
+      VALUES ('$event', 'rehearsal@example.test', 'rehearsal@example.test', '$1', 'ACTIVE', 'rehearsal', now());
+    INSERT INTO identity_security_events (event_type, account_id, request_id, occurred_at)
+      VALUES ('PASSWORD_RESET_CODE_EXHAUSTED', '$event', 'rehearsal', now() - interval '$2 minutes')"
+}
+nobody="DELETE FROM identity_security_events WHERE account_id = '$event'; DELETE FROM accounts WHERE id = '$event'"
+row reset-codes-used-up "$(used_up ADMIN 1)" "$nobody"
+row fine "$(used_up ADMIN 61)" "$nobody"
+# The dashboard says nothing of students either: anybody can do this to anybody.
+row fine "$(used_up STUDENT 1)" "$nobody"
+
 # bot NAME CHANGE: what the worker wrote down about the bot, and the check says NAME.
 bot() {
   row "$1" "CREATE TABLE rehearsal_bot AS SELECT * FROM service_checks WHERE name = 'telegram'; $2" \

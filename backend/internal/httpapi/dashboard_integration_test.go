@@ -29,8 +29,8 @@ func TestTheBoardOverHTTP(t *testing.T) {
 	for name, holds := range map[string]string{
 		"live":      `null`,
 		"hero":      `null`,
-		"attention": `{"questions":1,"to_publish":0,"failed_deliveries":0,"lessons":0,"oldest_question_at":"`,
-		"week":      `{"plays":0,"plays_before":null,"questions_answered":0,"questions_received":1}`,
+		"attention": `{"questions":1,"to_publish":0,"failed_deliveries":0,"lessons":0,"grading":0,"oldest_question_at":"`,
+		"week":      `{"plays":0,"plays_before":null,"questions_answered":0,"questions_received":1,"accounts":0,"accounts_before":0,"exams_submitted":0,"exams_passed":0}`,
 		"activity":  `"kind":"question_received","by":null,"text":null,"link":"/admin/questions/` + question.ID + `"}]`,
 		"services":  `"telegram":{"state":"ok","waiting":0,"since":null,`,
 	} {

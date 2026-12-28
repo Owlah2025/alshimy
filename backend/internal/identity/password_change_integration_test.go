@@ -705,22 +705,19 @@ func TestWeakPasswordDoesNotMutateCredentialsOrSessions(t *testing.T) {
 // An Account becoming inactive between admission and this transaction must
 // win, regardless of which inactive lifecycle state it entered.
 func TestInactiveAccountCannotPrepareAPasswordChange(t *testing.T) {
-	for _, status := range []string{"PENDING_VERIFICATION", "SUSPENDED"} {
+	for _, status := range []string{"DELETED", "SUSPENDED"} {
 		t.Run(status, func(t *testing.T) {
 			freshSchema(t)
 			conn, ctx := connect(t)
 			accountID, sessionID := bootstrapWithSession(t, conn, ctx)
 
-			if _, err := conn.Exec(ctx,
-				`UPDATE accounts
-				    SET status = $2::account_status,
-				        email_verified_at = CASE
-				            WHEN $2 = 'PENDING_VERIFICATION' THEN NULL
-				            ELSE email_verified_at
-				        END
-				  WHERE id = $1::uuid`,
-				accountID, status,
-			); err != nil {
+			set := `UPDATE accounts SET status = 'SUSPENDED' WHERE id = $1::uuid`
+			if status == "DELETED" {
+				set = `UPDATE accounts SET status = 'DELETED', normalized_email = 'deleted-' || id || '@account.invalid',
+				       email = 'deleted-' || id || '@account.invalid', display_name = 'حساب محذوف', email_verified_at = NULL
+				  WHERE id = $1::uuid`
+			}
+			if _, err := conn.Exec(ctx, set, accountID); err != nil {
 				t.Fatalf("making Account inactive: %v", err)
 			}
 

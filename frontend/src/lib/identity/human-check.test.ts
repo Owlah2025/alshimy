@@ -93,7 +93,7 @@ test("a check is used for one submit only, also after a good answer", async () =
 
 test("two submits at once get a check each", async () => {
   const { page, widgets } = makePage();
-  const check = new HumanCheck("verify", page);
+  const check = new HumanCheck("reset", page);
   check.prepare();
   const both = Promise.all([check.send(async (token) => token), check.send(async (token) => token)]);
   await settle();

@@ -13,9 +13,9 @@ import { CHANNEL, youTube } from "../youtube";
 
 /**
  * Lighthouse mobile scores for `/`, without and with a live lesson, a series, a lesson with a video and a sound, the form
- * of «اسأل الشيخ», «سؤال وجواب» with one of its answers, and the list of series in the panel: below 85 for performance or 95
- * for accessibility the check fails (spec 002, FR-024; spec 003, SC-006; spec 006, SC-011). Run against a production build
- * with the public data:
+ * of «اسأل الشيخ», «سؤال وجواب» with one of its answers, the page before an exam, the form of a new account, and the list of
+ * series in the panel: below 85 for performance or 95 for accessibility the check fails (spec 002, FR-024; spec 003, SC-006;
+ * spec 006, SC-011; spec 007, T065). Run against a production build with the public data:
  *
  *   ALSHIMY_E2E_SEED=public ALSHIMY_E2E_FRONTEND_MODE=production npx playwright test --project lighthouse
  *
@@ -88,6 +88,8 @@ test("Lighthouse mobile scores for the pages of visitors and /admin/series", asy
     audit("ask", "/ask"),
     audit("answers", "/qa"),
     audit("answer", `/qa/${KAHF.address}`),
+    audit("exam", `/exams/${encodeURIComponent(NAWAWI.slug)}`),
+    audit("signup", "/auth/signup"),
     audit("admin", "/admin/series", { Cookie: `${session.cookie_name}=${session.cookie_value}` }),
     await whileLive(() => audit("home-live", "/")),
   ];

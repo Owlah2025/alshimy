@@ -1,203 +1,140 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { AuthPage, AuthTabs } from "@/components/auth/auth-page";
+import { TextLink } from "@/components/auth/code-step";
+import { EmailField } from "@/components/auth/email-field";
 import { useHumanCheck, WithHumanCheck } from "@/components/auth/human-check";
+import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
-import { Alert } from "@/components/ui/alert";
 import { createSession } from "@/lib/api/identity";
 import { ProblemError } from "@/lib/api/problem";
+import { accountMessage, onePress } from "@/lib/identity/email-code";
 import { enter } from "@/lib/identity/enter";
-import { humanCheckMessage } from "@/lib/identity/human-check";
-import { validEmail } from "@/lib/identity/validation";
 import { postAuthenticationDestination, withReturnTo } from "@/lib/identity/return-to";
-import { setSession } from "@/lib/identity/session";
+import { enterSession } from "@/lib/identity/session";
+import { usePageSearch, useReturnTo } from "@/lib/identity/use-return-to";
+import { useGoOnWhenSignedIn } from "@/lib/identity/use-signed-in";
+import { emailMistake } from "@/lib/identity/validation";
 import { strings } from "@/lib/strings";
 
-type FieldErrors = Partial<Record<"email" | "password", string>>;
+const words = strings.auth.login;
 
-const fieldOrder: Array<keyof FieldErrors> = ["email", "password"];
+const fieldOrder = ["email", "password"] as const;
+type FieldName = (typeof fieldOrder)[number];
+type Fields = Record<FieldName, string>;
 
+/** Why somebody was sent here: a session that is over is a note, not a mistake of theirs. */
+function noticeFor(reason: string | null): { title: string; body: string } | null {
+  const texts = strings.auth.session;
+  switch (reason) {
+    case "expired":
+      return { title: texts.expiredTitle, body: texts.expiredBody };
+    case "replaced":
+      return { title: texts.replacedTitle, body: texts.replacedBody };
+    case "reuse":
+      return { title: texts.reuseTitle, body: texts.reuseBody };
+    case "signed-out":
+      return { title: texts.signedOutTitle, body: texts.signedOutBody };
+    default:
+      return null;
+  }
+}
+
+/** «تسجيل الدخول» (Auth artboard), for students and admins. */
 export function LoginForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const [fields, setFields] = React.useState({ email: "", password: "" });
-  const [errors, setErrors] = React.useState<FieldErrors>({});
+  const returnTo = useReturnTo();
+  const notice = noticeFor(usePageSearch().get("reason"));
+  useGoOnWhenSignedIn();
+  const [fields, setFields] = React.useState<Fields>({ email: "", password: "" });
+  const [wrong, setWrong] = React.useState<Partial<Fields>>({});
+  const [said, setSaid] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
-  const [requestError, setRequestError] = React.useState<string | null>(null);
-  // `submitting` is state, so two submits dispatched within one render pass
-  // both read the old value and both reach the network — the disabled button
-  // only takes effect on the next render. This closes before that.
-  const inFlight = React.useRef(false);
+  const press = React.useRef(onePress());
+  const controls = { email: React.useRef<HTMLInputElement>(null), password: React.useRef<HTMLInputElement>(null) };
   const humanCheck = useHumanCheck("signin");
-  const refs = {
-    email: React.useRef<HTMLInputElement>(null),
-    password: React.useRef<HTMLInputElement>(null),
+
+  // What was typed, or filled in by the browser, before the page became interactive is in the fields and nowhere else.
+  React.useEffect(() => {
+    const typed = { email: controls.email.current?.value ?? "", password: controls.password.current?.value ?? "" };
+    if (typed.email || typed.password) setFields(typed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, and the refs do not change
+  }, []);
+
+  const change = (name: FieldName) => (value: string) => setFields((now) => ({ ...now, [name]: value }));
+
+  const submit = (event: React.FormEvent) => {
+    event.preventDefault();
+    void press.current(async () => {
+      setSaid(null);
+      const found: Partial<Fields> = {
+        email: emailMistake(fields.email) ?? undefined,
+        password: fields.password === "" ? words.noPassword : undefined,
+      };
+      setWrong(found);
+      const first = fieldOrder.find((name) => found[name]);
+      if (first) return controls[first].current?.focus();
+      setSubmitting(true);
+      try {
+        const session = await humanCheck.send((token) => createSession(fields.email, fields.password, token));
+        // It must not sit in memory behind the next page.
+        change("password")("");
+        enterSession(session);
+        // Whoever has to change the password first goes there, and to `returnTo` after it.
+        enter(postAuthenticationDestination(session.role, returnTo, session.password_change_required === true), router);
+      } catch (error) {
+        if (error instanceof ProblemError && ["AUTHENTICATION_FAILED", "VALIDATION_FAILED"].includes(error.problem.code)) {
+          setSaid(words.failed);
+          change("password")("");
+          controls.password.current?.focus();
+        } else {
+          // Nothing was wrong with the password, so it does not have to be typed again.
+          setSaid(accountMessage(error));
+        }
+      } finally {
+        setSubmitting(false);
+      }
+    });
   };
 
-  // The reason a visitor was sent here — an expired, replaced, or revoked
-  // session — is a state note, not a sign-in failure, so it renders separately
-  // from the generic authentication message.
-  const reason = searchParams.get("reason");
-  const notice =
-    reason === "expired"
-      ? { title: strings.auth.session.expiredTitle, body: strings.auth.session.expiredBody }
-      : reason === "replaced"
-        ? {
-            title: strings.auth.session.replacedTitle,
-            body: strings.auth.session.replacedBody,
-          }
-        : reason === "reuse"
-          ? { title: strings.auth.session.reuseTitle, body: strings.auth.session.reuseBody }
-          : reason === "signed-out"
-            ? {
-                title: strings.auth.session.signedOutTitle,
-                body: strings.auth.session.signedOutBody,
-              }
-            : null;
-
-  function validate() {
-    const next: FieldErrors = {};
-    if (!validEmail(fields.email)) next.email = strings.auth.login.invalidEmail;
-    if (fields.password.length === 0) {
-      next.password = strings.auth.login.invalidPassword;
-    }
-    setErrors(next);
-    const first = fieldOrder.find((field) => next[field]);
-    if (first) refs[first].current?.focus();
-    return Object.keys(next).length === 0;
-  }
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (inFlight.current) return;
-    setRequestError(null);
-    if (!validate()) return;
-    inFlight.current = true;
-    setSubmitting(true);
-    try {
-      const session = await humanCheck.send((token) =>
-        createSession(fields.email, fields.password, token),
-      );
-      // Clear the password from component state before navigating so it does
-      // not sit in memory behind the next screen.
-      setFields({ email: fields.email, password: "" });
-      setSession(session);
-      // A restricted principal is routed to the mandatory password-change
-      // screen rather than into the application. Signing in successfully and
-      // then being refused every screen is the defect this replaces.
-      enter(
-        postAuthenticationDestination(
-          session.role,
-          searchParams.get("returnTo"),
-          session.password_change_required === true,
-        ),
-        router,
-      );
-    } catch (error) {
-      // About the check and not about the password, which stays for the next try.
-      const checkFailed = humanCheckMessage(error);
-      if (checkFailed) {
-        setRequestError(checkFailed);
-        return;
-      }
-      // Every hidden Account state shares one message. Only rate limiting and
-      // fail-closed unavailability are distinguishable, and neither reveals
-      // whether the Account exists.
-      if (error instanceof ProblemError) {
-        const { code } = error.problem;
-        setRequestError(
-          code === "RATE_LIMITED"
-            ? strings.auth.login.limited
-            : code === "AUTHENTICATION_UNAVAILABLE"
-              ? strings.auth.login.unavailable
-              : strings.auth.login.failed,
-        );
-      } else {
-        setRequestError(strings.auth.login.failed);
-      }
-      setFields({ email: fields.email, password: "" });
-      refs.password.current?.focus();
-    } finally {
-      inFlight.current = false;
-      setSubmitting(false);
-    }
-  }
-
   return (
-    <form className="space-y-5" onSubmit={submit} noValidate>
-      {notice ? (
-        <Alert tone="info" title={notice.title}>
-          {notice.body}
-        </Alert>
-      ) : null}
-      {requestError ? <Alert tone="error" title={requestError} /> : null}
-
-      <Field label={strings.auth.login.email} htmlFor="email" error={errors.email}>
-        <Input
-          id="email"
-          ref={refs.email}
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          dir="ltr"
-          value={fields.email}
-          onChange={(event) =>
-            setFields({ ...fields, email: event.target.value })
-          }
-          aria-invalid={Boolean(errors.email)}
-          aria-describedby={errors.email ? "email-error" : undefined}
-        />
-      </Field>
-
-      <Field
-        label={strings.auth.login.password}
-        htmlFor="password"
-        error={errors.password}
-      >
-        <PasswordInput
-          id="password"
-          ref={refs.password}
-          autoComplete="current-password"
-          value={fields.password}
-          onChange={(event) =>
-            setFields({ ...fields, password: event.target.value })
-          }
-          aria-invalid={Boolean(errors.password)}
-          aria-describedby={errors.password ? "password-error" : undefined}
-        />
-      </Field>
-
-      {/* Explicit, so the form's submit is distinguishable from the password
-          field's reveal control without relying on either order or wording. */}
-      <WithHumanCheck box={humanCheck.box}>
-        <Button type="submit" className="w-full" size="lg" disabled={submitting}>
-          {submitting ? strings.auth.login.signingIn : strings.auth.login.signIn}
-        </Button>
-      </WithHumanCheck>
-
-      <p className="text-center text-sm">
-        <Link
-          className="underline"
-          href={withReturnTo("/auth/reset", searchParams.get("returnTo"))}
-        >
-          {strings.auth.login.forgotPassword}
-        </Link>
-      </p>
-
-      <p className="text-center text-sm text-muted-foreground">
-        {strings.auth.login.noAccount}{" "}
-        <Link
-          className="font-semibold text-primary underline"
-          href={withReturnTo("/auth/signup", searchParams.get("returnTo"))}
-        >
-          {strings.auth.login.createAccount}
-        </Link>
-      </p>
-    </form>
+    <AuthPage heading={words.title} intro={strings.auth.signup.intro} back={{ href: "/", label: strings.auth.page.backHome }}>
+      <AuthTabs here="login" signup={withReturnTo("/auth/signup", returnTo)} login={withReturnTo("/auth/login", returnTo)} />
+      <form className="mt-4 flex flex-col gap-3.5 no-js:hidden" onSubmit={submit} noValidate data-testid="login-form">
+        {notice ? (
+          <Alert tone="info" title={notice.title}>
+            {notice.body}
+          </Alert>
+        ) : null}
+        <EmailField id="email" ref={controls.email} value={fields.email} onChange={change("email")} error={wrong.email} />
+        <div className="flex flex-col gap-1.5">
+          <Field label={strings.auth.signup.password} htmlFor="password" required error={wrong.password}>
+            <PasswordInput
+              id="password"
+              ref={controls.password}
+              autoComplete="current-password"
+              required
+              value={fields.password}
+              onChange={(event) => change("password")(event.target.value)}
+              aria-invalid={wrong.password ? true : undefined}
+              aria-describedby={wrong.password ? "password-error" : undefined}
+            />
+          </Field>
+          <p className="text-[13px]">
+            <TextLink href={withReturnTo("/auth/reset", returnTo)}>{words.forgot}</TextLink>
+          </p>
+        </div>
+        {said ? <Alert tone="error" title={said} /> : null}
+        <WithHumanCheck box={humanCheck.box}>
+          <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+            {submitting ? words.submitting : words.submit}
+          </Button>
+        </WithHumanCheck>
+      </form>
+    </AuthPage>
   );
 }

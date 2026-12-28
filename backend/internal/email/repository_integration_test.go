@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -62,13 +63,13 @@ func appendVerificationIntent(t *testing.T, pool *pgxpool.Pool, writer *outbox.W
 	t.Helper()
 	event := outbox.Event{
 		Type: "identity.email_verification_code_requested", SchemaVersion: 1,
-		SourceModule: "IDENTITY_AND_ACCESS", AggregateType: "ACCOUNT",
+		SourceModule: "IDENTITY_AND_ACCESS", AggregateType: "EMAIL_CODE",
 		AggregateID: uuid.NewString(), AggregateRevision: 1, CorrelationID: uuid.NewString(),
-		SafePayload: map[string]any{"purpose": "EMAIL_VERIFICATION_OTP", "locale": "ar", "template_contract": TemplateVerifyEmailOTP},
+		SafePayload: map[string]any{"purpose": "signup", "locale": "ar", "template_contract": TemplateVerifyEmailOTP},
 	}
-	delivery := outbox.VerificationDelivery{
+	delivery := outbox.VerificationCodeDelivery{
 		Destination: "student@example.com", Locale: "ar", TemplateContract: TemplateVerifyEmailOTP,
-		VerificationToken: "PRIVATE_CREDENTIAL_CANARY", ExpiresAt: availableAt.Add(time.Hour),
+		Code: "PRIVATE_CREDENTIAL_CANARY", ExpiresAt: availableAt.Add(time.Hour),
 	}
 	ctx := context.Background()
 	tx, err := pool.BeginTx(ctx, pgx.TxOptions{})
@@ -293,14 +294,14 @@ func appendIntentAvailableAt(t *testing.T, pool *pgxpool.Pool, writer *outbox.Wr
 	t.Helper()
 	event := outbox.Event{
 		Type: "identity.email_verification_code_requested", SchemaVersion: 1,
-		SourceModule: "IDENTITY_AND_ACCESS", AggregateType: "ACCOUNT",
+		SourceModule: "IDENTITY_AND_ACCESS", AggregateType: "EMAIL_CODE",
 		AggregateID: uuid.NewString(), AggregateRevision: 1, CorrelationID: uuid.NewString(),
 		AvailableAt: &availableAt,
-		SafePayload: map[string]any{"purpose": "EMAIL_VERIFICATION_OTP", "locale": "ar", "template_contract": TemplateVerifyEmailOTP},
+		SafePayload: map[string]any{"purpose": "signup", "locale": "ar", "template_contract": TemplateVerifyEmailOTP},
 	}
-	delivery := outbox.VerificationDelivery{
+	delivery := outbox.VerificationCodeDelivery{
 		Destination: "student@example.com", Locale: "ar", TemplateContract: TemplateVerifyEmailOTP,
-		VerificationToken: "PRIVATE_CREDENTIAL_CANARY", ExpiresAt: availableAt.Add(time.Hour),
+		Code: "PRIVATE_CREDENTIAL_CANARY", ExpiresAt: availableAt.Add(time.Hour),
 	}
 	ctx := context.Background()
 	tx, err := pool.BeginTx(ctx, pgx.TxOptions{})
@@ -500,5 +501,94 @@ func TestConcurrentPollersShareOneActivationBoundary(t *testing.T) {
 	// Each intent is a distinct message; none was sent twice.
 	if messages := sender.Messages(); len(messages) != len(eligible) {
 		t.Fatalf("provider messages = %d, want %d", len(messages), len(eligible))
+	}
+}
+
+// Spec 007, FR-047: an address goes seven days after it was written, also of an email
+// that still waits because the worker was away for longer. That email ends, and the
+// younger ones go out as if nothing had been.
+func TestAnAddressGoesAfterSevenDaysAndStopsNobody(t *testing.T) {
+	pool := freshEmailDatabase(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Add(time.Second)
+	repository, writer, renderer := emailTestComponents(t, pool)
+	aged := func(id string, days int) {
+		t.Helper()
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer tx.Rollback(ctx)
+		for _, statement := range []string{
+			`SET LOCAL session_replication_role = replica`,
+			`UPDATE outbox_protected_payloads SET created_at = created_at - make_interval(days => ` + fmt.Sprint(days) + `) WHERE event_id = '` + id + `'`,
+			`UPDATE outbox_events SET occurred_at = occurred_at - make_interval(days => ` + fmt.Sprint(days) + `), available_at = available_at - make_interval(days => ` + fmt.Sprint(days) + `) WHERE id = '` + id + `'`,
+			`UPDATE transactional_email_activation SET activated_at = now() - interval '30 days'`,
+		} {
+			if _, err := tx.Exec(ctx, statement); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := tx.Commit(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	intent := func() string { return appendVerificationIntent(t, pool, writer, now.Add(-time.Second)) }
+
+	never, queued, sending, sixDays := intent(), intent(), intent(), intent()
+	aged(never, 8)
+	aged(sixDays, 6)
+	// Two were found by the worker before it stopped, one of them in the middle of a try.
+	for _, id := range []string{queued, sending} {
+		if _, err := pool.Exec(ctx, `INSERT INTO transactional_email_deliveries (event_id, template_contract, locale, provider) VALUES ($1::uuid, $2, 'ar', 'fake')`, id, TemplateVerifyEmailOTP); err != nil {
+			t.Fatal(err)
+		}
+		aged(id, 8)
+	}
+	for _, statement := range []string{
+		`UPDATE transactional_email_deliveries SET status = 'SENDING', attempt_count = 1, lease_token = '11111111-1111-4111-8111-111111111111', lease_expires_at = now() - interval '7 days' WHERE event_id = $1::uuid`,
+		`INSERT INTO transactional_email_attempts (event_id, attempt_number, lease_token, started_at) VALUES ($1::uuid, 1, '11111111-1111-4111-8111-111111111111', now() - interval '8 days')`,
+	} {
+		if _, err := pool.Exec(ctx, statement, sending); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		if err := DeleteOldAddresses(ctx, pool); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var left int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM outbox_protected_payloads`).Scan(&left); err != nil || left != 1 {
+		t.Fatalf("%d addresses are left, %v; the one of six days stays", left, err)
+	}
+
+	young := intent()
+	sender := NewFakeSender()
+	dispatcher, err := NewDispatcher(DispatcherOptions{Repository: repository, Outbox: writer, Renderer: renderer, Sender: sender, LeaseDuration: time.Minute, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dispatcher.DispatchPending(ctx, 10); err != nil {
+		t.Fatalf("an email without an address stops the others: %v", err)
+	}
+	states := map[string]string{}
+	rows, err := pool.Query(ctx, `SELECT event_id::text, status || ' ' || COALESCE(last_failure_class, '') FROM transactional_email_deliveries`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var id, state string
+		if err := rows.Scan(&id, &state); err != nil {
+			t.Fatal(err)
+		}
+		states[id] = state
+	}
+	if states[young] != "ACCEPTED " || states[queued] != "EXHAUSTED address_gone" || states[sending] != "EXHAUSTED address_gone" || states[never] != "" {
+		t.Errorf("the emails are %v", states)
+	}
+	var open int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM transactional_email_attempts WHERE outcome = 'STARTED'`).Scan(&open); err != nil || open != 0 {
+		t.Errorf("%d tries are still open, %v", open, err)
 	}
 }

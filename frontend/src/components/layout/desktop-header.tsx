@@ -7,6 +7,7 @@ import { StarMark } from "@/components/brand/star-mark";
 import { Container } from "@/components/layout/container";
 import { accountSection, activeDesktopItem, askSection, desktopItems, isOpen, openItems } from "@/components/layout/navigation";
 import { useSite } from "@/components/site-provider";
+import { useAccountHref } from "@/lib/identity/use-account-href";
 import { strings } from "@/lib/strings";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,7 @@ export function DesktopHeader() {
   const site = useSite();
   const pathname = usePathname() ?? "/";
   const active = activeDesktopItem(pathname);
+  const account = useAccountHref(accountSection.href);
   const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
   return (
@@ -57,7 +59,7 @@ export function DesktopHeader() {
           </Link>
           {isOpen(accountSection) ? (
             <Link
-              href={accountSection.href}
+              href={account}
               className={cn(
                 "flex h-[42px] items-center gap-1.5 rounded-md border border-input px-[14px] font-medium text-foreground",
                 focus,

@@ -41,14 +41,16 @@ func (f fakeAuth) UserFromRequest(c *gin.Context) (string, error) {
 // with a new policy then fails in one place instead of five.
 func testSessionEndpointPolicies() map[string]ratelimit.Policy {
 	return map[string]ratelimit.Policy{
-		"session-bootstrap":  ratelimit.DevelopmentAnonymousBootstrapPolicy(),
-		"sessions":           ratelimit.DevelopmentLoginPolicy(),
-		"session-resolution": ratelimit.SessionPolicy("session-resolution"),
-		"session-renewals":   ratelimit.SessionPolicy("session-renewals"),
-		"session-logout":     ratelimit.SessionPolicy("session-logout"),
-		"password-changes":   ratelimit.SessionPolicy("password-changes"),
-		"session-list":       ratelimit.SessionPolicy("session-list"),
-		"session-end-all":    ratelimit.SessionPolicy("session-end-all"),
+		"session-bootstrap":     ratelimit.DevelopmentAnonymousBootstrapPolicy(),
+		"sessions":              ratelimit.DevelopmentLoginPolicy(),
+		"session-resolution":    ratelimit.SessionReadPolicy("session-resolution"),
+		"admin-ping":            ratelimit.SessionPolicy("admin-ping"),
+		"session-confirmations": ratelimit.SessionConfirmationPolicy(),
+		"session-renewals":      ratelimit.SessionPolicy("session-renewals"),
+		"session-logout":        ratelimit.SessionPolicy("session-logout"),
+		"password-changes":      ratelimit.SessionPolicy("password-changes"),
+		"session-list":          ratelimit.SessionReadPolicy("session-list"),
+		"session-end-all":       ratelimit.SessionPolicy("session-end-all"),
 	}
 }
 

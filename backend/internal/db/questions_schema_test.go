@@ -154,7 +154,7 @@ func TestQuestionsMigration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := m.Up(); err == nil || err.Error() != "no change" {
+	if err := m.Migrate(QuestionsSchemaVersion); err == nil || err.Error() != "no change" {
 		t.Errorf("up twice = %v, want no change", err)
 	}
 	if err := m.Migrate(OwnVideoSchemaVersion); err != nil {

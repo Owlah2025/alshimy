@@ -49,7 +49,7 @@ export const menuItems: NavItem[] = [
   { id: "lectures", label: items.lecturesLong, href: "/lectures", icon: Mic },
   { id: "qa", label: items.qa, href: "/qa", icon: MessageCircleQuestion },
   { id: "schedule", label: items.schedule, href: "/schedule", icon: CalendarDays },
-  { id: "exams", label: items.exams, href: "/exams", icon: ClipboardCheck, opensIn: "007" },
+  { id: "exams", label: items.exams, href: "/exams", icon: ClipboardCheck },
   // The prototype's own mosque: lucide-react 0.417 has none.
   { id: "about", label: items.about, href: "/about", icon: MosqueIcon },
   { id: "search", label: items.search, href: "/search", icon: Search },
@@ -82,7 +82,7 @@ export const footerItems: Omit<NavItem, "icon">[] = [
 ];
 
 /** The two buttons of the menu and the desktop header; `/about` names the second one too. */
-export const accountSection: Section = { href: "/me", opensIn: "007" };
+export const accountSection: Section = { href: "/me" };
 export const askSection: Section = { href: "/ask" };
 /** The published answers, where «اسأل الشيخ» leads to them. */
 export const answersSection: Section = { href: "/qa" };
@@ -94,6 +94,7 @@ export const settingsTabs = [
   { id: "channels", href: "/admin/settings?tab=channels" },
   { id: "questions", href: "/admin/settings?tab=questions" },
   { id: "schedule", href: "/admin/settings?tab=schedule" },
+  { id: "students", href: "/admin/settings?tab=students" },
 ] as const satisfies readonly (Section & { id: string })[];
 export type SettingsTab = (typeof settingsTabs)[number]["id"];
 
@@ -105,8 +106,8 @@ export const adminItems: NavItem[] = [
   { id: "import", label: adminLabels.import, href: "/admin/import", icon: Download },
   { id: "questions", label: adminLabels.questions, href: "/admin/questions", icon: MessageCircleQuestion },
   { id: "ijazah", label: adminLabels.ijazah, href: "/admin/ijazah", icon: Award, opensIn: "008" },
-  { id: "exams", label: adminLabels.exams, href: "/admin/exams", icon: ClipboardCheck, opensIn: "007" },
-  { id: "grading", label: adminLabels.grading, href: "/admin/grading", icon: PenLine, opensIn: "007" },
+  { id: "exams", label: adminLabels.exams, href: "/admin/exams", icon: ClipboardCheck },
+  { id: "grading", label: adminLabels.grading, href: "/admin/grading", icon: PenLine },
   { id: "templates", label: adminLabels.templates, href: "/admin/templates", icon: FileText, opensIn: "008" },
   { id: "live", label: adminLabels.live, href: "/admin/live", icon: Radio },
   { id: "settings", label: adminLabels.settings, href: "/admin/settings", icon: SlidersHorizontal },
@@ -114,6 +115,11 @@ export const adminItems: NavItem[] = [
 
 function within(pathname: string, root: string): boolean {
   return pathname === root || pathname.startsWith(`${root}/`);
+}
+
+/** The page of an attempt at an exam. */
+export function isExamAttempt(pathname: string): boolean {
+  return within(pathname, "/me/attempts");
 }
 
 /** The bottom-navigation item a path lights, or null (`contracts/ui-routes.md`). */

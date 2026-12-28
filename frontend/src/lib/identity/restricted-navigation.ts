@@ -33,3 +33,8 @@ export function isPrivilegedSurface(pathname: string): boolean {
 export function usesSession(pathname: string): boolean {
   return isPrivilegedSurface(pathname) || pathname === passwordChangePath;
 }
+
+/** Where a student writes: there the question is asked until the API answers it (spec 007, research R6). */
+export function asksAgain(pathname: string): boolean {
+  return pathname === "/me" || pathname.startsWith("/me/");
+}

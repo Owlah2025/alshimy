@@ -26,6 +26,8 @@ export type MediaPlayer<T extends Track = Track, E extends HTMLMediaElement = HT
   pause: () => void;
   seek: (position: number) => void;
   skip: (direction: 1 | -1) => void;
+  /** Another device went on since: a paused lesson moves there and offers it. */
+  restore: (position: number) => void;
   setSpeed: (speed: Speed) => void;
   /** After an error: the source is asked for again, and the sound goes on from the same place. */
   retry: () => void;
@@ -131,6 +133,12 @@ export function useMedia<T extends Track, E extends HTMLMediaElement>(source: Me
       toggle: () => (isRunning(current.current) ? pause() : play()),
       pause,
       seek,
+      restore(position) {
+        const { status, duration } = current.current;
+        if (status !== "paused") return;
+        if (ref.current) ref.current.currentTime = clampPosition(position, duration);
+        send({ type: "restore", position });
+      },
       skip: (direction) => seek(current.current.position + direction * SKIP_SECONDS),
       setSpeed(speed) {
         if (ref.current) {

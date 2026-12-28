@@ -18,6 +18,7 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/db"
 	"github.com/Owlah2025/alshimy/backend/internal/edgecache"
 	transactionalemail "github.com/Owlah2025/alshimy/backend/internal/email"
+	"github.com/Owlah2025/alshimy/backend/internal/exams"
 	"github.com/Owlah2025/alshimy/backend/internal/logging"
 	"github.com/Owlah2025/alshimy/backend/internal/media"
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
@@ -205,9 +206,20 @@ func main() {
 		return
 	}
 
+	notices, err := buildNotices(pool, bot, cfg.PublicOrigin())
+	if err != nil {
+		exitWorker(logger, "exam_notices_build", logging.ErrorClassOf(err))
+		return
+	}
+
 	mux := asynq.NewServeMux()
 	if err := worker.Register(mux); err != nil {
 		exitWorker(logger, "worker_registration", logging.ErrorClassOf(err))
+		return
+	}
+	examService, err := exams.NewService(pool)
+	if err != nil {
+		exitWorker(logger, "exams_build", logging.ErrorClassOf(err))
 		return
 	}
 	contentService, liveService, err := buildYouTubeServices(pool, cfg.YouTube())
@@ -269,6 +281,11 @@ func main() {
 		runUploadChecks(ctx, "film_verification", uploadService.VerifyPendingFilm, logger)
 	}()
 
+	accountsDone := make(chan struct{})
+	go func() { defer close(accountsDone); runEvery(ctx, time.Hour, logger, accountJobs(pool)) }()
+	// Alone, because a student waits for the result: nothing slow goes before it.
+	examsDone := make(chan struct{})
+	go func() { defer close(examsDone); runEvery(ctx, examsTurn, logger, examJobs(examService)) }()
 	contentPurgeDone := make(chan struct{})
 	go func() {
 		defer close(contentPurgeDone)
@@ -336,6 +353,8 @@ func main() {
 			runEvery(ctx, answersTurn, logger, answerJobs(courier))
 		}
 	}()
+	noticesDone := make(chan struct{})
+	go func() { defer close(noticesDone); runEvery(ctx, examsTurn, logger, noticeJobs(notices)) }()
 	// Beside the purge, which may take long: an answer that was taken back is gone
 	// from the storage and from Cloudflare within five minutes (spec 006, SC-010).
 	publicAnswersDone := make(chan struct{})
@@ -365,6 +384,9 @@ func main() {
 	<-emailDispatcherDone
 	<-botDone
 	<-answersDone
+	<-noticesDone
+	<-accountsDone
+	<-examsDone
 	<-publicAnswersDone
 	<-contentPurgeDone
 	<-youTubeSyncDone

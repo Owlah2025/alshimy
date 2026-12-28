@@ -12,25 +12,21 @@ import (
 	"github.com/Owlah2025/alshimy/backend/internal/outbox"
 )
 
-// The messages with a code or a link of an account (BR-T1). The third and last
+// The two messages of an account, each with a code (BR-T1). The third and last
 // message of the site is the one about an answer: RenderAnswer.
 const (
-	TemplateVerifyEmailOTP = "student-email-verification-otp-v1"
-	TemplatePasswordReset  = "account-password-reset-v1"
+	TemplateVerifyEmailOTP   = "student-email-verification-otp-v1"
+	TemplatePasswordResetOTP = "account-password-reset-otp-v1"
 )
 
 var eventTemplates = map[string]string{
 	"identity.email_verification_code_requested": TemplateVerifyEmailOTP,
-	"identity.password_reset_requested":          TemplatePasswordReset,
+	"identity.password_reset_requested":          TemplatePasswordResetOTP,
 }
 
 // DeliveryPayload is the decrypted delivery instruction.
 //
-// VerificationToken is the credential slot: for the reset template it is the
-// bearer that goes in the URL fragment, and for the verification template it
-// is the six-digit code that goes in the body. One field rather than two
-// because the outbox ciphertext has one secret shape, and the template — not
-// the payload — is what decides how that secret reaches the reader.
+// VerificationToken is the six-digit code of either message.
 type DeliveryPayload struct {
 	Destination       string    `json:"destination"`
 	Locale            string    `json:"locale"`
@@ -99,29 +95,27 @@ type localizedTemplate struct {
 	Subject string
 	Title   string
 	Body    string
-	Action  string
 	Footer  string
 }
 
 // arabicTemplates holds interface copy only. None of it is the sheikh's
 // words.
+//
+// Neither message carries a link or a button, on purpose. A code the reader types
+// into a page they already have open cannot be harvested by a forwarded URL. Nor
+// does a subject carry the code: it shows on a locked phone.
 var arabicTemplates = map[string]localizedTemplate{
-	// The code message carries no link and no action button on purpose. A code
-	// the reader types into a page they already have open cannot be harvested
-	// by a forwarded URL, and offering both a link and a code would put two
-	// live credentials in one mailbox for one challenge.
 	TemplateVerifyEmailOTP: {
-		Subject: "رمز التحقق من بريدك الإلكتروني",
-		Title:   "تحقق من عنوان بريدك الإلكتروني",
-		Body:    "أدخل هذا الرمز في شاشة التحقق لإكمال إنشاء حسابك.",
-		Footer:  "إذا لم تنشئ هذا الحساب، يمكنك تجاهل هذه الرسالة. لن يطلب منك أحد هذا الرمز أبدًا.",
+		Subject: "كود تأكيد حسابك",
+		Title:   "كود تأكيد حسابك",
+		Body:    "اكتب الكود ده في صفحة التسجيل. صالح 10 دقائق.",
+		Footer:  "لو مش إنت اللي بتعمل الحساب، سيب الرسالة ومتبعتش الكود لحد.",
 	},
-	TemplatePasswordReset: {
-		Subject: "إعادة تعيين كلمة المرور",
-		Title:   "أعد تعيين كلمة المرور",
-		Body:    "استخدم هذا الرابط لاختيار كلمة مرور جديدة. يمكن استخدام الرابط مرة واحدة فقط.",
-		Action:  "إعادة تعيين كلمة المرور",
-		Footer:  "إذا لم تطلب إعادة التعيين، يمكنك تجاهل هذه الرسالة.",
+	TemplatePasswordResetOTP: {
+		Subject: "كود استرجاع كلمة السر",
+		Title:   "كود استرجاع كلمة السر",
+		Body:    "اكتب الكود ده في صفحة الاسترجاع. صالح 10 دقائق.",
+		Footer:  "لو مش إنت اللي طلبته، سيب الرسالة. كلمة السر زي ما هي، ومحدش يقدر يغيّرها من غير الكود. متبعتوش لحد.",
 	},
 }
 
@@ -130,32 +124,24 @@ func (r *Renderer) Render(request RenderRequest) (Message, error) {
 	if err != nil {
 		return Message{}, err
 	}
-	actionURL, err := r.actionURL(request)
-	if err != nil {
-		return Message{}, err
-	}
 	expiry, err := renderExpiry(request)
 	if err != nil {
 		return Message{}, err
 	}
-	// The verification code is a rendered value, not a destination. Passing it
-	// through the same slot as the action URL would eventually put it in an
-	// href, which is exactly what the code flow exists to avoid.
-	code := ""
-	if request.Template == TemplateVerifyEmailOTP {
-		code = request.Payload.VerificationToken
+	code := request.Payload.VerificationToken
+	if code == "" {
+		return Message{}, errors.New("the code of a message is missing")
 	}
 	htmlBody, err := r.shell(messagePage{
-		Preheader: preheaderFor(request.Template), Title: copy.Title, Body: copy.Body,
-		Action: copy.Action, ActionURL: actionURL, Footer: copy.Footer,
-		Expiry: expiry, ExpiryLabel: expiryLabelFor(code != ""), Code: code,
+		Preheader: preheaderFor(request.Template), Title: copy.Title, Body: copy.Body, Footer: copy.Footer,
+		Expiry: expiry, ExpiryLabel: expiryLabel, Code: code,
 	})
 	if err != nil {
 		return Message{}, errors.New("transactional email HTML rendering failed")
 	}
 	return Message{
 		From: r.from, Recipient: request.Payload.Destination, ReplyTo: r.replyTo,
-		Subject: copy.Subject, Text: renderText(copy, actionURL, expiry, code, r.siteName),
+		Subject: copy.Subject, Text: strings.Join([]string{copy.Title, copy.Body, code, expiryLabel + " " + expiry, copy.Footer, footerLabel(r.siteName)}, "\n\n"),
 		HTML: htmlBody,
 	}, nil
 }
@@ -185,51 +171,7 @@ func renderExpiry(request RenderRequest) (string, error) {
 	return request.Payload.ExpiresAt.UTC().Format("2006-01-02 15:04 UTC"), nil
 }
 
-// expiryLabelFor says what actually expires. A message with a code and a label
-// reading "the link expires" tells the reader to look for a link that is not
-// there.
-func expiryLabelFor(hasCode bool) string {
-	if hasCode {
-		return "تنتهي صلاحية الرمز:"
-	}
-	return "تنتهي صلاحية الرابط:"
-}
-
-func renderText(copy localizedTemplate, actionURL, expiry, code, siteName string) string {
-	text := copy.Title + "\n\n" + copy.Body
-	if code != "" {
-		text += "\n\n" + code
-	}
-	if expiry != "" {
-		text += "\n\n" + expiryLabelFor(code != "") + " " + expiry
-	}
-	if actionURL != "" {
-		text += "\n\n" + copy.Action + ": " + actionURL
-	}
-	text += "\n\n" + copy.Footer + "\n\n" + footerLabel(siteName)
-	return text
-}
-
-func (r *Renderer) actionURL(request RenderRequest) (string, error) {
-	token := request.Payload.VerificationToken
-	switch request.Template {
-	case TemplateVerifyEmailOTP:
-		// No URL at all. The code is typed into the screen the Student already
-		// has open, so this message carries nothing clickable that could be
-		// forwarded or phished.
-		if token == "" {
-			return "", errors.New("verification code is missing")
-		}
-		return "", nil
-	case TemplatePasswordReset:
-		if token == "" {
-			return "", errors.New("reset credential is missing")
-		}
-		return r.publicOrigin + "/auth/reset/confirm#token=" + url.QueryEscape(token), nil
-	default:
-		return "", errors.New("transactional email template is unsupported")
-	}
-}
+const expiryLabel = "تنتهي صلاحية الرمز:"
 
 // longestAnswer is how much of an answer an email repeats (BR-N8).
 const longestAnswer = 1000

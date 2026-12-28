@@ -259,7 +259,7 @@ func TestHiddenLoginFailuresCreateNoFamily(t *testing.T) {
 		t, pool, time.Date(2026, 7, 31, 12, 0, 0, 0, time.UTC),
 	)
 	insertSessionAccount(t, pool, "active@example.com", StatusActive, true)
-	insertSessionAccount(t, pool, "unverified@example.com", StatusPendingVerification, false)
+	insertSessionAccount(t, pool, "unverified@example.com", StatusActive, false)
 	insertSessionAccount(t, pool, "suspended@example.com", StatusSuspended, true)
 
 	failures := map[string]LoginRequest{

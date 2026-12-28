@@ -103,8 +103,8 @@ export type AnswerInput = {
   visibility: "private" | "publishable";
 };
 
-/** What waits for an admin. */
-export type Attention = { questions: number; to_publish: number; failed_deliveries: number; lessons: number };
+/** What waits for an admin. `grading`: attempts whose essays wait for points (spec 007). */
+export type Attention = { questions: number; to_publish: number; failed_deliveries: number; lessons: number; grading: number };
 
 export type IntakeSwitch = { open: boolean; message: string };
 

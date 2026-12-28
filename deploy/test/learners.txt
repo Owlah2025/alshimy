@@ -1,0 +1,15 @@
+# People who do not exist and have an account in the rehearsal (part accounts), and an
+# exam with marks. Each word is looked for wherever the site could have left it
+# (spec 007, SC-005, SC-010), so it stands nowhere else. Read by bash and by docker
+# run --env-file. A name has Arabic letters only.
+STUDENT_EMAIL=markedstudent7q2x@example.com
+STUDENT_NAME=قنطورالبروفة
+STUDENT_PASSWORD=marked-words-of-a-door-7q2x
+STUDENT_CHAT=7100200300500
+STUDENT_ESSAY=markedessay7q2x
+FORMER_EMAIL=formeradmin7q2x@example.com
+FORMER_NAME=زنبركالبروفة
+FORMER_PASSWORD=former-words-of-a-door-7q2x
+EXAM_QUESTION=markedquestion7q2x
+EXAM_EXPLANATION=markedexplanation7q2x
+EXAM_NOTE=markednote7q2x

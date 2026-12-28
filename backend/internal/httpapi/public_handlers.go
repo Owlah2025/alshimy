@@ -280,6 +280,13 @@ func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 		}
 		return store.Lesson(ctx, r.Param("slug"), number)
 	})
+	publicRead(v1, "/exams", func(ctx context.Context, _ publicRequest) (gin.H, error) {
+		exams, err := store.Exams(ctx)
+		return gin.H{"data": exams}, err
+	})
+	publicRead(v1, "/exams/:slug", func(ctx context.Context, r publicRequest) (publicsite.Exam, error) {
+		return store.Exam(ctx, r.Param("slug"))
+	})
 	publicRead(v1, "/schedule", func(ctx context.Context, _ publicRequest) (gin.H, error) {
 		week, err := foundation.schedule.Week(ctx)
 		if err != nil {
@@ -328,8 +335,11 @@ func mountPublicRoutes(v1 *gin.RouterGroup, foundation *PublicFoundation) {
 		addresses := []sitemapAddress{}
 		for _, page := range pages {
 			path := pagePath(page.Page)
-			if page.Category != nil {
+			switch {
+			case page.Category != nil:
 				path = "/category/" + url.PathEscape(*page.Category)
+			case page.Exam != nil:
+				path = "/exams/" + url.PathEscape(*page.Exam)
 			}
 			addresses = append(addresses, sitemapAddress{Path: path, UpdatedAt: page.UpdatedAt.UTC()})
 		}

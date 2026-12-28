@@ -18,8 +18,8 @@
 (cloudflare) {
 	import tls
 	reverse_proxy https://10.88.0.30:443 {
-		header_up Host {host}
-		header_up CF-Connecting-IP {remote_host}
+		header_up Host {args[0]}
+		header_up CF-Connecting-IP {args[1]}
 		header_up X-Forwarded-For {header.X-Forwarded-For}
 		transport http {
 			tls_server_name {args[0]}
@@ -30,11 +30,16 @@
 }
 
 https://alshimy.com {
-	import cloudflare alshimy.com
+	import cloudflare alshimy.com {remote_host}
 }
 
 https://www.alshimy.com {
-	import cloudflare www.alshimy.com
+	import cloudflare www.alshimy.com {remote_host}
+}
+
+# The phones of the part exam-day: one machine that says for each request which of them it is.
+https://phones.alshimy.test {
+	import cloudflare alshimy.com {http.request.header.X-Phone}
 }
 
 https://made-up-account.r2.cloudflarestorage.com {
@@ -91,6 +96,14 @@ https://www.googleapis.com {
 https://api.telegram.org {
 	import tls
 	reverse_proxy 127.0.0.1:8091
+}
+
+# Whoever got one of these emails reads it here, as a browser cannot look into the server.
+https://mailbox.alshimy.test {
+	import tls
+	root * /log
+	rewrite * /emails.log
+	file_server
 }
 
 # The company that sends the emails. Each one is kept as it was handed over.

@@ -252,6 +252,9 @@ Every 15 minutes. Sends "fine", or "failed" with one line for each problem:
 | `email-failed`, `email-waiting`, `media-waiting`, `files-not-cleared` | the queries of [data-model.md](../data-model.md); the last one also for a recorded answer that is public no more and still has its public copy after an hour (006) |
 | `answers-failed` (006) | an answer whose last sending failed for good in the last hour |
 | `answers-waiting` (006) | an answer that is more than 15 minutes over its time, or whose worker stopped in the middle of it. Not one that waits for the next day of the emails |
+| `attempts-not-submitted` (007) | an attempt at an exam that still runs more than 2 minutes after its end |
+| `results-waiting` (007) | a result for Telegram that is more than 15 minutes over its time, or whose worker stopped in the middle of it |
+| `reset-codes-used-up` (007) | in the last hour somebody used up the tries of a code for the new password of an admin |
 | `telegram-bot` (006) | the bot is silent for more than 15 minutes, or nobody looked after it for 2 hours; silent while `TELEGRAM_BOT_TOKEN` is empty |
 | `youtube-live`, `youtube-sync` (004) | the queries of data-model.md; silent while `YOUTUBE_API_KEY` is empty |
 | `clock` | more than 60 seconds from the `Date` of Cloudflare's answer |

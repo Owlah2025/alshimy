@@ -84,6 +84,8 @@ test("the list says what each question needs, and who waits longest is first", a
   await page.getByTestId("admin-menu-button").click();
   await expect(page.getByTestId("admin-menu").getByRole("link", { name: "الأسئلة 3 أسئلة لسه محدش بدأ فيها" })).toBeVisible();
   await page.keyboard.press("Escape");
+  // While it closes, the page behind it is still hidden from a screen reader.
+  await expect(page.getByTestId("admin-menu")).toHaveCount(0);
   await expectAccessible(page, "the inbox");
 
   await tab(page, "قيد الإجابة").click();

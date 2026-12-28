@@ -56,13 +56,13 @@ func TestBaselineTables(t *testing.T) {
 }
 
 // TestSchemaVersionRange keeps the schema constants and the migration files in
-// step: migrations start at the baseline, and the API and worker need 0006,
+// step: migrations start at the baseline, and the API and worker need 0007,
 // which is the newest version this build serves.
 func TestSchemaVersionRange(t *testing.T) {
-	if MinSchemaVersion != BaselineSchemaVersion || MaxSchemaVersion != QuestionsSchemaVersion ||
-		APIRequiredSchemaVersion != QuestionsSchemaVersion {
+	if MinSchemaVersion != BaselineSchemaVersion || MaxSchemaVersion != AccountsExamsSchemaVersion ||
+		APIRequiredSchemaVersion != AccountsExamsSchemaVersion {
 		t.Fatalf("schema range = %d..%d (API %d), want %d..%d (API %d)",
 			MinSchemaVersion, MaxSchemaVersion, APIRequiredSchemaVersion,
-			BaselineSchemaVersion, QuestionsSchemaVersion, QuestionsSchemaVersion)
+			BaselineSchemaVersion, AccountsExamsSchemaVersion, AccountsExamsSchemaVersion)
 	}
 }

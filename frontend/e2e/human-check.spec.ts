@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { ADMIN, STUDENT } from "./session/principals";
 import { expect, test, type HumanCheckPlan } from "./test";
 
-/** The check that the visitor is a person, in the four forms (spec 009, US2; D6, D7). */
+/** The check that the visitor is a person, in the three forms (spec 009, US2; D6, D7). */
 
 /** The seeder's own password for its accounts (`backend/cmd/e2e-seed`). */
 const PASSWORD = "StudentPassword123!";
@@ -47,7 +47,7 @@ test("the check passes unseen, and a wrong password then the right one need no r
   expect((await page.getByTestId("human-check").boundingBox())?.height).toBe(0);
 
   await submit(page);
-  await expect(alert(page)).toHaveText("البريد الإلكتروني أو كلمة المرور غير صحيح.");
+  await expect(alert(page)).toHaveText("الإيميل أو كلمة السر مش صح.");
   // The next check is made by itself, before anybody asks for it.
   await expect.poll(() => checksMade(page)).toEqual(["signin", "signin"]);
 
@@ -157,8 +157,7 @@ for (const theme of ["light", "dark"] as const) {
 // The sign-in form is above, with an account.
 for (const [path, field] of [
   ["/auth/signup", "#password"],
-  ["/auth/verify-email/request", "#verification-email"],
-  ["/auth/reset", "#recovery-email"],
+  ["/auth/reset", "#email"],
 ]) {
   test(`${path} with the box: no accessibility fault, and the keyboard is enough`, async ({ page }) => {
     await page.addInitScript(() => (window.humanCheckPlan = { asks: true }));
@@ -184,32 +183,37 @@ for (const [path, field] of [
   });
 }
 
-test("each form makes a check of its own kind, and «إرسال الرابط مرة أخرى» makes a new one", async ({ page }) => {
-  const codes = sentTo(page, "/email-verification-requests");
-  await page.goto("/auth/verify-email/request");
-  await page.locator("#verification-email").fill("somebody@example.test");
-  await expect.poll(() => checksMade(page)).toEqual(["verify"]);
-  await submit(page);
-  await expect(page).toHaveURL(/\/auth\/verify-email\?/);
-  expect(codes.filter(Boolean)).toHaveLength(1);
-
+test("each form makes a check of its own kind, and one that is sent again makes a new one", async ({ page }) => {
   const accounts = sentTo(page, "/student-registrations");
   await page.goto("/auth/signup");
-  await page.locator("#display-name").fill("أحمد علي");
+  await page.locator("#full-name").fill("أحمد علي حسن");
   await page.locator("#email").fill("human-check@example.test");
   await page.locator("#password").fill("a long enough passphrase 42");
   await expect.poll(() => checksMade(page)).toEqual(["signup"]);
   await submit(page);
-  await expect(page).toHaveURL(/\/auth\/verify-email\?/);
+  await expect(page.getByTestId("code-step")).toBeVisible();
   expect(accounts.filter(Boolean)).toHaveLength(1);
+
+  // Back to the form: the check of the first one is used up.
+  await page.getByRole("button", { name: "غيّر الإيميل" }).click();
+  await page.locator("#email").fill("human-check-again@example.test");
+  await page.locator("#password").fill("a long enough passphrase 42");
+  await submit(page);
+  await expect(page.getByTestId("code-step")).toBeVisible();
+  expect(accounts.filter(Boolean)).toHaveLength(2);
+  expect(new Set(await checksMade(page))).toEqual(new Set(["signup"]));
+  expect((await checksMade(page)).length).toBeGreaterThanOrEqual(2);
 
   const resets = sentTo(page, "/password-reset-requests");
   await page.goto("/auth/reset");
-  await page.locator("#recovery-email").fill("somebody@example.test");
+  await page.locator("#email").fill("somebody@example.test");
   await submit(page);
-  await expect(page.getByTestId("recovery-accepted")).toBeVisible();
-  await page.getByTestId("recovery-resend").click();
-  await expect(page.getByTestId("recovery-accepted").getByRole("status")).toHaveCount(2);
-  expect(resets.filter(Boolean)).toHaveLength(2);
-  expect(await checksMade(page)).toEqual(["reset", "reset"]);
+  await expect(page.getByTestId("code-step")).toBeVisible();
+  expect(resets.filter(Boolean)).toHaveLength(1);
+  expect(await checksMade(page)).toEqual(["reset"]);
+  // A page that waits for a code has no form to check.
+  await page.reload();
+  await expect(page.getByTestId("code-step")).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await checksMade(page)).toEqual([]);
 });

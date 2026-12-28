@@ -13,6 +13,7 @@ export function RadioSegmented<T extends string>({
   value,
   onChange,
   describedBy,
+  hideLabel = false,
   children,
 }: {
   id: string;
@@ -21,12 +22,14 @@ export function RadioSegmented<T extends string>({
   value: T;
   onChange: (value: T) => void;
   describedBy?: string;
+  /** Where a heading beside the track says it already; a screen reader still hears it. */
+  hideLabel?: boolean;
   /** Under the track. */
   children?: React.ReactNode;
 }) {
   return (
     <fieldset className="flex min-w-0 flex-col gap-1.5" aria-describedby={describedBy}>
-      <legend className="mb-1.5 text-[13px] font-semibold text-nav-muted">{label}</legend>
+      <legend className={hideLabel ? "sr-only" : "mb-1.5 text-[13px] font-semibold text-nav-muted"}>{label}</legend>
       <div className="grid auto-cols-fr grid-flow-col rounded-[10px] bg-secondary p-1">
         {options.map((option) => (
           <label

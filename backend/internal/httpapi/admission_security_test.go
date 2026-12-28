@@ -29,7 +29,7 @@ func TestAnonymousBootstrapCookieAndCSRFContract(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	security := newTestAnonymousSecurity(t)
 	router := gin.New()
-	router.GET("/api/v1/session/bootstrap", security.bootstrapHandler(testHumanCheck(t)))
+	router.GET("/api/v1/session/bootstrap", security.bootstrapHandler(testHumanCheck(t), nil))
 
 	first := httptest.NewRecorder()
 	router.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/api/v1/session/bootstrap", nil))
@@ -83,7 +83,7 @@ func TestAdmissionSecurityRequiresExactOriginAndBoundCSRF(t *testing.T) {
 	security := newTestAnonymousSecurity(t)
 
 	bootstrapRouter := gin.New()
-	bootstrapRouter.GET("/bootstrap", security.bootstrapHandler(testHumanCheck(t)))
+	bootstrapRouter.GET("/bootstrap", security.bootstrapHandler(testHumanCheck(t), nil))
 	bootstrap := httptest.NewRecorder()
 	bootstrapRouter.ServeHTTP(bootstrap, httptest.NewRequest(http.MethodGet, "/bootstrap", nil))
 	cookie := bootstrap.Result().Cookies()[0]
@@ -205,7 +205,7 @@ func TestAnonymousBootstrapRejectsUnsupportedMethod(t *testing.T) {
 	router := gin.New()
 	router.HandleMethodNotAllowed = true
 	router.NoMethod(methodNotAllowedHandler(router))
-	router.GET("/api/v1/session/bootstrap", newTestAnonymousSecurity(t).bootstrapHandler(testHumanCheck(t)))
+	router.GET("/api/v1/session/bootstrap", newTestAnonymousSecurity(t).bootstrapHandler(testHumanCheck(t), nil))
 
 	response := httptest.NewRecorder()
 	router.ServeHTTP(response, httptest.NewRequest(

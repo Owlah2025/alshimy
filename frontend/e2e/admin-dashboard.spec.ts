@@ -63,16 +63,18 @@ test("a full day: every number leads to where its work is done", async ({ contex
   await expect(card(page, "questions")).toHaveText("5أسئلة جديدةأقدم سؤال من يومين");
   await expect(card(page, "publish")).toHaveText("3ردود مستنية النشرمحتاجة حد يراجعها");
   await expect(card(page, "failed")).toHaveText("1ردود ما وصلتشافتح السؤال وشوف السبب");
+  await expect(card(page, "grading")).toHaveText("4مقالي مستني تصحيحأقدم محاولة من 3 أيام");
   await expect(card(page, "lessons")).toHaveText("2دروس محتاجة مراجعةفيديو فشل تجهيزه · فيديو اتغيّر على يوتيوب");
   for (const [id, address] of [
     ["questions", "/admin/questions"],
     ["publish", "/admin/questions?tab=to_publish"],
     ["failed", "/admin/questions?tab=answered"],
+    ["grading", "/admin/grading"],
     ["lessons", "/admin/series"],
   ]) {
     await expect(card(page, id), id).toHaveAttribute("href", address);
   }
-  await expect(page.getByTestId("board-week")).toHaveText("مرات تشغيل الدروس2,340+12% عن الأسبوع اللي فاتأسئلة اتجاوبت21من 26 وصلت");
+  await expect(page.getByTestId("board-week")).toHaveText("مرات تشغيل الدروس2,340+12% عن الأسبوع اللي فاتحسابات جديدة38+5 عن الأسبوع اللي فاتأسئلة اتجاوبت21من 26 وصلتاختبارات اتسلّمت129 ناجحين");
   await expect(page.getByTestId("board-activity").getByRole("listitem")).toHaveText([
     "سؤال جديدمن 20 دقيقة",
     "درس جديد من يوتيوب: «درس تجريبي من القناة»من ساعة",
@@ -94,7 +96,7 @@ test("a quiet day has no numbers to look at, and says which services are not con
   await showBoard(page, QUIET_BOARD);
   await expect(page.getByTestId("board-waiting")).toHaveText("محتاج منكمفيش حاجة مستنياك.");
   await expect(page.getByTestId("board-waiting").getByRole("link")).toHaveCount(0);
-  await expect(page.getByTestId("board-week")).toHaveText("مرات تشغيل الدروس0أسئلة اتجاوبت0من 0 وصلت");
+  await expect(page.getByTestId("board-week")).toHaveText("مرات تشغيل الدروس0حسابات جديدة0 زي الأسبوع اللي فاتأسئلة اتجاوبت0من 0 وصلتاختبارات اتسلّمت0");
   await expect(page.getByText("لسه مفيش نشاط.")).toBeVisible();
   await expect(page.getByTestId("on-the-site")).toHaveText("مفيش بث دلوقتي");
   for (const id of ["youtube", "email", "telegram", "storage", "backup"]) {

@@ -42,7 +42,7 @@ func assertPromoted(t *testing.T, pool *pgxpool.Pool, accountID string, want boo
 
 const (
 	chosenBeforeProof = "attacker chosen passphrase 77"
-	chosenFromTheLink = "owner own passphrase 4242"
+	chosenWithTheCode = "owner own passphrase 4242"
 )
 
 // loginRole signs in and returns the role of the session, or "" when refused.
@@ -60,16 +60,13 @@ func loginRole(t *testing.T, pool *pgxpool.Pool, email, password string) Role {
 	return grant.Session.Role
 }
 
-// setPasswordFromTheLink is what makes a listed address an admin: the owner of
-// the mailbox sets a new password from the link that reached them.
-func setPasswordFromTheLink(t *testing.T, pool *pgxpool.Pool, email string) {
+// setPasswordWithTheCode is what makes a listed address an admin: the owner of
+// the mailbox sets a new password with the code that reached them.
+func setPasswordWithTheCode(t *testing.T, pool *pgxpool.Pool, email string) {
 	t.Helper()
 	recovery := recoveryService(t, pool, time.Now().UTC(), 0x91)
-	if err := recovery.RequestPasswordReset(context.Background(), PasswordResetRequest{Email: email, RequestID: "request-owner-link"}); err != nil {
-		t.Fatalf("asking for the link: %v", err)
-	}
 	if err := recovery.CompletePasswordReset(context.Background(), PasswordResetCompletion{
-		Token: deterministicBearer(0x91), Password: config.NewSecret(chosenFromTheLink), RequestID: "request-owner-reset",
+		Token: tokenFor(t, pool, recovery, email), Password: config.NewSecret(chosenWithTheCode), RequestID: "request-owner-reset",
 	}); err != nil {
 		t.Fatalf("setting the new password: %v", err)
 	}
@@ -84,7 +81,7 @@ func assertOnlyTheNewPasswordIsAnAdmins(t *testing.T, pool *pgxpool.Pool, accoun
 	}
 	assertPromoted(t, pool, accountID, false)
 
-	setPasswordFromTheLink(t, pool, email)
+	setPasswordWithTheCode(t, pool, email)
 	assertPromoted(t, pool, accountID, true)
 	var live int
 	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM sessions WHERE account_id = $1::uuid AND state = 'ACTIVE'`, accountID).Scan(&live); err != nil || live != 0 {
@@ -93,7 +90,7 @@ func assertOnlyTheNewPasswordIsAnAdmins(t *testing.T, pool *pgxpool.Pool, accoun
 	if role := loginRole(t, pool, email, chosenBeforeProof); role != "" {
 		t.Fatalf("the first password still signs in, as %s", role)
 	}
-	if role := loginRole(t, pool, email, chosenFromTheLink); role != RoleAdmin {
+	if role := loginRole(t, pool, email, chosenWithTheCode); role != RoleAdmin {
 		t.Fatalf("the new password signs in as %q, want ADMIN", role)
 	}
 	assertPromoted(t, pool, accountID, true)
@@ -114,12 +111,9 @@ func TestSignUpWithAListedEmailBecomesAdminOnlyWithANewPassword(t *testing.T) {
 	listPending(t, pool, email)
 
 	challenge := mustRegister(t, service, registration)
-	accountID := onlyAccountID(t, pool)
-	assertPromoted(t, pool, accountID, false)
 	if _, err := service.VerifyEmailOTP(context.Background(), challenge.ChallengeID, "000000", "request-wrong"); err == nil {
 		t.Fatal("a wrong code was accepted")
 	}
-	assertPromoted(t, pool, accountID, false)
 
 	grant, err := service.VerifyEmailOTP(context.Background(), challenge.ChallengeID, deterministicCode(0x44, 0), "request-verify")
 	if err != nil {
@@ -128,64 +122,147 @@ func TestSignUpWithAListedEmailBecomesAdminOnlyWithANewPassword(t *testing.T) {
 	if grant.Session.Role != RoleStudent {
 		t.Fatalf("the code gave the role %q, want STUDENT", grant.Session.Role)
 	}
+	accountID := onlyAccountID(t, pool)
 	assertPromoted(t, pool, accountID, false)
 	assertOnlyTheNewPasswordIsAnAdmins(t, pool, accountID, email)
 }
 
-// The review of 002 found this: someone registers a future admin's address with
-// a password of their own, and the owner later proves the address with a code
-// asked for by address. The account goes live with the first person's password.
+// The review of 002 found this: someone signs up with a future admin's address and a
+// password of their own. With 007 their form leads nowhere without the mailbox; the
+// owner's own form makes the account. Should the owner enter the code of the first
+// form after all, by asking the first person for its page, the account has the first
+// password and is still a student's until a new one is set.
 func TestPreRegistrationCannotTakeOverAListedAdmin(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		// asks is when the owner asks for a code: inside the cooldown the live
-		// challenge is handed out again, after it a new one is made.
-		asks time.Duration
-		seed byte
-		draw int
+		// ofTheFirst enters the code of the first person's form.
+		ofTheFirst bool
 		// listedLate lists the address after the first person signed up.
 		listedLate bool
 	}{
-		{"a new code", 5 * time.Minute, 0x52, 1, false},
-		{"the first person's code, inside the cooldown", 30 * time.Second, 0x44, 0, false},
-		{"listed after the first sign-up", 5 * time.Minute, 0x52, 1, true},
+		{"the owner's own form", false, false},
+		{"the first person's form", true, false},
+		{"listed after the first sign-up", false, true},
+		{"the first person's form, listed after it", true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			d := newCodeDesk(t, 0)
+			d.at(time.Now().UTC().Add(-10 * time.Minute))
 			ctx := context.Background()
-			pool := admissionPool(t)
-			start := time.Now().UTC().Add(-10 * time.Minute)
 			registration := studentRegistration()
 			email, err := NormalizeEmail(registration.Email)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if !tc.listedLate {
-				listPending(t, pool, email)
+				listPending(t, d.pool, email)
 			}
 			registration.Password = config.NewSecret(chosenBeforeProof)
-			mustRegister(t, admissionService(t, pool, start, 0x44), registration)
+			first := mustRegister(t, d.signUp, registration)
 			if tc.listedLate {
-				listPending(t, pool, email)
+				listPending(t, d.pool, email)
 			}
-
-			owner := admissionService(t, pool, start.Add(tc.asks), 0x52)
+			d.after(5 * time.Minute)
 			registration.Password = config.NewSecret("owner sign up passphrase 31")
 			registration.RequestID = "request-owner-signup"
-			mustRegister(t, owner, registration)
-			challenge, err := owner.RequestEmailVerification(ctx, VerificationRequest{Email: email, RequestID: "request-owner-resend"})
-			if err != nil {
-				t.Fatal(err)
+			owners := mustRegister(t, d.signUp, registration)
+
+			proven, other := owners, first
+			if tc.ofTheFirst {
+				proven, other = first, owners
 			}
-			grant, err := owner.VerifyEmailOTP(ctx, challenge.ChallengeID, deterministicCode(tc.seed, tc.draw), "request-owner-verify")
+			otherCode := d.code(other.ChallengeID)
+			grant, err := d.signUp.VerifyEmailOTP(ctx, proven.ChallengeID, d.code(proven.ChallengeID), "request-owner-verify")
 			if err != nil {
 				t.Fatal(err)
 			}
 			if grant.Session.Role != RoleStudent {
 				t.Fatalf("the code gave the role %q, want STUDENT", grant.Session.Role)
 			}
-			assertOnlyTheNewPasswordIsAnAdmins(t, pool, onlyAccountID(t, pool), email)
+			if err := d.try(signUpCode, other.ChallengeID, otherCode); !errors.Is(err, ErrOTPInvalid) {
+				t.Fatalf("the other form still leads somewhere: %v", err)
+			}
+			accountID := onlyAccountID(t, d.pool)
+			if tc.ofTheFirst {
+				assertOnlyTheNewPasswordIsAnAdmins(t, d.pool, accountID, email)
+				return
+			}
+			// The first person's password never opened anything.
+			if role := loginRole(t, d.pool, email, chosenBeforeProof); role != "" {
+				t.Fatalf("the first person signs in as %q", role)
+			}
+			assertPromoted(t, d.pool, accountID, false)
+			setPasswordWithTheCode(t, d.pool, email)
+			assertPromoted(t, d.pool, accountID, true)
+			for _, old := range []string{chosenBeforeProof, "owner sign up passphrase 31"} {
+				if role := loginRole(t, d.pool, email, old); role != "" {
+					t.Fatalf("a password of before signs in as %q", role)
+				}
+			}
+			if role := loginRole(t, d.pool, email, chosenWithTheCode); role != RoleAdmin {
+				t.Fatalf("the new password signs in as %q, want ADMIN", role)
+			}
 		})
 	}
+}
+
+// BR-A6, research R4: what counts is that the new password is chosen after the
+// address was listed. A code that was asked for before works; a code that was
+// entered and not followed by a password gives nothing; and an address that was taken
+// off the list in between gets a new password and no rights.
+func TestTheRightsBeginWithTheNewPasswordOnly(t *testing.T) {
+	const email = "future.admin@example.com"
+	begin := func(t *testing.T) (*codeDesk, string, VerificationChallenge) {
+		d := newCodeDesk(t, 0)
+		d.at(time.Now().UTC())
+		accountID := insertSessionAccount(t, d.pool, email, StatusActive, true)
+		return d, accountID, d.mustAsk(resetCode, email, place(1))
+	}
+	prove := func(d *codeDesk, form VerificationChallenge) string {
+		grant, err := d.recovery.ProvePasswordReset(context.Background(), form.ChallengeID, d.code(form.ChallengeID), "request-code")
+		if err != nil {
+			d.Fatal(err)
+		}
+		return grant.Token.Expose()
+	}
+	complete := func(d *codeDesk, token string) {
+		if err := d.recovery.CompletePasswordReset(context.Background(), PasswordResetCompletion{
+			Token: token, Password: config.NewSecret(chosenWithTheCode), RequestID: "request-complete",
+		}); err != nil {
+			d.Fatal(err)
+		}
+	}
+	t.Run("a code from before the listing", func(t *testing.T) {
+		d, accountID, form := begin(t)
+		listPending(t, d.pool, email)
+		token := prove(d, form)
+		assertPromoted(t, d.pool, accountID, false)
+		complete(d, token)
+		assertPromoted(t, d.pool, accountID, true)
+	})
+	t.Run("a code and no new password", func(t *testing.T) {
+		d, accountID, form := begin(t)
+		listPending(t, d.pool, email)
+		prove(d, form)
+		assertPromoted(t, d.pool, accountID, false)
+		if role := loginRole(t, d.pool, email, sessionTestPassword); role != RoleStudent {
+			t.Fatalf("the old password signs in as %q", role)
+		}
+		assertPromoted(t, d.pool, accountID, false)
+	})
+	t.Run("taken off the list in between", func(t *testing.T) {
+		d, _, form := begin(t)
+		listPending(t, d.pool, email)
+		token := prove(d, form)
+		d.exec(`DELETE FROM admin_entries`)
+		complete(d, token)
+		if role := loginRole(t, d.pool, email, chosenWithTheCode); role != RoleStudent {
+			t.Fatalf("the new password signs in as %q, want STUDENT", role)
+		}
+		if n := d.count(`SELECT count(*) FROM audit_events WHERE action = 'ADMIN_ACTIVATED'`); n != 0 {
+			t.Fatal("somebody became an admin")
+		}
+	})
 }
 
 // lookAlikes are spellings that lowercase to a listed ASCII address while their
@@ -216,12 +293,8 @@ func TestALookAlikeSignUpCannotLockOutAListedAdmin(t *testing.T) {
 			registration.Email = tc.listed
 			registration.RequestID = "request-owner-signup"
 			challenge := mustRegister(t, owner, registration)
-			var mailbox string
-			if err := pool.QueryRow(ctx, `SELECT email FROM accounts WHERE normalized_email = $1`, tc.listed).Scan(&mailbox); err != nil {
-				t.Fatal(err)
-			}
-			if mailbox != tc.listed {
-				t.Fatalf("the mail of %q goes to %q", tc.listed, mailbox)
+			if mails := mailsOf(t, pool, challenge.ChallengeID); len(mails) != 1 || mails[0].to != tc.listed {
+				t.Fatalf("the mail of %q is %+v", tc.listed, mails)
 			}
 			if _, err := owner.VerifyEmailOTP(ctx, challenge.ChallengeID, deterministicCode(0x52, 0), "request-owner-verify"); err != nil {
 				t.Fatalf("the listed person cannot verify: %v", err)
@@ -254,17 +327,13 @@ func TestALookAlikeMailboxNeverBecomesAdmin(t *testing.T) {
 			listPending(t, pool, tc.listed)
 
 			recovery := recoveryService(t, pool, time.Now().UTC(), 0x91)
-			if err := recovery.RequestPasswordReset(ctx, PasswordResetRequest{Email: tc.listed, RequestID: "request-reset"}); err != nil {
-				t.Fatal(err)
-			}
-			completed := recovery.CompletePasswordReset(ctx, PasswordResetCompletion{
-				Token: deterministicBearer(0x91), Password: config.NewSecret(chosenFromTheLink), RequestID: "request-complete",
-			})
-			if role := loginRole(t, pool, tc.listed, chosenFromTheLink); role != "" {
+			form := resetForm(t, pool, recovery, tc.listed)
+			_, proved := recovery.ProvePasswordReset(ctx, form.ChallengeID, deterministicCode(0x91, 0), "request-code")
+			if role := loginRole(t, pool, tc.listed, chosenWithTheCode); role != "" {
 				t.Fatalf("the mailbox of %q signs in as %q with the role %q", tc.typed, tc.listed, role)
 			}
-			if completed == nil {
-				t.Fatal("a reset link was issued for a look-alike account")
+			if mails := mailsOf(t, pool, form.ChallengeID); proved == nil || len(mails) != 0 {
+				t.Fatalf("a code was sent for a look-alike account: %+v", mails)
 			}
 			if !errors.Is(refusal, ErrInvalidEmail) {
 				t.Fatalf("signing up as %q was answered %v, want ErrInvalidEmail", tc.typed, refusal)
@@ -281,10 +350,20 @@ func TestSignUpDropsDirectionMarksAroundTheEmail(t *testing.T) {
 	start := time.Now().UTC().Add(-10 * time.Minute)
 	registration := studentRegistration()
 	registration.Email = "\u200FStudent.Name@Example.com\u200E"
-	mustRegister(t, admissionService(t, pool, start, 0x44), registration)
+	service := admissionService(t, pool, start, 0x44)
+	challenge := mustRegister(t, service, registration)
+	if challenge.MaskedEmail != "st***@e***.com" {
+		t.Fatalf("the page shows %+q", challenge.MaskedEmail)
+	}
+	if _, err := service.VerifyEmailOTP(ctx, challenge.ChallengeID, deterministicCode(0x44, 0), "request-verify"); err != nil {
+		t.Fatal(err)
+	}
 	registration.Email = "student.name@example.com"
 	registration.RequestID = "request-again"
-	mustRegister(t, admissionService(t, pool, start.Add(5*time.Minute), 0x52), registration)
+	again := mustRegister(t, admissionService(t, pool, start.Add(5*time.Minute), 0x52), registration)
+	if mails := mailsOf(t, pool, again.ChallengeID); len(mails) != 0 {
+		t.Fatalf("the same address got a second account's code: %+v", mails)
+	}
 
 	var email, normalized string
 	if err := pool.QueryRow(ctx, `SELECT email, normalized_email FROM accounts WHERE id = $1`, onlyAccountID(t, pool)).Scan(&email, &normalized); err != nil {
@@ -309,14 +388,17 @@ func TestALookAlikeReachesNoAccount(t *testing.T) {
 		if role := loginRole(t, pool, tc.typed, sessionTestPassword); role != "" {
 			t.Errorf("%q signs in to the account of %q", tc.typed, tc.listed)
 		}
-		if err := recoveryService(t, pool, time.Now().UTC(), 0x91).RequestPasswordReset(ctx, PasswordResetRequest{Email: tc.typed, RequestID: "request-reset"}); err != nil {
-			t.Errorf("a reset for %q was answered %v, want no error", tc.typed, err)
+		if _, err := recoveryService(t, pool, time.Now().UTC(), 0x91).RequestPasswordReset(ctx, PasswordResetRequest{Email: tc.typed, Network: place(1), RequestID: "request-reset"}); !errors.Is(err, ErrInvalidEmail) {
+			t.Errorf("a new password for %q was answered %v, want ErrInvalidEmail", tc.typed, err)
 		}
-		if live := countLiveResetSecrets(t, pool); live != 0 {
-			t.Errorf("a reset for %q issued a link for %q", tc.typed, tc.listed)
+		registration := studentRegistration()
+		registration.Email = tc.typed
+		if _, err := admissionService(t, pool, start, 0x44).RegisterStudent(ctx, registration); !errors.Is(err, ErrInvalidEmail) {
+			t.Errorf("signing up as %q was answered %v, want ErrInvalidEmail", tc.typed, err)
 		}
-		if _, err := admissionService(t, pool, start, 0x44).RequestEmailVerification(ctx, VerificationRequest{Email: tc.typed, RequestID: "request-code"}); !errors.Is(err, ErrInvalidEmail) {
-			t.Errorf("a code for %q was answered %v, want ErrInvalidEmail", tc.typed, err)
+		var forms int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM email_codes`).Scan(&forms); err != nil || forms != 0 {
+			t.Errorf("%q left %d forms for %q (%v)", tc.typed, forms, tc.listed, err)
 		}
 	}
 }
@@ -345,7 +427,7 @@ func TestANewPasswordOfAnUnlistedEmailPromotesNobody(t *testing.T) {
 	pool := admissionPool(t)
 	activeStudent(t, pool, 0x81)
 	listPending(t, pool, "somebody.else@example.com")
-	setPasswordFromTheLink(t, pool, studentRegistration().Email)
+	setPasswordWithTheCode(t, pool, studentRegistration().Email)
 	assertPromoted(t, pool, onlyAccountID(t, pool), false)
 }
 
@@ -358,11 +440,11 @@ func TestAPromotedAdminsSessionHasTheAdminLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	listPending(t, pool, email)
-	setPasswordFromTheLink(t, pool, studentRegistration().Email)
+	setPasswordWithTheCode(t, pool, studentRegistration().Email)
 	now := time.Now().UTC()
 	repository := sessionRepository(t, pool, now)
 	grant, err := repository.Login(context.Background(), LoginRequest{
-		Email: email, Password: config.NewSecret(chosenFromTheLink), RequestID: "request-login",
+		Email: email, Password: config.NewSecret(chosenWithTheCode), RequestID: "request-login",
 	})
 	if err != nil {
 		t.Fatal(err)

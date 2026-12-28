@@ -101,6 +101,17 @@ waiting answers-failed "SELECT count(*) FROM answer_deliveries d WHERE status = 
 waiting answers-waiting "SELECT count(*) FROM answer_deliveries
   WHERE (status = 'waiting' AND next_attempt_at < now() - interval '15 minutes' AND reason IS DISTINCT FROM 'daily_limit')
     OR (status = 'sending' AND claimed_until < now() - interval '15 minutes')"
+# Exams (007). The worker submits an attempt at its end, so one that still runs two
+# minutes later belongs to a student who waits for a result that nobody counts.
+waiting attempts-not-submitted "SELECT count(*) FROM exam_attempts
+  WHERE status = 'in_progress' AND deadline_at < now() - interval '2 minutes'"
+# A result for Telegram that did not go out. It stands on the site all the same.
+waiting results-waiting "SELECT count(*) FROM exam_notices
+  WHERE (status = 'waiting' AND next_attempt_at < now() - interval '15 minutes')
+    OR (status = 'sending' AND claimed_until < now() - interval '15 minutes')"
+# Somebody tried codes for the new password of an admin until none was left.
+waiting reset-codes-used-up "SELECT count(*) FROM identity_security_events e JOIN accounts a ON a.id = e.account_id
+  WHERE a.role = 'ADMIN' AND e.event_type = 'PASSWORD_RESET_CODE_EXHAUSTED' AND e.occurred_at > now() - interval '1 hour'"
 # The bot, only with a token. The worker looks every hour, and every five minutes
 # during a fault. Answers go out by email until it works again.
 if [ -n "$(env_value "$ROOT/env/providers.env" TELEGRAM_BOT_TOKEN)" ]; then

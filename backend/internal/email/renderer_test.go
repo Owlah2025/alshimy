@@ -24,14 +24,9 @@ func testRenderer(t *testing.T) *Renderer {
 
 func TestRendererCoversEveryTemplateInArabic(t *testing.T) {
 	renderer := testRenderer(t)
-	// `inLinkFragment` means the credential reaches the reader inside a URL
-	// fragment; the verification code deliberately has no URL to put it in.
-	cases := []struct {
-		eventType, template string
-		inLinkFragment      bool
-	}{
-		{"identity.email_verification_code_requested", TemplateVerifyEmailOTP, false},
-		{"identity.password_reset_requested", TemplatePasswordReset, true},
+	cases := []struct{ eventType, template string }{
+		{"identity.email_verification_code_requested", TemplateVerifyEmailOTP},
+		{"identity.password_reset_requested", TemplatePasswordResetOTP},
 	}
 
 	// The inventory is whatever the dispatcher will actually carry, so it is
@@ -77,37 +72,19 @@ func TestRendererCoversEveryTemplateInArabic(t *testing.T) {
 			if !strings.Contains(message.HTML, "موقع الشيخ") {
 				t.Error("the site name from configuration is missing")
 			}
-			// Every link a recipient can follow is built from the production
-			// origin, which is where the token stays valid.
-			for _, scheme := range []string{"http://", "https://"} {
-				for _, link := range linksWithScheme(message.Text, scheme) {
-					if !strings.HasPrefix(link, "https://alshimy.example/") {
-						t.Errorf("message links to %q, outside the production origin", link)
-					}
+			// A forwarded link is a usable credential and a typed code is not, so
+			// neither message has anything to follow (FR-006).
+			for _, link := range []string{"http://", "https://", "<a ", "token="} {
+				if strings.Contains(message.Text, link) || strings.Contains(strings.ReplaceAll(message.HTML, "http://www.w3.org/", ""), link) {
+					t.Errorf("the message contains %q", link)
 				}
 			}
-			if tc.inLinkFragment && !strings.Contains(message.Text, "https://alshimy.example/auth/reset/confirm#token=TOKEN_CANARY") {
-				t.Error("reset credential is not carried in the URL fragment of the reset page")
-			}
-			// No template may ever put a credential in a query string: a query
-			// survives referrers, proxy logs, and browser history.
-			if strings.Contains(message.Text, "?token=") {
-				t.Error("credential leaked into query string")
+			// The subject shows on a locked phone.
+			if strings.Contains(message.Subject, "TOKEN_CANARY") {
+				t.Error("the subject contains the code")
 			}
 		})
 	}
-}
-
-// linksWithScheme returns every whitespace-delimited token that starts a URL,
-// which is how the plain-text part presents an action link.
-func linksWithScheme(text, scheme string) []string {
-	var links []string
-	for _, field := range strings.Fields(text) {
-		if strings.HasPrefix(field, scheme) {
-			links = append(links, field)
-		}
-	}
-	return links
 }
 
 func TestRendererRefusesContractConfusion(t *testing.T) {
@@ -120,58 +97,60 @@ func TestRendererRefusesContractConfusion(t *testing.T) {
 
 func TestRendererRefusesEnglish(t *testing.T) {
 	renderer := testRenderer(t)
-	_, err := renderer.Render(RenderRequest{Event: outbox.Event{Type: "identity.password_reset_requested"}, Template: TemplatePasswordReset, Locale: "en", Payload: DeliveryPayload{Destination: "student@example.com", Locale: "en", TemplateContract: TemplatePasswordReset, VerificationToken: "canary", ExpiresAt: time.Now().Add(time.Hour)}})
+	_, err := renderer.Render(RenderRequest{Event: outbox.Event{Type: "identity.password_reset_requested"}, Template: TemplatePasswordResetOTP, Locale: "en", Payload: DeliveryPayload{Destination: "student@example.com", Locale: "en", TemplateContract: TemplatePasswordResetOTP, VerificationToken: "canary", ExpiresAt: time.Now().Add(time.Hour)}})
 	if err == nil {
 		t.Fatal("an English message was rendered on an Arabic-only site")
 	}
 }
 
-// TestVerificationCodeMessageCarriesTheCodeAndNoLink: a verification message
-// that also contained a URL would put two live credentials for one challenge
-// in one mailbox, and the whole reason the code exists is that a forwarded link
-// is a usable credential while a typed code is not.
-func TestVerificationCodeMessageCarriesTheCodeAndNoLink(t *testing.T) {
-	renderer := testRenderer(t)
-	message, err := renderer.Render(RenderRequest{
-		Event:    outbox.Event{ID: uuid.NewString(), Type: "identity.email_verification_code_requested", AggregateID: uuid.NewString()},
-		Template: TemplateVerifyEmailOTP,
+// codeMessage renders one of the two messages of an account.
+func codeMessage(t *testing.T, eventType, code string) (Message, error) {
+	t.Helper()
+	return testRenderer(t).Render(RenderRequest{
+		Event:    outbox.Event{ID: uuid.NewString(), Type: eventType, AggregateID: uuid.NewString()},
+		Template: eventTemplates[eventType],
 		Locale:   "ar",
 		Payload: DeliveryPayload{
 			Destination: "student@example.com", Locale: "ar",
-			TemplateContract: TemplateVerifyEmailOTP, VerificationToken: "482913",
+			TemplateContract: eventTemplates[eventType], VerificationToken: code,
 			ExpiresAt: time.Date(2026, 8, 10, 12, 0, 0, 0, time.UTC),
 		},
 	})
-	if err != nil {
-		t.Fatal(err)
+}
+
+// TestCodeMessagesCarryTheCode: whoever did not ask for the code learns what to do,
+// and that nobody ever needs it from them (FR-006).
+func TestCodeMessagesCarryTheCode(t *testing.T) {
+	for eventType := range eventTemplates {
+		message, err := codeMessage(t, eventType, "482913")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Count(message.HTML, "482913") != 1 || strings.Count(message.Text, "482913") != 1 {
+			t.Errorf("%s: the code does not stand once in each part", eventType)
+		}
+		if !strings.Contains(message.Text, "تنتهي صلاحية الرمز:") {
+			t.Errorf("%s: expiry label does not name the code", eventType)
+		}
+		if !strings.Contains(message.Text, "لو مش إنت") || !strings.Contains(message.Text, "لحد.") {
+			t.Errorf("%s: nothing is said to whoever did not ask", eventType)
+		}
 	}
-	if !strings.Contains(message.HTML, "482913") || !strings.Contains(message.Text, "482913") {
-		t.Error("the code is not readable in the message")
-	}
-	if strings.Contains(message.HTML, "<a ") || strings.Contains(message.HTML, "#token=") {
-		t.Error("a code message must carry no action link")
-	}
-	if strings.Contains(message.Text, "https://") {
-		t.Error("a code text part must carry no URL")
-	}
-	if !strings.Contains(message.Text, "تنتهي صلاحية الرمز:") {
-		t.Error("expiry label does not name the code")
+	signUp, _ := codeMessage(t, "identity.email_verification_code_requested", "482913")
+	reset, _ := codeMessage(t, "identity.password_reset_requested", "482913")
+	if signUp.Subject == reset.Subject || !strings.Contains(reset.Text, "كلمة السر زي ما هي") {
+		t.Error("the two messages cannot be told apart")
 	}
 }
 
-// TestVerificationCodeMessageRefusesToRenderWithoutACode proves the render
-// fails closed. Sending "your code is:" with nothing after it would burn the
-// challenge for a Student who can never complete it.
-func TestVerificationCodeMessageRefusesToRenderWithoutACode(t *testing.T) {
-	renderer := testRenderer(t)
-	_, err := renderer.Render(RenderRequest{
-		Event:    outbox.Event{ID: uuid.NewString(), Type: "identity.email_verification_code_requested"},
-		Template: TemplateVerifyEmailOTP,
-		Locale:   "ar",
-		Payload:  DeliveryPayload{Destination: "student@example.com", Locale: "ar", TemplateContract: TemplateVerifyEmailOTP, ExpiresAt: time.Now().Add(time.Hour)},
-	})
-	if err == nil {
-		t.Fatal("rendering a code message with no code must fail")
+// TestCodeMessagesRefuseToRenderWithoutACode proves the render fails closed.
+// Sending "your code is:" with nothing after it would burn the challenge for a
+// Student who can never complete it.
+func TestCodeMessagesRefuseToRenderWithoutACode(t *testing.T) {
+	for eventType := range eventTemplates {
+		if _, err := codeMessage(t, eventType, ""); err == nil {
+			t.Errorf("%s was rendered with no code", eventType)
+		}
 	}
 }
 

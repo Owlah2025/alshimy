@@ -58,7 +58,8 @@ func TestPreviewRendersEverySupportedContractInArabic(t *testing.T) {
 		if strings.TrimSpace(message.HTML) == "" || strings.TrimSpace(message.Text) == "" {
 			t.Fatalf("%s preview has an empty HTML or plaintext part", contract)
 		}
-		withCTA := contract != email.TemplateVerifyEmailOTP
+		// Only the email about an answer leads anywhere. The two others have a code.
+		withCTA := contract == answerContract
 		if strings.Contains(html, "<a href") != withCTA {
 			t.Fatalf("%s CTA presence = %t, want %t", contract, strings.Contains(html, "<a href"), withCTA)
 		}

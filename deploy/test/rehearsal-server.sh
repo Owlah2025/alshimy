@@ -130,7 +130,7 @@ cloudflare_back() { cp -p /root/cloudflare.crt "$ROOT/tls/cloudflare.crt"; }
 header() { asked cloudflare / -o /dev/null -D - | tr -d '\r' | sed -n "s/^$1: //Ip"; }
 redis() { docker exec -e REDISCLI_AUTH="$(env_value "$ROOT/env/generated.env" REDIS_PASSWORD)" "$(container redis)" redis-cli --no-auth-warning --tls --cacert /certs/redis-ca.crt "$@"; }
 
-# The people of askers.txt, and what the parts question and question-after look through for them.
+# The people of askers.txt and learners.txt, and what the parts look through for them.
 # where_is WORD: each column of each table that holds it, also as bytes.
 where_is() {
   in_postgres psql --username alshimy --dbname alshimy --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 --set "word=$1" <<'SQL'
@@ -174,14 +174,25 @@ nowhere_else() {
   journalctl --no-pager >/srv/world/log/journal.log
   grep -q '"READY"' /srv/world/log/containers.log || fail "the logs of the containers are not there"
   if grep -hoiF "${words[@]}" /srv/world/log/containers.log /srv/world/log/scripts.log /srv/world/log/journal.log "$ROOT"/state/log/* | sort | uniq -c | grep .; then
-    fail "a log has something of somebody who asked"
+    fail "a log has something of somebody"
   fi
   redis_holds >/tmp/held
   [ -s /tmp/held ] || fail "Redis holds nothing, so nothing was looked through"
   if grep -q '^NOT READ$' /tmp/held; then fail "Redis has a key that nobody reads here"; fi
-  if grep -oiF "${words[@]}" /tmp/held | sort | uniq -c | grep .; then fail "Redis holds something of somebody who asked"; fi
-  if docker exec alshimy-web-1 grep -rlF "${words[@]}" /app; then fail "the pages keep a copy with something of somebody who asked"; fi
+  if grep -oiF "${words[@]}" /tmp/held | sort | uniq -c | grep .; then fail "Redis holds something of somebody"; fi
+  if docker exec alshimy-web-1 grep -rlF "${words[@]}" /app; then fail "the pages keep a copy with something of somebody"; fi
 }
+
+# never_told WORD…: Redis was told none of them since the part began. It writes other letters than ours as bytes.
+never_told() {
+  local word
+  [ "$(wc -l </tmp/redis-heard)" -gt 50 ] || fail "Redis was told almost nothing"
+  for word in "$@"; do
+    if grep -qiF -e "$word" -e "$(as_bytes "$word")" /tmp/redis-heard; then fail "Redis was told $word"; fi
+  done
+}
+# as_bytes WORD: as redis-cli shows it, \xd9\x82 and so on.
+as_bytes() { LC_ALL=C od -An -v -tx1 <<<"$1" | tr -d '\n' | sed -e 's| 0a$||' -e 's| |\\x|g'; }
 
 # leaves ADDRESS HEADER…: a visitor who is gone when the answer has begun. He takes
 # no byte of it, so also a short one is cut.
@@ -355,6 +366,34 @@ MUTE
     seen "one admin, a second run changes nothing, the password is in no list, no log and no history"
     ;;
 
+  first-students)
+    # The release that brings accounts and exams (007), over a database from before it. An account that never proved its
+    # address is emptied by it, and nobody else notices.
+    [ "$(current)" = "$A" ] || fail "this part starts with A"
+    down="$SOURCE/backend/internal/db/migrations/0007_accounts_exams.down.sql"
+    { cat "$down" && echo 'UPDATE schema_migrations SET version = 6;'; } \
+      | in_postgres psql --username alshimy --dbname alshimy --no-psqlrc --quiet --single-transaction --set ON_ERROR_STOP=1 >/tmp/said 2>&1 \
+      || { cat /tmp/said && fail "the database does not go back to 0006"; }
+    before="SELECT md5(string_agg(concat_ws(' ', id, email, role, status, display_name, revision, updated_at), ',' ORDER BY id)) FROM accounts WHERE role = 'ADMIN'"
+    admins="$(sql alshimy "$before")"
+    sql alshimy "INSERT INTO accounts (normalized_email, email, role, status, display_name)
+      VALUES ('waits-since-0006@example.com', 'Waits-since-0006@example.com', 'STUDENT', 'PENDING_VERIFICATION', 'منتظر قبلالاختبارات سليم')"
+    ends 0 "$(scripts)/release.sh" "$B"
+    runs "$B"
+    page_is off
+    [ "$(version)" = "$SCHEMA" ] || fail "the database has version $(version)"
+    [ -n "$(last backup)" ] || fail "no backup was made before the change"
+    [ "$(sql alshimy "$before")" = "$admins" ] || fail "an admin is not as before"
+    [ "$(sql alshimy "SELECT count(*) FROM accounts WHERE status = 'DELETED' AND email = 'deleted-' || id || '@account.invalid'")" = 1 ] || fail "the account that waited is not empty"
+    only_in waits-since-0006
+    only_in قبلالاختبارات
+    # Nothing of this stays for the parts that count accounts.
+    sql alshimy "DELETE FROM accounts WHERE status = 'DELETED'"
+    ends 0 "$(scripts)/release.sh" "$A"
+    runs "$A"
+    seen "from version 6 of the database with a backup; the account that never proved its address is empty, the admin as before"
+    ;;
+
   upload)
     store=https://made-up-account.r2.cloudflarestorage.com/alshimy-private/x
     allowed() { curl -s -X OPTIONS -o /dev/null -D - -H "Origin: $1" -H 'Access-Control-Request-Method: PUT' "$store" | grep -ci "^access-control-allow-origin: $1" || true; }
@@ -397,7 +436,7 @@ MUTE
     seen "a playlist became a series and the channel is looked at; without a key the site stays as it is"
     ;;
 
-  question-before)
+  question-before | accounts-before)
     # What Redis is told from here on. A key can be gone again before anybody looks.
     redis MONITOR >/tmp/redis-heard 2>&1 </dev/null &
     disown
@@ -447,7 +486,7 @@ MUTE
     [[ "$refused" == *questions_channel_known* && "$refused" == *"$FIRST_NAME"* ]] || fail "no row was refused"
     for _ in 1 2 3 4 5; do if grep -q questions_channel_known /srv/world/log/containers.log; then break; fi; sleep 1; done
     grep -q questions_channel_known /srv/world/log/containers.log || fail "PostgreSQL's log says nothing about the refused row"
-    # A line of Caddy names each request that was cut. These three have something of somebody who asked.
+    # A line of Caddy names each request that was cut. These three have something of somebody.
     leaves /api/v1/question-track/voice "X-Tracking-Token: $first"
     leaves "/ask/track/$first"
     leaves "/search?q=$FIRST_WORD"
@@ -457,10 +496,7 @@ MUTE
       cut_there || fail "Caddy's log says nothing about an answer of $left that was cut"
     done
     nowhere_else "${words[@]}" "$first" "$second"
-    [ "$(wc -l </tmp/redis-heard)" -gt 50 ] || fail "Redis was told almost nothing"
-    for word in "${words[@]}" "$first" "$second"; do
-      if grep -qiF -e "$word" /tmp/redis-heard; then fail "Redis was told $word"; fi
-    done
+    never_told "${words[@]}" "$first" "$second"
 
     # 181 days later the worker forgets who asked. It looks at once when it starts, and then every hour.
     docker stop alshimy-worker-1 >/dev/null
@@ -500,6 +536,103 @@ MUTE
       waited=$((waited + 5))
     done
     seen "two deleted questions left nothing, and their recordings are gone"
+    ;;
+
+  accounts)
+    # shellcheck source=learners.txt
+    . "$SOURCE/deploy/test/learners.txt"
+    docker exec "$(container redis)" pkill -f 'redis-cli.*MONITOR' || fail "Redis was not listened to until the end"
+    # The site knows the student now, and each word stands in its own place. Of the one who was an admin the audit log
+    # keeps the address (research R5), and it is the only one that it has.
+    only_in "${STUDENT_EMAIL%@*}" accounts.email accounts.normalized_email
+    only_in "$STUDENT_NAME" accounts.display_name
+    only_in "$STUDENT_CHAT" accounts.telegram_chat_id
+    only_in "$STUDENT_ESSAY" attempt_answers.essay
+    only_in "$STUDENT_PASSWORD"
+    only_in "$FORMER_PASSWORD"
+    only_in "$FORMER_NAME" accounts.display_name
+    only_in "${FORMER_EMAIL%@*}" accounts.email accounts.normalized_email audit_events.metadata
+    for word in "$EXAM_QUESTION" "$EXAM_EXPLANATION" "$EXAM_NOTE"; do only_in "$word" exam_versions.content; done
+
+    # What went out: the code to each address, and the result to the one chat. Nothing in it says more than it must.
+    curl -s --max-time 25 --resolve "api.telegram.org:443:$(address)" https://api.telegram.org/do --data "{\"do\":\"messages\",\"chat\":$STUDENT_CHAT}" >/tmp/chat
+    [ "$(jq '[.[] | select(.kind == "text" and (.button_url // "" | endswith("/me")))] | length' /tmp/chat)" -ge 2 ] || { jq -c .[] /tmp/chat && fail "the results did not come"; }
+    jq -c '.email | fromjson' /srv/world/log/emails.log >/tmp/emails
+    for email in "$STUDENT_EMAIL" "$FORMER_EMAIL"; do grep -qxF "$email" <(jq -r '.to[]' /tmp/emails) || fail "no email for $email"; done
+    marks=("${STUDENT_EMAIL%@*}" "$STUDENT_NAME" "$STUDENT_CHAT" "$STUDENT_ESSAY" "$STUDENT_PASSWORD" "${FORMER_EMAIL%@*}" "$FORMER_NAME" "$FORMER_PASSWORD" \
+      "$EXAM_QUESTION" "$EXAM_EXPLANATION" "$EXAM_NOTE")
+    { jq -c 'del(.to)' /tmp/emails && cat /tmp/chat; } >/tmp/sent
+    for word in "${marks[@]}"; do
+      if grep -qiF "$word" /tmp/sent; then fail "$word was sent to somebody"; fi
+    done
+
+    # PostgreSQL shows a refused row to whoever sent it, and only the name of the rule to its log.
+    refused="$(sql alshimy "UPDATE attempt_answers SET choice = 'true' WHERE essay IS NOT NULL" 2>&1 || true)"
+    [[ "$refused" == *attempt_answers_one_kind* && "$refused" == *"$STUDENT_ESSAY"* ]] || fail "no row was refused"
+    refused="$(sql alshimy "UPDATE accounts SET telegram_linked_at = NULL WHERE telegram_chat_id IS NOT NULL" 2>&1 || true)"
+    [[ "$refused" == *"$STUDENT_CHAT"* ]] || fail "no account was refused"
+    for _ in 1 2 3 4 5; do if grep -q attempt_answers_one_kind /srv/world/log/containers.log; then break; fi; sleep 1; done
+    grep -q attempt_answers_one_kind /srv/world/log/containers.log || fail "PostgreSQL's log says nothing about the refused row"
+    nowhere_else "${marks[@]}"
+    never_told "${marks[@]}"
+    seen "a student learned, was examined and has the result, and only the tables that need it know who it is"
+    ;;
+
+  accounts-after)
+    # shellcheck source=learners.txt
+    . "$SOURCE/deploy/test/learners.txt"
+    [ "$(sql alshimy "SELECT count(*) FROM accounts WHERE status = 'DELETED'")" = 2 ] || fail "not two accounts are deleted"
+    for table in exam_attempts attempt_answers exam_notices listening_progress; do
+      [ "$(sql alshimy "SELECT count(*) FROM $table")" = 0 ] || fail "$table still has something"
+    done
+    [ "$(sql alshimy "SELECT count(*) FROM password_credentials c JOIN accounts a ON a.id = c.account_id WHERE a.status = 'DELETED'")" = 0 ] || fail "a password is still there"
+    gone=("${STUDENT_EMAIL%@*}" "$STUDENT_NAME" "$STUDENT_CHAT" "$STUDENT_ESSAY" "$STUDENT_PASSWORD" "$FORMER_NAME" "$FORMER_PASSWORD")
+    for word in "${gone[@]}"; do only_in "$word"; done
+    # «الخصوصية» says it: the address of whoever was ever an admin stays with who gave the rights and who took them.
+    only_in "${FORMER_EMAIL%@*}" audit_events.metadata
+    kept="$(sql alshimy "SELECT string_agg(DISTINCT action, ' ' ORDER BY action) FROM audit_events WHERE strpos(metadata::text, '$FORMER_EMAIL') > 0")"
+    [ "$kept" = "ADMIN_ACTIVATED ADMIN_ADDED ADMIN_REMOVED" ] || fail "the address of a former admin stands in: ${kept:-nothing}"
+    nowhere_else "${gone[@]}" "${FORMER_EMAIL%@*}"
+    seen "two deleted accounts left nothing but the address of the one who was an admin, in the three lines about that"
+    ;;
+
+  exam-day)
+    slug="$(sql alshimy "SELECT s.slug FROM exams e JOIN series s ON s.id = e.series_id WHERE e.published_at IS NOT NULL AND s.state = 'published' AND s.deleted_at IS NULL LIMIT 1")"
+    [ -n "$slug" ] || fail "there is no open exam; the part accounts makes one"
+    rm -rf /root/day && mkdir -m 777 /root/day
+    # day ARGUMENT: the students are on another machine, and know the site by its name only.
+    day() {
+      docker run --rm --name exam-day --network world --add-host alshimy.com:10.88.0.10 --add-host phones.alshimy.test:10.88.0.10 --user 0:0 \
+        --volume "$SOURCE/deploy/test/exam-day.mjs:/exam-day.mjs:ro" --volume /root/day:/day --volume /srv/world/certs/world-ca.crt:/ca.crt:ro \
+        --env NODE_EXTRA_CA_CERTS=/ca.crt --env DAY=/day --env SLUG="$slug" --env SESSION_CSRF_KEY="$(env_value "$ROOT/env/generated.env" SESSION_CSRF_KEY)" \
+        --entrypoint node rehearsal/web /exam-day.mjs "$1"
+    }
+    day people >/root/day/people.sql || fail "nobody could be made"
+    in_postgres psql --username alshimy --dbname alshimy --no-psqlrc --quiet --single-transaction --set ON_ERROR_STOP=1 </root/day/people.sql
+    running="SELECT count(*) FROM exam_attempts t JOIN accounts a ON a.id = t.account_id WHERE a.email LIKE 'exam-day-%' AND t.status = 'in_progress'"
+    # The first day everybody is behind one address, the second each behind an address of their own.
+    for where in one own; do
+      rm -f /root/day/ended
+      day "$where" >"/tmp/day-$where" 2>&1 &
+      students=$!
+      until [ -f /root/day/ended ]; do kill -0 "$students" 2>/dev/null || { cat "/tmp/day-$where"; fail "the day ended before the exam"; }; sleep 0.2; done
+      # The end of those who do not hand in.
+      sql alshimy "UPDATE exam_attempts SET deadline_at = now() WHERE status = 'in_progress' AND account_id IN (SELECT id FROM accounts WHERE email LIKE 'exam-day-%')"
+      end="$(now_ms)"
+      wait "$students" || { sed 's/^/    | /' "/tmp/day-$where"; fail "a day with 200 students ($where)"; }
+      sed 's/^/    | /' "/tmp/day-$where"
+      until [ "$(sql alshimy "$running")" = 0 ]; do
+        [ $(($(now_ms) - end)) -lt 60000 ] || fail "$(sql alshimy "$running") attempts are not submitted a minute after their end"
+        sleep 1
+      done
+      seen "$where: all submitted $((($(now_ms) - end) / 1000)) s after the end"
+    done
+    [ "$(sql alshimy "SELECT string_agg(submitted_by || ' ' || n, ', ' ORDER BY submitted_by) FROM (SELECT submitted_by, count(*) AS n FROM exam_attempts t JOIN accounts a ON a.id = t.account_id
+      WHERE a.email LIKE 'exam-day-%' GROUP BY submitted_by) by_whom")" = "deadline 200, student 200" ] || fail "not 200 handed in and 200 handed in for them"
+    [ "$(sql alshimy "SELECT count(*) FROM attempt_answers")" -gt 400 ] || fail "the answers are not there"
+    sql alshimy "DELETE FROM exam_attempts WHERE account_id IN (SELECT id FROM accounts WHERE email LIKE 'exam-day-%')"
+    rm -rf /root/day
+    seen "200 students in one exam, twice, and nobody was refused"
     ;;
 
   edge)
@@ -552,7 +685,7 @@ x-robots-tag: noindex, nofollow
 cache-control: private, no-store
 HEADERS
     # Nothing that Cloudflare could keep by mistake.
-    for path in / /series /about /auth/login /api/v1/home /api/v1/session/bootstrap; do
+    for path in / /series /about /auth/login /me /api/v1/home /api/v1/session/bootstrap; do
       asked cloudflare "$path" -o /dev/null -D - | grep -i '^cache-control:' | grep -qiE 'no-store|private' || fail "$path could be stored: $(asked cloudflare "$path" -o /dev/null -D - | grep -i '^cache-control')"
     done
     seen "no connection without the certificate; www; the headers of contracts/edge.md; no page can be stored"
@@ -671,11 +804,34 @@ HEADERS
     no_release
     "$(scripts)/make-secrets.sh" >/dev/null
     [ "$(grep -vE '^(QUESTION_KEY|TELEGRAM_WEBHOOK_SECRET)=' "$ROOT/env/generated.env" | sort | sha256sum)" = "$old" ] || fail "make-secrets.sh changed another value"
+    # Somebody is in an exam and somebody waits for the code of a sign-up (007). The exam ends while the site is away.
+    exam=00000000-0000-4000-8000-0000000000e1
+    sql alshimy "INSERT INTO accounts (id, normalized_email, email, role, status, display_name, email_verified_at)
+        VALUES ('$exam', 'in-an-exam@example.com', 'in-an-exam@example.com', 'STUDENT', 'ACTIVE', 'طالب تجريبي سليم', now());
+      INSERT INTO exams (id, duration_min, max_attempts, draft, created_by, updated_by) VALUES ('$exam', 60, 1, '{}', '$exam', '$exam');
+      INSERT INTO exam_versions (id, exam_id, number, series_title, content, questions, essays, points, essay_points, created_by) VALUES ('$exam', '$exam', 1,
+        'سلسلة تجريبية', '{\"questions\": [{\"id\": \"$exam\", \"kind\": \"true_false\", \"text\": \"سؤال تجريبي 1\", \"right\": \"true\", \"explanation\": null}]}', 1, 0, 1, 0, '$exam');
+      INSERT INTO exam_attempts (id, exam_id, version_id, account_id, started_at, deadline_at, pass_pct, question_order, saved_seq, saved_at)
+        VALUES ('$exam', '$exam', '$exam', '$exam', now(), now() + interval '15 seconds', 60, '[{\"id\": \"$exam\"}]', 1, now());
+      INSERT INTO attempt_answers (attempt_id, question_id, choice) VALUES ('$exam', '$exam', 'true');
+      INSERT INTO email_codes (id, purpose, address_key, normalized_email, email, full_name, password_hash, code_digest, sent_at, expires_at)
+        VALUES ('$exam', 'signup', sha256('rehearsal'), 'waits@example.com', 'waits@example.com', 'منتظر تجريبي سليم', 'rehearsal', sha256('rehearsal'), now(), now() + interval '1 hour')"
+    # examined: the worker hands in what was stored, and the sign-up can still be finished.
+    examined() {
+      local waited=0 want='graded deadline 1 t'
+      until [ "$(sql alshimy "SELECT concat_ws(' ', status, submitted_by, auto_points, passed) FROM exam_attempts WHERE id = '$exam'")" = "$want" ]; do
+        [ "$waited" -lt 90 ] || fail "the exam that ended during the release is: $(sql alshimy "SELECT concat_ws(' ', status, submitted_by, auto_points, passed) FROM exam_attempts WHERE id = '$exam'")"
+        sleep 1
+        waited=$((waited + 1))
+      done
+      [ "$(sql alshimy "SELECT count(*) FROM email_codes WHERE id = '$exam' AND used_at IS NULL")" = 1 ] || fail "the sign-up that waited is gone"
+    }
     watch
     ends 0 "$(scripts)/release.sh" "$GOOD"
     watched
     runs "$GOOD"
     page_is off
+    examined
     [ "$(version)" = "$NEXT_SCHEMA" ] || fail "the database has version $(version)"
     grep -q ' 503$' /tmp/watched || fail "a visitor never saw the maintenance page"
     copy="$(last backup)"
@@ -688,7 +844,9 @@ HEADERS
     runs "$B"
     page_is off
     [ "$(version)" = "$SCHEMA" ] || fail "after the undo the database has version $(version)"
-    seen "two new keys, then a change of the database with a backup before it, away for $((gap / 1000)) s; its undo asks for the date"
+    examined
+    sql alshimy "DELETE FROM exam_attempts WHERE id = '$exam'; DELETE FROM exams WHERE id = '$exam'; DELETE FROM accounts WHERE id = '$exam'; DELETE FROM email_codes WHERE id = '$exam'"
+    seen "two new keys, then a change of the database with a backup before it, away for $((gap / 1000)) s; an exam that ended meanwhile was handed in; its undo asks for the date"
     ;;
 
   migrate-broken | migrate-fails)

@@ -61,13 +61,8 @@ func registrationIdentifier(c *gin.Context) string {
 	return rateLimitEmailIdentifier(request.Email)
 }
 
-func verificationRequestIdentifier(c *gin.Context) string {
-	request := c.MustGet(strictJSONBodyContextKey).(*verificationRequestBody)
-	return rateLimitEmailIdentifier(request.Email)
-}
-
 // passwordResetIdentifier keys the limiter on the normalized address, exactly
-// as the verification request does. Using the raw address would let case or
+// as signing up does. Using the raw address would let case or
 // whitespace variants each buy a fresh budget against one Account.
 func passwordResetIdentifier(c *gin.Context) string {
 	request := c.MustGet(strictJSONBodyContextKey).(*passwordResetRequestBody)
@@ -85,32 +80,25 @@ func passwordResetTokenIdentifier(c *gin.Context) string {
 	return request.Token
 }
 
-// verificationCodeIdentifier budgets guesses per challenge rather than per
-// address. The challenge is the thing being attacked, and keying on it means a
-// caller cannot buy a fresh budget by varying anything else in the request.
-// A malformed value collapses to one bucket rather than minting unlimited keys.
-func verificationCodeIdentifier(c *gin.Context) string {
-	request := c.MustGet(strictJSONBodyContextKey).(*verificationCodeBody)
-	if _, err := uuid.Parse(request.ChallengeID); err != nil {
-		return "invalid-verification-challenge"
-	}
-	return request.ChallengeID
+// codeIdentifier budgets guesses per challenge rather than per address. The
+// challenge is the thing being attacked, and keying on it means a caller cannot buy
+// a fresh budget by varying anything else in the request.
+func codeIdentifier(c *gin.Context) string {
+	return challengeIdentifier(bound[codeBody](c).ChallengeID)
 }
 
-func verificationResendIdentifier(c *gin.Context) string {
-	request := c.MustGet(strictJSONBodyContextKey).(*verificationResendBody)
-	if _, err := uuid.Parse(request.ChallengeID); err != nil {
-		return "invalid-verification-challenge"
-	}
-	return request.ChallengeID
+func codeResendIdentifier(c *gin.Context) string {
+	return challengeIdentifier(bound[codeResendBody](c).ChallengeID)
 }
 
-func verificationTokenIdentifier(c *gin.Context) string {
-	request := c.MustGet(strictJSONBodyContextKey).(*verificationConsumptionBody)
-	if _, err := identity.DigestActionSecret(request.Token); err != nil {
-		return "invalid-verification-token"
+// challengeIdentifier: a malformed value collapses to one bucket rather than minting
+// unlimited keys.
+func challengeIdentifier(raw string) string {
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return "invalid-verification-challenge"
 	}
-	return request.Token
+	return id.String()
 }
 
 func rateLimitEmailIdentifier(raw string) string {

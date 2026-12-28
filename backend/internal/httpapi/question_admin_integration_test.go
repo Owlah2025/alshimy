@@ -172,7 +172,7 @@ func TestAnsweringOverHTTP(t *testing.T) {
 	desk.press(http.MethodGet, "/questions/:id/voice", &question, "", http.StatusNotFound, "NOT_FOUND")
 	desk.press(http.MethodPut, "/questions/:id/category", &question, `{"category_id":"`+desk.category+`"}`, http.StatusOK, `"name":"علم تجريبي"`)
 	desk.press(http.MethodPost, "/questions/:id/answer", &question, deskAnswer("[نص رد الشيخ]", "publishable"), http.StatusOK, `"status":"answered"`)
-	desk.press(http.MethodGet, "/attention", nil, "", http.StatusOK, `{"questions":1,"to_publish":1,"failed_deliveries":0,"lessons":0}`)
+	desk.press(http.MethodGet, "/attention", nil, "", http.StatusOK, `{"questions":1,"to_publish":1,"failed_deliveries":0,"lessons":0,"grading":0}`)
 	desk.press(http.MethodGet, "/dashboard", nil, "", http.StatusOK, `"activity":[{"at":"`)
 	desk.exec(`UPDATE answer_deliveries SET status = 'failed', reason = 'email_refused'`)
 	desk.press(http.MethodGet, "/attention", nil, "", http.StatusOK, `"failed_deliveries":1`)
@@ -189,7 +189,7 @@ func TestAnsweringOverHTTP(t *testing.T) {
 	desk.press(http.MethodDelete, "/questions/:id/publication", &question, "", http.StatusOK, `"published_at":null`)
 	desk.press(http.MethodPatch, "/questions/:id/answer", &question,
 		`{"text":"[نص رد الشيخ] بعد التعديل","voice_id":null,"item_id":null,"item_at_sec":null,"visibility":"private","resend":true}`, http.StatusOK, `"visibility":"private"`)
-	desk.press(http.MethodGet, "/attention", nil, "", http.StatusOK, `{"questions":1,"to_publish":0,"failed_deliveries":0,"lessons":0}`)
+	desk.press(http.MethodGet, "/attention", nil, "", http.StatusOK, `{"questions":1,"to_publish":0,"failed_deliveries":0,"lessons":0,"grading":0}`)
 
 	closing := fmt.Sprintf(`{"questions":[{"id":%q,"version":%d}],"reason":"duplicate"}`, spam.ID, spam.Version)
 	if gone := desk.press(http.MethodPost, "/questions/close", nil, closing, http.StatusNoContent, ""); gone.Body.Len() != 0 {
@@ -311,7 +311,7 @@ func TestWhatWaitsForAnAdmin(t *testing.T) {
 	}
 	desk.exec(`UPDATE items SET review_reason = 'video_back' WHERE title <> 'درس تجريبي 2'`)
 	desk.exec(`UPDATE items SET deleted_at = now(), deleted_by = (SELECT id FROM accounts LIMIT 1) WHERE title = 'درس تجريبي 1'`)
-	desk.press(http.MethodGet, "/attention", nil, "", http.StatusOK, `{"questions":0,"to_publish":0,"failed_deliveries":0,"lessons":2}`)
+	desk.press(http.MethodGet, "/attention", nil, "", http.StatusOK, `{"questions":0,"to_publish":0,"failed_deliveries":0,"lessons":2,"grading":0}`)
 
 	// Of the films on their way, only one that failed needs somebody.
 	numbers, err := dashboard.NewService(desk.boardOf(filmsOnTheirWay{media.FilmUploading, media.FilmPreparing, media.FilmFailed, media.FilmStopped}))

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { StatusBadge } from "@/components/public/status-badge";
 import { Card } from "@/components/ui/card";
 import type { SeriesCard as Series } from "@/lib/api/public-types";
+import { shownAward } from "@/lib/awards";
 import { countOf, totalLength } from "@/lib/formatters/count";
 import { seriesHref } from "@/lib/public-links";
 import { strings } from "@/lib/strings";
@@ -21,7 +22,7 @@ export const seriesGrid = "grid gap-3 md:grid-cols-2 lg:grid-cols-[repeat(auto-f
  * its badge above the title. `heading` is one level under the title that the list stands under.
  */
 export function SeriesCard({ series, heading: Heading = "h2" }: { series: Series; heading?: "h2" | "h3" }) {
-  const award = strings.public.series.award[series.award_type];
+  const award = strings.public.series.award[shownAward(series.award_type)];
   return (
     <Card asChild interactive>
       <Link href={seriesHref(series.slug)} prefetch={false} className="block">

@@ -50,6 +50,12 @@ func NewQuestionFoundation(service *questions.Service, bot *questions.Bot, webho
 	return &QuestionFoundation{service: service, inbox: service, webhook: telegramHandlers{bot: bot, secret: webhookSecret}}, nil
 }
 
+// hearing gives the bot the students too: one webhook hears both.
+func (f QuestionFoundation) hearing(students studentBot) *QuestionFoundation {
+	f.webhook.students = students
+	return &f
+}
+
 // WithQuestionFoundation mounts the routes about questions. NewRouter asks for
 // the anonymous boundary with them, whose form protection and human check stand
 // before the form.

@@ -171,7 +171,10 @@ func TestRecoveryMountsWithoutStudentRegistration(t *testing.T) {
 	}
 	for _, route := range []string{
 		"POST /api/v1/password-reset-requests",
+		"POST /api/v1/password-reset-codes",
 		"POST /api/v1/password-resets",
+		// Asking again for the code of a new password.
+		"POST /api/v1/email-verification-code-resends",
 		"GET /api/v1/session/bootstrap",
 		"GET /api/v1/admin/ping",
 		"GET /api/v1/ask",
@@ -183,10 +186,7 @@ func TestRecoveryMountsWithoutStudentRegistration(t *testing.T) {
 	}
 	for _, route := range []string{
 		"POST /api/v1/student-registrations",
-		"POST /api/v1/email-verification-requests",
-		"POST /api/v1/email-verifications",
 		"POST /api/v1/email-verification-codes",
-		"POST /api/v1/email-verification-code-resends",
 	} {
 		if mounted[route] {
 			t.Fatalf("registration route %q is mounted while Student registration is disabled", route)
@@ -294,9 +294,9 @@ func TestProductionRouterWiringAndMutationSecurity(t *testing.T) {
 	}
 }
 
-func TestRequiredSchemaVersionIsTheQuestionsSchema(t *testing.T) {
-	if got := requiredSchemaVersion(nil); got != db.QuestionsSchemaVersion || got > db.MaxSchemaVersion {
-		t.Fatalf("required schema = %d, want 0006_questions (%d)", got, db.QuestionsSchemaVersion)
+func TestRequiredSchemaVersionIsTheAccountsExamsSchema(t *testing.T) {
+	if got := requiredSchemaVersion(nil); got != db.AccountsExamsSchemaVersion || got > db.MaxSchemaVersion {
+		t.Fatalf("required schema = %d, want 0007_accounts_exams (%d)", got, db.AccountsExamsSchemaVersion)
 	}
 }
 

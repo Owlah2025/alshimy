@@ -27,7 +27,6 @@ type Action string
 const (
 	ActionSignIn Action = "signin"
 	ActionSignUp Action = "signup"
-	ActionVerify Action = "verify"
 	ActionReset  Action = "reset"
 	ActionAsk    Action = "ask"
 )

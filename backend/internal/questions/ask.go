@@ -14,6 +14,7 @@ import (
 
 	"github.com/Owlah2025/alshimy/backend/internal/content"
 	"github.com/Owlah2025/alshimy/backend/internal/identity"
+	"github.com/Owlah2025/alshimy/backend/internal/telegram"
 )
 
 // Channel is the way the asker wants the answer.
@@ -201,11 +202,8 @@ const publicCategory = `(
 	EXISTS (SELECT 1 FROM public_series s JOIN public_items i ON i.series_id = s.id WHERE s.category_id = c.id)
 	OR EXISTS (SELECT 1 FROM public_items i WHERE i.series_id IS NULL AND i.category_id = c.id))`
 
-// botName is the bot's name in links, of a row of site_settings. There is one only
-// when the admins allow Telegram and the worker, which alone has the bot's token,
-// got the name from Telegram (FR-030).
-const botName = `CASE WHEN answers_by_telegram THEN
-	(SELECT NULLIF(detail->>'username', '') FROM service_checks WHERE name = 'telegram') END`
+// botName is the bot's name, of a row of site_settings.
+const botName = telegram.BotName
 
 // Intake is what the page of the form needs.
 func (s *Service) Intake(ctx context.Context) (Intake, error) {

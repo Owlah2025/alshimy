@@ -59,14 +59,15 @@ test("a section waits for the same feature in every list", () => {
 
 test("visitors and admins see the sections that are built, and no other", () => {
   const ids = (list: readonly (Section & { id: string })[]) => openItems(list).map((item) => item.id);
-  assert.deepEqual(ids(menuItems), ["home", "series", "lectures", "qa", "schedule", "about", "search"]);
+  assert.deepEqual(ids(menuItems), ["home", "series", "lectures", "qa", "schedule", "exams", "about", "search"]);
   assert.deepEqual(ids(desktopItems), ["home", "series", "lectures", "qa", "schedule", "about"]);
   assert.deepEqual(ids(bottomItems), ["home", "series", "ask", "search"]);
   assert.equal(isOpen(askSection), true);
+  assert.equal(isOpen(accountSection), true);
   assert.equal(isOpen(answersSection), true);
   assert.deepEqual(ids(footerItems), ["series", "qa", "schedule", "privacy"]);
-  assert.deepEqual(ids(adminItems), ["dashboard", "series", "import", "questions", "live", "settings"]);
-  assert.deepEqual(ids(settingsTabs), ["general", "admins", "channels", "questions", "schedule"]);
+  assert.deepEqual(ids(adminItems), ["dashboard", "series", "import", "questions", "exams", "grading", "live", "settings"]);
+  assert.deepEqual(ids(settingsTabs), ["general", "admins", "channels", "questions", "schedule", "students"]);
 });
 
 test("the bottom navigation lights the item of contracts/ui-routes.md", () => {
@@ -104,5 +105,7 @@ test("the admin sidebar lights the section of the path", () => {
   // Standalone items are a tab of that section (spec 002).
   assert.equal(activeAdminItem("/admin/items/42"), "series");
   assert.equal(activeAdminItem("/admin/questions/42"), "questions");
+  assert.equal(activeAdminItem("/admin/exams/42"), "exams");
+  assert.equal(activeAdminItem("/admin/grading/42"), "grading");
   assert.equal(activeAdminItem("/admin/unknown"), null);
 });

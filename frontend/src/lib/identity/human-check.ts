@@ -10,7 +10,7 @@ import { strings } from "../strings";
  */
 
 /** The form a check is made for. The server refuses a check that was made on another one. */
-export type HumanCheckAction = "signin" | "signup" | "verify" | "reset" | "ask";
+export type HumanCheckAction = "signin" | "signup" | "reset" | "ask";
 
 /**
  * `failed`: Cloudflare does not take the visitor for a person. `unavailable`: the check does not

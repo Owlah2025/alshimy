@@ -138,8 +138,12 @@ func (s *Store) Series(ctx context.Context, slug string) (SeriesHeader, error) {
 		 WHERE s.slug = $1`, address(slug),
 	).Scan(append(header.fields(), &header.Description, &header.FirstNumber,
 		&matn.key, &matn.contentType, &matn.size, &cover.key, &cover.contentType, &cover.size)...)
+	if err := one(err, "a header"); err != nil {
+		return header, err
+	}
 	header.Matn, header.ShareImageURL = s.file(matn), s.shareImage(cover)
-	return header, one(err, "a header")
+	header.Exam, err = s.examOf(ctx, slug)
+	return header, err
 }
 
 // Lessons is one page of a series' public lessons.
@@ -208,7 +212,10 @@ func (s *Store) Lesson(ctx context.Context, slug string, number int) (Lesson, er
 	if lesson.Previous, err = s.neighbour(ctx, card.ID, `i.number < $2 ORDER BY i.number DESC`, number); err != nil {
 		return Lesson{}, err
 	}
-	lesson.Next, err = s.neighbour(ctx, card.ID, `i.number > $2 ORDER BY i.number`, number)
+	if lesson.Next, err = s.neighbour(ctx, card.ID, `i.number > $2 ORDER BY i.number`, number); err != nil {
+		return Lesson{}, err
+	}
+	lesson.Exam, err = s.examOf(ctx, slug)
 	return lesson, err
 }
 

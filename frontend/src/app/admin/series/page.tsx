@@ -1,14 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ItemsTable, TaxonomyLists, TrashList, UnfoundVideos } from "@/components/admin/content-lists";
 import { ContentTabs, contentTabs, type ContentTab } from "@/components/admin/content-tabs";
 import { FilterBar, stateFilter } from "@/components/admin/filter-bar";
 import { PageHeader } from "@/components/admin/page-header";
 import { Pager } from "@/components/admin/pager";
-import { ItemsTable } from "@/components/admin/items-table";
 import { SeriesTable } from "@/components/admin/series-table";
-import { TaxonomyLists } from "@/components/admin/taxonomy-lists";
-import { TrashList } from "@/components/admin/trash-list";
-import { UnfoundVideos } from "@/components/admin/unfound-videos";
 import { Button } from "@/components/ui/button";
 import { adminGet } from "@/lib/api/admin-server";
 import type { Item, Series, Term, TrashEntry } from "@/lib/api/content";

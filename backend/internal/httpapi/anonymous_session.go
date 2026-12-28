@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -69,9 +70,14 @@ func newAnonymousSecurity(
 	}, nil
 }
 
+// emailUntil says from when codes are sent again, or nil while they are.
+type emailUntil func(context.Context) (*time.Time, error)
+
 // bootstrapHandler gives a browser what every form needs before it is sent: the
-// form protection, and the public key for the human check.
-func (s *anonymousSecurity) bootstrapHandler(check *HumanCheck) gin.HandlerFunc {
+// form protection, the public key for the human check, and whether a code would go
+// out at all (spec 007, D3). The last is a hint for the page: every form checks
+// again, so when it cannot be found out the page says nothing.
+func (s *anonymousSecurity) bootstrapHandler(check *HumanCheck, emailUntil emailUntil) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		payload, ok := s.validCookiePayload(c.Request)
 		if !ok {
@@ -92,8 +98,13 @@ func (s *anonymousSecurity) bootstrapHandler(check *HumanCheck) gin.HandlerFunc 
 			})
 		}
 
+		var until *time.Time
+		if emailUntil != nil {
+			until, _ = emailUntil(c.Request.Context())
+		}
 		c.Header("Cache-Control", "no-store")
 		c.JSON(http.StatusOK, gin.H{
+			"email_until": until,
 			"csrf_token":  s.csrfToken(payload),
 			"human_check": gin.H{"site_key": check.siteKey},
 		})

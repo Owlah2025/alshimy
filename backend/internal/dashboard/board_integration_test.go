@@ -181,7 +181,7 @@ func (f *fixture) lessons() lessons {
 func TestTheBoardWithOneOfEverythingThatWaitsOrFails(t *testing.T) {
 	f := newFixture(t)
 	quiet := f.board()
-	if quiet.Admin != "أدمن أول" || quiet.Attention.Attention != (Attention{Lessons: 2}) || quiet.Attention.OldestQuestionAt != nil || quiet.Live != nil || quiet.Hero != nil ||
+	if quiet.Admin != "أدمن أول" || quiet.Attention.Attention != (Attention{Lessons: 2}) || quiet.Attention.OldestQuestionAt != nil || quiet.Attention.OldestGradingAt != nil || quiet.Attention.Guessed == nil || len(quiet.Attention.Guessed) != 0 || quiet.Live != nil || quiet.Hero != nil ||
 		len(quiet.Activity) != 0 || quiet.Activity == nil || quiet.Week != (Week{}) {
 		t.Errorf("an empty site: %+v", quiet)
 	}
@@ -199,6 +199,19 @@ func TestTheBoardWithOneOfEverythingThatWaitsOrFails(t *testing.T) {
 		SELECT t.id, c.id, 'مادة-تجريبية', 'مادة تجريبية', '2027-01-01', 'video_gone' FROM item_types t, categories c LIMIT 1`)
 	f.exec(`UPDATE series SET missing_held_at = now() WHERE id = $1`, l.series)
 	hour := func(hours int) time.Time { return noon.Add(-time.Duration(hours) * time.Hour) }
+	// One attempt runs, one waits and one is graded.
+	f.exec(`WITH student AS (INSERT INTO accounts (normalized_email, email, role, status, display_name, email_verified_at, created_at)
+			SELECT e, e, 'STUDENT', 'ACTIVE', $2, now(), $4 FROM unnest(ARRAY['one@example.test', 'two@example.test', 'three@example.test']) e RETURNING id, email),
+		exam AS (INSERT INTO exams (series_id, draft, created_by, updated_by) VALUES ($1, '{"questions": []}', $3, $3) RETURNING id),
+		version AS (INSERT INTO exam_versions (exam_id, number, series_title, content, questions, essays, points, essay_points, created_by)
+			SELECT id, 1, 'سلسلة تجريبية', '{"questions": []}', 1, 1, 5, 5, $3 FROM exam RETURNING id, exam_id)
+		INSERT INTO exam_attempts (exam_id, version_id, account_id, status, started_at, deadline_at, pass_pct, question_order, submitted_at, submitted_by, auto_points, essay_points, passed)
+		SELECT version.exam_id, version.id, student.id, state.name, $4, $4 + interval '1 hour', 60, '[]', state.at, state.by, state.auto, state.essays, state.passed
+		  FROM version, student JOIN (VALUES
+			('one@example.test', 'in_progress', NULL::timestamptz, NULL, NULL::int, NULL::int, NULL::boolean),
+			('two@example.test', 'pending_grading', $4::timestamptz, 'student', 0, NULL, NULL),
+			('three@example.test', 'graded', $4::timestamptz, 'student', 0, 5, true)) state (email, name, at, by, auto, essays, passed) ON state.email = student.email`,
+		l.series, markedName, f.admin, hour(70))
 	sent := hour(2)
 	f.question("received", hour(1))
 	f.question("received", hour(30))
@@ -235,12 +248,13 @@ func TestTheBoardWithOneOfEverythingThatWaitsOrFails(t *testing.T) {
 	if board.Live != f.site.status.Shown || board.Hero == nil || board.Hero.Title != "سلسلة تجريبية" {
 		t.Errorf("shown now: %+v, %+v", board.Live, board.Hero)
 	}
-	if board.Attention.Attention != (Attention{Questions: 2, ToPublish: 1, FailedDeliveries: 1, Lessons: 5}) ||
+	if board.Attention.Attention != (Attention{Questions: 2, ToPublish: 1, FailedDeliveries: 1, Lessons: 5, Grading: 1}) ||
 		board.Attention.LessonsWhy != (LessonsWhy{Marked: 1, Lectures: 1, Missing: 1, Films: 2}) ||
-		board.Attention.OldestQuestionAt == nil || !board.Attention.OldestQuestionAt.Equal(hour(50)) {
+		board.Attention.OldestQuestionAt == nil || !board.Attention.OldestQuestionAt.Equal(hour(50)) ||
+		board.Attention.OldestGradingAt == nil || !board.Attention.OldestGradingAt.Equal(hour(70)) {
 		t.Errorf("waits: %+v", board.Attention)
 	}
-	if board.Week != (Week{QuestionsAnswered: 4, QuestionsReceived: 8}) {
+	if board.Week != (Week{QuestionsAnswered: 4, QuestionsReceived: 8, Accounts: 3, ExamsSubmitted: 2, ExamsPassed: 1}) {
 		t.Errorf("the week: %+v", board.Week)
 	}
 	since, nine := hour(3), hour(9)
@@ -337,6 +351,98 @@ func TestTheLastSevenDaysAreThoseOfCairo(t *testing.T) {
 	}
 	if week := f.board().Week; week.QuestionsReceived != 1 || week.Plays != 0 || *week.PlaysBefore != 0 {
 		t.Errorf("after the change of the clocks: %+v", week)
+	}
+}
+
+// FR-044: new accounts against the week before, in the days of Cairo. An admin is
+// no new student, and a student who left is not counted.
+func TestNewStudentsOfTheWeek(t *testing.T) {
+	f := newFixture(t)
+	cairo, err := time.LoadLocation("Africa/Cairo")
+	f.must(err)
+	local := noon.In(cairo)
+	first := time.Date(local.Year(), local.Month(), local.Day()-6, 0, 0, 0, 0, cairo)
+	account := func(name, status string, at time.Time) {
+		f.exec(`INSERT INTO accounts (id, normalized_email, email, role, status, display_name, created_at)
+			SELECT id, address, address, 'STUDENT', $2::text::account_status, CASE $2::text WHEN 'DELETED' THEN 'حساب محذوف' ELSE 'طالب تجريبي ثلاثي' END, $3
+			  FROM (SELECT id, CASE $2::text WHEN 'DELETED' THEN 'deleted-' || id || '@account.invalid' ELSE $1 || '@example.test' END AS address
+			          FROM (SELECT gen_random_uuid() AS id) one) made`, name, status, at)
+	}
+	account("now", "ACTIVE", noon.Add(-time.Hour))
+	account("stopped", "SUSPENDED", first)
+	account("before", "ACTIVE", first.Add(-time.Second))
+	account("long.before", "ACTIVE", first.AddDate(0, 0, -7))
+	account("too.old", "ACTIVE", first.AddDate(0, 0, -7).Add(-time.Second))
+	account("gone", "DELETED", noon)
+	if week := f.board().Week; week.Accounts != 2 || week.AccountsBefore != 2 {
+		t.Errorf("the new students: %+v", week)
+	}
+}
+
+// Research R2: whoever tries codes for the password of an admin is seen on the board,
+// for a day.
+func TestTriesForThePasswordOfAnAdminAreSaid(t *testing.T) {
+	f := newFixture(t)
+	student := f.id(`INSERT INTO accounts (normalized_email, email, role, status, display_name) VALUES ('student@example.test', 'student@example.test', 'STUDENT', 'ACTIVE', $1) RETURNING id::text`, markedName)
+	event := func(account, kind string, at time.Time) {
+		f.exec(`INSERT INTO identity_security_events (event_type, account_id, account_revision, request_id, evidence, occurred_at) VALUES ($2, $1::uuid, 1, 'x', '{}', $3)`, account, kind, at)
+	}
+	const usedUp = "PASSWORD_RESET_CODE_EXHAUSTED"
+	event(student, usedUp, noon.Add(-time.Hour))
+	event(f.admin, usedUp, noon.Add(-25*time.Hour))
+	event(f.admin, "TELEGRAM_LINKED", noon.Add(-time.Hour))
+	if got := f.board().Attention.Guessed; len(got) != 0 {
+		t.Errorf("nothing of today: %q", got)
+	}
+	event(f.admin, usedUp, noon.Add(-23*time.Hour))
+	event(f.admin, usedUp, noon.Add(-time.Hour))
+	if got := f.board().Attention.Guessed; !slices.Equal(got, []string{"أدمن أول"}) {
+		t.Errorf("tries of today: %q", got)
+	}
+}
+
+// FR-044, FR-046: exams, results and students on the board, without a name of a
+// student, and with a link only while there is something behind it.
+func TestExamsAndStudentsAmongTheActivities(t *testing.T) {
+	f := newFixture(t)
+	l := f.lessons()
+	const gone = "22222222-2222-4222-8222-222222222222"
+	student := f.id(`INSERT INTO accounts (normalized_email, email, role, status, display_name) VALUES ('student@example.test', 'student@example.test', 'STUDENT', 'ACTIVE', $1) RETURNING id::text`, markedName)
+	exam := f.id(`INSERT INTO exams (series_id, draft, created_by, updated_by) VALUES ($1, '{"questions": []}', $2, $2) RETURNING id::text`, l.series, f.admin)
+	attempt := f.id(`WITH version AS (INSERT INTO exam_versions (exam_id, number, series_title, content, questions, essays, points, essay_points, created_by)
+			VALUES ($1, 1, 'سلسلة تجريبية', '{"questions": []}', 1, 1, 5, 5, $2) RETURNING id)
+		INSERT INTO exam_attempts (exam_id, version_id, account_id, status, started_at, deadline_at, pass_pct, question_order)
+		SELECT $1, id, $3, 'in_progress', now(), now() + interval '1 hour', 60, '[]' FROM version RETURNING id::text`, exam, f.admin, student)
+	for n, entry := range [][3]string{
+		{"EXAM_PUBLISHED", "EXAM", exam}, {"EXAM_CLOSED", "EXAM", exam}, {"EXAM_DELETED", "EXAM", gone},
+		{"ATTEMPT_RELEASED", "EXAM_ATTEMPT", attempt}, {"ATTEMPT_REOPENED", "EXAM_ATTEMPT", attempt}, {"ATTEMPT_DELETED", "EXAM_ATTEMPT", gone},
+		{"STUDENT_RENAMED", "ACCOUNT", student}, {"STUDENT_SUSPENDED", "ACCOUNT", student}, {"STUDENT_REINSTATED", "ACCOUNT", gone}, {"STUDENT_DELETED", "ACCOUNT", gone},
+		{"EXAM_RESULTS_DOWNLOADED", "EXAM", exam}, {"ATTEMPT_SCORED", "EXAM_ATTEMPT", attempt},
+	} {
+		module := "EXAMS"
+		if entry[1] == "ACCOUNT" {
+			module = "STUDENTS"
+		}
+		f.exec(`INSERT INTO audit_events (occurred_at, actor_account_id, actor_role, actor_descriptor, action, module, target_type, target_id, reason, metadata)
+			VALUES ($1, $2::uuid, 'ADMIN', 'x', $3, $4, $5, $6, 'x', '{}')`, noon.Add(-time.Duration(n)*time.Minute), f.admin, entry[0], module, entry[1], entry[2])
+	}
+	var got []string
+	for _, a := range f.board().Activity {
+		line := a.Kind
+		for _, part := range []*string{a.By, a.Text, a.Link} {
+			line += "|"
+			if part != nil {
+				line += *part
+			}
+		}
+		got = append(got, line)
+	}
+	if want := []string{
+		"exam_published|أدمن أول|سلسلة تجريبية|/admin/exams/" + l.series, "exam_closed|أدمن أول|سلسلة تجريبية|/admin/exams/" + l.series, "exam_deleted|أدمن أول||",
+		"result_released|أدمن أول||/admin/grading/" + attempt, "result_reopened|أدمن أول||/admin/grading/" + attempt, "attempt_deleted|أدمن أول||",
+		"student_renamed|أدمن أول||/admin/students/" + student, "student_suspended|أدمن أول||/admin/students/" + student, "student_reinstated|أدمن أول||", "student_deleted|أدمن أول||",
+	}; !slices.Equal(got, want) {
+		t.Errorf("the board says\n%s", strings.Join(got, "\n"))
 	}
 }
 

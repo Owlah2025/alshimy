@@ -2,30 +2,10 @@
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
-import { getSession } from "@/lib/api/identity";
-import { ProblemError } from "@/lib/api/problem";
-import { usesSession } from "./restricted-navigation";
-import { clearSession, getSessionResolution, setSession } from "./session";
-
-let asking = false;
-
-/** Asks once who is signed in, unless this page load already knows. */
-async function resolveSession(): Promise<void> {
-  if (asking || getSessionResolution() !== "UNRESOLVED") return;
-  asking = true;
-  try {
-    const session = await getSession();
-    // Signing in or out meanwhile is newer than this answer.
-    if (getSessionResolution() === "UNRESOLVED") setSession(session);
-  } catch (error) {
-    // Only the API's 401 means "signed out". When it is busy or away the question stays open, so an
-    // admin is not sent to sign in while their session is good.
-    const signedOut = error instanceof ProblemError && error.problem.status === 401;
-    if (signedOut && getSessionResolution() === "UNRESOLVED") clearSession();
-  } finally {
-    asking = false;
-  }
-}
+import { checkAccount, onLeavingAccount } from "./account-mark";
+import { asksAgain, usesSession } from "./restricted-navigation";
+import { dropSession } from "./session";
+import { askWhoIsSignedIn } from "./session-question";
 
 /**
  * Restores the in-memory session when a page load first reaches a page that acts on it.
@@ -43,8 +23,28 @@ async function resolveSession(): Promise<void> {
 export function SessionRehydrator() {
   const pathname = usePathname();
   const needed = pathname ? usesSession(pathname) : false;
+  const again = pathname ? asksAgain(pathname) : false;
   React.useEffect(() => {
-    if (needed) void resolveSession();
-  }, [needed, pathname]);
+    if (!needed) return;
+    const left = new AbortController();
+    void askWhoIsSignedIn({ again, signal: left.signal });
+    return () => left.abort();
+  }, [needed, again, pathname]);
+  // A student signed out in another tab (spec 007, FR-015): nothing of the account stays in this one either.
+  React.useEffect(() => {
+    const off = onLeavingAccount((elsewhere) => {
+      if (!elsewhere) return;
+      dropSession();
+      if (asksAgain(window.location.pathname)) window.location.reload();
+    });
+    const look = () => void checkAccount();
+    window.addEventListener("storage", look);
+    window.addEventListener("pageshow", look);
+    return () => {
+      off();
+      window.removeEventListener("storage", look);
+      window.removeEventListener("pageshow", look);
+    };
+  }, []);
   return null;
 }

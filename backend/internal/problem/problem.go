@@ -9,6 +9,7 @@ package problem
 import (
 	"encoding/json"
 	"net/http"
+	"time"
 )
 
 // ContentType is the media type every error response carries.
@@ -65,6 +66,12 @@ type Problem struct {
 	Message string `json:"message,omitempty"`
 	// Limit is how many questions QUESTION_LIMIT_EMAIL allows in a day.
 	Limit int `json:"limit,omitempty"`
+	// Missing is everything that EXAM_INCOMPLETE still asks for, with its question.
+	Missing any `json:"missing,omitempty"`
+	// ResumeAt is when EMAIL_DAY_FULL ends.
+	ResumeAt *time.Time `json:"resume_at,omitempty"`
+	// EndsAt is when the attempt of STILL_RUNNING ends.
+	EndsAt *time.Time `json:"ends_at,omitempty"`
 	// Findings are the places of PERSONAL_DETAILS_FOUND.
 	Findings any `json:"findings,omitempty"`
 }
@@ -269,6 +276,14 @@ func NotAuthorized() Problem {
 		"This resource is not available to the current session.")
 }
 
+// RecentAuthenticationRequired asks for the password once more: the session is
+// good, and what was asked for cannot be undone.
+func RecentAuthenticationRequired() Problem {
+	return New(http.StatusForbidden, "recent-authentication-required",
+		"Confirm the password",
+		"This needs a session whose password was typed in the last minutes.")
+}
+
 // NotFound reports an absent or concealed resource. §6.1 permits the same 404
 // for absence and invisibility, so this body never distinguishes the two.
 func NotFound() Problem {
@@ -339,6 +354,21 @@ func LastAdmin() Problem {
 	return New(http.StatusConflict, "last-admin",
 		"The last admin stays",
 		"The site needs at least one active admin.")
+}
+
+// NameLocked refuses a student's new name after the first request for an award
+// (BR-A3).
+func NameLocked() Problem {
+	return New(http.StatusConflict, "name-locked",
+		"The name is locked",
+		"Only an admin can change this name now.")
+}
+
+// TelegramOff refuses to connect a chat while the site has no bot (spec 007).
+func TelegramOff() Problem {
+	return New(http.StatusConflict, "telegram-off",
+		"There is no bot",
+		"Results are not sent to Telegram at the moment.")
 }
 
 // IntakeClosed refuses a question while no new ones are taken (BR-Q6).
@@ -634,6 +664,33 @@ func VerificationCodeResendTooSoon() Problem {
 		"A verification code was sent recently. Wait before requesting another.")
 }
 
+// CodeLimitReached refuses a further code (spec 007, FR-005). It does not say
+// whether the address or the network used them up, because the first would tell a
+// stranger that somebody else asked for one.
+func CodeLimitReached() Problem {
+	return New(http.StatusTooManyRequests, "code-limit-reached",
+		"No further code for now",
+		"Too many codes were requested. Try again later.")
+}
+
+// CodeRequestOver refuses a new code for a form that is used, older than 22 hours or
+// unknown.
+func CodeRequestOver() Problem {
+	return New(http.StatusGone, "code-request-over",
+		"The request is over",
+		"Start again from the form.")
+}
+
+// EmailDayFull refuses every form that sends a code while no email can go out.
+func EmailDayFull(resumeAt time.Time) Problem {
+	p := New(http.StatusServiceUnavailable, "email-day-full",
+		"No emails for now",
+		"The site cannot send more emails at the moment.")
+	at := resumeAt.UTC()
+	p.ResumeAt = &at
+	return p
+}
+
 // Student trusted-device and protected-playback problems.
 //
 // These are deliberately specific where the rest of the protected surface is
@@ -645,3 +702,137 @@ func VerificationCodeResendTooSoon() Problem {
 //
 // What they still never disclose is anything about the *other* device: not its
 // label, not its platform, not when it started watching, not where it is.
+
+// ExamExists refuses a second exam of a series (BR-E1).
+func ExamExists() Problem {
+	return New(http.StatusConflict, "exam-exists",
+		"The series has an exam",
+		"A series has one exam at most.")
+}
+
+// ExamHasAttempts refuses deleting an exam that somebody took.
+func ExamHasAttempts() Problem {
+	return New(http.StatusConflict, "exam-has-attempts",
+		"The exam has attempts",
+		"Results of students are never deleted with an exam. Close it instead.")
+}
+
+// ExamIncomplete refuses publishing and names everything that is missing.
+func ExamIncomplete(missing any) Problem {
+	p := New(http.StatusUnprocessableEntity, "exam-incomplete",
+		"Something is missing",
+		"The exam cannot be published before everything in it is there.")
+	p.Missing = missing
+	return p
+}
+
+// ExamClosed refuses a start. It says the same for an exam that is closed, that is
+// not published and that never was.
+func ExamClosed() Problem {
+	return New(http.StatusConflict, "exam-closed",
+		"The exam is closed",
+		"No attempt can begin at this exam now.")
+}
+
+// AwaitingGrading refuses a start while an attempt waits for an admin (BR-E12).
+func AwaitingGrading() Problem {
+	return New(http.StatusConflict, "awaiting-grading",
+		"An attempt waits for grading",
+		"The next attempt can begin when the last one has its result.")
+}
+
+// AlreadyPassed refuses a start after the exam was passed (BR-E8).
+func AlreadyPassed() Problem {
+	return New(http.StatusConflict, "already-passed",
+		"The exam is passed",
+		"Nobody takes an exam again after passing it.")
+}
+
+// NoAttemptsLeft refuses a start after the last attempt (BR-E7).
+func NoAttemptsLeft() Problem {
+	return New(http.StatusConflict, "no-attempts-left",
+		"No attempt is left",
+		"Every attempt that this exam allows was used.")
+}
+
+// NameIncomplete refuses a start without a full name (BR-A2).
+func NameIncomplete() Problem {
+	return New(http.StatusConflict, "name-incomplete",
+		"The full name is missing",
+		"An exam needs the full name of its student.")
+}
+
+// SignInAgain refuses a start whose session would end while the exam runs.
+func SignInAgain() Problem {
+	return New(http.StatusConflict, "sign-in-again",
+		"The session ends too early",
+		"Sign in again: this session would end before the exam does.")
+}
+
+// HeldElsewhere tells a page that another one has the attempt now (spec 007, FR-030).
+func HeldElsewhere() Problem {
+	return New(http.StatusConflict, "held-elsewhere",
+		"The attempt is open elsewhere",
+		"Another page has this attempt. Nothing of this one was stored.")
+}
+
+// AttemptSubmitted tells a page that the attempt has ended.
+func AttemptSubmitted() Problem {
+	return New(http.StatusConflict, "submitted",
+		"The attempt is submitted",
+		"No answer is taken any more.")
+}
+
+// ChoosePublishing asks what a change of words is: the attempts that are there
+// show a correction too, and a new version never.
+func ChoosePublishing() Problem {
+	return New(http.StatusConflict, "choose-publishing",
+		"A correction or a new version",
+		"Only words changed, and there are attempts. Say what the change is.")
+}
+
+// StillRunning refuses an admin while a student writes: nobody reads along.
+func StillRunning(ends time.Time) Problem {
+	p := New(http.StatusConflict, "still-running",
+		"The attempt runs",
+		"An attempt is shown when it is submitted, or when its time is over.")
+	at := ends.UTC()
+	p.EndsAt = &at
+	return p
+}
+
+// OwnAttempt refuses an admin who was the student (BR-E11).
+func OwnAttempt() Problem {
+	return New(http.StatusConflict, "own-attempt",
+		"The attempt is your own",
+		"Another admin grades it.")
+}
+
+// NotAllScored refuses a release while an essay has no points.
+func NotAllScored() Problem {
+	return New(http.StatusUnprocessableEntity, "not-all-scored",
+		"An essay has no points",
+		"Give points to every essay first. Nothing is one of them.")
+}
+
+// TotalChanged refuses a release of another total than the page announced.
+func TotalChanged() Problem {
+	return New(http.StatusConflict, "total-changed",
+		"The total is another one",
+		"The points changed since the page was loaded. Load it again.")
+}
+
+// NothingToGrade refuses to take back an attempt without essays.
+func NothingToGrade() Problem {
+	return New(http.StatusConflict, "nothing-to-grade",
+		"The attempt has no essay",
+		"The server counted these points, and there is nothing to give.")
+}
+
+// AnotherAttemptOpen refuses to take a result back while the student is in another
+// attempt, or waits for its result (BR-E12).
+func AnotherAttemptOpen() Problem {
+	return New(http.StatusConflict, "another-attempt-open",
+		"Another attempt is open",
+		"This student has another attempt that runs or waits for grading.")
+}

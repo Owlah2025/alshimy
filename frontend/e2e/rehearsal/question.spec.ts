@@ -1,8 +1,7 @@
-import fs from "fs";
-import path from "path";
-import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { askOnPage } from "../questions";
 import { INVENTED_MICROPHONE, ready, speak, stop } from "../recorder";
+import { found, pages, readAll, routes, telegram, type Allowed, type Read } from "./everything";
 import { PASSWORD, signIn } from "./sign-in";
 
 /**
@@ -29,64 +28,10 @@ function tokenOf(page: Page): string {
   return token;
 }
 
-/** Does something at the Telegram of the made-up world, or reads a chat there. */
-async function telegram(order: Record<string, unknown>): Promise<{ button_url?: string }[]> {
-  const answer = await fetch("https://api.telegram.org/do", { method: "POST", body: JSON.stringify(order) });
-  const text = await answer.text();
-  expect(answer.ok, text).toBe(true);
-  return text ? JSON.parse(text) : [];
-}
-
 async function openQuestion(page: Page, word: string, tab = "new"): Promise<void> {
   await page.goto(`/admin/questions?tab=${tab}`);
   await page.getByTestId("question-line").filter({ hasText: word }).getByRole("link").click();
   await expect(page).toHaveURL(/\/admin\/questions\/[0-9a-f-]{36}/);
-}
-
-/** Where one of the words may be read, and why. Everywhere else none may. */
-type Allowed = { place: RegExp; words: string[]; because: string };
-
-type Read = { address: string; status: number; text: string };
-
-const adminPage = (address: string) => /^\/admin(\/|$)/.test(address);
-
-/**
- * Reads with GET, slowly enough for the limits of the site. Each page of the panel asks the API who reads it, and one
- * session may ask that 30 times a minute.
- */
-async function readAll(who: APIRequestContext, addresses: string[], headers: Record<string, string> = {}): Promise<Read[]> {
-  const read: Read[] = [];
-  for (const address of addresses) {
-    await new Promise((done) => setTimeout(done, adminPage(address) ? 3_000 : 200));
-    const response = await who.get(address, { headers });
-    // The bytes of a recording as well.
-    read.push({ address, status: response.status(), text: (await response.body()).toString("utf-8") });
-  }
-  return read;
-}
-
-/** The address of each page in `src/app`. One with a part that changes needs an example here. */
-function pages(examples: Record<string, string[]>): string[] {
-  const app = path.join(__dirname, "../../src/app");
-  const files = fs.readdirSync(app, { recursive: true, encoding: "utf-8" }).filter((file) => path.basename(file) === "page.tsx");
-  const templates = files.map((file) => `/${path.dirname(file).split(path.sep).filter((part) => part !== "." && !/^\(.+\)$/.test(part)).join("/")}`);
-  return addressesOf(templates, "[", examples);
-}
-
-/** The address of each GET in the list of routes of 001, which a test of the API keeps true. */
-function routes(examples: Record<string, string[]>): string[] {
-  const contract = fs.readFileSync(path.join(__dirname, "../../../specs/001-foundation-shell/contracts/http-api.md"), "utf-8");
-  return addressesOf([...contract.matchAll(/^GET (\/\S+)$/gm)].map((found) => found[1]), ":", examples);
-}
-
-function addressesOf(templates: string[], mark: string, examples: Record<string, string[]>): string[] {
-  expect(templates.length, "a list that is almost empty proves nothing").toBeGreaterThan(25);
-  expect(Object.keys(examples).filter((example) => !templates.includes(example)), "examples of what is not there").toEqual([]);
-  return templates.flatMap((template) => {
-    const known = examples[template] ?? (template.includes(mark) ? [] : [template]);
-    expect(known.length, `${template} needs an example`).toBeGreaterThan(0);
-    return known;
-  });
 }
 
 test("question: two people ask, are answered, and nobody else reads who asked or what they wrote", async ({ page, browser }) => {
@@ -179,11 +124,16 @@ test("question: two people ask, are answered, and nobody else reads who asked or
     "/series/[slug]/[number]": [`/series/${slug}/1`],
     "/lectures/[slug]": ["/lectures/none"],
     "/category/[slug]": ["/category/none"],
+    "/exams/[slug]": [`/exams/${slug}`],
+    "/me/attempts/[id]": [`/me/attempts/${nobody}`],
     "/admin/questions": ["new", "drafts", "answered", "closed", "to_publish", "published"].map((tab) => `/admin/questions?tab=${tab}`),
     "/admin/questions/[id]": questions,
     "/admin/items/[id]": [`/admin/items/${item}`],
     "/admin/series/[id]": [`/admin/series/${series}`],
     "/admin/series/[id]/bulk-audio": [`/admin/series/${series}/bulk-audio`],
+    "/admin/exams/[series]": [`/admin/exams/${series}`],
+    "/admin/grading/[id]": [`/admin/grading/${nobody}`],
+    "/admin/students/[id]": [`/admin/students/${nobody}`],
   });
   const allRoutes = routes({
     "/api/v1/public-questions/:number": ["/api/v1/public-questions/1", "/api/v1/public-questions/2"],
@@ -198,8 +148,16 @@ test("question: two people ask, are answered, and nobody else reads who asked or
     "/api/v1/admin/uploads/:id/multipart": [`/api/v1/admin/uploads/${recording}/multipart`],
     "/api/v1/admin/uploads/:id/multipart/verification": [`/api/v1/admin/uploads/${recording}/multipart/verification`],
     "/api/v1/admin/series/:id": [`/api/v1/admin/series/${series}`],
+    "/api/v1/admin/series/:id/exam": [`/api/v1/admin/series/${series}/exam`],
     "/api/v1/admin/items/:id": [`/api/v1/admin/items/${item}`],
+    "/api/v1/admin/attempts/:id": [`/api/v1/admin/attempts/${nobody}`],
+    "/api/v1/admin/exams/:id/attempts": [`/api/v1/admin/exams/${nobody}/attempts`],
+    "/api/v1/admin/exams/:id/attempts/file": [`/api/v1/admin/exams/${nobody}/attempts/file`],
+    "/api/v1/admin/students/:id": [`/api/v1/admin/students/${nobody}`],
     "/api/v1/categories/:slug": ["/api/v1/categories/none"],
+    "/api/v1/exams/:slug": [`/api/v1/exams/${slug}`],
+    "/api/v1/me/exams/:slug": [`/api/v1/me/exams/${slug}`],
+    "/api/v1/me/attempts/:id": [`/api/v1/me/attempts/${nobody}`],
     "/api/v1/lectures/:slug": ["/api/v1/lectures/none"],
     "/api/v1/series/:slug": [`/api/v1/series/${slug}`],
     "/api/v1/series/:slug/lessons": [`/api/v1/series/${slug}/lessons`],
@@ -229,13 +187,7 @@ test("question: two people ask, are answered, and nobody else reads who asked or
   everything.push({ address: "/api/v1/questions/similar", status: similar.status(), text: await similar.text() });
 
   const words = [FIRST.email.split("@")[0], FIRST.name, FIRST.word, String(FIRST.chat), SECOND.email.split("@")[0], SECOND.name, SECOND.word, firstToken, secondToken];
-  const look = (read: Read[], allowed: Allowed[]) =>
-    read.flatMap(({ address, text }) =>
-      words
-        .filter((word) => text.toLowerCase().includes(word.toLowerCase()))
-        .filter((word) => !allowed.some(({ place, words: may }) => place.test(address) && may.includes(word)))
-        .map((word) => `${word} in ${address}`),
-    );
+  const look = (read: Read[], allowed: Allowed[]) => found(read, words, allowed);
   expect(
     look(everything, [
       { place: /^(\/api\/v1)?\/admin\/questions(\?|\/)/, words: [FIRST.name, FIRST.word, SECOND.name, SECOND.word], because: "an admin reads what was asked, and the name that was given for the answer" },

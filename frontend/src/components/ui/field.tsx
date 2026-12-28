@@ -15,6 +15,7 @@ export function Field({
   htmlFor,
   hint,
   goodNews = false,
+  unfinished = false,
   error,
   required = false,
   optional = false,
@@ -28,6 +29,8 @@ export function Field({
   hint?: string;
   /** Prints the hint in the colour of success (AdminSettings artboard, «متوصلة»). */
   goodNews?: boolean;
+  /** Prints the hint in gold: right so far, and something is missing (Auth artboard, «(2 من 3)»). */
+  unfinished?: boolean;
   error?: string;
   /** Marks the label with «*». */
   required?: boolean;
@@ -65,7 +68,10 @@ export function Field({
           {error}
         </p>
       ) : hint ? (
-        <p id={hintID} className={cn("text-[13px] leading-[1.6]", goodNews ? "text-badge-completed-foreground" : "text-muted-foreground")}>
+        <p id={hintID} className={cn(
+            "text-[13px] leading-[1.6]",
+            goodNews ? "text-badge-completed-foreground" : unfinished ? "text-badge-ongoing-foreground" : "text-muted-foreground",
+          )}>
           {hint}
         </p>
       ) : null}

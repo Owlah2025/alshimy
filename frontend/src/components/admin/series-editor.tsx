@@ -65,10 +65,13 @@ function withLessons(series: Series, lessons: Item[]): Series {
 export function SeriesEditor({
   initial,
   categories,
+  examOpen,
   lessonNumber,
 }: {
   initial: Series;
   categories: Term[];
+  /** The series has a published exam, which waits while the series goes on. */
+  examOpen: boolean;
   /** From `?lesson=`: the lesson to open. The latest one opens without it. */
   lessonNumber: number | null;
 }) {
@@ -148,9 +151,8 @@ export function SeriesEditor({
                 {copy.bulkAudio}
               </Link>
             </Button>
-            <Button type="button" variant="secondary" size="sm" disabled className={cn(quietAction, "flex-col gap-0 leading-tight disabled:opacity-70")}>
-              {copy.exam}
-              <span className="text-[11px] font-normal text-muted-foreground">{copy.examLater}</span>
+            <Button asChild variant="secondary" size="sm" className={quietAction}>
+              <Link href={`/admin/exams/${series.id}`}>{copy.exam}</Link>
             </Button>
             <Button type="button" variant="secondary" size="sm" className={quietAction} aria-pressed={selection.kind === "series"} onClick={() => select({ kind: "series" })}>
               {copy.details}
@@ -255,6 +257,7 @@ export function SeriesEditor({
               key={panelKey}
               series={series}
               categories={categories}
+              examOpen={examOpen}
               onSaved={keepLessons}
               onDeleted={() => router.push("/admin/series")}
               onDirty={guard.setDirty}

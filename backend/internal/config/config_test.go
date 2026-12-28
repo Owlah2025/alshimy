@@ -679,8 +679,11 @@ func TestDevelopmentAdmissionConfigurationLoadsExplicitFixtures(t *testing.T) {
 	if admission.AnonymousSessionTTL() != 30*time.Minute {
 		t.Errorf("AnonymousSessionTTL = %s, want 30m", admission.AnonymousSessionTTL())
 	}
-	if admission.VerificationTokenTTL() != 24*time.Hour {
-		t.Errorf("VerificationTokenTTL = %s, want 24h", admission.VerificationTokenTTL())
+	if admission.EmailOTPTTL() != 10*time.Minute {
+		t.Errorf("EmailOTPTTL = %s, want 10m", admission.EmailOTPTTL())
+	}
+	if admission.PasswordResetTokenTTL() != 15*time.Minute {
+		t.Errorf("PasswordResetTokenTTL = %s, want 15m", admission.PasswordResetTokenTTL())
 	}
 	if admission.RateLimitTimeout() != 100*time.Millisecond {
 		t.Errorf("RateLimitTimeout = %s, want 100ms", admission.RateLimitTimeout())
@@ -787,7 +790,8 @@ func TestProductionAdmissionRequiresAnApprovedPasswordAdapter(t *testing.T) {
 func TestAdmissionDurationsMustBePositive(t *testing.T) {
 	for _, key := range []string{
 		"ANONYMOUS_SESSION_TTL",
-		"VERIFICATION_TOKEN_TTL",
+		"EMAIL_OTP_TTL",
+		"PASSWORD_RESET_TOKEN_TTL",
 		"ADMISSION_RATE_LIMIT_TIMEOUT",
 		"COMPROMISED_PASSWORD_TIMEOUT",
 	} {
@@ -796,6 +800,19 @@ func TestAdmissionDurationsMustBePositive(t *testing.T) {
 				s[key] = "0s"
 			}, key+" must be positive")
 		})
+	}
+}
+
+// Both emails with a code and the page where it is typed say «صالح 10 دقائق»
+// (spec 007, FR-003). With another life of a code they would say a wrong time.
+func TestACodeLivesAsLongAsTheEmailsSay(t *testing.T) {
+	for _, other := range []string{"5m", "9m59s", "15m"} {
+		wantErrContaining(t, func(s map[string]string, _ MapSecretResolver) {
+			s["EMAIL_OTP_TTL"] = other
+		}, "EMAIL_OTP_TTL must be 10m")
+	}
+	if got := mustLoad(t, func(s map[string]string, _ MapSecretResolver) { s["EMAIL_OTP_TTL"] = "600s" }).Admission().EmailOTPTTL(); got != 10*time.Minute {
+		t.Errorf("a code lives %s", got)
 	}
 }
 

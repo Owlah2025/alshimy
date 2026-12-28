@@ -6,7 +6,7 @@ import { videoLength } from "@/lib/formatters/count";
 import { strings } from "@/lib/strings";
 import { takesThePlace, type FilmView } from "@/lib/upload/film-view";
 import { FileName } from "./file-name";
-import { useFilmView } from "./own-video-field";
+import { useFilmView } from "./use-film-view";
 
 const copy = strings.content.ownVideo;
 

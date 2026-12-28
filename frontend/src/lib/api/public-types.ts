@@ -22,6 +22,20 @@ export type SeriesHeader = SeriesCard & {
   matn: PublicFile | null;
   share_image_url: string | null;
   first_number: number | null;
+  exam: PublicExam | null;
+};
+
+/** What anybody may know about the exam of a series: numbers (spec 007). */
+export type PublicExam = {
+  series: { title: string; slug: string; image: string | null; award: SeriesCard["award_type"] };
+  /** False while the series goes on. */
+  open: boolean;
+  questions: number;
+  essays: number;
+  points: number;
+  duration_min: number;
+  max_attempts: number;
+  pass_pct: number;
 };
 
 export type LessonRow = {
@@ -78,6 +92,7 @@ export type Lesson = PublicItem & {
   series: SeriesCard;
   previous: LessonRow | null;
   next: LessonRow | null;
+  exam: PublicExam | null;
 };
 
 /** One standalone item. */

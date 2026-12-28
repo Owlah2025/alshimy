@@ -1,3 +1,4 @@
+import type { ExamGap } from "./admin-exams";
 import type { ManualStream } from "./admin-live";
 import type { Finding } from "./admin-questions";
 
@@ -29,6 +30,12 @@ export type ApiProblem = {
   message?: string;
   /** With `QUESTION_LIMIT_EMAIL`: how many questions an address can send in a day. */
   limit?: number;
+  /** With `EMAIL_DAY_FULL`: from when codes are sent again. */
+  resume_at?: string;
+  /** With `EXAM_INCOMPLETE`: everything that is missing before publishing. */
+  missing?: ExamGap[];
+  /** With `STILL_RUNNING`: when the attempt ends at the latest. */
+  ends_at?: string;
   /** With `PERSONAL_DETAILS_FOUND`: what may say who asked, and nobody let stand. */
   findings?: Finding[];
 };

@@ -4,6 +4,7 @@ import { PageSection } from "@/components/public/page-section";
 import { PatternBand } from "@/components/public/pattern-band";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { getContactEmail, getSite } from "@/lib/site-settings";
+import { ADDRESS_DAYS, SIGN_UP_HOURS } from "@/lib/identity/kept";
 import { DETAILS_DAYS } from "@/lib/questions/form";
 import { strings } from "@/lib/strings";
 
@@ -30,6 +31,8 @@ export default async function PrivacyPage() {
     words.noAccount,
     words.device,
     words.account,
+    words.exams,
+    { title: words.deleting.title, text: words.deleting.text(ADDRESS_DAYS, SIGN_UP_HOURS) },
     { title: words.asked.title, text: words.asked.text(DETAILS_DAYS) },
     words.counts,
     words.logs,

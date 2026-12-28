@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { FileName } from "./file-name";
 import { textButtonClass } from "./panel";
 import { AdminTable, Cell, RowHead } from "./table";
-import { ProgressBar } from "./upload-field";
+import { ProgressBar } from "./progress-bar";
 
 const copy = strings.content.bulk;
 const SKIP = "skip";

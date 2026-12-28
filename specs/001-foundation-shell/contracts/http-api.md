@@ -10,11 +10,12 @@ router rebuild, and a router test asserts that no other route is registered.
 | Path | Purpose |
 |---|---|
 | `/healthz`, `/readyz` | Liveness and readiness |
-| `/student-registrations` | Sign up (always creates a `student`) |
-| `/email-verification-requests`, `/email-verification-codes`, `/email-verification-code-resends`, `/email-verifications` | Email verification by 6-digit code |
+| `/student-registrations` | Asks for an account. It exists only after the code, always as a `student` ([007](../../007-accounts-exams/contracts/http-api.md)) |
+| `/email-verification-codes`, `/email-verification-code-resends` | The 6-digit code of a sign-up, and another one for a sign-up or a new password. 007 removed `/email-verification-requests` and `/email-verifications` |
 | `/session`, `/session/bootstrap`, `/session-renewals`, `/session-revocations`, `/sessions` | Sign in, current session, renew, sign out, list and end sessions |
 | `/password-changes` | Change password (and the forced change after bootstrap) |
-| `/password-reset-requests`, `/password-resets` | Password reset |
+| `/session-confirmations`, `/me` | The password once more; a student's own account ([007](../../007-accounts-exams/contracts/http-api.md)) |
+| `/password-reset-requests`, `/password-reset-codes`, `/password-resets` | A new password with a 6-digit code (007) |
 | `/media/uploads…`, `/media/assets…`, `/media/catalogue-loads…` | Upload intents, completions, status and retries the pipeline needs. Kept for spec 005; admin only |
 
 ## Added
@@ -47,8 +48,8 @@ Notes from the rebuild:
 - Spec 002 moved the `/media/...` endpoints under `/admin/uploads/...` (T012) and adds its own
   routes here (`specs/002-content-admin/contracts/http-api.md`).
 
-- Spec 009 puts a check that the visitor is a person before four of these routes: `POST /sessions`,
-  `/student-registrations`, `/email-verification-requests` and `/password-reset-requests`. They need the header
+- Spec 009 puts a check that the visitor is a person before three of these routes: `POST /sessions`,
+  `/student-registrations` and `/password-reset-requests` (a fourth went with 007). They need the header
   `X-Human-Check`, and answer `403 HUMAN_CHECK_FAILED` or `503 HUMAN_CHECK_UNAVAILABLE` without a good one.
   `GET /session/bootstrap` also returns `human_check.site_key`. The order of the checks and the reasons for every
   route without this one are in `specs/009-deployment/contracts/http-api.md`; a router test compares both lists.
@@ -67,12 +68,27 @@ DELETE /api/v1/session
 GET /api/v1/sessions
 DELETE /api/v1/sessions
 POST /api/v1/password-changes
+POST /api/v1/session-confirmations
+GET /api/v1/me
+GET /api/v1/me/listening
+GET /api/v1/me/series
+POST /api/v1/me/telegram
+DELETE /api/v1/me/telegram
+GET /api/v1/me/exams
+GET /api/v1/me/exams/:slug
+POST /api/v1/me/attempts
+GET /api/v1/me/attempts/:id
+POST /api/v1/me/attempts/:id/holder
+PUT /api/v1/me/attempts/:id/answers
+POST /api/v1/me/attempts/:id/submission
+POST /api/v1/me/listening
+PATCH /api/v1/me
+DELETE /api/v1/me
 POST /api/v1/student-registrations
-POST /api/v1/email-verification-requests
 POST /api/v1/email-verification-codes
 POST /api/v1/email-verification-code-resends
-POST /api/v1/email-verifications
 POST /api/v1/password-reset-requests
+POST /api/v1/password-reset-codes
 POST /api/v1/password-resets
 GET /api/v1/public-questions
 GET /api/v1/public-questions/search
@@ -151,6 +167,8 @@ GET /api/v1/series/:slug
 GET /api/v1/series/:slug/lessons
 GET /api/v1/series/:slug/index
 GET /api/v1/series/:slug/lessons/:number
+GET /api/v1/exams
+GET /api/v1/exams/:slug
 GET /api/v1/schedule
 GET /api/v1/about
 GET /api/v1/sitemap
@@ -183,6 +201,31 @@ PATCH /api/v1/admin/questions/:id/answer
 POST /api/v1/admin/questions/:id/deliveries
 PUT /api/v1/admin/questions/:id/category
 POST /api/v1/admin/questions/:id/reopen
+GET /api/v1/admin/exams
+GET /api/v1/admin/series/:id/exam
+POST /api/v1/admin/series/:id/exam
+PATCH /api/v1/admin/exams/:id
+DELETE /api/v1/admin/exams/:id
+PUT /api/v1/admin/exams/:id/questions/:qid
+DELETE /api/v1/admin/exams/:id/questions/:qid
+PUT /api/v1/admin/exams/:id/order
+POST /api/v1/admin/exams/:id/publication
+DELETE /api/v1/admin/exams/:id/publication
+DELETE /api/v1/admin/exams/:id/draft
+GET /api/v1/admin/exams/:id/attempts
+GET /api/v1/admin/exams/:id/attempts/file
+GET /api/v1/admin/grading
+GET /api/v1/admin/attempts/:id
+DELETE /api/v1/admin/attempts/:id
+PUT /api/v1/admin/attempts/:id/scores
+POST /api/v1/admin/attempts/:id/release
+POST /api/v1/admin/attempts/:id/reopening
+POST /api/v1/admin/students/search
+GET /api/v1/admin/students/:id
+PATCH /api/v1/admin/students/:id
+DELETE /api/v1/admin/students/:id
+POST /api/v1/admin/students/:id/suspension
+DELETE /api/v1/admin/students/:id/suspension
 PUT /api/v1/admin/questions/:id/publication
 DELETE /api/v1/admin/questions/:id/publication
 PUT /api/v1/admin/questions/:id/featured
