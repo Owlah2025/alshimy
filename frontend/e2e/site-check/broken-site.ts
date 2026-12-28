@@ -8,6 +8,7 @@ const PAGES: Record<string, string> = {
   "/series?page=2": `<section data-testid="coming-soon"></section>`,
   "/lectures": `<a href="https://facebook.example.com/sheikh">فيسبوك</a> <a href="https://www.youtube.com/x">يوتيوب</a>`,
   "/qa": `<p>لسه مفيش أسئلة منشورة.</p>`,
+  "/exams": `<p>لسه مفيش اختبارات.</p>`,
   "/schedule": `<script type="application/ld+json">{"url":"http://minio:9000/a"}</script>`,
   "/about": `<img src="/cover.jpg"> <audio src="MEDIA/lesson.mp3"></audio> <script>const list = [1, 2];</script>`,
   "/search": `<link rel="canonical" href="https://alshimy.com/search"/>`,
