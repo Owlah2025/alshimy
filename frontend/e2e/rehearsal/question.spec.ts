@@ -48,11 +48,16 @@ type Allowed = { place: RegExp; words: string[]; because: string };
 
 type Read = { address: string; status: number; text: string };
 
-/** Reads with GET, slowly enough for the limits of the site. */
+const adminPage = (address: string) => /^\/admin(\/|$)/.test(address);
+
+/**
+ * Reads with GET, slowly enough for the limits of the site. Each page of the panel asks the API who reads it, and one
+ * session may ask that 30 times a minute.
+ */
 async function readAll(who: APIRequestContext, addresses: string[], headers: Record<string, string> = {}): Promise<Read[]> {
   const read: Read[] = [];
   for (const address of addresses) {
-    await new Promise((done) => setTimeout(done, 200));
+    await new Promise((done) => setTimeout(done, adminPage(address) ? 3_000 : 200));
     const response = await who.get(address, { headers });
     // The bytes of a recording as well.
     read.push({ address, status: response.status(), text: (await response.body()).toString("utf-8") });
