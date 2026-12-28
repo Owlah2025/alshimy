@@ -213,6 +213,33 @@ func (c *Client) deletePrefix(ctx context.Context, bucket, prefix string) error 
 	return nil
 }
 
+// Sizes adds up what the public and the private bucket hold. It lists them, at a
+// thousand files a call.
+func (c *Client) Sizes(ctx context.Context) (public, private int64, err error) {
+	if public, err = c.size(ctx, c.publicBucket); err != nil {
+		return 0, 0, err
+	}
+	if private, err = c.size(ctx, c.bucket); err != nil {
+		return 0, 0, err
+	}
+	return public, private, nil
+}
+
+func (c *Client) size(ctx context.Context, bucket string) (int64, error) {
+	var bytes int64
+	paginator := s3.NewListObjectsV2Paginator(c.s3, &s3.ListObjectsV2Input{Bucket: aws.String(bucket)})
+	for paginator.HasMorePages() {
+		page, err := paginator.NextPage(ctx)
+		if err != nil {
+			return 0, fmt.Errorf("adding up the files of a bucket: %w", err)
+		}
+		for _, object := range page.Contents {
+			bytes += aws.ToInt64(object.Size)
+		}
+	}
+	return bytes, nil
+}
+
 // NotDeletedError names the files that the storage refused to delete.
 type NotDeletedError struct{ Keys []string }
 

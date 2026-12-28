@@ -39,16 +39,24 @@ func testBot(t *testing.T, limit time.Duration) (*telegramtest.Server, *telegram
 func TestLookingAfterTheBot(t *testing.T) {
 	f := newFixture(t)
 	service, client, away := testBot(t, time.Second)
+	var silentSince *time.Time
 	look := func(client *telegram.Client, well bool, detail, bot string) {
 		t.Helper()
+		silentBefore := silentSince
 		before := len(service.Calls())
 		got, err := LookAfterBot(f.ctx, f.pool, client, testOrigin+"/")
 		if err != nil || got != well {
 			t.Errorf("well: %t, %v", got, err)
 		}
 		var stored string
-		if err := f.pool.QueryRow(f.ctx, `SELECT COALESCE((SELECT ok::text || ' ' || detail::text FROM service_checks WHERE name = 'telegram' AND checked_at > now() - interval '1 minute'), 'none')`).Scan(&stored); err != nil {
+		if err := f.pool.QueryRow(f.ctx, `
+			SELECT COALESCE((SELECT ok::text || ' ' || (detail - 'since')::text FROM service_checks WHERE name = 'telegram' AND checked_at > now() - interval '1 minute'), 'none'),
+			       (SELECT (detail->>'since')::timestamptz FROM service_checks WHERE name = 'telegram')`).Scan(&stored, &silentSince); err != nil {
 			t.Fatal(err)
+		}
+		// The first moment of a fault stays while it goes on, whatever it is called.
+		if (silentSince == nil) != well || !well && silentBefore != nil && !silentSince.Equal(*silentBefore) {
+			t.Errorf("silent since %v, before that %v, well: %t", silentSince, silentBefore, well)
 		}
 		if stored != detail {
 			t.Errorf("written down: %s, want %s (after %v)", stored, detail, service.Calls()[before:])

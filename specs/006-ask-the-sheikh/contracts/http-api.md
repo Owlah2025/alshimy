@@ -132,15 +132,22 @@ finding    {where: "title"|"body"|"answer", kind: "name"|"email"|"phone"|"link",
 
 ```text
 dashboard  {live: as GET /live, hero: {title}|null,
-            attention: {questions, oldest_question_at|null, to_publish, failed_deliveries, lessons, lessons_why},
+            attention: {questions, oldest_question_at|null, to_publish, failed_deliveries, lessons,
+                        lessons_why: {marked, missing, films}},
             week: {plays, plays_before|null, questions_answered, questions_received},
             activity: [{at, kind, by|null, text|null, link|null}],                 at most 10
             services: {youtube, email, telegram, storage, video, backup}}
 service    {state: "ok"|"warn"|"bad"|"off", …its numbers}
 ```
 
-- `lessons` counts lessons with a `review_reason`, series with `missing_held_at`, and films of ours that failed (005).
-- `text` in `activity` is a title of a lesson or a series, never of a question.
-- Numbers: YouTube `{used, limit, checked_at}`, email `{sent, limit, waiting}`, storage `{bytes, dollars}`, video `{failed,
-  preparing, waiting}`, backup `{at}`, Telegram `{waiting}`.
+- `lessons` counts lessons with a `review_reason`, series with `missing_held_at`, and films of ours that failed (005);
+  `lessons_why` says how many of each. `oldest_question_at` is of all questions without an answer, also of those that
+  somebody began (Q1).
+- `hero` is what the front page opens with while nothing is live: the announcement of today, or else the series.
+- `plays_before` is null until plays were counted for fourteen days.
+- `text` in `activity` is a title of a lesson or a series, never of a question. `by` is null for what the site did itself.
+  The kinds stand in `internal/dashboard/activity.go`; a test names every kind of the audit log that has no sentence.
+- Numbers: YouTube `{used, limit, checked_at, problem}`, email `{sent, limit, waiting, full}`, storage `{bytes, dollars,
+  checked_at}`, video `{failed, preparing, waiting}`, backup `{at}`, Telegram `{waiting, since, checked_at}`. `problem` is a
+  word of 004. `full` says that answers wait for the next day, and `since` when the bot fell silent.
 - `off`: not set up. `bad`: a fault; `warn`: 80% of a limit, or a sign that is older than twice its pause.

@@ -27,6 +27,7 @@ session and is in neither table fails it.
 | `POST /email-verifications` | needs the secret from an email |
 | `POST /password-resets` | the same, with the strictest limits of all |
 | `POST /questions/similar` | stores nothing and sends nothing: it looks in what everybody can read, 30 a minute for one address |
+| `POST /plays` | counts that a lesson began to play and stores nothing about the visitor; only from our own pages, 30 a minute for one address |
 
 ### Order on such a route
 

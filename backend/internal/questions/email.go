@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/Owlah2025/alshimy/backend/internal/config"
 	"github.com/Owlah2025/alshimy/backend/internal/email"
 )
@@ -102,6 +104,33 @@ func nextDayOfEmails(now time.Time) time.Time {
 	return dayOfEmails(now).Add(24*time.Hour + 5*time.Minute)
 }
 
+// sentSince counts the emails that the provider took since a time, which is this
+// parameter of the statement: codes and answers together.
+func sentSince(parameter string) string {
+	return `(SELECT count(*) FROM transactional_email_deliveries WHERE accepted_at >= ` + parameter + `)
+		     + (SELECT count(*) FROM answer_deliveries WHERE channel = 'email' AND sent_at >= ` + parameter + `)`
+}
+
+// EmailsOfADay is how much of the provider's day is used up.
+type EmailsOfADay struct {
+	// Sent are codes and answers.
+	Sent int
+	// Waiting are answers that this day has no room for.
+	Waiting int
+}
+
+// EmailsToday counts for the board of the panel.
+func EmailsToday(ctx context.Context, db *pgxpool.Pool, now time.Time) (EmailsOfADay, error) {
+	var today EmailsOfADay
+	if err := db.QueryRow(ctx, `
+		SELECT `+sentSince("$1")+`,
+		       (SELECT count(*) FROM answer_deliveries WHERE status = 'waiting' AND channel = 'email' AND reason = $2)`,
+		dayOfEmails(now), reasonDailyLimit).Scan(&today.Sent, &today.Waiting); err != nil {
+		return today, failed("counting the emails of today", err)
+	}
+	return today, nil
+}
+
 // emailsOpen says whether an answer may go out by email now. Codes come first, and
 // the last emails of a day are kept for them (FR-026).
 func (c *Courier) emailsOpen(ctx context.Context, now time.Time) (bool, error) {
@@ -119,8 +148,7 @@ func (c *Courier) emailsOpen(ctx context.Context, now time.Time) (bool, error) {
 		SELECT EXISTS (SELECT 1 FROM transactional_email_deliveries
 		                WHERE provider = $2 AND status IN ('QUEUED', 'SENDING') AND next_attempt_at <= $1),
 		       EXISTS (SELECT 1 FROM service_checks WHERE name = 'email' AND (detail->>'paused_until')::timestamptz > $1),
-		       (SELECT count(*) FROM transactional_email_deliveries WHERE accepted_at >= $3)
-		     + (SELECT count(*) FROM answer_deliveries WHERE channel = 'email' AND sent_at >= $3)`,
+		       `+sentSince("$3"),
 		now, c.post.Sender.Provider(), dayOfEmails(now)).Scan(&codeDue, &paused, &used); err != nil {
 		return false, failed("counting the emails of today", err)
 	}

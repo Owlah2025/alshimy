@@ -109,6 +109,10 @@ func trackPage(token string) string { return "/ask/track/" + token }
 // webhookFails is the word of service_checks for "Telegram cannot reach us".
 const webhookFails = "webhook"
 
+// silentSince keeps the first moment of a fault while it goes on, for the board of
+// the panel.
+const silentSince = `CASE WHEN c.ok THEN now() ELSE COALESCE((c.detail->>'since')::timestamptz, c.checked_at) END`
+
 // LookAfterBot asks Telegram who our bot is and whether it still calls us, sets
 // what is missing, and writes down what it found (FR-030). Without a client there
 // is no bot, and the site offers none. It says false when somebody should look
@@ -126,9 +130,10 @@ func LookAfterBot(ctx context.Context, db *pgxpool.Pool, client *telegram.Client
 		// The name is kept while Telegram is only out of reach. A token that is refused
 		// has no bot any more, and answers go by email until there is another one.
 		if _, err := db.Exec(ctx, `
-			INSERT INTO service_checks AS c (name, ok, detail, checked_at) VALUES ('telegram', false, jsonb_build_object('error', $1::text), now())
+			INSERT INTO service_checks AS c (name, ok, detail, checked_at)
+			VALUES ('telegram', false, jsonb_build_object('error', $1::text, 'since', now()), now())
 			ON CONFLICT (name) DO UPDATE SET ok = false, checked_at = now(),
-			       detail = CASE WHEN $2 THEN '{}'::jsonb ELSE c.detail END || jsonb_build_object('error', $1::text)`,
+			       detail = CASE WHEN $2 THEN '{}'::jsonb ELSE c.detail END || jsonb_build_object('error', $1::text, 'since', `+silentSince+`)`,
 			string(reason), reason == telegram.BotRefused); err != nil {
 			return false, failed("writing down the bot", err)
 		}
@@ -136,9 +141,11 @@ func LookAfterBot(ctx context.Context, db *pgxpool.Pool, client *telegram.Client
 	}
 	waiting, wrong := lookAtWebhook(ctx, client, strings.TrimSuffix(publicOrigin, "/")+WebhookPath)
 	if _, err := db.Exec(ctx, `
-		INSERT INTO service_checks (name, ok, detail, checked_at)
-		VALUES ('telegram', $1::text IS NULL, jsonb_build_object('username', $2::text, 'waiting', $3::int, 'error', $1::text), now())
-		ON CONFLICT (name) DO UPDATE SET ok = excluded.ok, detail = excluded.detail, checked_at = excluded.checked_at`,
+		INSERT INTO service_checks AS c (name, ok, detail, checked_at)
+		VALUES ('telegram', $1::text IS NULL, jsonb_build_object('username', $2::text, 'waiting', $3::int, 'error', $1::text)
+		        || CASE WHEN $1::text IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('since', now()) END, now())
+		ON CONFLICT (name) DO UPDATE SET ok = excluded.ok, checked_at = excluded.checked_at,
+		       detail = excluded.detail || CASE WHEN excluded.ok THEN '{}'::jsonb ELSE jsonb_build_object('since', `+silentSince+`) END`,
 		wrong, username, waiting); err != nil {
 		return false, failed("writing down the bot", err)
 	}

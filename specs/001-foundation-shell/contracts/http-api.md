@@ -83,6 +83,7 @@ POST /api/v1/questions/similar
 GET /api/v1/question-track
 GET /api/v1/question-track/voice
 POST /api/v1/telegram/webhook
+POST /api/v1/plays
 GET /api/v1/admin/ping
 POST /api/v1/admin/uploads
 GET /api/v1/admin/uploads/multipart/requests/:requestID
@@ -187,6 +188,7 @@ DELETE /api/v1/admin/questions/:id/publication
 PUT /api/v1/admin/questions/:id/featured
 PUT /api/v1/admin/question-intake
 GET /api/v1/admin/attention
+GET /api/v1/admin/dashboard
 GET /api/v1/admin/admins
 POST /api/v1/admin/admins
 DELETE /api/v1/admin/admins/:email

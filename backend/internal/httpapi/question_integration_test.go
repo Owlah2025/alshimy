@@ -34,6 +34,7 @@ type askSite struct {
 	limits     *countingStore
 	recordings storedRecordings
 	links      *questions.Links
+	boundary   *AdmissionFoundation
 }
 
 func newAskSite(t *testing.T, pool *pgxpool.Pool, check *HumanCheck) *askSite {
@@ -67,7 +68,7 @@ func newAskSite(t *testing.T, pool *pgxpool.Pool, check *HumanCheck) *askSite {
 	if err != nil {
 		t.Fatal(err)
 	}
-	site.links = links
+	site.links, site.boundary = links, boundary
 	site.router = gin.New()
 	site.router.Use(requestIDMiddleware(), requestLogger(
 		logging.New(site.log, "alshimy-api-test", "development", logging.LevelFromString("info"))))

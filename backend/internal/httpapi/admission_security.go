@@ -31,6 +31,19 @@ func (s *anonymousSecurity) requireAdmission() gin.HandlerFunc {
 	}
 }
 
+// requireOwnPage refuses what another site sends. It is for a request without a
+// cookie that changes nothing for whoever sends it.
+func (s *anonymousSecurity) requireOwnPage() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
+		if !s.hasTrustedBrowserOrigin(c.Request) {
+			writeProblem(c, problem.OriginNotAllowed())
+			return
+		}
+		c.Next()
+	}
+}
+
 func (s *anonymousSecurity) hasTrustedBrowserOrigin(request *http.Request) bool {
 	if origin := request.Header.Get("Origin"); origin != "" {
 		return origin == s.publicOrigin
