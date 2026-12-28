@@ -42,8 +42,8 @@ func TestTheShapesOfAStudent(t *testing.T) {
 				under("review", "kind text options mine right explanation points of comment") + under("review.options", option)},
 		{"reviewed", Reviewed{}, "reviewed", "kind text options mine right explanation points of comment", under("options", option)},
 		{"standing", Standing{}, "standing", "state attempts_used attempts_left best running", under("best", "id points total percent passed")},
-		{"line", Line{}, "line", "id number state submitted_at percent passed reopened", ""},
-		{"mine", Mine{}, "mine", "series attempts", under("series", named) + standing + under("attempts", "id number state submitted_at percent passed reopened")},
+		{"line", Line{}, "line", "id number state remaining_ms submitted_at percent passed reopened", ""},
+		{"mine", Mine{}, "mine", "series attempts", under("series", named) + standing + under("attempts", "id number state remaining_ms submitted_at percent passed reopened")},
 	} {
 		want := strings.Fields(shape.own + " " + shape.inside)
 		slices.Sort(want)

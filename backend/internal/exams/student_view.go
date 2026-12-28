@@ -125,6 +125,7 @@ type Line struct {
 	ID          string     `json:"id"`
 	Number      int        `json:"number"`
 	State       string     `json:"state"`
+	RemainingMS *int64     `json:"remaining_ms"`
 	SubmittedAt *time.Time `json:"submitted_at"`
 	Percent     *int       `json:"percent"`
 	Passed      *bool      `json:"passed"`
@@ -303,13 +304,17 @@ func (t tries) best() *Best {
 	return &Best{ID: best.ID, Points: best.points(), Total: best.total, Percent: Percent(best.points(), best.total), Passed: best.hasPassed()}
 }
 
-func (t tries) lines() []Line {
+func (t tries) lines(now time.Time) []Line {
 	lines := []Line{}
 	for _, one := range t {
 		line := Line{ID: one.ID, Number: one.number, State: one.state(), SubmittedAt: one.submittedAt, Reopened: one.reopened}
 		if one.status == statusGraded {
 			percent, passed := Percent(one.points(), one.total), one.hasPassed()
 			line.Percent, line.Passed = &percent, &passed
+		}
+		if one.status == statusRunning {
+			left := remaining(one.deadlineAt, now)
+			line.RemainingMS = &left
 		}
 		lines = append(lines, line)
 	}
@@ -545,18 +550,18 @@ func (s *Service) Mine(ctx context.Context, accountID string) ([]Mine, error) {
 			if err != nil {
 				return err
 			}
-			mine = append(mine, mineOf(exam, all[id]))
+			mine = append(mine, mineOf(exam, all[id], s.now()))
 		}
 		return nil
 	})
 	return mine, err
 }
 
-func mineOf(exam terms, tried tries) Mine {
+func mineOf(exam terms, tried tries, now time.Time) Mine {
 	if exam.series.Slug == nil && len(tried) > 0 {
 		exam.series.Title = tried[len(tried)-1].seriesTitle
 	}
-	return Mine{Series: exam.series, Standing: tried.standing(exam), Attempts: tried.lines()}
+	return Mine{Series: exam.series, Standing: tried.standing(exam), Attempts: tried.lines(now)}
 }
 
 // MineAt is where this student is with the published exam of a series, also
@@ -581,7 +586,7 @@ func (s *Service) MineAt(ctx context.Context, accountID, slug string) (Mine, err
 		if err != nil {
 			return err
 		}
-		mine = mineOf(exam, tried)
+		mine = mineOf(exam, tried, s.now())
 		return nil
 	})
 	return mine, err

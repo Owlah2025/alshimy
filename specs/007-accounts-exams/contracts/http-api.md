@@ -77,7 +77,7 @@ moved      {sec, duration, ago|null}          ago in seconds; null: not known, t
 standing   {state: "open"|"running"|"waiting"|"passed"|"no_attempts"|"closed",
             attempts_used, attempts_left, best: {id, points, total, percent, passed}|null, running: id|null}
 mine       {series: {title, slug|null}, + the fields of standing, attempts: [*line*]}
-line       {id, number, state: "running"|"waiting"|"graded", submitted_at|null, percent|null, passed|null, reopened}
+line       {id, number, state: "running"|"waiting"|"graded", remaining_ms|null, submitted_at|null, percent|null, passed|null, reopened}
 
 paper      {holder, continues, seq, remaining_ms, duration_min, series, questions: [*asked*], answers: {id: choice|text}}
 asked      {id, kind, text, points, options: [{id, text}]|absent, max_length|absent}

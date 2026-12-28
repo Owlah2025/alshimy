@@ -118,6 +118,10 @@ func TestAnExamOverHTTP(t *testing.T) {
 	if again := me.said(http.StatusOK, http.MethodPost, "/me/attempts", `{"series":"exam"}`); again["id"] != id {
 		t.Errorf("pressed again: %v", again)
 	}
+	line := me.said(http.StatusOK, http.MethodGet, "/me/exams/exam", "")["attempts"].([]any)[0].(map[string]any)
+	if left, ok := line["remaining_ms"].(float64); !ok || left < 19*60*1000 || line["state"] != "running" || line["submitted_at"] != nil {
+		t.Errorf("the line of a running attempt: %v", line)
+	}
 	of := "/me/attempts/" + id
 	if running := me.said(http.StatusOK, http.MethodGet, of, ""); running["state"] != "running" || running["number"] != 1.0 || running["attempts"] != 2.0 {
 		t.Errorf("a running attempt: %v", running)
@@ -150,6 +154,10 @@ func TestAnExamOverHTTP(t *testing.T) {
 	waiting := me.said(http.StatusOK, http.MethodPost, of+"/submission", sheet(paper["holder"], 2, questionID(2), "true"))
 	if waiting["state"] != "waiting" || waiting["submitted_by"] != "student" || fmt.Sprint(waiting["auto"]) != "map[of:2 points:2]" || waiting["essays_of"] != 5.0 {
 		t.Errorf("submitted: %v", waiting)
+	}
+	line = me.said(http.StatusOK, http.MethodGet, "/me/exams/exam", "")["attempts"].([]any)[0].(map[string]any)
+	if line["remaining_ms"] != nil || line["submitted_at"] == nil || line["percent"] != nil {
+		t.Errorf("the line of a submitted attempt: %v", line)
 	}
 	if again := me.said(http.StatusOK, http.MethodPost, of+"/submission", sheet(paper["holder"], 3)); again["state"] != "waiting" {
 		t.Errorf("submitted again: %v", again)
