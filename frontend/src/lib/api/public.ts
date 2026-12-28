@@ -16,6 +16,8 @@ import type {
   LessonNumber,
   LessonRow,
   PublicList,
+  QuestionList,
+  QuestionPage,
   Schedule,
   SeriesCard,
   SeriesHeader,
@@ -62,6 +64,16 @@ export async function readAbout(): Promise<About> {
 /** Whether questions are taken now, and what the form says and offers. */
 export async function readIntake(): Promise<Intake> {
   return (await publicRead("/ask")) as Intake;
+}
+
+/** One page of the published answers, the newest first. */
+export async function readQuestions(query: { category: string; page: number }): Promise<QuestionList> {
+  return (await publicRead(publicPath(["public-questions"], query))) as QuestionList;
+}
+
+/** One published question. One that was taken back is not found, like one that never was. */
+export async function readQuestion(number: number): Promise<QuestionPage> {
+  return (await publicRead(publicPath(["public-questions", number]))) as QuestionPage;
 }
 
 /** Every page of public content, for search engines. */

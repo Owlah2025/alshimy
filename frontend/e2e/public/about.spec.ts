@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { ADMIN } from "../session/principals";
 import { signInWithSeededSession } from "../session/sign-in";
-import { PUBLIC_PAGES } from "./pages";
+import { PUBLIC_PAGES, SEEDED_ANSWER } from "./pages";
 import { expect, test } from "./test";
 
 /**
@@ -106,8 +106,9 @@ test("with empty settings no page has a placeholder, and none has a WhatsApp num
       const data = [...document.querySelectorAll('script[type="application/ld+json"]')].map((script) => script.textContent ?? "");
       return [document.title, document.body.innerText, ...attributes, ...data];
     });
-    // Around words: a list in the structured data has brackets too, before a quotation mark or a brace.
-    for (const text of said) expect(text, path).not.toMatch(/\[\s*[؀-ۿ][^\]]*\]/);
+    // Around words: a list in the structured data has brackets too, before a quotation mark or a brace. The seeded answers
+    // are such words themselves, because nobody writes words for the sheikh; these alone may stand.
+    for (const text of said) expect(text.replaceAll(SEEDED_ANSWER, ""), path).not.toMatch(/\[\s*[؀-ۿ][^\]]*\]/);
     expect(await page.content(), path).not.toMatch(/wa\.me\/\+?\d|whatsapp\.com\/send\?phone|href="tel:/i);
   }
 });

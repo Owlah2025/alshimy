@@ -8,11 +8,23 @@ test("the parts stand in the order of the design, and nothing is empty", async (
   await expect(page).toHaveTitle("موقع الشيخ أحمد بن علي الشيمي");
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toHaveText(TAWHID.title);
-  await expect(main.getByRole("heading", { level: 2 })).toHaveText(["السلاسل الجارية", "آخر الدروس", "دروس هذا الأسبوع", "تصفّح حسب العلم"]);
-  // The card of اسأل الشيخ waits for its form (Q5), and a view has one gold button.
-  await expect(main.getByText("اسأل الشيخ")).toHaveCount(0);
+  await expect(main.getByRole("heading", { level: 2 })).toHaveText(["السلاسل الجارية", "آخر الدروس", "دروس هذا الأسبوع", "تصفّح حسب العلم", "اسأل الشيخ"]);
+  // A view has one gold button, and it is not the one of the card.
   await expect(main.locator(".bg-sh-gold-500")).toHaveCount(1);
   await expect(main.getByRole("link", { name: "ابدأ السلسلة" })).toHaveAttribute("href", `/series/${encodeURIComponent(TAWHID.slug)}`);
+});
+
+test("«اسأل الشيخ» leads to the form, and shows the newest answers without who asked", async ({ page }) => {
+  await page.goto("/");
+  const card = page.getByTestId("ask-section");
+  await expect(card.getByRole("link", { name: "اكتب سؤالك" })).toHaveAttribute("href", "/ask");
+  await expect(card.getByRole("listitem").getByRole("link")).toHaveText([
+    /^سؤال تجريبي عن فضل سورة الكهف/,
+    /^سؤال تجريبي عن قصر الصلاة في السفر القصير/,
+    /^سؤال تجريبي عن الجمع بين الصلاتين في السفر/,
+  ]);
+  await card.getByRole("link", { name: "كل الأسئلة" }).click();
+  await expect(page).toHaveURL(/\/qa$/);
 });
 
 test("latest mixes lessons and standalone items, newest first", async ({ page }) => {

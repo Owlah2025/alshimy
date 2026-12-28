@@ -1,26 +1,18 @@
 import Link from "next/link";
 import { PlayIcon } from "@/components/player/icons";
-import { AnswerPlayer } from "@/components/questions/answer-player";
-import type { Tracked } from "@/lib/api/questions";
-import { dayOf, lessonLink } from "@/lib/questions/track";
-import { strings } from "@/lib/strings";
+import { AnswerPlayer, type Recording } from "@/components/questions/answer-player";
+import type { LinkedLesson } from "@/lib/api/public-types";
+import { lessonLink } from "@/lib/questions/track";
+import { cn } from "@/lib/utils";
 
-const words = strings.public.track;
+type Parts = { voice: { file: Recording; duration: number } | null; text: string | null; lesson: LinkedLesson | null };
 
 /** What the sheikh answered: his recording, his text and the lesson he points to, whichever there are, in this order. */
-export function AnswerCard({
-  answer,
-  fetchFile,
-}: {
-  answer: NonNullable<Tracked["answer"]>;
-  fetchFile: (signal: AbortSignal) => Promise<Blob>;
-}) {
-  const { voice, text, lesson, lesson_gone, answered_at, edited_at } = answer;
+export function AnswerParts({ voice, text, lesson }: Parts) {
   const link = lesson && lessonLink(lesson);
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-sh-gold-500 bg-card p-3.5" data-testid="answer">
-      {/* Another recording after a correction is another sound. */}
-      {voice ? <AnswerPlayer key={edited_at ?? answered_at} duration={voice.duration_sec} fetchFile={fetchFile} /> : null}
+    <>
+      {voice ? <AnswerPlayer duration={voice.duration} file={voice.file} /> : null}
       {text ? <p className="whitespace-pre-line break-words text-base leading-[1.85]">{text}</p> : null}
       {lesson && link ? (
         <Link
@@ -37,8 +29,16 @@ export function AnswerCard({
           </span>
         </Link>
       ) : null}
-      {lesson_gone ? <p className="text-sm text-muted-foreground">{words.lessonGone}</p> : null}
-      {edited_at ? <p className="text-xs text-muted-foreground">{words.edited(dayOf(edited_at, new Date()))}</p> : null}
+    </>
+  );
+}
+
+/** An answer in the gold frame of the Track artboard. `children` is what else is said of it. */
+export function AnswerCard({ children, className, ...parts }: Parts & { children?: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("flex flex-col gap-3 rounded-lg border border-sh-gold-500 bg-card p-3.5", className)} data-testid="answer">
+      <AnswerParts {...parts} />
+      {children}
     </div>
   );
 }

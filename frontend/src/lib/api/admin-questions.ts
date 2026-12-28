@@ -1,7 +1,7 @@
 import { adminRequest } from "./admin";
 import { getPublic } from "./playback";
-import type { Search } from "./public-types";
-import type { Channel, LinkedLesson, Tracked } from "./questions";
+import type { LinkedLesson, Search } from "./public-types";
+import type { Channel, Tracked } from "./questions";
 
 /** The questions as an admin works on them (`specs/006-ask-the-sheikh/contracts/http-api.md`). */
 

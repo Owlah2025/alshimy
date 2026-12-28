@@ -1,4 +1,4 @@
-import { NAWAWI, QASWA } from "../public/pages";
+import { KAHF, NAWAWI, QASWA } from "../public/pages";
 import { HELD_SERIES_ID, IMPORTED_SERIES_ID, SEEDED_ITEM_ID, SEEDED_SERIES_ID } from "../session/principals";
 import type { SeedSet } from "../seed-set";
 
@@ -101,6 +101,8 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     accepted("admin-settings-tab-schedule-empty", "/admin/settings?tab=schedule"),
     // The intake is closed until an admin opens it (006, D4).
     { ...accepted("ask-closed", "/ask"), accepted: false },
+    // Nothing is published in this set (006).
+    { ...accepted("qa-empty", "/qa"), accepted: false },
     // A development page. It had no baseline before he accepted it with 005.
     accepted("styleguide", "/styleguide"),
   ],
@@ -128,6 +130,9 @@ export const PICTURES: Record<SeedSet, Picture[]> = {
     { ...accepted("ask", "/ask"), accepted: false },
     ...ASK_STATES.map((state) => ({ ...accepted(`ask-${state}`, `/ask#ask-${state}`), accepted: false })),
     ...TRACK_STATES.map((state) => ({ ...accepted(`track-${state}`, `/ask/track/picture#track-${state}`), accepted: false })),
+    { ...accepted("qa", "/qa"), accepted: false },
+    { ...accepted("qa-none", "/qa?q=زلزال"), accepted: false },
+    { ...accepted("question", `/qa/${KAHF.address}`), accepted: false },
     accepted("privacy", "/privacy"),
     accepted("admin-settings-tab-schedule", "/admin/settings?tab=schedule"),
     accepted("admin-settings-tab-schedule-form", "/admin/settings?tab=schedule#cancelled"),

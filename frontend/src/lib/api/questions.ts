@@ -1,5 +1,5 @@
 import { postJSON } from "./http";
-import type { Term } from "./public-types";
+import type { LinkedLesson, Term } from "./public-types";
 
 /** Questions, as `contracts/http-api.md` of spec 006 names them. */
 export type Channel = "email" | "telegram";
@@ -30,15 +30,6 @@ export type NewQuestion = {
 
 /** `track` is the asker's private link. */
 export type Receipt = { code: string; track: string; left_today: number };
-
-/** A lesson or a lecture that an answer points to, from the second that was chosen. */
-export type LinkedLesson = {
-  title: string;
-  series: { title: string; slug: string } | null;
-  number: number | null;
-  slug: string | null;
-  at_sec: number | null;
-};
 
 /** A question as its private link shows it. It has neither the address nor the name. */
 export type Tracked = {
@@ -96,9 +87,4 @@ export async function readRecording(token: string, signal: AbortSignal): Promise
   const response = await trackedFetch("/voice", token, signal);
   if (!response.ok) throw new Error(`The recording was refused with ${response.status}.`);
   return response.blob();
-}
-
-/** The page of a published question (research R11). */
-export function questionPath({ number, slug }: { number: number; slug: string }): string {
-  return `/qa/${number}-${encodeURIComponent(slug)}`;
 }

@@ -107,10 +107,11 @@ const words = {
     range: (from: number, to: number) => (from === to ? `المحاضرة ${from}` : `المحاضرات ${from} – ${to}`),
   },
   search: {
-    placeholder: "ابحث في الدروس والسلاسل",
+    placeholder: "ابحث في الدروس والسلاسل والأسئلة",
     hint: "البحث بيلاقي الكلمة حتى لو اتكتبت من غير تشكيل أو بهمزة مختلفة.",
     series: "السلاسل",
     lessons: "الدروس",
+    questions: "سؤال وجواب",
     matching: (lessons: string, query: string) => `فيها ${lessons} عن ${query}`,
     searching: "بندوّر…",
     found: (results: string) => `لقينا ${results}`,
@@ -168,6 +169,31 @@ const words = {
       body: "لو خرجت دلوقتي، اللي كتبته هيضيع.",
       confirm: "اخرج",
       cancel: "كمّل كتابة",
+    },
+  },
+  /** «سؤال وجواب», its pages and the card on the front page (QA, Main and HomeDesktop artboards; D9 to D11 of spec 006). */
+  answers: {
+    ask: "اسأل",
+    search: "ابحث في الأسئلة",
+    placeholder: "ابحث في الأسئلة المنشورة",
+    kinds: { text: "رد مكتوب", voice: "رد صوتي", lesson: "رابط درس" },
+    /** Between two kinds: «رد صوتي ورابط درس». */
+    joined: " و",
+    answerTo: (title: string) => `الرد على «${title}»`,
+    empty: "لسه مفيش أسئلة منشورة.",
+    noMatch: "مفيش أسئلة بالاختيار ده",
+    none: "مفيش نتيجة. جرّب كلمة تانية.",
+    showAll: "كل الأسئلة",
+    morePages: "باقي الأسئلة",
+    range: (from: number, to: number) => (from === to ? `السؤال ${from}` : `الأسئلة ${from} – ${to}`),
+    back: "رجوع لسؤال وجواب",
+    answer: "رد الشيخ",
+    related: "أسئلة قريبة",
+    card: {
+      short: "ابعت سؤالك، والرد يوصلك على الإيميل أو على تليجرام.",
+      /** `perDay`: «سؤالين». */
+      long: (perDay: string) => `ابعت سؤالك من غير ما تعمل حساب، والرد يوصلك على الإيميل أو على تليجرام. ${perDay} في اليوم لكل إيميل.`,
+      write: "اكتب سؤالك",
     },
   },
   /** «متابعة السؤال», the private page of one question (Track artboard; D2, D6 to D8 of spec 006). */

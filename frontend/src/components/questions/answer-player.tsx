@@ -4,7 +4,8 @@ import * as React from "react";
 import { PauseIcon, PlayIcon } from "@/components/player/icons";
 import { usePlayer, type Guest } from "@/components/player/player-provider";
 import { SeekBar } from "@/components/player/seek-bar";
-import { useMedia } from "@/components/player/use-media";
+import { useHydrated } from "@/components/player/use-hydrated";
+import { soundFile, useMedia } from "@/components/player/use-media";
 import { Button } from "@/components/ui/button";
 import { formatDuration } from "@/lib/formatters/size";
 import { isRunning, type Track } from "@/lib/player/machine";
@@ -14,18 +15,23 @@ import { strings } from "@/lib/strings";
 const words = strings.public.player;
 const { recording } = strings.public.track;
 
+/** Where a recording is: a published one has an address, and a private one is fetched whole. */
+export type Recording = string | ((signal: AbortSignal) => Promise<Blob>);
+
 /**
  * The recording of an answer: play or pause, a line that can be moved, both times (`contracts/ui-routes.md`). It is no
  * lesson, so it is not remembered and does not go on to the next page, but one thing plays at a time: it takes the turn
- * from a lesson, and a lesson takes it back. Nothing is loaded before the first press. `fetchFile` stays the same.
+ * from a lesson, and a lesson takes it back. Nothing is loaded before the first press. `file` stays the same. Without
+ * JavaScript a published recording has the browser's own control.
  */
-export function AnswerPlayer({ duration, fetchFile }: { duration: number; fetchFile: (signal: AbortSignal) => Promise<Blob> }) {
+export function AnswerPlayer({ duration, file }: { duration: number; file: Recording }) {
   const { lend, takeBack } = usePlayer();
-  const source = React.useMemo(() => wholeFile(fetchFile), [fetchFile]);
+  const hydrated = useHydrated();
+  const source = React.useMemo(() => (typeof file === "string" ? soundFile : wholeFile(file)), [file]);
   const { state, load, play, pause, skip, seek, retry, unload, element } = useMedia<Track, HTMLAudioElement>(source);
 
   const guest = React.useMemo<Guest>(() => {
-    const track: Track = { id: "answer", url: "", duration };
+    const track: Track = { id: "answer", url: typeof file === "string" ? file : "", duration };
     const made: Guest = {
       title: recording,
       pause,
@@ -41,7 +47,7 @@ export function AnswerPlayer({ duration, fetchFile }: { duration: number; fetchF
       },
     };
     return made;
-  }, [duration, lend, load, play, pause, skip, seek]);
+  }, [duration, file, lend, load, play, pause, skip, seek]);
   React.useEffect(
     () => () => {
       takeBack(guest);
@@ -52,8 +58,11 @@ export function AnswerPlayer({ duration, fetchFile }: { duration: number; fetchF
 
   const running = isRunning(state);
   const length = state.duration ?? duration;
+  if (!hydrated && typeof file === "string") {
+    return <audio controls preload="none" src={file} aria-label={recording} className="h-[54px] w-full" />;
+  }
   return (
-    <div role="group" aria-label={recording} data-testid="answer-player">
+    <div role="group" aria-label={recording} data-testid="answer-player" className="min-h-[54px]">
       <div className="flex items-center gap-3">
         <button
           type="button"

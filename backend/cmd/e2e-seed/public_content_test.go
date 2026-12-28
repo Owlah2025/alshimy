@@ -516,44 +516,80 @@ func (s *publicSeeder) voice() error {
 		seededVoiceID, seededVoiceLength, seededVoiceFolder)
 }
 
+// publishedVoice is the public copy of the recording, as publishing makes it.
+func (s *publicSeeder) publishedVoice(name string) (string, error) {
+	key := "answers/" + name + "/answer.mp3"
+	if err := s.store.CopyAnswerToPublic(s.ctx, seededVoiceFolder+"answer.mp3", key); err != nil {
+		return "", err
+	}
+	return key, s.exec(`INSERT INTO public_voice_copies (key) VALUES ($1)`, key)
+}
+
 // questions are published answers, whose askers are gone already, and two that
-// nobody but an admin may see: one that waits, and one with a private answer.
+// nobody but an admin may see: one that waits, and one with a private answer. The
+// newest has all that an answer can have, the second a recording alone, and the
+// oldest a longer text beside its title.
 func (s *publicSeeder) questions() error {
 	if err := s.voice(); err != nil {
 		return fmt.Errorf("recording: %w", err)
 	}
-	for i, v := range []struct{ title, body, category, visibility string }{
-		{"سؤال تجريبي عن الجمع بين الصلاتين في السفر", "[نص رد الشيخ]", "فقه", "publishable"},
-		{"سؤال تجريبي عن قصر الصلاة في السفر القصير", "[نص رد الشيخ]", "فقه", "publishable"},
-		{"سؤال تجريبي عن فضل سورة الكهف", "[نص رد الشيخ]", "تفسير", "publishable"},
-		{"", "SECRET-الصلاة رد خاص", "فقه", "private"},
-		{"", "", "SECRET-علم", ""},
+	for i, v := range []struct {
+		title, more, body, category, visibility string
+		voice, lesson                           bool
+	}{
+		{title: "سؤال تجريبي عن الجمع بين الصلاتين في السفر", more: "سؤال تجريبي أطول، بكل اللي السائل كتبه عن السفر.",
+			body: "[نص رد الشيخ]", category: "فقه", visibility: "publishable"},
+		{title: "سؤال تجريبي عن قصر الصلاة في السفر القصير", category: "فقه", visibility: "publishable", voice: true},
+		{title: "سؤال تجريبي عن فضل سورة الكهف", body: "[نص رد الشيخ]", category: "تفسير", visibility: "publishable", voice: true, lesson: true},
+		{body: "SECRET-الصلاة رد خاص", category: "فقه", visibility: "private"},
+		{category: "SECRET-علم"},
 	} {
 		asked := "SECRET-الصلاة سؤال تجريبي كما كتبه صاحبه"
+		sent := time.Now().AddDate(0, 0, i-10)
+		if v.title != "" {
+			// A day that its page writes, and a picture shows, is the same one every day.
+			sent = time.Date(2025, time.December, 11+i, 10, 0, 0, 0, time.UTC)
+		}
 		if err := s.exec(`
 			INSERT INTO questions (id, request_id, code, track_hash, email, body, category_id, channel, created_at)
 			VALUES ($1::uuid, $1::uuid, $2, sha256($2::text::bytea), 'SECRET-asker@example.com', $3, (SELECT id FROM categories WHERE slug = $4), 'email',
-			        now() - make_interval(days => $5))`,
-			fmt.Sprintf("%s0a-0000-0000-0000-%012d", secretIDPrefix, 900+i), fmt.Sprintf("Q-SEED%d", 2+i), asked, v.category, 20-i); err != nil {
+			        $5)`,
+			fmt.Sprintf("%s0a-0000-0000-0000-%012d", secretIDPrefix, 900+i), fmt.Sprintf("Q-SEED%d", 2+i), asked, v.category, sent.AddDate(0, 0, -10)); err != nil {
 			return fmt.Errorf("question %d: %w", i, err)
 		}
-		if v.body == "" {
+		if v.visibility == "" {
 			continue
 		}
+		var voice, lesson *string
+		if v.voice {
+			voice = new(seededVoiceID)
+		}
+		if v.lesson {
+			lesson = new(nawawiSeriesLesson)
+		}
 		id := fmt.Sprintf("%s0a-0000-0000-0000-%012d", secretIDPrefix, 900+i)
-		if err := s.exec(`INSERT INTO answers (question_id, body, visibility, drafted_by, sent_by, sent_at)
-			VALUES ($1::uuid, $2, $3, $4::uuid, $4::uuid, now() - make_interval(days => $5))`, id, v.body, v.visibility, seededAdminID, 10-i); err != nil {
+		if err := s.exec(`INSERT INTO answers (question_id, body, visibility, drafted_by, sent_by, sent_at, voice_version_id, item_id, item_at_sec)
+			VALUES ($1::uuid, $2, $3, $4::uuid, $4::uuid, $5, $6::uuid, $7::uuid, CASE WHEN $7::uuid IS NOT NULL THEN 760 END)`,
+			id, v.body, v.visibility, seededAdminID, sent, voice, lesson); err != nil {
 			return fmt.Errorf("answer %d: %w", i, err)
 		}
-		if err := s.exec(`UPDATE questions SET status = 'answered', finished_at = now() - make_interval(days => $2) WHERE id = $1::uuid`, id, 10-i); err != nil {
+		if err := s.exec(`UPDATE questions SET status = 'answered', finished_at = $2 WHERE id = $1::uuid`, id, sent); err != nil {
 			return fmt.Errorf("answered %d: %w", i, err)
 		}
 		if v.title == "" {
 			continue
 		}
-		if err := s.exec(`UPDATE questions SET email = NULL, personal_deleted_at = now(), public_title = $2,
-				public_number = nextval('question_public_numbers'), published_at = now() - make_interval(days => $4), published_by = $3::uuid
-			WHERE id = $1::uuid`, id, v.title, seededAdminID, 9-i); err != nil {
+		var key *string
+		if v.voice {
+			made, err := s.publishedVoice(fmt.Sprintf("%032x", i))
+			if err != nil {
+				return fmt.Errorf("public recording %d: %w", i, err)
+			}
+			key = &made
+		}
+		if err := s.exec(`UPDATE questions SET email = NULL, personal_deleted_at = now(), public_title = $2, public_body = $5, public_voice_key = $6,
+				public_number = nextval('question_public_numbers'), published_at = $4, published_by = $3::uuid
+			WHERE id = $1::uuid`, id, v.title, seededAdminID, sent.AddDate(0, 0, 1), v.more, key); err != nil {
 			return fmt.Errorf("published %d: %w", i, err)
 		}
 	}
