@@ -9,7 +9,7 @@ import { Select } from "@/components/ui/select";
 import { questionsApi, type Question } from "@/lib/api/admin-questions";
 import { since } from "@/lib/formatters/since";
 import { fieldsOf, inputOf, storedOf } from "@/lib/questions/desk";
-import { DraftSaver, emptyAnswer, type DraftState } from "@/lib/questions/draft";
+import { DraftSaver, emptyAnswer, whenLeft, type DraftState } from "@/lib/questions/draft";
 import { wayOf } from "@/lib/questions/inbox";
 import { strings } from "@/lib/strings";
 import { ActionsMenu } from "../actions-menu";
@@ -130,15 +130,9 @@ function Desk({
 
   // What waits for its two seconds is saved when the page is hidden, closed or left.
   React.useEffect(() => {
-    const save = () => {
-      if (document.visibilityState === "hidden") saver.flush();
-    };
-    const leave = () => saver.flush();
-    document.addEventListener("visibilitychange", save);
-    window.addEventListener("pagehide", leave);
+    const stop = whenLeft(window, document, () => saver.flush());
     return () => {
-      document.removeEventListener("visibilitychange", save);
-      window.removeEventListener("pagehide", leave);
+      stop();
       saver.flush();
     };
   }, [saver]);

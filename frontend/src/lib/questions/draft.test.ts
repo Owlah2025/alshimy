@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { questionsApi, type AnswerInput } from "../api/admin-questions";
 import { ProblemError } from "../api/problem";
-import { DraftSaver, emptyAnswer, sameAnswer, type DraftState, type StoredDraft } from "./draft";
+import { DraftSaver, emptyAnswer, sameAnswer, whenLeft, type DraftState, type StoredDraft } from "./draft";
 
 /** A server with one question, and a clock that the test moves. */
 function desk(from: Partial<StoredDraft> = {}) {
@@ -143,6 +143,30 @@ test("a page that is hidden while it saves sends what was written meanwhile righ
   assert.equal(states.at(-1), "saved");
   await pass(60_000);
   assert.equal(saves().length, 2);
+});
+
+test("a page that is about to close saves before the browser stops waiting for it", () => {
+  const page = new EventTarget();
+  const shown = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  let saved = 0;
+  const stop = whenLeft(page, shown, () => (saved += 1));
+  const closing = new Event("beforeunload", { cancelable: true });
+  page.dispatchEvent(closing);
+  assert.equal(saved, 1);
+  assert.equal(closing.defaultPrevented, false, "nobody is asked whether to leave");
+  page.dispatchEvent(new Event("pagehide"));
+  assert.equal(saved, 2);
+
+  shown.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(saved, 2, "the page is shown again");
+  shown.visibilityState = "hidden";
+  shown.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(saved, 3);
+
+  stop();
+  for (const name of ["beforeunload", "pagehide"]) page.dispatchEvent(new Event(name));
+  shown.dispatchEvent(new Event("visibilitychange"));
+  assert.equal(saved, 3);
 });
 
 test("every saving of a draft outlives its page, also one that began before the page was closed", async () => {
