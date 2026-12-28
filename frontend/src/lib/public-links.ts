@@ -9,6 +9,11 @@ export function lessonHref(seriesSlug: string, number: number): string {
   return `${seriesHref(seriesSlug)}/${number}`;
 }
 
+/** The page of a series' exam, with its rules. */
+export function examHref(seriesSlug: string): string {
+  return `/exams/${encodeURIComponent(seriesSlug)}`;
+}
+
 export function lectureHref(slug: string): string {
   return `/lectures/${encodeURIComponent(slug)}`;
 }

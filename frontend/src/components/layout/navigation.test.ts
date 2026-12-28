@@ -63,7 +63,7 @@ test("a section waits for the same feature in every list", () => {
 
 test("visitors and admins see the sections that are built, and no other", () => {
   const ids = (list: readonly (Section & { id: string })[]) => openItems(list).map((item) => item.id);
-  assert.deepEqual(ids(menuItems), ["home", "series", "lectures", "schedule", "about", "search"]);
+  assert.deepEqual(ids(menuItems), ["home", "series", "lectures", "schedule", "exams", "about", "search"]);
   assert.deepEqual(ids(desktopItems), ["home", "series", "lectures", "schedule", "about"]);
   assert.deepEqual(ids(bottomItems), ["home", "series", "ask", "search"]);
   assert.equal(isOpen(askSection), true);

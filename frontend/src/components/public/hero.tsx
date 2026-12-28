@@ -30,7 +30,7 @@ function heroFacts(series: HeroSeries, today: string): Fact[] {
 
 /**
  * The series that opens the front page (Main and HomeDesktop artboards, the state without a live
- * stream), with one button until 005 has exams, and its facts beside it from 1024px (D8).
+ * stream), with one button, which leads to the page with its exam, and its facts beside it from 1024px (D8).
  */
 export function SeriesHero({ series, today }: { series: HeroSeries; today: string }) {
   const facts = [countOf(series.lesson_count, "lesson")];

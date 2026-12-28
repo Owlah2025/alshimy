@@ -50,6 +50,17 @@ type sweepSeries struct {
 	slug   string
 	marker string
 	public bool
+	// exam is what a visitor may know of its exam: "open", "waits" while the series
+	// goes on, or nothing. Every one of them has an exam that an admin wrote.
+	exam string
+}
+
+// examAnswer is what a page of this series says about its exam.
+func (s sweepSeries) examAnswer() string {
+	if s.exam == "" {
+		return `"exam":null`
+	}
+	return `"exam":{"series":{"title":"` + s.marker + `"`
 }
 
 type sweepLesson struct {
@@ -141,7 +152,10 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 		}
 		return requests
 	},
-	"/api/v1/series/:slug":         everySeries("", seriesMarker),
+	"/api/v1/series/:slug": func(records sweepRecords) []sweepRequest {
+		requests := everySeries("", seriesMarker)(records)
+		return append(requests, everySeries("", func(_ sweepRecords, series sweepSeries) string { return series.examAnswer() })(records)...)
+	},
 	"/api/v1/series/:slug/lessons": everySeries("/lessons?order=newest", lessonMarker),
 	"/api/v1/series/:slug/index":   everySeries("/index", func(sweepRecords, sweepSeries) string { return `"number"` }),
 	"/api/v1/series/:slug/lessons/:number": func(records sweepRecords) []sweepRequest {
@@ -149,8 +163,27 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 		for _, lesson := range records.lessons {
 			requests = append(requests,
 				sweepRequest{path: seriesPath(lesson.series.slug) + "/lessons/" + strconv.Itoa(lesson.number), secret: !lesson.public, says: lesson.marker},
+				sweepRequest{path: seriesPath(lesson.series.slug) + "/lessons/" + strconv.Itoa(lesson.number), secret: !lesson.public, says: lesson.series.examAnswer()},
 				sweepRequest{path: seriesPath(lesson.series.slug) + "/lessons?around=" + strconv.Itoa(lesson.number), secret: !lesson.public, says: lesson.marker},
 			)
+		}
+		return requests
+	},
+	// Only what is open now is listed; the page of an exam that waits for the end of its series is there.
+	"/api/v1/exams": func(records sweepRecords) []sweepRequest {
+		var requests []sweepRequest
+		for _, series := range records.series {
+			if series.exam == "open" {
+				requests = append(requests, sweepRequest{path: "/api/v1/exams", says: series.slug})
+			}
+		}
+		return requests
+	},
+	"/api/v1/exams/:slug": func(records sweepRecords) []sweepRequest {
+		var requests []sweepRequest
+		for _, series := range records.series {
+			says := map[string]string{"open": `"open":true`, "waits": `"open":false`}[series.exam]
+			requests = append(requests, sweepRequest{path: "/api/v1/exams/" + url.PathEscape(series.slug), secret: series.exam == "", says: says})
 		}
 		return requests
 	},
@@ -173,6 +206,7 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 			{path: "/api/v1/sitemap", says: escaped("/category/" + url.PathEscape("PUBLIC-علم"))},
 			{path: "/api/v1/sitemap", says: escaped("/series/" + url.PathEscape("PUBLIC-سلسلة-published"))},
 			{path: "/api/v1/sitemap", says: escaped("/series/" + url.PathEscape("PUBLIC-سلسلة-published") + "/2")},
+			{path: "/api/v1/sitemap", says: escaped("/exams/" + url.PathEscape("PUBLIC-سلسلة-published"))},
 			{path: "/api/v1/sitemap", says: escaped("/lectures/" + url.PathEscape("PUBLIC-مفردة-published"))},
 		}
 	},
@@ -188,6 +222,8 @@ var publicSweepCases = map[string]func(sweepRecords) []sweepRequest{
 			// Words that only secret records have find nothing and count nothing.
 			{path: path("secret"), says: `"series":{"total":0,"data":[]},"lessons":{"total":0,"data":[]}`},
 			{path: path("hidden"), says: `"series":{"total":0,"data":[]},"lessons":{"total":0,"data":[]}`},
+			// Words that only exams have.
+			{path: path("سؤال تجريبي"), says: `"series":{"total":0,"data":[]},"lessons":{"total":0,"data":[]}`},
 		}
 	},
 	"/api/v1/items/:id/playback": func(records sweepRecords) []sweepRequest {

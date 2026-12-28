@@ -283,6 +283,9 @@ func seedFixtures(ctx context.Context, pool *pgxpool.Pool, set string) error {
 	if err := seed(ctx, tx); err != nil {
 		return fmt.Errorf("seeding content: %w", err)
 	}
+	if err := seedExams(ctx, tx, set); err != nil {
+		return fmt.Errorf("seeding the exams: %w", err)
+	}
 	if err := seedStudents(ctx, tx, passwordHash.Expose(), now); err != nil {
 		return fmt.Errorf("seeding the students: %w", err)
 	}

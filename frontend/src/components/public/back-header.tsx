@@ -33,13 +33,13 @@ export function BackTitleHeader({ href, label, title }: { href: string; label: s
  * Back is a link to the parent page and not the browser's history, so it also works for a visitor who
  * came from WhatsApp. The page's `<h1>` is the lesson's title, further down.
  */
-export function BackHeader({ href, label, name, place }: { href: string; label: string; name: string; place?: string }) {
+export function BackHeader({ href, label, name, place }: { href: string; label: string; name?: string; place?: string }) {
   return (
     <header className={`${bar} lg:hidden`} data-testid="back-header">
       <BackLink href={href} label={label} />
       <div className="flex min-w-0 flex-col">
-        <span className="truncate text-caption text-muted-foreground">{name}</span>
-        {place ? <span className="text-[15px] font-semibold leading-[1.6] text-heading">{place}</span> : null}
+        {name ? <span className="truncate text-caption text-muted-foreground">{name}</span> : null}
+        {place ? <span className="truncate text-[15px] font-semibold leading-[1.6] text-heading">{place}</span> : null}
       </div>
     </header>
   );

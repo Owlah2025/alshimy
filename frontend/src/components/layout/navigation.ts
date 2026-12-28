@@ -49,7 +49,7 @@ export const menuItems: NavItem[] = [
   { id: "lectures", label: items.lecturesLong, href: "/lectures", icon: Mic },
   { id: "qa", label: items.qa, href: "/qa", icon: MessageCircleQuestion, opensIn: "006" },
   { id: "schedule", label: items.schedule, href: "/schedule", icon: CalendarDays },
-  { id: "exams", label: items.exams, href: "/exams", icon: ClipboardCheck, opensIn: "007" },
+  { id: "exams", label: items.exams, href: "/exams", icon: ClipboardCheck },
   // The prototype's own mosque: lucide-react 0.417 has none.
   { id: "about", label: items.about, href: "/about", icon: MosqueIcon },
   { id: "search", label: items.search, href: "/search", icon: Search },

@@ -153,6 +153,8 @@ GET /api/v1/series/:slug
 GET /api/v1/series/:slug/lessons
 GET /api/v1/series/:slug/index
 GET /api/v1/series/:slug/lessons/:number
+GET /api/v1/exams
+GET /api/v1/exams/:slug
 GET /api/v1/schedule
 GET /api/v1/about
 GET /api/v1/sitemap

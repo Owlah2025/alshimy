@@ -384,6 +384,8 @@ var expectedRouteMatrix = map[string]RouteMatrixEntry{
 	"GET /api/v1/lectures":                     {Method: http.MethodGet, Path: "/api/v1/lectures", Class: ClassAnonymous},
 	"GET /api/v1/lectures/:slug":               {Method: http.MethodGet, Path: "/api/v1/lectures/:slug", Class: ClassAnonymous},
 	"GET /api/v1/series":                       {Method: http.MethodGet, Path: "/api/v1/series", Class: ClassAnonymous},
+	"GET /api/v1/exams":                        {Method: http.MethodGet, Path: "/api/v1/exams", Class: ClassAnonymous},
+	"GET /api/v1/exams/:slug":                  {Method: http.MethodGet, Path: "/api/v1/exams/:slug", Class: ClassAnonymous},
 	"GET /api/v1/series/:slug":                 {Method: http.MethodGet, Path: "/api/v1/series/:slug", Class: ClassAnonymous},
 	"GET /api/v1/series/:slug/lessons":         {Method: http.MethodGet, Path: "/api/v1/series/:slug/lessons", Class: ClassAnonymous},
 	"GET /api/v1/series/:slug/index":           {Method: http.MethodGet, Path: "/api/v1/series/:slug/index", Class: ClassAnonymous},

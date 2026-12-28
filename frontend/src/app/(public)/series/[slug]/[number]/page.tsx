@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ExamCard } from "@/components/exams/exam-card";
 import { BackHeader } from "@/components/public/back-header";
 import { Breadcrumb } from "@/components/public/breadcrumb";
 import { JsonLd } from "@/components/public/json-ld";
@@ -12,6 +13,7 @@ import { breadcrumbData, recordingData } from "@/lib/seo/json-ld";
 import { pageMetadata } from "@/lib/seo/metadata";
 import { getSite } from "@/lib/site-settings";
 import { strings } from "@/lib/strings";
+import { cn } from "@/lib/utils";
 
 type Props = { params: Promise<{ slug: string; number: string }> };
 
@@ -32,7 +34,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   });
 }
 
-/** `/series/{slug}/{number}` (Lesson and LessonDesktop artboards, without the exam card until 005). */
+/** `/series/{slug}/{number}` (Lesson and LessonDesktop artboards). */
 export default async function LessonPage(props: Props) {
   const lesson = await read(props);
   const { series, number } = lesson;
@@ -62,8 +64,12 @@ export default async function LessonPage(props: Props) {
               ) : null}
             </LessonView>
           </div>
-          <aside className="hidden min-w-0 lg:block lg:flex-[1_1_340px]">
-            <LessonList series={series} lessons={lessons.data} current={number} />
+          {/* On a phone the lessons are one press away, on the page of the series; the exam is not. */}
+          <aside className={cn("min-w-0 lg:block lg:flex-[1_1_340px]", lesson.exam ? "mt-5 lg:mt-0" : "hidden")}>
+            <div className="hidden lg:block">
+              <LessonList series={series} lessons={lessons.data} current={number} />
+            </div>
+            {lesson.exam ? <ExamCard exam={lesson.exam} className="lg:mt-5" /> : null}
           </aside>
         </div>
       </PageMain>
