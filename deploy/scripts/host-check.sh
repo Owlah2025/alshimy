@@ -85,10 +85,29 @@ waiting films-waiting "SELECT count(*) FROM media_asset_versions v JOIN media_as
     AND NOT EXISTS (SELECT 1 FROM outbox_events WHERE aggregate_id = v.id AND correlation_id = 'admin-retry' AND occurred_at > now() - interval '24 hours')
     AND NOT EXISTS (SELECT 1 FROM media_asset_versions WHERE kind = 'VIDEO' AND work_claimed_at > now() - interval '24 hours')
     AND NOT EXISTS (SELECT 1 FROM processing_attempts WHERE completed_at > now() - interval '24 hours')"
-# A film that never became ready goes within the hour, everything else after 30 days.
-waiting files-not-cleared "SELECT count(*) FROM media_assets a WHERE a.files_deleted_at IS NULL AND (
+# A film that never became ready goes within the hour, everything else after 30 days,
+# also recorded answers. A recording that is public no more goes within minutes (006).
+waiting files-not-cleared "SELECT (SELECT count(*) FROM media_assets a WHERE a.files_deleted_at IS NULL AND (
   a.retired_at < now() - interval '30 days 6 hours' OR (a.kind = 'VIDEO' AND a.retired_at < now() - interval '6 hours'
-    AND NOT EXISTS (SELECT 1 FROM media_asset_versions v WHERE v.logical_asset_id = a.id AND v.state = 'READY')))"
+    AND NOT EXISTS (SELECT 1 FROM media_asset_versions v WHERE v.logical_asset_id = a.id AND v.state = 'READY'))))
+  + (SELECT count(*) FROM public_voice_copies WHERE released_at < now() - interval '1 hour')"
+
+# Answers to questions (006, FR-044). What Telegram did not take goes out again by
+# email, so only the last sending of an answer counts.
+waiting answers-failed "SELECT count(*) FROM answer_deliveries d WHERE status = 'failed' AND next_attempt_at > now() - interval '1 hour'
+  AND NOT EXISTS (SELECT 1 FROM answer_deliveries later WHERE later.question_id = d.question_id AND later.status <> 'cancelled'
+    AND (later.created_at, later.id) > (d.created_at, d.id))"
+# An answer that waits for the next day of the emails is no fault.
+waiting answers-waiting "SELECT count(*) FROM answer_deliveries
+  WHERE (status = 'waiting' AND next_attempt_at < now() - interval '15 minutes' AND reason IS DISTINCT FROM 'daily_limit')
+    OR (status = 'sending' AND claimed_until < now() - interval '15 minutes')"
+# The bot, only with a token. The worker looks every hour, and every five minutes
+# during a fault. Answers go out by email until it works again.
+if [ -n "$(env_value "$ROOT/env/providers.env" TELEGRAM_BOT_TOKEN)" ]; then
+  waiting telegram-bot "SELECT count(*) FROM (SELECT) bot WHERE NOT EXISTS (SELECT 1 FROM service_checks
+    WHERE name = 'telegram' AND checked_at > now() - interval '2 hours'
+      AND (ok OR COALESCE((detail->>'since')::timestamptz, checked_at) > now() - interval '15 minutes'))"
+fi
 
 # The rule for other sites on the public storage (005, FR-042): without it a film
 # plays on an iPhone and nowhere else. One published film is enough to ask. While
