@@ -22,6 +22,13 @@ const said = (page: Page) => page.getByTestId("notice");
 const deliveries = (page: Page) => page.getByTestId("deliveries").getByRole("listitem");
 const phone = async (browser: Browser) => (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
 
+/** The private part of the address after sending, without the number that the page is told behind it. */
+function tokenOf(page: Page): string {
+  const token = new URL(page.url()).pathname.split("/").at(-1)!;
+  expect(token).toMatch(/^[\w-]{43}$/);
+  return token;
+}
+
 /** Does something at the Telegram of the made-up world, or reads a chat there. */
 async function telegram(order: Record<string, unknown>): Promise<{ button_url?: string }[]> {
   const answer = await fetch("https://api.telegram.org/do", { method: "POST", body: JSON.stringify(order) });
@@ -92,7 +99,7 @@ test("question: two people ask, are answered, and nobody else reads who asked or
     await expect(asker.getByRole("radio", { name: "تليجرام" })).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 90_000 });
   await askOnPage(asker, { email: FIRST.email, name: FIRST.name, body: `سؤال تجريبي عن ${FIRST.word} والمسجد`, byTelegram: true });
-  const firstToken = asker.url().split("/").at(-1)!;
+  const firstToken = tokenOf(asker);
   // The page asks whether Start was pressed once its button was. Telegram itself is another program.
   await asker.context().route("https://t.me/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Telegram</title>" }));
   const [bot] = await Promise.all([asker.waitForEvent("popup"), asker.getByRole("link", { name: "اربط تليجرام" }).click()]);
@@ -103,7 +110,7 @@ test("question: two people ask, are answered, and nobody else reads who asked or
   // The second asks by email.
   const other = await phone(browser);
   await askOnPage(other, { email: SECOND.email, name: SECOND.name, body: `سؤال تجريبي عن ${SECOND.word} والصلاة` });
-  const secondToken = other.url().split("/").at(-1)!;
+  const secondToken = tokenOf(other);
 
   await openQuestion(page, SECOND.word);
   const secondID = page.url().split("/").at(-1)!;
@@ -200,6 +207,12 @@ test("question: two people ask, are answered, and nobody else reads who asked or
     ...(await readAll(visitor.request, [...allPages, ...allRoutes, "/sitemap.xml", "/robots.txt"].filter((one) => !ofAdmins(one)))),
     ...(await readAll(page.request, [...allPages, ...allRoutes].filter(ofAdmins))),
   ];
+  // The search of the site says first what it was asked for. Only what it found is looked through.
+  for (const read of everything.filter(({ address }) => address.startsWith("/api/v1/search?"))) {
+    const { query, ...found } = JSON.parse(read.text);
+    expect(read.address).toBe(`/api/v1/search?q=${encodeURIComponent(query)}`);
+    read.text = JSON.stringify(found);
+  }
   const ofFirst = await readAll(visitor.request, ["/api/v1/question-track", "/api/v1/question-track/voice"], { "X-Tracking-Token": firstToken });
   const ofSecond = await readAll(visitor.request, ["/api/v1/question-track"], { "X-Tracking-Token": secondToken });
   // What the form shows beside the text of somebody who asks the same.
@@ -220,7 +233,7 @@ test("question: two people ask, are answered, and nobody else reads who asked or
     );
   expect(
     look(everything, [
-      { place: /^\/api\/v1\/admin\/questions(\?|\/)/, words: [FIRST.name, FIRST.word, SECOND.name, SECOND.word], because: "an admin reads what was asked, and the name that was given for the answer" },
+      { place: /^(\/api\/v1)?\/admin\/questions(\?|\/)/, words: [FIRST.name, FIRST.word, SECOND.name, SECOND.word], because: "an admin reads what was asked, and the name that was given for the answer" },
       { place: new RegExp(`^${links[0]}$`), words: [firstToken], because: "a page that says its own address" },
       { place: new RegExp(`^${links[1]}$`), words: [secondToken], because: "a page that says its own address" },
     ]),
