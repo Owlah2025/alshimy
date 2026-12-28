@@ -11,6 +11,7 @@ export { liveScreen } from "./live-screen";
 export { promos } from "./promos";
 export { inbox } from "./inbox";
 export { desk } from "./desk";
+export { board } from "./board";
 export { settings } from "./settings";
 export { notAllowed } from "./not-allowed";
 export { form } from "./form";

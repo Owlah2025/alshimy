@@ -40,17 +40,13 @@ function builtRoutes(): Set<string> {
 test("an open section has its page, and one that waits for its feature has none", () => {
   const routes = builtRoutes();
   assert.ok(routes.has("/series") && routes.has("/admin/settings"), "the pages were not found");
-  for (const { href, opensIn } of everySection) {
-    // `/admin` is an address of its own: see the next test.
-    if (href !== "/admin") assert.equal(routes.has(href), opensIn === undefined, href);
-  }
+  for (const { href, opensIn } of everySection) assert.equal(routes.has(href), opensIn === undefined, href);
 });
 
-test("/admin leads to السلاسل والدروس while the dashboard is not built", () => {
+test("/admin is the dashboard and leads to no other page", () => {
   const page = fs.readFileSync(path.resolve(process.cwd(), "src/app/admin/page.tsx"), "utf-8");
-  const dashboard = adminItems.find((item) => item.href === "/admin")!;
-  assert.equal(page.includes('redirect("/admin/series")'), dashboard.opensIn !== undefined);
-  assert.ok(page.indexOf("await requireAdmin()") > 0 && page.indexOf("await requireAdmin()") < page.indexOf('redirect("/admin/series")'));
+  assert.ok(page.includes('adminGet<Board>("/dashboard")'), "the board is read behind the gate");
+  assert.ok(!page.includes("redirect("));
 });
 
 test("a section waits for the same feature in every list", () => {
@@ -69,7 +65,7 @@ test("visitors and admins see the sections that are built, and no other", () => 
   assert.equal(isOpen(askSection), true);
   assert.equal(isOpen(answersSection), true);
   assert.deepEqual(ids(footerItems), ["series", "qa", "schedule", "privacy"]);
-  assert.deepEqual(ids(adminItems), ["series", "import", "questions", "live", "settings"]);
+  assert.deepEqual(ids(adminItems), ["dashboard", "series", "import", "questions", "live", "settings"]);
   assert.deepEqual(ids(settingsTabs), ["general", "admins", "channels", "questions", "schedule"]);
 });
 

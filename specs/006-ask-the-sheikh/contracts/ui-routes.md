@@ -184,7 +184,11 @@ of D16. When something is found: «فيه حاجة ممكن تعرّف السا�
 
 As drawn, with D17–D19. Cards with zero stay quiet; when all are zero: «مفيش حاجة مستنياك.» The pill of the live state as in
 004: «{name} مباشر الآن» or «مفيش بث دلوقتي · الرئيسية بتعرض «{title}»». «الأرقام بتتحدّث كل 5 دقايق» and it does, only
-while the page is seen.
+while the page is seen. When no answer came for ten minutes: «الأرقام دي من {time}، ومش عارفين نحدّثها دلوقتي.»
+
+Under each number stands why: «أقدم سؤال من يومين», «محتاجة حد يراجعها», «افتح السؤال وشوف السبب», and for the lessons «فيديو فشل
+تجهيزه», «فيديو اتغيّر على يوتيوب» and «سلسلة فيديوهاتها مش موجودة». The card of the lessons leads to the lesson whose film failed when that
+is all, else to the list.
 
 | Service | Good | Else |
 |---|---|---|

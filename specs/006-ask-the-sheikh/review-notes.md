@@ -351,12 +351,56 @@ brackets because nobody writes words for the sheikh, is taken out before it look
   change waits for it. `TestAChangeInTheMomentOfAnotherWay` failed with the lock of before.
 - «امسح السؤال نهائيًا» is in the menu of every question, so an answered one has the menu now too. After deleting, the page says so in the place of
   the question, with the way to the next one.
-- The sentence «الأعداد» of D21 comes with the counting itself (T060): until then it would not be true.
+- The sentence «الأعداد» of D21 came with the counting itself (T060): before, it would not have been true.
 
 **Turned round on purpose**: `e2e/public/privacy.spec.ts` (one heading more).
 
 **New words for Ahmed**: `strings.desk.remove`, `removeAsk`, `removed`, and in `strings.public.privacy` the part `asked` and the changed sentences
 of `noAccount` and `services`.
+
+## Part 8: the search over everything (T061)
+
+- It is a part `question` of the rehearsal, on the whole stack: two invented askers, one by the made-up Telegram and one by the made-up sender
+  of emails. An admin answers with a recording, changes, publishes, takes back and publishes again in a browser.
+- Looked through for address, name, chat, wording and both private links: every column of every table, what Redis was told and what it holds,
+  every line of every program, the pages and answers of public and panel, and what was sent. In the database each has the one column that may
+  hold it (`only_in` in `rehearsal-server.sh`); the pages that may show one are a list in `question.spec.ts`, each with its reason.
+- `question-end` deletes both questions in the panel, and `question-after` looks again.
+- **Repaired on the way** (`6b7481b`): the box of the findings and «تعديل الرد» after a correction got the focus from a timer that could end
+  before they were drawn. They are drawn first now.
+- The test waits three seconds before each page of the panel, because a session may ask 30 times a minute who it is. The limit is untouched.
+
+## A draft that got lost on CI
+
+`admin-question.spec.ts` ("a draft survives closing the page") failed on CI only. The page was repaired, not the test (`00b1db6`):
+
+- A saving that began by its timer was cancelled with the page. Every saving outlives its page now (`keepalive`).
+- What was written during a saving waited for its answer and two seconds more, also when the page was hidden meanwhile. A hidden page sends the
+  rest right after the one that runs.
+- Two unit tests hold both ways. **That one of them was the cause on CI is not proven**: the failure never happened here. The CI runs since then
+  are green in it.
+
+## Part 9: the day at a glance (T059, T060, T062, T063)
+
+- **One question gives the whole board** (`GET /admin/dashboard`). It keeps no session open, like the numbers beside the sidebar.
+- **Every kind of the audit log** either has a sentence or stands in a list of those that have none, and a test compares the two with the code
+  that writes the log. Another test reads the kinds from the Go file and asks for their words on the page.
+- **A play** is counted when a lesson begins, once for each lesson while the page is open. It is sent without a cookie, and stored as a number for
+  each day and lesson. Nobody can tell from it who heard what; who wants to make the number bigger can do so within the limit of a network.
+- A comparison with the week before is shown once plays were counted for fourteen days.
+- **The sizes of the storages** are counted once a day by the worker. The price is that of the public storage and the private one, without the
+  backups, and the page says so.
+- **«النسخة الاحتياطية»** comes from a row that `backup.sh` writes at its end. A database without the table, or none at all, does not make a backup
+  fail; the rehearsal tries it.
+- **The tab «تمت الإجابة» shows failed answers first**, because the card «ردود ما وصلتش» leads there.
+- «دروس محتاجة مراجعة» counts lessons and not reasons.
+- The page brings its first numbers from the server; the pictures and most browser tests change them afterwards, by what an open page does itself.
+
+**Turned round on purpose**: `navigation.test.ts` (the sidebar has «الرئيسية», and `/admin` leads nowhere else), `e2e/admin-access.spec.ts` and
+`e2e/s13-mandatory-password-change.spec.ts` (who signs in arrives at `/admin`), `e2e/public/privacy.spec.ts` (one heading more). The accepted
+picture `admin-menu` shows the new entry and the new page behind it, so it waits for Ahmed.
+
+**New words for Ahmed**: `strings.board`, and «الأعداد» in «الخصوصية» as it stands in [contracts/ui-routes.md](contracts/ui-routes.md).
 
 ## Repairs of 005 that came with this branch
 

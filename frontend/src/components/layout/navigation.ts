@@ -97,10 +97,10 @@ export const settingsTabs = [
 ] as const satisfies readonly (Section & { id: string })[];
 export type SettingsTab = (typeof settingsTabs)[number]["id"];
 
-/** The admin sidebar's items (AdminSidebar artboard). Until the dashboard is built, `/admin` leads to السلاسل والدروس. */
+/** The admin sidebar's items (AdminSidebar artboard). */
 const adminLabels = strings.admin.items;
 export const adminItems: NavItem[] = [
-  { id: "dashboard", label: adminLabels.dashboard, href: "/admin", icon: House, opensIn: "006" },
+  { id: "dashboard", label: adminLabels.dashboard, href: "/admin", icon: House },
   { id: "series", label: adminLabels.series, href: "/admin/series", icon: BookOpen },
   { id: "import", label: adminLabels.import, href: "/admin/import", icon: Download },
   { id: "questions", label: adminLabels.questions, href: "/admin/questions", icon: MessageCircleQuestion },
