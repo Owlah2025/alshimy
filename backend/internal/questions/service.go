@@ -15,13 +15,13 @@ import (
 type Service struct {
 	db         *pgxpool.Pool
 	links      *Links
-	recordings Recordings
+	recordings Storage
 	cairo      *time.Location
 	now        func() time.Time
 	code       func() (string, error)
 }
 
-func NewService(db *pgxpool.Pool, links *Links, recordings Recordings) (*Service, error) {
+func NewService(db *pgxpool.Pool, links *Links, recordings Storage) (*Service, error) {
 	if db == nil || links == nil || recordings == nil {
 		return nil, errors.New("questions: a database, the key of the links and the storage are required")
 	}

@@ -2,7 +2,6 @@ package questions
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"strings"
 
@@ -74,26 +73,12 @@ func (s *Service) Reopen(ctx context.Context, actor content.Actor, id string, ve
 
 // SetCategory puts a question into a علم, or into none.
 func (s *Service) SetCategory(ctx context.Context, actor content.Actor, id string, version int, category *string) (Question, error) {
-	unknown := FieldErrors{{Field: "category_id", Code: content.CodeUnknown}}
 	return s.changeOne(ctx, actor, id, version, everyState, func(tx pgx.Tx, question held) error {
-		if category == nil {
-			if question.category == nil {
-				return nil
-			}
-		} else {
-			wanted, ok := hyphenated(*category)
-			if !ok {
-				return unknown
-			}
-			if question.category != nil && *question.category == wanted {
-				return nil
-			}
-			var held int
-			if err := tx.QueryRow(ctx, `SELECT 1 FROM categories WHERE id = $1 FOR KEY SHARE`, wanted).Scan(&held); errors.Is(err, pgx.ErrNoRows) {
-				return unknown
-			} else if err != nil {
-				return failed("looking for the category", err)
-			}
+		if err := checkCategory(ctx, tx, category); err != nil {
+			return err
+		}
+		if question.inCategory(category) {
+			return nil
 		}
 		if err := s.update(ctx, tx, question, `category_id = $3::uuid`, category); err != nil {
 			return err

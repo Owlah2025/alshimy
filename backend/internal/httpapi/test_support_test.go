@@ -81,6 +81,16 @@ func (files storedRecordings) OpenObject(_ context.Context, key string) (io.Read
 	return io.NopCloser(strings.NewReader(file)), int64(len(file)), nil
 }
 
+// CopyAnswerToPublic puts the copy beside the recordings, under its public name.
+func (files storedRecordings) CopyAnswerToPublic(_ context.Context, privateKey, publicKey string) error {
+	file, found := files[privateKey]
+	if !found {
+		return errors.New("no such file")
+	}
+	files[publicKey] = file
+	return nil
+}
+
 // countingChecker answers every check with one outcome and remembers what it
 // was asked.
 type countingChecker struct {

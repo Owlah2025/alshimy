@@ -29,6 +29,9 @@ func mountQuestionAdminRoutes(admin *gin.RouterGroup, foundation *QuestionFounda
 	desk.POST("/:id/deliveries", withVersion(h.sendAgain))
 	desk.PUT("/:id/category", body[questionCategoryBody](), withVersion(h.setCategory))
 	desk.POST("/:id/reopen", withVersion(h.reopen))
+	desk.PUT("/:id/publication", body[publicationBody](), withVersion(h.publish))
+	desk.DELETE("/:id/publication", withVersion(h.unpublish))
+	desk.PUT("/:id/featured", body[featuredBody](), withVersion(h.feature))
 }
 
 type questionAdminHandlers struct{ inbox *questions.Service }
@@ -59,6 +62,18 @@ type changedAnswerBody struct {
 
 type questionCategoryBody struct {
 	CategoryID *string `json:"category_id"`
+}
+
+type publicationBody struct {
+	Title      string              `json:"title"`
+	Body       string              `json:"body"`
+	CategoryID *string             `json:"category_id"`
+	Reviewed   bool                `json:"reviewed"`
+	Despite    []questions.Finding `json:"despite"`
+}
+
+type featuredBody struct {
+	Featured bool `json:"featured"`
 }
 
 func (b answerBody) draft() questions.Draft {
@@ -137,6 +152,23 @@ func (h *questionAdminHandlers) reopen(c *gin.Context, version int) {
 	answerQuestion(c, question, err)
 }
 
+func (h *questionAdminHandlers) publish(c *gin.Context, version int) {
+	request := bound[publicationBody](c)
+	question, err := h.inbox.Publish(c.Request.Context(), contentActor(c), c.Param("id"), version,
+		questions.Wording{Title: request.Title, Body: request.Body, CategoryID: request.CategoryID}, request.Reviewed, request.Despite)
+	answerQuestion(c, question, err)
+}
+
+func (h *questionAdminHandlers) unpublish(c *gin.Context, version int) {
+	question, err := h.inbox.Unpublish(c.Request.Context(), contentActor(c), c.Param("id"), version)
+	answerQuestion(c, question, err)
+}
+
+func (h *questionAdminHandlers) feature(c *gin.Context, version int) {
+	question, err := h.inbox.Feature(c.Request.Context(), contentActor(c), c.Param("id"), version, bound[featuredBody](c).Featured)
+	answerQuestion(c, question, err)
+}
+
 func answerQuestion(c *gin.Context, value any, err error) {
 	if err != nil {
 		writeQuestionAdminProblem(c, err)
@@ -147,6 +179,7 @@ func answerQuestion(c *gin.Context, value any, err error) {
 
 func writeQuestionAdminProblem(c *gin.Context, err error) {
 	var fields questions.FieldErrors
+	var personal *questions.PersonalDetailsError
 	switch {
 	case errors.As(err, &fields):
 		writeRefusedFields(c, fields)
@@ -154,6 +187,12 @@ func writeQuestionAdminProblem(c *gin.Context, err error) {
 		writeProblem(c, problem.AnswerEmpty())
 	case errors.Is(err, questions.ErrPrivateStays):
 		writeProblem(c, problem.PrivateStaysPrivate())
+	case errors.Is(err, questions.ErrAnswerPrivate):
+		writeProblem(c, problem.AnswerIsPrivate())
+	case errors.Is(err, questions.ErrNotReviewed):
+		writeProblem(c, problem.NotReviewed())
+	case errors.As(err, &personal):
+		writeProblem(c, problem.PersonalDetailsFound(personal.Findings))
 	default:
 		writeContentProblem(c, err)
 	}

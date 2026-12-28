@@ -65,6 +65,8 @@ type Problem struct {
 	Message string `json:"message,omitempty"`
 	// Limit is how many questions QUESTION_LIMIT_EMAIL allows in a day.
 	Limit int `json:"limit,omitempty"`
+	// Findings are the places of PERSONAL_DETAILS_FOUND.
+	Findings any `json:"findings,omitempty"`
 }
 
 // New builds a problem whose `type` URI and uppercase `code` are generated
@@ -385,6 +387,32 @@ func PrivateStaysPrivate() Problem {
 	return New(http.StatusUnprocessableEntity, "private-stays-private",
 		"A private answer stays private",
 		"This answer was sent to its asker alone and cannot be published.")
+}
+
+// AnswerIsPrivate refuses to publish an answer that was sent to its asker alone
+// (BR-N4).
+func AnswerIsPrivate() Problem {
+	return New(http.StatusUnprocessableEntity, "answer-is-private",
+		"The answer is private",
+		"Only an answer that was sent as publishable can be published.")
+}
+
+// NotReviewed refuses to publish before an admin said that nothing in it shows who
+// asked.
+func NotReviewed() Problem {
+	return New(http.StatusUnprocessableEntity, "not-reviewed",
+		"Nobody looked through it",
+		"Publishing needs the confirmation that nothing says who asked.")
+}
+
+// PersonalDetailsFound lists the places that may say who asked. Only the admin who
+// publishes gets them.
+func PersonalDetailsFound(findings any) Problem {
+	p := New(http.StatusUnprocessableEntity, "personal-details-found",
+		"Something may say who asked",
+		"Take these places out, or confirm that they can stay.")
+	p.Findings = findings
+	return p
 }
 
 // NoPlayableMedia refuses a published lesson or item with neither a video nor

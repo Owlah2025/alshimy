@@ -137,7 +137,11 @@ func deskAnswer(text, visibility string) string {
 	return `{"text":"` + text + `","voice_id":null,"item_id":null,"item_at_sec":null,"visibility":"` + visibility + `"}`
 }
 
-// US3 from the list to the correction. FR-039, Q6: no answer of any of these
+func deskPublication(title, despite string) string {
+	return `{"title":"` + title + `","body":"","category_id":null,"reviewed":true,"despite":` + despite + `}`
+}
+
+// US3 from the list to the correction, and US7 to the public and back. FR-039, Q6: no answer of any of these
 // routes has the address, the chat or the network of the asker.
 func TestAnsweringOverHTTP(t *testing.T) {
 	desk := newQuestionDesk(t)
@@ -159,6 +163,16 @@ func TestAnsweringOverHTTP(t *testing.T) {
 	desk.exec(`UPDATE answer_deliveries SET status = 'failed', reason = 'email_refused'`)
 	desk.press(http.MethodGet, "/attention", nil, "", http.StatusOK, `"failed_deliveries":1`)
 	desk.press(http.MethodPost, "/questions/:id/deliveries", &question, "", http.StatusOK, `"reason":"email_refused"`)
+	// The places that may say who asked come back, and the same request with them passes.
+	found := desk.press(http.MethodPut, "/questions/:id/publication", &question, deskPublication("سؤال لسائل عن الصلاة", "[]"), 422, `"code":"PERSONAL_DETAILS_FOUND"`)
+	places := `[{"where":"title","kind":"name","text":"لسائل"}]`
+	if !strings.Contains(found.Body.String(), `"findings":`+places) {
+		t.Errorf("the places are %s", found.Body)
+	}
+	desk.press(http.MethodPut, "/questions/:id/publication", &question, deskPublication("سؤال لسائل عن الصلاة", places), http.StatusOK, `"publication":{"number":1,"title":"سؤال لسائل عن الصلاة"`)
+	desk.press(http.MethodPut, "/questions/:id/featured", &question, `{"featured":true}`, http.StatusOK, `"featured":true`)
+	desk.press(http.MethodGet, "/questions?tab=published", nil, "", http.StatusOK, `"total":1`)
+	desk.press(http.MethodDelete, "/questions/:id/publication", &question, "", http.StatusOK, `"published_at":null`)
 	desk.press(http.MethodPatch, "/questions/:id/answer", &question,
 		`{"text":"[نص رد الشيخ] بعد التعديل","voice_id":null,"item_id":null,"item_at_sec":null,"visibility":"private","resend":true}`, http.StatusOK, `"visibility":"private"`)
 	desk.press(http.MethodGet, "/attention", nil, "", http.StatusOK, `{"questions":1,"to_publish":0,"failed_deliveries":0,"lessons":0}`)
@@ -189,7 +203,8 @@ func TestAnsweringOverHTTP(t *testing.T) {
 
 func TestWhatTheInboxRefuses(t *testing.T) {
 	desk := newQuestionDesk(t)
-	fresh, sent := desk.ask(), desk.ask()
+	fresh, sent, open := desk.ask(), desk.ask(), desk.ask()
+	desk.press(http.MethodPost, "/questions/:id/answer", &open, deskAnswer("[نص رد الشيخ]", "publishable"), http.StatusOK, `"status":"answered"`)
 	desk.press(http.MethodPost, "/questions/:id/answer", &sent, deskAnswer("[نص رد الشيخ]", "private"), http.StatusOK, `"status":"answered"`)
 	stale := fresh
 	stale.Version = 7
@@ -218,6 +233,13 @@ func TestWhatTheInboxRefuses(t *testing.T) {
 		{"opening a private answer", http.MethodPatch, "/questions/:id/answer", &sent, deskAnswer("x", "publishable"), 422, "PRIVATE_STAYS_PRIVATE"},
 		{"sending again while it is on its way", http.MethodPost, "/questions/:id/deliveries", &sent, "", 409, "UNSUPPORTED_STATE_TRANSITION"},
 		{"a علم that is none", http.MethodPut, "/questions/:id/category", &fresh, `{"category_id":"` + uuid.NewString() + `"}`, 422, `"pointer":"#/category_id"`},
+		{"publishing a private answer", http.MethodPut, "/questions/:id/publication", &sent, deskPublication("سؤال تجريبي", "[]"), 422, "ANSWER_IS_PRIVATE"},
+		{"publishing without an answer", http.MethodPut, "/questions/:id/publication", &fresh, deskPublication("سؤال تجريبي", "[]"), 409, "UNSUPPORTED_STATE_TRANSITION"},
+		{"publishing without having looked", http.MethodPut, "/questions/:id/publication", &open, `{"title":"سؤال تجريبي","body":"","category_id":null,"despite":[]}`, 422, "NOT_REVIEWED"},
+		{"publishing without a title", http.MethodPut, "/questions/:id/publication", &open, deskPublication("", "[]"), 422, `"pointer":"#/title"`},
+		{"publishing with a name", http.MethodPut, "/questions/:id/publication", &open, deskPublication("سؤال ولسائل", "[]"), 422, `"findings":[{"where":"title","kind":"name","text":"ولسائل"}]`},
+		{"taking back what is not public", http.MethodDelete, "/questions/:id/publication", &open, "", 409, "UNSUPPORTED_STATE_TRANSITION"},
+		{"putting first what is not public", http.MethodPut, "/questions/:id/featured", &open, `{"featured":true}`, 409, "UNSUPPORTED_STATE_TRANSITION"},
 		{"closing nothing", http.MethodPost, "/questions/close", nil, `{"questions":[],"reason":"duplicate"}`, 422, `"pointer":"#/questions"`},
 		{"closing 51", http.MethodPost, "/questions/close", nil, `{"questions":[` + strings.Join(many, ",") + `],"reason":"duplicate"}`, 422, `"pointer":"#/questions"`},
 		{"closing without a reason", http.MethodPost, "/questions/close", nil, `{"questions":[{"id":"` + fresh.ID + `","version":1}]}`, 422, `"pointer":"#/reason"`},
@@ -233,9 +255,13 @@ func TestWhatTheInboxRefuses(t *testing.T) {
 		})
 	}
 	// Whoever changes something has to say which version was seen.
-	for _, route := range []string{"PUT draft", "POST answer", "PATCH answer", "POST deliveries", "PUT category", "POST reopen"} {
+	for _, route := range []string{"PUT draft", "POST answer", "PATCH answer", "POST deliveries", "PUT category", "POST reopen",
+		"PUT publication", "DELETE publication", "PUT featured"} {
 		method, end, _ := strings.Cut(route, " ")
-		payload := map[string]string{"category": `{"category_id":null}`, "deliveries": "", "reopen": ""}[end]
+		payload := map[string]string{"category": `{"category_id":null}`, "featured": `{"featured":true}`}[end]
+		if route == "PUT publication" {
+			payload = deskPublication("سؤال تجريبي", "[]")
+		}
 		if end == "draft" || end == "answer" {
 			payload = deskAnswer("x", "private")
 		}

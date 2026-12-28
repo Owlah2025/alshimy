@@ -178,6 +178,9 @@ PATCH /api/v1/admin/questions/:id/answer
 POST /api/v1/admin/questions/:id/deliveries
 PUT /api/v1/admin/questions/:id/category
 POST /api/v1/admin/questions/:id/reopen
+PUT /api/v1/admin/questions/:id/publication
+DELETE /api/v1/admin/questions/:id/publication
+PUT /api/v1/admin/questions/:id/featured
 PUT /api/v1/admin/question-intake
 GET /api/v1/admin/attention
 GET /api/v1/admin/admins

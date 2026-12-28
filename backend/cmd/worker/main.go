@@ -334,6 +334,16 @@ func main() {
 			runEvery(ctx, answersTurn, logger, answerJobs(courier))
 		}
 	}()
+	// Beside the purge, which may take long: an answer that was taken back is gone
+	// from the storage and from Cloudflare within five minutes (spec 006, SC-010).
+	publicAnswersDone := make(chan struct{})
+	go func() {
+		defer close(publicAnswersDone)
+		runEvery(ctx, time.Minute, logger, []job{{"public_answer_cleanup", func(ctx context.Context) error {
+			_, err := questions.DeletePublicCopies(ctx, pool, retiredFiles, time.Now())
+			return err
+		}}})
+	}()
 
 	<-ctx.Done()
 	logger.WorkerLifecycle(logging.WorkerDraining)
@@ -353,6 +363,7 @@ func main() {
 	<-emailDispatcherDone
 	<-botDone
 	<-answersDone
+	<-publicAnswersDone
 	<-contentPurgeDone
 	<-youTubeSyncDone
 	<-youTubeVideosDone
