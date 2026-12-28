@@ -10,7 +10,7 @@ const AdminMenu = onDemand(() => import("./admin-menu").then((file) => file.Admi
 
 /**
  * The admin sidebar (AdminSidebar artboard), from 1024px up: a navy column that stays in view
- * while the page scrolls. The active section, taken
+ * while the page scrolls, and scrolls by itself on a window that is too low for it. The active section, taken
  * from the path, is navy-700 with white text at weight 600. The number beside «الأسئلة» is of 006;
  * those of the other sections arrive with their features.
  */
@@ -18,7 +18,7 @@ export function AdminSidebar() {
   return (
     <nav
       aria-label={strings.admin.title}
-      className="sticky top-0 box-border flex min-h-dvh flex-col gap-1 bg-sh-navy-900 px-3 py-5 text-sh-ivory"
+      className="sticky top-0 box-border flex h-dvh flex-col gap-1 overflow-y-auto bg-sh-navy-900 px-3 py-5 text-sh-ivory"
       data-testid="admin-sidebar"
     >
       <div className="px-2 pb-[18px]">
