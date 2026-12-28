@@ -7,9 +7,12 @@ const LESSON = "/admin/series/s?lesson=l";
 /** Not the name of the seeded admin, so a page that greets this one shows these numbers. */
 const READER = "قارئ تجريبي";
 
+/** Half a minute more: the page may have looked at its clock a moment before the test did, and «يومين» would be «يوم». */
+const longAgo = (now: Date) => (minutes: number) => new Date(now.getTime() - minutes * 60_000 - 30_000).toISOString();
+
 /** A day as the artboard draws it: answers wait, a film failed and the emails are near their limit. `now` is the page's clock. */
 export function fullBoard(now: Date): Board {
-  const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString();
+  const ago = longAgo(now);
   const happened = (minutes: number, kind: Activity["kind"], rest: Partial<Activity> = {}): Activity => ({
     at: ago(minutes),
     kind,
@@ -77,7 +80,7 @@ export const QUIET_BOARD: Board = {
 
 /** Every service with its worst state. */
 export function faultyServices(now: Date): Services {
-  const ago = (minutes: number) => new Date(now.getTime() - minutes * 60_000).toISOString();
+  const ago = longAgo(now);
   return {
     youtube: { state: "bad", used: 10_000, limit: 10_000, checked_at: ago(45), problem: "quota" },
     email: { state: "bad", sent: 100, limit: 100, waiting: 3, full: true },
