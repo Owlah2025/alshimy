@@ -113,8 +113,9 @@ fi
 # plays on an iPhone and nowhere else. One published film is enough to ask. While
 # there is none, there is nothing to look at. Only an answer with the film (200)
 # says something about the rule: during a fault of the storage the advice to clear
-# all copies would throw away what Cloudflare still has. A film that is gone, or a
-# storage that fails, has a name of its own. No answer at all may lie in this server.
+# all copies would throw away what Cloudflare still has. Every other answer has a
+# name of its own, because the film does not play: it is gone, the storage fails, or
+# something in front of it refuses. No answer at all may lie in this server.
 film="$(sql alshimy "SELECT v.public_key FROM items i JOIN media_asset_versions v ON v.id = i.video_asset_id
   LEFT JOIN series s ON s.id = i.series_id WHERE i.state = 'published' AND i.deleted_at IS NULL
     AND (s.id IS NULL OR (s.state = 'published' AND s.deleted_at IS NULL)) ORDER BY v.id LIMIT 1" 2>/dev/null)" || film=""
@@ -128,7 +129,8 @@ if [ -n "$film" ]; then
         problem "media-rules: the storage of films does not answer the pages of the site"
       fi
       ;;
-    404 | 5??) problem "media-storage: $status for the film of a published lesson" ;;
+    "") ;;
+    *) problem "media-storage: $status for the film of a published lesson" ;;
   esac
 fi
 

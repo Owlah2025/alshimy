@@ -198,9 +198,9 @@ honest curl
 media "access-control-allow-origin: https://alshimy.com"
 row fine "$lesson" "$no_lesson"
 honest curl
-# A storage without the film, or with a fault, says nothing about its rules, but the
-# film does not play. One that does not answer at all may be a fault of this line.
-for status in 404 503; do
+# A storage without the film, with a fault, or behind a rule that refuses or sends on,
+# says nothing about its rules, but the film does not play. One that does not answer at all may be a fault of this line.
+for status in 302 403 404 503; do
   media "content-type: text/plain" "$status"
   row media-storage "$lesson" "$no_lesson"
   honest curl

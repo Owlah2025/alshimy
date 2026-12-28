@@ -250,9 +250,9 @@ Lines of Go, code and tests apart:
   contract is called "Use cache-control header if present, use default Cloudflare caching behavior if not" there. The same
   pages say that Cloudflare keeps a copy of its own for each `Origin`, so an iPhone's copy never reaches hls.js.
 - **`media-rules`** in `host-check.sh` asks for one published film. Without one, or without any answer, it says nothing. The same with an
-  answer that is not the film (404, 5xx): the way out is to clear all copies, and during a fault of the storage they are what still plays.
+  answer that is not the film (404, 5xx, a refusal): the way out is to clear all copies, and during a fault of the storage they are what still plays.
   Such an answer is called **`media-storage`** since the review of `b506293`. `faults.sh` causes each of the two twice (no header, another
-  site's header; 404, 503) and shows twice that something is no fault.
+  site's header; 302, 403, 404, 503) and shows twice that something is no fault.
 - **The rehearsal has a part `film`**, also for each release: a film drawn by the site's own image is uploaded in the browser,
   prepared on the server, published and watched. `media.alshimy.com` answers other sites there by `cors-public.json`.
 - **Seen failing with that file emptied**, with the same Caddyfile and MinIO as in the rehearsal and hls.js in Chromium: with the file
