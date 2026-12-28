@@ -67,20 +67,21 @@ By hand: upload an MP3 to a lesson; it is ready as before. Reset a password; the
 1. Ask with «تليجرام». On the tracking page copy the address of «اربط تليجرام»; what follows `start=` is the payload.
 2. Leave the page open and give the order `{"do":"press_start","chat":7,"payload":"…"}`: within five seconds the page says that
    it is connected.
-3. Answer with a line and a recording, then `messages` of chat 7: a text with a button, then a voice message.
+3. Answer with a line and a recording, then `messages` of chat 7: that it is connected, a text, and a voice message with a button.
 4. `block` chat 7 and send the answer again: it arrives in Mailpit, and the panel says why.
 5. Ask with «تليجرام» and never press Start: the answer goes to Mailpit.
 
 ### A6. When something stops
 
-1. Stop Mailpit's container for a minute and answer a question: «هنجرّب تاني الساعة …». Start both again.
+1. Pause Mailpit and answer a question within a minute and a half: soon the panel says «الخدمة مش بترد. هنجرّب تاني الساعة …», and at that
+   time, five minutes later, the email arrives. Stopping it would take the network away that the worker shares with it.
 
 ```bash
-docker compose -f backend/docker-compose.yml stop mailpit && sleep 60 && docker compose -f backend/docker-compose.yml up -d mailpit worker
+docker compose -f backend/docker-compose.yml pause mailpit && sleep 90 && docker compose -f backend/docker-compose.yml unpause mailpit
 ```
 
-2. Start the worker with `EMAIL_DAILY_LIMIT=21` in the environment: the first answer of the day goes out, the next waits and
-   says until when. Codes still arrive.
+2. Look at «الإيميلات» in `/admin`: how many went out today. Start the worker with that number and 21 more as
+   `EMAIL_DAILY_LIMIT` in the shell: one answer goes out, the next waits and says until when. Codes still arrive.
 
 That nothing arrives twice when the worker is killed cannot be seen by hand; T039 and T045 do it 200 times.
 
