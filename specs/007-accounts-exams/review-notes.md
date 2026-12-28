@@ -167,3 +167,59 @@ This machine gives a few points less than CI's, where `418a883` had 85 to 88. CI
 - **Errors and the audit log** hold no word of a question: PostgreSQL describes a refused row with its values, so its error is
   replaced by the name of the rule (`TestNoWordOfAnExamLeavesIt`).
 - `any_revealed` is about students who may enter again: whoever passed, and whoever waits for a grade, does not count.
+
+## Building an exam, the browser (T032, T033)
+
+- **Moving a question** is with «لفوق» and «لتحت» only, as FR-018 asks. The focus goes along.
+- **The preview** is the student's own component over the page, filled from the draft that is saved; an unsaved question is asked
+  about first. Its questions are built field by field, without right answers and notes, and it has no way to a server.
+- `EMAIL_OTP_TTL` refuses every value but ten minutes: the emails and the pages say the number (first review, not blocking).
+- The board of the panel shows no sentence for what happens to exams until T058; `dashboard/kinds_test.go` names each kind and why.
+
+## The exam is found (T034-T036)
+
+- **Home**: the hero keeps its one button though the artboards draw a second for the exam. The card stands in the series and in its
+  lessons, on a phone under the player of the lesson.
+- **An admin** sees the page of an exam as a visitor does, with both ways to an account, and nothing is asked in their name.
+- A guard reads the names of all public fields and the text of every public page (`source_guard_test.go`, `EXAM_TEXT` in the specs).
+
+## Taking an exam, the server (T037-T044)
+
+Made clearer in `contracts/` while building, nothing decided anew:
+
+- `EXAM_CLOSED` also answers for a series without an exam and for one that is unknown: nobody learns which it is.
+- **The page names itself** (`as` beside `after` in the request for the holder). When only the answer got lost, the page that asks again
+  with the same name goes on. Without it, it looked like another page, and what was typed since was thrown away.
+- `line` has `remaining_ms`, for «كمّل الاختبار» with the time left in «حسابي».
+- **Found by a test**: the worker ended nothing while nobody was being deleted, because an empty list became `NULL` in `<> ALL`.
+- The limits of storing count for one attempt, and the attempt has to be one's own first: nobody uses up those of somebody else.
+- An id with capital letters is no question: one spelling for each, so an answer cannot stand there twice.
+
+## Taking an exam, the browser (T040, T045-T047)
+
+- **Stored** is said only after the server confirmed it. Two seconds after the last key, and at least every ten while somebody goes on
+  writing. What is not confirmed stays in the page over a reload, for this tab only, and goes with signing out.
+- **An answer the server does not take** (422) is found by sending one at a time, and set aside, so it does not hold up the others.
+- **The bars**: the bottom bar goes while an attempt opens and runs (D14), and so do the small player and the footer, which the artboard does
+  not have. They are back with the result.
+- **The marks under the count** are 6 px high, as drawn. Up to seven questions a mark can be pressed on a height of 44 px. With more there are
+  several rows of 24 px each (WCAG 2.5.8), 10 to a row on a phone above 21 questions, so that the question stays on the first screen.
+- **«سلّم الاختبار»** stands behind the marks and, in gold, on the last question.
+- **The answered marks in dark** have another colour than drawn in light: primary is gold there, as the mark of the open question is.
+- **Without a connection at the end** the page says after 30 seconds what counts, goes on asking, and says with the result that
+  something typed at the end did not arrive.
+- **«ادخل بحسابك تاني»** (a session that would end within the exam) signs out first: the page to sign in sends whoever is signed in
+  straight back.
+
+### Words that no artboard and no contract has, for Ahmed
+
+| Where | Words |
+|---|---|
+| Exam's page | «بنشوف محاولاتك…», «شوف النتيجة», «شوف المحاولة», «اكتب اسمك الثلاثي الأول، عشان النتيجة تطلع بيه.» |
+| The question | «صح أو خطأ», «درجة واحدة», «إجابتك» |
+| Submitting | «بنسلّم إجاباتك…», «مفيش نت. سيب الصفحة مفتوحة، وهنسلّم أول ما يرجع.» |
+| The result | «الوقت خلص. اتسلّمت الإجابات اللي كانت محفوظة.», «نتيجتك بتتراجع» as a title, «تصحيح المقالي», «السؤال المقالي 1» |
+| «حسابي» | «باقي 12:40», «2 من 3 محاولات» |
+| Preview | «معاينة», «اقفل المعاينة» |
+
+The sentence of the artboard that promises to ask for the ijazah is left out until 008 (D16).
