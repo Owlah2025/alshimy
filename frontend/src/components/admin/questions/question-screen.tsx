@@ -118,7 +118,7 @@ function Desk({
       return storedOf(after);
     };
     return new DraftSaver(storedOf(initial), {
-      save: async (answer, version, closing) => keep(await questionsApi.saveDraft(id, version, answer, closing)),
+      save: async (answer, version) => keep(await questionsApi.saveDraft(id, version, answer)),
       read: async () => storedOf(await questionsApi.read(id)),
       after(ms, run) {
         const timer = window.setTimeout(run, ms);

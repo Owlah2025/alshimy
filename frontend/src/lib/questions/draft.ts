@@ -45,8 +45,8 @@ export function isUnclear(error: unknown): boolean {
 }
 
 type Work = {
-  /** `closing`: the page may be gone before the answer comes. */
-  save: (answer: AnswerInput, version: number, closing: boolean) => Promise<StoredDraft>;
+  /** The page may be gone before the answer comes, at every saving: the request has to outlive it. */
+  save: (answer: AnswerInput, version: number) => Promise<StoredDraft>;
   read: () => Promise<StoredDraft>;
   /** A timer; answers how to stop it. */
   after: (ms: number, run: () => void) => () => void;
@@ -80,9 +80,9 @@ export class DraftSaver {
     this.plan(SAVE_AFTER_MS);
   }
 
-  /** Saves at once what waits, because the page is hidden or left. */
+  /** Saves at once what waits, because the page is hidden or left; what was written during a saving goes right after it. */
   flush(): void {
-    if (this.stopTimer) void this.save(true);
+    if (this.stopTimer || this.state === "saving") void this.save();
   }
 
   /** The question as another admin left it. What is written here stays until `change` says otherwise. */
@@ -118,16 +118,17 @@ export class DraftSaver {
     }
   }
 
-  private save(closing: boolean): Promise<unknown> {
+  private save(): Promise<unknown> {
     this.clearTimer();
     const turn = this.last.then(async () => {
       if (this.finished || this.state === "conflict") return;
+      this.clearTimer();
       const answer = this.wanted;
       this.tell("saving");
       try {
         if (this.unsure) await this.catchUp(this.unsure);
         if (!sameAnswer(answer, this.stored.answer)) {
-          const { version } = await this.work.save(answer, this.stored.version, closing);
+          const { version } = await this.work.save(answer, this.stored.version);
           this.stored = { version, answer };
         }
         this.tell("saved");
@@ -168,7 +169,7 @@ export class DraftSaver {
 
   private startTimer(ms: number): void {
     this.clearTimer();
-    this.stopTimer = this.work.after(ms, () => void this.save(false));
+    this.stopTimer = this.work.after(ms, () => void this.save());
   }
 
   private clearTimer(): void {

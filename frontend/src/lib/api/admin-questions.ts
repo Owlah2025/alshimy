@@ -118,9 +118,9 @@ export const questionsApi = {
   read: (id: string) => adminRequest<Question>("GET", `/questions/${encodeURIComponent(id)}`),
   /** The questions that nobody has begun, the longest waiting first. */
   waiting: () => adminRequest<Inbox>("GET", "/questions?tab=new"),
-  /** An empty answer throws the draft away. `closing`: the page may be gone before the answer comes. */
-  saveDraft: (id: string, version: number, answer: AnswerInput, closing = false) =>
-    adminRequest<Question>("PUT", `/questions/${id}/draft`, { version, body: answer, keepalive: closing }),
+  /** An empty answer throws the draft away. Closing the page does not stop a draft that is on its way. */
+  saveDraft: (id: string, version: number, answer: AnswerInput) =>
+    adminRequest<Question>("PUT", `/questions/${id}/draft`, { version, body: answer, keepalive: true }),
   send: (id: string, version: number, answer: AnswerInput) =>
     adminRequest<Question>("POST", `/questions/${id}/answer`, { version, body: answer }),
   /** The recording of the draft or of the answer, whole. */
