@@ -1,4 +1,5 @@
 import type { ManualStream } from "./admin-live";
+import type { Finding } from "./admin-questions";
 
 export type ProblemViolation = {
   code: string;
@@ -28,6 +29,8 @@ export type ApiProblem = {
   message?: string;
   /** With `QUESTION_LIMIT_EMAIL`: how many questions an address can send in a day. */
   limit?: number;
+  /** With `PERSONAL_DETAILS_FOUND`: what may say who asked, and nobody let stand. */
+  findings?: Finding[];
 };
 
 export class ProblemError extends Error {

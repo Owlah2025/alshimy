@@ -63,6 +63,23 @@ export type StoredAnswer = {
   edited_at: string | null;
 };
 
+/** The question as everybody reads it. It stays when the question is taken back, and so does its number. */
+export type Publication = {
+  number: number | null;
+  title: string;
+  body: string;
+  /** Null while it is not on the site. */
+  published_at: string | null;
+  published_by: string | null;
+  /** Among the first on the front page. */
+  featured: boolean;
+};
+
+/** A place that may say who asked. */
+export type Finding = { where: "title" | "body" | "answer"; kind: "name" | "email" | "phone" | "link"; text: string };
+
+export type Wording = { title: string; body: string; category_id: string | null };
+
 /** A question with everything that an admin may see of it. */
 export type Question = Omit<QuestionRow, "excerpt" | "voice" | "visibility" | "delivery"> & {
   question: string;
@@ -71,6 +88,8 @@ export type Question = Omit<QuestionRow, "excerpt" | "voice" | "visibility" | "d
   /** Nobody can get an answer any more: the address is gone (FR-037). */
   personal_deleted: boolean;
   answer: StoredAnswer | null;
+  /** Null until it was published once. */
+  publication: Publication | null;
   /** The last one first. */
   deliveries: Delivery[];
 };
@@ -116,6 +135,12 @@ export const questionsApi = {
   sendAgain: (id: string, version: number) => adminRequest<Question>("POST", `/questions/${id}/deliveries`, { version }),
   setCategory: (id: string, version: number, category: string | null) =>
     adminRequest<Question>("PUT", `/questions/${id}/category`, { version, body: { category_id: category } }),
+  /** `despite`: the places that the admin read and lets stand. Another one refuses it. */
+  publish: (id: string, version: number, wording: Wording, despite: Finding[]) =>
+    adminRequest<Question>("PUT", `/questions/${id}/publication`, { version, body: { ...wording, reviewed: true, despite } }),
+  takeBack: (id: string, version: number) => adminRequest<Question>("DELETE", `/questions/${id}/publication`, { version }),
+  putFirst: (id: string, version: number, featured: boolean) =>
+    adminRequest<Question>("PUT", `/questions/${id}/featured`, { version, body: { featured } }),
   reopen: (id: string, version: number) => adminRequest<Question>("POST", `/questions/${id}/reopen`, { version }),
   /** Public lessons, as a visitor finds them. Null when nobody answered. */
   lessons: async (words: string) => {

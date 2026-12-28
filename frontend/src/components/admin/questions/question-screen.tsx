@@ -233,6 +233,7 @@ function Desk({
         <SentAnswer
           question={question}
           answer={question.answer}
+          categories={categories}
           now={now}
           justSent={initial.status !== "answered"}
           change={change}

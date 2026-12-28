@@ -12,6 +12,7 @@ import { useAction } from "../use-action";
 import { AnswerView } from "./answer-view";
 import { CorrectionForm } from "./correction-form";
 import { NextQuestion } from "./next-question";
+import { Publishing, unpublished } from "./publishing";
 
 const words = strings.desk;
 
@@ -19,10 +20,11 @@ const words = strings.desk;
 const LOOK_EVERY_MS = 4_000;
 const LOOKS = 30;
 
-/** An answer that was sent (D15): how it went, and the way to correct it. */
+/** An answer that was sent (D15): how it went, the way to correct it, and the way to the public (D16). */
 export function SentAnswer({
   question,
   answer,
+  categories,
   now,
   justSent,
   change,
@@ -33,6 +35,7 @@ export function SentAnswer({
 }: {
   question: Question;
   answer: StoredAnswer;
+  categories: { id: string; name: string }[];
   now: Date | null;
   /** Sent from this page, a moment ago. */
   justSent: boolean;
@@ -44,6 +47,8 @@ export function SentAnswer({
   onBegin: (question: Question) => void;
 }) {
   const [correcting, setCorrecting] = React.useState(false);
+  /** Kept here, because correcting the answer takes the place of the form for publishing. */
+  const [written, setWritten] = React.useState(() => unpublished(question));
   const { busy, run } = useAction();
   const strip = React.useRef<HTMLParagraphElement>(null);
   const correct = React.useRef<HTMLButtonElement>(null);
@@ -82,6 +87,8 @@ export function SentAnswer({
         onBegin={onBegin}
         onDone={(said) => {
           setCorrecting(false);
+          // The answer may be another one: it has to be read again, and what was found in it is not there any more.
+          if (said) setWritten((before) => ({ ...before, reviewed: false, found: [] }));
           if (said) onNotice({ ok: said });
           // After the form is gone.
           window.setTimeout(() => correct.current?.focus());
@@ -148,6 +155,19 @@ export function SentAnswer({
         )}
       </div>
       {justSent ? <NextQuestion /> : null}
+      {answer.visibility === "publishable" ? (
+        <Publishing
+          question={question}
+          categories={categories}
+          now={now}
+          written={written}
+          onWrite={setWritten}
+          change={change}
+          onCorrect={() => setCorrecting(true)}
+          onNotice={onNotice}
+          onDirty={onDirty}
+        />
+      ) : null}
     </>
   );
 }

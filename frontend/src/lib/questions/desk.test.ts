@@ -25,6 +25,7 @@ const question = (from: Partial<Question> = {}): Question => ({
   name: null,
   personal_deleted: false,
   answer: null,
+  publication: null,
   deliveries: [],
   ...from,
 });
