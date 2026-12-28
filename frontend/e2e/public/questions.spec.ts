@@ -220,8 +220,12 @@ test.describe("when an admin takes it back", () => {
     await findings.getByRole("button", { name: "شيلها: 0100 123 4567" }).click();
     await expect(findings).toHaveCount(0);
     await expect(title()).toHaveValue(other);
+    // The page asks the server for itself again, and Next.js makes a new title with it. CI met it once between the two.
+    await admin.locator("title").evaluate((title) => title.setAttribute("data-earlier", ""));
     await publishing().getByRole("button", { name: "نشر", exact: true }).click();
     await expect(said()).toHaveText("السؤال اتنشر في «سؤال وجواب».");
+    await expect(admin.locator("title[data-earlier]")).toHaveCount(0);
+    await expect(admin).toHaveTitle(/^الأسئلة/);
     await expectAccessible(admin, "a question that is public");
 
     await places(page, other, true);
