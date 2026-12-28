@@ -9,6 +9,7 @@ import { stillFilm } from "../films";
 import { lessonID, LISTENED, NAWAWI } from "../public/pages";
 import { ADMIN } from "../session/principals";
 import { ADMIN_PAGE_PACE_MS, issueSession, signInWithSeededSession } from "../session/sign-in";
+import { readPage } from "../test";
 import { ASK_STATES, FILM_STATES, MAINTENANCE, opensMenu, OWN_STATES, TRACK_STATES, type Picture } from "./pages";
 
 /**
@@ -188,7 +189,7 @@ function writeFilms(value: unknown, films: (number: number) => Partial<Item>): v
 async function openWithFilms(page: Page, path: string, films: (number: number) => Partial<Item>): Promise<void> {
   await page.route("**/api/v1/admin/video-uploads*", (route) => route.abort());
   await page.route(/\/admin\/series\/[^?]+\?.*_rsc=/, async (route) => {
-    const response = await route.fetch();
+    const response = await readPage(route);
     const rows = (await response.text()).split("\n").map((row) => {
       if (!row.includes('"lessons":[')) return row;
       const start = row.indexOf(":") + 1;
@@ -301,7 +302,7 @@ async function openOwnFilm(page: Page, path: string, state: (typeof OWN_STATES)[
     });
   }
   await page.route(/_rsc=/, async (route) => {
-    const response = await route.fetch();
+    const response = await readPage(route);
     const rows = (await response.text()).split("\n").map((row) => {
       if (!row.includes('"video":') || !row.includes('"lesson":')) return row;
       const start = row.indexOf(":") + 1;

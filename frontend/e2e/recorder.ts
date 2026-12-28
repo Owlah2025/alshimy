@@ -3,6 +3,7 @@ import path from "path";
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { ADMIN } from "./session/principals";
 import { signInWithSeededSession } from "./session/sign-in";
+import { readPage } from "./test";
 
 /** Chromium's own invented microphone: it beeps once a second and is always allowed, except by the page's own header. */
 export const INVENTED_MICROPHONE = ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"];
@@ -15,7 +16,7 @@ export const POLICY = /^\s*Permissions-Policy "(.+)"$/m.exec(caddyfile)?.[1] ?? 
 export async function signInToRecord(context: BrowserContext, policy = POLICY): Promise<Page> {
   await context.route(/\/admin(\/|\?|$)/, async (route) => {
     if (route.request().resourceType() !== "document") return route.fallback();
-    const response = await route.fetch();
+    const response = await readPage(route);
     await route.fulfill({ response, headers: { ...response.headers(), "permissions-policy": policy } });
   });
   // Chromium does not know where a page came from that a test hands it, and asks before it may talk to this machine.

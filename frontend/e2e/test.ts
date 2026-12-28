@@ -1,4 +1,4 @@
-import { test as base, type Browser, type BrowserContext } from "@playwright/test";
+import { test as base, type APIResponse, type Browser, type BrowserContext, type Route } from "@playwright/test";
 
 /** What `HUMAN_CHECK_MODE=fixture` accepts, and what Cloudflare's own test keys produce. */
 export const DUMMY_TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
@@ -62,6 +62,15 @@ function standIn(dummyToken: string) {
     },
     remove: (id: string) => document.getElementById(id)?.remove(),
   };
+}
+
+/**
+ * Reads a page of the web server for a test that changes something in it. The server closes a connection that was idle
+ * for five seconds, and when that happens as the next page is asked for, the page has to be asked for again. A browser
+ * does so by itself.
+ */
+export function readPage(route: Route): Promise<APIResponse> {
+  return route.fetch({ maxRetries: 2 });
 }
 
 async function answerForCloudflare(context: BrowserContext): Promise<void> {
